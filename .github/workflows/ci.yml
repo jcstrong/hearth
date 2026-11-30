@@ -31,6 +31,16 @@ jobs:
           # git configuration, where the dependencies and the tests could read it.
           persist-credentials: false
 
+      # install.sh is POSIX sh, which is dash on Linux. Its dry run goes
+      # through the arguments and the plan without downloading or writing
+      # anything; the addresses are the ones release.yml publishes under.
+      - name: install.sh
+        run: |
+          set -o pipefail
+          sh -n scripts/install.sh
+          sh scripts/install.sh --dry-run | grep -F 'releases/latest/download/hearth-linux-amd64.tar.gz'
+          sh scripts/install.sh --version v0.1.0-rc.1 --dry-run | grep -F 'releases/download/v0.1.0-rc.1/hearth-linux-amd64.tar.gz'
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
