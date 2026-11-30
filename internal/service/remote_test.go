@@ -898,6 +898,35 @@ func TestAnEntryOfHearthsOwnIsNotTheUsers(t *testing.T) {
 	}
 }
 
+func TestAServiceOnEveryInterfaceGetsAPortOfThePool(t *testing.T) {
+	// The service listens on every interface, so it holds the tailnet
+	// address's :3000 as well: an entry on tailnet port 3000 would have no
+	// listener of tailscaled's there. The entry takes a port of the pool, and
+	// one on record keeps the port it had.
+	e := newRemoteEnv(t, emptyServe)
+	e.svc.Apps.d.Prober = fakeProber{3000: netprobe.AllInterfaces}
+	link, err := e.svc.Apps.AddLink(bg, ActorUser, NewLinkApp{Name: "Music", URL: "http://127.0.0.1:3000/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.dial["127.0.0.1:3000"] = true
+	app, err := e.svc.Apps.Expose(bg, link.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" || app.Port != 3000 {
+		t.Fatalf("app = %+v", app)
+	}
+	if got := e.serve().ProxyTarget(remoteDNS, 8443); got != "http://127.0.0.1:3000" || e.serve().HasPort(3000) {
+		t.Fatalf("the entry forwards to %q, ports = %v", got, e.tn.ports())
+	}
+	// Removed by hand and asked back: on the port it had.
+	e.tn.raw = emptyServe
+	if app, err = e.svc.Apps.Expose(bg, link.ID); err != nil || app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" {
+		t.Fatalf("restored elsewhere: %+v %v", app, err)
+	}
+}
+
 func TestReconcilerRunKicksAndStops(t *testing.T) {
 	// The fake tailscaled has no lock of its own, so nothing of it is read
 	// until Run has returned: the closed channel orders that.

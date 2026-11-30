@@ -15,6 +15,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
 )
@@ -400,8 +401,10 @@ func portPointsAt(sc *tailscale.ServeConfig, port int, selfPorts map[int]bool) b
 
 // addServeEntry writes the tailnet entry of an app through one read-modify-
 // write and returns the row that records it. forcedPort is the tailnet port
-// to use when given, else the app's own port, else the pool. look must come
-// from a glance that found Tailscale usable.
+// to use when given, else the app's own port, else the pool. The app's own
+// port is left out when its service listens on every interface
+// (portOnAllInterfaces). look must come from a glance that found Tailscale
+// usable.
 func (s *AppService) addServeEntry(ctx context.Context, app App, forcedPort int, look tailnetLook) (*store.Exposure, error) {
 	target := s.d.remoteTarget(app)
 	dns := look.Status.Self.DNSName
@@ -409,6 +412,9 @@ func (s *AppService) addServeEntry(ctx context.Context, app App, forcedPort int,
 	port := app.Port
 	if port == 0 {
 		port = targetPort(target)
+	}
+	if forcedPort == 0 && s.portOnAllInterfaces(ctx, port) {
+		port = 0 // a port of the pool, then
 	}
 	var exp *store.Exposure
 	err := s.writeServe(ctx, func(sc *tailscale.ServeConfig) error {
@@ -432,6 +438,21 @@ func (s *AppService) addServeEntry(ctx context.Context, app App, forcedPort int,
 		return nil, err
 	}
 	return exp, nil
+}
+
+// portOnAllInterfaces reports whether the service on port listens on every
+// interface. Such a service holds the tailnet address's port as well, where
+// tailscaled would have to listen for an entry of the same number: on a home
+// server that listener never came up over IPv4, and the tailnet address led
+// straight to the service, without the HTTPS. A bind that cannot be read (not
+// Linux, nothing answering on loopback) counts as not one, so the port is the
+// app's own as it always was.
+func (s *AppService) portOnAllInterfaces(ctx context.Context, port int) bool {
+	if port <= 0 {
+		return false
+	}
+	b, err := s.d.Prober.Probe(ctx, port)
+	return err == nil && b == netprobe.AllInterfaces
 }
 
 // undoServeEntry takes an entry away again when recording it failed, so that
