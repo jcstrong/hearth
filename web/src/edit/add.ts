@@ -1,4 +1,5 @@
-import type { Candidate, HomeApp } from '../lib/types'
+import { appSource } from '../lib/source'
+import type { Candidate, HomeApp, LayoutItem } from '../lib/types'
 
 // Pure helpers of the「添加应用」panel. The panel decides what a click does;
 // these only sort, filter and describe the data, and remember what was
@@ -13,15 +14,26 @@ export interface MineEntry {
   fresh: boolean
 }
 
+/**
+ * One entry of a discovery section (「发现 · 端口」/「发现 · Docker」). A
+ * `candidate` was not adopted yet: a click adopts it. An `app` was adopted
+ * from discovery and then taken off the board, so it is listed where it was
+ * found until it goes back: a click places it, nothing is adopted again.
+ */
+export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null } & (
+  | { kind: 'candidate'; candidate: Candidate }
+  | { kind: 'app'; app: HomeApp }
+)
+
 export interface AddSections {
   /** Builtin apps (「官方」); the section is not rendered when empty. */
   official: HomeApp[]
-  /** 「我的应用」: what was adopted just now comes first, the rest by name. */
+  /** 「我的应用」: every app that is neither official nor back under 发现; what was adopted just now comes first, the rest by name. */
   mine: MineEntry[]
-  /** Port candidates nobody has adopted yet (「发现 · 端口」). */
-  ports: Candidate[]
-  /** Docker candidates nobody has adopted yet (「发现 · Docker」). */
-  docker: Candidate[]
+  /** 「发现 · 端口」: the port candidates nobody has adopted yet, and the apps found on a port that are not on the board, by name. */
+  ports: FoundEntry[]
+  /** 「发现 · Docker」: the same for what Docker runs. */
+  docker: FoundEntry[]
 }
 
 /**
@@ -30,11 +42,28 @@ export interface AddSections {
  *
  * `fresh` lists the apps adopted from the panel recently, newest first; they
  * are moved to the top of「我的应用」so the user finds what they just adopted.
+ *
+ * `onBoard` names the apps that have a block on the board being edited. An
+ * app adopted from discovery that is not among them was taken off the board:
+ * it leaves「我的应用」and is listed under 发现 again, in the section it came
+ * from. Nothing is deleted, so what was set up for it (widgets, the icon, its
+ * notifications) is all there when it goes back. Without the set every app
+ * counts as on the board.
  */
-export function buildSections(apps: readonly HomeApp[], candidates: readonly Candidate[], fresh: readonly string[] = []): AddSections {
-  const found = candidates.filter((c) => !c.app_id)
+export function buildSections(
+  apps: readonly HomeApp[],
+  candidates: readonly Candidate[],
+  fresh: readonly string[] = [],
+  onBoard?: ReadonlySet<string>,
+): AddSections {
   const rank = new Map(fresh.map((id, i) => [id, i]))
-  const mine: MineEntry[] = apps.filter((a) => a.kind !== 'builtin').map((app) => ({ app, fresh: rank.has(app.id) }))
+  const mine: MineEntry[] = []
+  const back: HomeApp[] = []
+  for (const app of apps) {
+    if (app.kind === 'builtin') continue
+    if (app.source === 'discovered' && onBoard !== undefined && !onBoard.has(app.id)) back.push(app)
+    else mine.push({ app, fresh: rank.has(app.id) })
+  }
   // Stable: the adopted ones keep their order among themselves, the rest stays sorted by name.
   mine.sort((a, b) => {
     const ra = rank.get(a.app.id)
@@ -43,12 +72,29 @@ export function buildSections(apps: readonly HomeApp[], candidates: readonly Can
     if (rb === undefined) return -1
     return ra - rb
   })
+  const found = (docker: boolean): FoundEntry[] => {
+    const entries: FoundEntry[] = candidates
+      .filter((c) => !c.app_id && c.source === (docker ? 'docker' : 'port'))
+      .map((c) => ({ kind: 'candidate', id: c.id, name: c.name, candidate: c, tag: candidateTag(c), meta: candidateMeta(c) }))
+    for (const app of back) {
+      const s = appSource(app)
+      const fromDocker = s.tag === 'Docker'
+      if (fromDocker !== docker) continue
+      entries.push({ kind: 'app', id: app.id, name: app.name, app, tag: fromDocker ? 'Docker' : '端口', meta: s.meta })
+    }
+    return entries.sort(byName)
+  }
   return {
     official: apps.filter((a) => a.kind === 'builtin').sort(byName),
     mine,
-    ports: found.filter((c) => c.source === 'port').sort(byName),
-    docker: found.filter((c) => c.source === 'docker').sort(byName),
+    ports: found(false),
+    docker: found(true),
   }
+}
+
+/** The apps that have a block among `items`: what buildSections takes to know what is on the board. */
+export function appsOnBoard(items: readonly LayoutItem[]): Set<string> {
+  return new Set(items.flatMap((it) => (it.kind === 'app' && it.app_id !== undefined ? [it.app_id] : [])))
 }
 
 /** The tag on a candidate's cell and in its menu: where it was found. */

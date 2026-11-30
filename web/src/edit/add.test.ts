@@ -5,10 +5,11 @@ import { api } from '../lib/api'
 import { mockRequest, reset as resetMock } from '../lib/mock'
 import type { Candidate, HomeApp, IconMeta, LayoutItem } from '../lib/types'
 import { enterEdit, getState, resetState, setState } from '../state/store'
-import { addFromLibrary, removeBlock } from './session'
+import { addFromLibrary, installSession, removeBlock, undo } from './session'
 import {
   FRESH_MS,
   LIBRARY_COLLAPSED_KEY,
+  appsOnBoard,
   buildSections,
   candidateAddress,
   candidateMeta,
@@ -44,6 +45,20 @@ const cand = (c: Partial<Candidate> & Pick<Candidate, 'id' | 'source' | 'port' |
   last_seen: 2,
   ...c,
 })
+
+/** A discovered app as adoption stores it: a Docker one keeps its container, one found on a port its process and address. */
+const found = (id: string, name: string, extra: Partial<HomeApp> = {}): HomeApp => ({
+  id,
+  name,
+  icon,
+  kind: 'link',
+  source: 'discovered',
+  widgets: [],
+  ...extra,
+})
+
+/** A block of `appId` on the board. */
+const block = (appId: string): LayoutItem => ({ key: appKey(appId), kind: 'app', app_id: appId, size: 'icon' })
 
 // ---- pure helpers ----
 
@@ -97,6 +112,66 @@ test('buildSections sorts every section by name', () => {
     ['Calibre-Web', 'Demo', 'OpenClaw Gateway'],
   )
   assert.deepEqual(s.docker.map((c) => c.name), ['Calibre-Web', 'Plex'])
+})
+
+test('buildSections: a discovered app that is not on the board is back in its discovery section and leaves 我的应用', () => {
+  const apps = [
+    found('app-32400', 'Plex', { container: 'plex' }),
+    found('app-8096', 'Jellyfin', { container: 'jellyfin' }),
+    found('app-18789', 'Gateway', { process: 'node', local_url: 'http://127.0.0.1:18789/' }),
+    app('notes', 'Notes'),
+    { ...app('wiki', 'Wiki', 'link'), source: 'manual' as const },
+    app('system', '机器状态', 'builtin'),
+  ]
+  const cands = [
+    cand({ id: 'docker:radarr:7878', source: 'docker', port: 7878, name: 'Radarr', container: 'radarr', local_url: 'x' }),
+    cand({ id: 'port:8080', source: 'port', port: 8080, name: 'Demo', process: 'python3', local_url: 'x' }),
+  ]
+  const s = buildSections(apps, cands, [], appsOnBoard([block('notes')]))
+  assert.deepEqual(
+    s.docker.map((e) => [e.kind, e.id, e.tag, e.meta]),
+    [
+      ['app', 'app-8096', 'Docker', 'jellyfin'],
+      ['app', 'app-32400', 'Docker', 'plex'],
+      ['candidate', 'docker:radarr:7878', 'Docker', 'radarr'],
+    ],
+    'sorted by name among the candidates, with what the service was',
+  )
+  assert.deepEqual(
+    s.ports.map((e) => [e.kind, e.id, e.tag, e.meta]),
+    [
+      ['candidate', 'port:8080', '端口', 'python3 :8080'],
+      ['app', 'app-18789', '端口', 'node :18789'],
+    ],
+  )
+  assert.deepEqual(s.mine.map((e) => e.app.id), ['notes', 'wiki'], 'the other sources stay, on the board or not')
+  assert.deepEqual(s.official.map((a) => a.id), ['system'])
+})
+
+test('buildSections: a discovered app on the board is mine, and without the board every app is', () => {
+  const apps = [found('app-32400', 'Plex', { container: 'plex' }), found('app-18789', 'Gateway', { process: 'node', local_url: 'http://127.0.0.1:18789/' })]
+  const both = [block('app-32400'), { ...block('app-18789'), key: 'app:app-18789#abcdefgh' }, block('notes')]
+  const on = buildSections(apps, [], [], appsOnBoard(both))
+  assert.deepEqual(on.mine.map((e) => e.app.id), ['app-18789', 'app-32400'], 'both, by name as the section is')
+  assert.deepEqual([...on.ports, ...on.docker], [])
+
+  // One of them taken off: only that one goes back.
+  const half = buildSections(apps, [], [], appsOnBoard([both[0]]))
+  assert.deepEqual(half.mine.map((e) => e.app.id), ['app-32400'])
+  assert.deepEqual(half.ports.map((e) => e.id), ['app-18789'])
+
+  // No board given: nothing goes back.
+  const none = buildSections(apps, [])
+  assert.deepEqual(none.mine.map((e) => e.app.id), ['app-18789', 'app-32400'])
+  assert.deepEqual([...none.ports, ...none.docker], [])
+})
+
+test('appsOnBoard: the apps that have a block, spacers left out', () => {
+  assert.deepEqual(appsOnBoard([]), new Set())
+  assert.deepEqual(
+    appsOnBoard([block('plex'), { key: 'spacer:1', kind: 'spacer', size: 'icon' }, { ...block('plex'), key: 'app:plex#2' }, block('notes')]),
+    new Set(['plex', 'notes']),
+  )
 })
 
 test('buildSections: what was adopted just now leads 我的应用, newest first, and is the only thing marked fresh', () => {
@@ -225,6 +300,54 @@ describe('addFromLibrary against the mock', () => {
     assert.match(system[1].key, /^app:system#[a-z0-9]{8}$/)
     assert.equal(draft.hidden.includes('system'), false, 'adding an instance takes the app out of hidden')
     assert.deepEqual(draft.hidden, ['containers'], 'other hidden apps stay')
+  })
+
+  test('a discovered app taken off the board is under 发现 until it is put back', async () => {
+    setState({
+      boot: 'ready',
+      layout: await api.layout('desktop-horizontal'),
+      apps: await api.homeApps(),
+      candidates: await api.candidates(),
+    })
+    assert.ok(enterEdit())
+    // The undo history is what the app installs while editing; without it the removal could not be undone.
+    const stop = installSession()
+    try {
+      const sections = () =>
+        buildSections(getState().apps, getState().candidates ?? [], [], appsOnBoard(getState().edit!.draft.items))
+      const returned = (s: ReturnType<typeof buildSections>) => [...s.ports, ...s.docker].filter((e) => e.kind === 'app')
+
+      // immich is the seed's discovered link, a Docker service, and it starts on the board.
+      assert.ok(getState().apps.some((a) => a.id === 'immich' && a.source === 'discovered' && a.container === 'immich_server'))
+      assert.deepEqual(returned(sections()), [])
+
+      removeBlock(appKey('immich'))
+      let s = sections()
+      assert.deepEqual(
+        returned(s).map((e) => [e.id, e.tag, e.meta]),
+        [['immich', 'Docker', 'immich_server']],
+      )
+      assert.ok(!s.mine.some((e) => e.app.id === 'immich'), 'and it is no longer under 我的应用')
+
+      // The removal undone puts the block back, so the app is mine again.
+      undo()
+      s = sections()
+      assert.ok(s.mine.some((e) => e.app.id === 'immich'))
+      assert.deepEqual(returned(s), [])
+
+      // Off again, then added from 发现: the same app goes back on the board, everything it has included.
+      removeBlock(appKey('immich'))
+      const entry = returned(sections())[0]
+      assert.ok(entry && entry.kind === 'app')
+      addFromLibrary({ kind: 'app', appId: entry.app.id })
+      const draft = getState().edit!.draft
+      assert.equal(draft.hidden.includes('immich'), false)
+      assert.ok(draft.items.some((i) => i.app_id === 'immich'))
+      assert.ok(sections().mine.some((e) => e.app.id === 'immich'))
+      assert.deepEqual(returned(sections()), [])
+    } finally {
+      stop()
+    }
   })
 })
 

@@ -5,6 +5,7 @@ import { openCandidatePreview, refocus } from '../home/keyboard'
 import { CloseIcon } from '../home/icons'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
+import { appSource, sourceLine } from '../lib/source'
 import type { Candidate, HomeApp } from '../lib/types'
 import { toastError } from '../panels/revert'
 import {
@@ -19,15 +20,16 @@ import {
   useStore,
 } from '../state/store'
 import {
+  appsOnBoard,
   buildSections,
   candidateAddress,
-  candidateMeta,
   freshAdoptions,
   markAdopted,
   newFoundCount,
   readCollapsedSections,
   toggleCollapsedSection,
   writeCollapsedSections,
+  type FoundEntry,
   type LibrarySectionId,
 } from './add'
 import { addFromLibrary } from './session'
@@ -35,14 +37,14 @@ import './edit.css'
 import './add.css'
 
 // 「添加应用」, the panel of edit mode, on the design of the settings sample:
-// the two discovery groups first (each candidate tagged「端口」or「Docker」),
-// then 我的应用 (what was just adopted on top, tagged「新采纳」), 官方, and the
-// two spacer sizes. A click adds the entry after the selected block, or at
-// the end; the added block becomes the selected one, so several adds line up
-// in order. A right click opens the entry's menu. The panel either stands
-// beside the home screen, which then leaves room for it, or takes the whole
-// screen (App.tsx decides and the stylesheet places it); nothing of the board
-// is ever covered by it.
+// the two discovery groups first (each entry tagged「端口」or「Docker」: a
+// candidate nobody has adopted, or an app taken off the board that is back
+// where it was found), then 我的应用, 官方, and the two spacer sizes. A click
+// adds the entry after the selected block, or at the end; the added block
+// becomes the selected one, so several adds line up in order. A right click
+// opens the entry's menu. The panel either stands beside the home screen,
+// which then leaves room for it, or takes the whole screen (App.tsx decides
+// and the stylesheet places it); nothing of the board is ever covered by it.
 
 /** A candidate becomes an app first (a link app is created), then is placed like one. */
 function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise<void> } {
@@ -121,6 +123,21 @@ function Cell({
   )
 }
 
+/** A cell of a discovery section: a candidate, or an app that is back where it was found. */
+function FoundCell({ entry, busy, onPick }: { entry: FoundEntry; busy: boolean; onPick: () => void }) {
+  return (
+    <Cell
+      id={entry.id}
+      icon={entry.kind === 'candidate' ? entry.candidate.icon : entry.app.icon}
+      name={entry.name}
+      tag={entry.tag}
+      meta={entry.meta}
+      busy={busy}
+      onPick={onPick}
+    />
+  )
+}
+
 function Library() {
   const items = useStore((s) => s.edit?.draft.items)
   const focusKey = useStore((s) => s.ui.focusKey)
@@ -135,9 +152,13 @@ function Library() {
     void refreshCandidates()
   }, [])
 
+  // The board being edited decides what is on it: an app taken off it while
+  // the panel is open goes back under 发现 at once, and returns to 我的应用
+  // when the removal is undone.
+  const onBoard = useMemo(() => appsOnBoard(items ?? []), [items])
   // The adoptions are not store state: the app list changes right after one,
-  // and that is what makes this run again with the new「新采纳」.
-  const sections = useMemo(() => buildSections(apps, candidates ?? [], freshAdoptions()), [apps, candidates])
+  // and that is what makes this run again with the app on top of 我的应用.
+  const sections = useMemo(() => buildSections(apps, candidates ?? [], freshAdoptions(), onBoard), [apps, candidates, onBoard])
 
   const anchor = useMemo(() => {
     const it = focusKey ? items?.find((x) => x.key === focusKey) : undefined
@@ -177,6 +198,12 @@ function Library() {
       writeCollapsedSections(next)
       return next
     })
+  }
+
+  /** A click on a discovery entry: a candidate is adopted and placed, an app that is back there only goes on the board again. */
+  const pick = (entry: FoundEntry): void => {
+    if (entry.kind === 'candidate') void adopt(entry.candidate)
+    else addFromLibrary({ kind: 'app', appId: entry.app.id })
   }
 
   const section = (id: LibrarySectionId, title: string, count: number | null, right: ReactNode, body: ReactNode) => {
@@ -234,17 +261,8 @@ function Library() {
           </button>,
           sections.ports.length > 0 ? (
             <div className="add-grid">
-              {sections.ports.map((c) => (
-                <Cell
-                  key={c.id}
-                  id={c.id}
-                  icon={c.icon}
-                  name={c.name}
-                  tag="端口"
-                  meta={candidateMeta(c)}
-                  busy={adopting === c.id}
-                  onPick={() => void adopt(c)}
-                />
+              {sections.ports.map((entry) => (
+                <FoundCell key={entry.id} entry={entry} busy={adopting === entry.id} onPick={() => pick(entry)} />
               ))}
             </div>
           ) : (
@@ -259,17 +277,8 @@ function Library() {
             sections.docker.length,
             null,
             <div className="add-grid">
-              {sections.docker.map((c) => (
-                <Cell
-                  key={c.id}
-                  id={c.id}
-                  icon={c.icon}
-                  name={c.name}
-                  tag="Docker"
-                  meta={candidateMeta(c)}
-                  busy={adopting === c.id}
-                  onPick={() => void adopt(c)}
-                />
+              {sections.docker.map((entry) => (
+                <FoundCell key={entry.id} entry={entry} busy={adopting === entry.id} onPick={() => pick(entry)} />
               ))}
             </div>,
           )}
@@ -434,11 +443,13 @@ function CandidateEntries({ c }: { c: Candidate }) {
   )
 }
 
-/** An app (one of mine, or an official one) is placed, opened in settings, or has its id copied. */
+/** An app (one of mine, an official one, or one back under 发现) is placed, opened in settings, or has its id copied. */
 function AppEntries({ app }: { app: HomeApp }) {
+  // An app listed under 发现 again says where it was found, like the candidates around it.
+  const detail = app.kind === 'builtin' ? '官方应用' : app.source === 'discovered' ? sourceLine(appSource(app)) : '我的应用'
   return (
     <>
-      <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : '我的应用'} />
+      <MenuHead icon={app.icon} name={app.name} detail={detail} />
       <hr />
       <button
         type="button"
