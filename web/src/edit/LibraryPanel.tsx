@@ -37,14 +37,18 @@ import './edit.css'
 import './add.css'
 
 // 「添加应用」, the panel of edit mode, on the design of the settings sample:
-// the two discovery groups first (each entry tagged「端口」or「Docker」: a
-// candidate nobody has adopted, or an app taken off the board that is back
-// where it was found), then 我的应用, 官方, and the two spacer sizes. A click
-// adds the entry after the selected block, or at the end; the added block
-// becomes the selected one, so several adds line up in order. A right click
-// opens the entry's menu. The panel either stands beside the home screen,
-// which then leaves room for it, or takes the whole screen (App.tsx decides
-// and the stylesheet places it); nothing of the board is ever covered by it.
+// the two discovery groups first, then 我的应用, 官方, and the two spacer
+// sizes. Every entry of the first three says where it came from, in the same
+// words: a tag (端口, Docker, 手动添加, Agent 添加, 发布) and, for what was
+// found on this machine, the container or the process and port. Under 发现
+// an entry is a candidate nobody has adopted, or an app taken off the board
+// that is back where it was found; under 我的应用 what was adopted just now
+// comes first. A click adds the entry after the selected block, or at the
+// end; the added block becomes the selected one, so several adds line up in
+// order. A right click opens the entry's menu. The panel either stands beside
+// the home screen, which then leaves room for it, or takes the whole screen
+// (App.tsx decides and the stylesheet places it); nothing of the board is
+// ever covered by it.
 
 /** A candidate becomes an app first (a link app is created), then is placed like one. */
 function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise<void> } {
@@ -92,7 +96,8 @@ function Cell({
   id: string
   icon: HomeApp['icon']
   name: string
-  tag?: '端口' | 'Docker' | '新采纳'
+  /** Where the entry came from (`Docker` is drawn in the neutral tone); absent or empty for no tag. */
+  tag?: string
   meta?: string | null
   busy?: boolean
   onPick: () => void
@@ -116,7 +121,7 @@ function Cell({
       </span>
       <span className="nm">{name}</span>
       <span className="mt">
-        {tag && <span className={tag === 'Docker' ? 'tag dk' : tag === '新采纳' ? 'tag new' : 'tag'}>{tag}</span>}
+        {tag && <span className={tag === 'Docker' ? 'tag dk' : 'tag'}>{tag}</span>}
         {meta}
       </span>
     </button>
@@ -289,13 +294,14 @@ function Library() {
           sections.mine.length,
           null,
           <div className="add-grid">
-            {sections.mine.map(({ app, fresh }) => (
+            {sections.mine.map(({ app, source }) => (
               <Cell
                 key={app.id}
                 id={app.id}
                 icon={app.icon}
                 name={app.name}
-                tag={fresh ? '新采纳' : undefined}
+                tag={source.tag}
+                meta={source.meta}
                 onPick={() => addFromLibrary({ kind: 'app', appId: app.id })}
               />
             ))}
@@ -445,11 +451,9 @@ function CandidateEntries({ c }: { c: Candidate }) {
 
 /** An app (one of mine, an official one, or one back under 发现) is placed, opened in settings, or has its id copied. */
 function AppEntries({ app }: { app: HomeApp }) {
-  // An app listed under 发现 again says where it was found, like the candidates around it.
-  const detail = app.kind === 'builtin' ? '官方应用' : app.source === 'discovered' ? sourceLine(appSource(app)) : '我的应用'
   return (
     <>
-      <MenuHead icon={app.icon} name={app.name} detail={detail} />
+      <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : sourceLine(appSource(app))} />
       <hr />
       <button
         type="button"

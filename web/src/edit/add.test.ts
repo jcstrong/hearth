@@ -174,7 +174,33 @@ test('appsOnBoard: the apps that have a block, spacers left out', () => {
   )
 })
 
-test('buildSections: what was adopted just now leads 我的应用, newest first, and is the only thing marked fresh', () => {
+test('buildSections: every entry of 我的应用 carries its source, in the words a discovery entry uses', () => {
+  const apps = [
+    found('app-32400', 'Plex', { container: 'plex' }),
+    found('app-18789', 'Gateway', { process: 'node', local_url: 'http://127.0.0.1:18789/' }),
+    { ...app('github', 'GitHub', 'link'), source: 'manual' as const },
+    { ...app('notes', 'Notes'), source: 'mcp' as const },
+    { ...app('daily', 'Daily'), source: 'cli' as const },
+    app('system', '机器状态', 'builtin'),
+  ]
+  const s = buildSections(apps, [], [], appsOnBoard([block('app-32400'), block('app-18789')]))
+  assert.deepEqual(
+    s.mine.map((e) => [e.app.id, e.source.tag, e.source.meta]),
+    [
+      ['daily', '发布', ''],
+      ['app-18789', '端口', 'node :18789'],
+      ['github', '手动添加', ''],
+      ['notes', 'Agent 添加', ''],
+      ['app-32400', 'Docker', 'plex'],
+    ],
+    'what was found on this machine keeps its container, or its process and port; the rest only say how they were added'
+  )
+  // What was adopted just now is told the same way; it only moves to the top.
+  const [top] = buildSections(apps, [], ['app-32400'], appsOnBoard([block('app-32400')])).mine
+  assert.deepEqual([top.app.id, top.fresh, top.source.tag, top.source.meta], ['app-32400', true, 'Docker', 'plex'])
+})
+
+test('buildSections: what was adopted just now leads 我的应用, newest first', () => {
   const apps = [app('adguard', 'AdGuard Home'), app('plex', 'Plex'), app('demo', 'Demo'), app('zeta', 'Zeta')]
   const s = buildSections(apps, [], ['plex', 'adguard'])
   assert.deepEqual(

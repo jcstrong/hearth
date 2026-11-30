@@ -1,5 +1,6 @@
 import { dims } from '../grid/sizes'
 import { lanAddress } from '../lib/open'
+import { appSource } from '../lib/source'
 import type { AppContext, AppKind, AppSource, HomeApp, Integration, WidgetDecl, WidgetSize } from '../lib/types'
 import { isPreviewPage, widgetFor } from '../lib/widget'
 import { formatTime } from '../panels/format'
@@ -20,16 +21,13 @@ export function kindLabel(kind: AppKind): string {
   return KIND_TEXT[kind]
 }
 
-const SOURCE_TEXT: Record<AppSource, string> = {
-  cli: '发布',
-  api: '发布',
-  mcp: '发布',
-  discovered: '发现',
-  manual: '手动添加',
-  builtin: '预装',
-}
+/**
+ * The 来源 row and the hero pill of the app page. A discovered app is named
+ * as a whole here (the panel and the preview tell Docker from a port); every
+ * other source goes by the words they all share.
+ */
 export function sourceLabel(source: AppSource): string {
-  return SOURCE_TEXT[source]
+  return source === 'discovered' ? '发现' : appSource({ source }).tag
 }
 
 const HEALTH_TEXT = { up: '运行中', down: '已停止', unknown: '未知' } as const

@@ -79,7 +79,8 @@ test('sourceLabel (batch plan §3.5 item 7)', () => {
   const table: { source: Parameters<typeof sourceLabel>[0]; want: string }[] = [
     { source: 'cli', want: '发布' },
     { source: 'api', want: '发布' },
-    { source: 'mcp', want: '发布' },
+    // An agent's app is named as one everywhere, the app page included.
+    { source: 'mcp', want: 'Agent 添加' },
     { source: 'discovered', want: '发现' },
     { source: 'manual', want: '手动添加' },
     { source: 'builtin', want: '预装' },

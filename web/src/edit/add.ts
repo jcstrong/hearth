@@ -1,4 +1,4 @@
-import { appSource } from '../lib/source'
+import { appSource, type SourceInfo } from '../lib/source'
 import type { Candidate, HomeApp, LayoutItem } from '../lib/types'
 
 // Pure helpers of the「添加应用」panel. The panel decides what a click does;
@@ -10,7 +10,9 @@ const byName = (a: { name: string }, b: { name: string }): number => a.name.loca
 /** One entry of「我的应用」. */
 export interface MineEntry {
   app: HomeApp
-  /** Adopted from the discovery sections a moment ago, in this visit: it goes first and is marked「新采纳」. */
+  /** Where the app came from, as its cell and its menu show it: the same words a discovery entry carries. */
+  source: SourceInfo
+  /** Adopted from the discovery sections a moment ago, in this visit: it goes first. */
   fresh: boolean
 }
 
@@ -62,7 +64,7 @@ export function buildSections(
   for (const app of apps) {
     if (app.kind === 'builtin') continue
     if (app.source === 'discovered' && onBoard !== undefined && !onBoard.has(app.id)) back.push(app)
-    else mine.push({ app, fresh: rank.has(app.id) })
+    else mine.push({ app, source: appSource(app), fresh: rank.has(app.id) })
   }
   // Stable: the adopted ones keep their order among themselves, the rest stays sorted by name.
   mine.sort((a, b) => {
@@ -115,7 +117,7 @@ export function newFoundCount(candidates: readonly Candidate[]): number {
 
 // ---- what was adopted just now ------------------------------------------------
 
-/** How long an app adopted from the panel counts as「新采纳」. */
+/** How long an app adopted from the panel stays on top of「我的应用」, so the user finds what they just adopted. */
 export const FRESH_MS = 30 * 60_000
 
 /** Adopted from the panel during this visit, newest first. */
@@ -130,7 +132,7 @@ export function markAdopted(id: string, now = Date.now()): void {
   if (adoptions.length > 50) adoptions.length = 50
 }
 
-/** The apps adopted from the panel recently enough to be「新采纳」, newest first. */
+/** The apps adopted from the panel recently enough to lead「我的应用」, newest first. */
 export function freshAdoptions(now = Date.now()): string[] {
   return adoptions.filter((a) => now - a.at < FRESH_MS).map((a) => a.id)
 }
