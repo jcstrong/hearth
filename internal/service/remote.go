@@ -912,14 +912,6 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 		out.Warnings = append(out.Warnings, "Hearth 原来的 serve 条目（端口 "+strconv.Itoa(v.Port)+"）被手动改了指向，Hearth 不再维护它。")
 	}
 
-	// The entries the user made for apps' services, by local port: those on
-	// a port Hearth keeps a record of are not the user's.
-	hearth := make(map[int]bool, len(rows))
-	for _, r := range rows {
-		hearth[r.RemotePort] = true
-	}
-	manual := servedLocalPorts(sc, a.d.isLocalHost, hearth)
-
 	serve := ServeState{Broken: []string{}}
 	managedPorts := map[int]bool{}
 	if v.State == SelfOK {
@@ -929,7 +921,7 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 	}
 	for _, app := range apps {
 		row := byApp[app.ID]
-		r := a.viewApp(ctx, app, row, sc, manual)
+		r := a.viewApp(ctx, app, row, sc)
 		if r.Managed && r.Port != 0 {
 			managedPorts[r.Port] = true
 			serve.Managed++
@@ -958,9 +950,10 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 }
 
 // viewApp is the tailnet column of one app. row is its recorded entry (empty
-// when it has none), sc the live serve config and manual the entries the user
-// made by local port (servedLocalPorts).
-func (a *AppService) viewApp(ctx context.Context, app App, row store.ManagedExposureInfo, sc *tailscale.ServeConfig, manual map[int]string) AppRemote {
+// when it has none) and sc the live serve config. An entry the user made for
+// the app's service shows here once a scan or「暴露」recorded its address;
+// the page itself writes nothing.
+func (a *AppService) viewApp(ctx context.Context, app App, row store.ManagedExposureInfo, sc *tailscale.ServeConfig) AppRemote {
 	kind := appKind(app)
 	if kind == "builtin" {
 		return AppRemote{State: RemoteSelf}
@@ -983,11 +976,6 @@ func (a *AppService) viewApp(ctx context.Context, app App, row store.ManagedExpo
 	}
 	if app.RemoteURL != "" {
 		return AppRemote{State: RemoteManual, Port: targetPort(app.RemoteURL), URL: app.RemoteURL}
-	}
-	// An entry the user made for this service, which no scan has recorded
-	// yet: exposed all the same, through the user's entry.
-	if url := manual[a.d.appLocalPort(app)]; url != "" {
-		return AppRemote{State: RemoteManual, Port: targetPort(url), URL: url}
 	}
 	if kind == "link" {
 		if a.d.lanTarget(app) != "" {

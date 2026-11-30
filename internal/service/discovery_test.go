@@ -708,6 +708,14 @@ func TestScanFollowsTheUsersServeEntry(t *testing.T) {
 	if c, err := st.Reads().GetCandidate(bg, "port:2283"); err != nil || c.RemoteURL != want || c.URL != want {
 		t.Fatalf("candidate = %+v err = %v", c, err)
 	}
+	// The network page, which writes nothing, shows what the scan recorded.
+	ns, err := svc.Network.State(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := remoteOf(t, ns, "immich"); r.State != RemoteManual || r.Managed || r.Port != 3000 || r.URL != want {
+		t.Fatalf("the network page: %+v", r)
+	}
 	if a := app("own"); a.RemoteURL != "https://box.tail1.ts.net:3001/" || a.UpdatedAt != 1 {
 		t.Fatalf("an app of Hearth's own was touched: %+v", a)
 	}
@@ -735,6 +743,11 @@ func TestScanFollowsTheUsersServeEntry(t *testing.T) {
 	scan()
 	if a := app("immich"); a.RemoteURL != "" || a.UpdatedAt <= stamp {
 		t.Fatalf("the address outlived its entry: %+v", a)
+	}
+	if ns, err := svc.Network.State(bg); err != nil {
+		t.Fatal(err)
+	} else if r := remoteOf(t, ns, "immich"); r.State != RemoteManualPending {
+		t.Fatalf("the network page after: %+v", r)
 	}
 }
 

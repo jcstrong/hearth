@@ -806,9 +806,9 @@ func TestExposePointsTheEntryWhereTheAppLives(t *testing.T) {
 
 func TestAnEntryTheUserMadeIsTheAppsAddress(t *testing.T) {
 	// The user exposed a service of this machine by hand, in the foreground,
-	// and only then added the link. Until a scan records it nothing of
-	// Hearth's says so; the network page reads the entry as it is, and
-	//「暴露」takes it as the app's address instead of putting a second entry
+	// and only then added the link. Nothing of Hearth's says so until a scan
+	// or「暴露」records it: the page shows what the record says, and「暴露」
+	// takes the entry as the app's address instead of putting a second entry
 	// beside it.
 	const entry = `{"Foreground":{"a1":{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000/"}}}}}}}`
 	const want = "https://box.tailnet-name.ts.net:3000/"
@@ -827,7 +827,7 @@ func TestAnEntryTheUserMadeIsTheAppsAddress(t *testing.T) {
 
 	e := newRemoteEnv(t, entry)
 	link := addLink(e)
-	if r := remoteOf(t, e.state(t), link.ID); r.State != RemoteManual || r.Managed || r.Port != 3000 || r.URL != want {
+	if r := remoteOf(t, e.state(t), link.ID); r.State != RemoteManualPending {
 		t.Fatalf("the page before anything is recorded: %+v", r)
 	}
 	if a, _ := e.st.GetApp(bg, link.ID); a.RemoteURL != "" {
@@ -865,9 +865,6 @@ func TestAnEntryTheUserMadeIsTheAppsAddress(t *testing.T) {
 	if ip := lanAddressOfThisMachine(); ip != "" {
 		l := newRemoteEnv(t, `{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://`+ip+`:3000"}}}}}`)
 		llink := addLink(l)
-		if r := remoteOf(t, l.state(t), llink.ID); r.State != RemoteManual || r.URL != want {
-			t.Fatalf("the page, entry by the LAN address: %+v", r)
-		}
 		if _, err := l.svc.Apps.Expose(bg, llink.ID); !alreadyExposed(err) {
 			t.Fatalf("Expose, entry by the LAN address: %v (hint %q)", err, fixHint(err))
 		}
