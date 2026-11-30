@@ -32,6 +32,19 @@ node --test bin/tests/web.test.mjs
 cd web && npm run dev:mock
 ```
 
+## 持续集成与发版
+
+推送到 GitHub 后，CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）会在 Linux 上自动运行上面三项检查，另加 `gofmt`、`make vet` 与 linux/arm64 交叉编译；`main` 的每次推送和每个 Pull Request 都会运行。
+
+发版只需推送一个 `v` 开头的 tag：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) 会先跑完整 CI，再执行 `make dist`，把 `hearth-linux-amd64.tar.gz`、`hearth-linux-arm64.tar.gz` 及各自的 `.sha256` 作为附件创建 GitHub Release（tag 名含 `-rc`、`-beta` 或 `-alpha` 时标记为 Pre-release）。发布后可在 Release 页面补充说明。
+
 ## 提交规范建议
 
 - 提交 PR 前请确保 `make test`、`make check-web` 与 `node --test bin/tests/web.test.mjs` 全部通过。
