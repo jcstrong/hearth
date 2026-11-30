@@ -22,9 +22,6 @@
 .add-it .nm{max-width:100%;font-size:12px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The line under the name: a tag and a detail. Its height is kept when empty, so the cells line up. */
 .add-it .mt{display:flex;align-items:center;gap:3px;max-width:100%;min-height:15px;margin-top:-2px;font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden}
-/* The source tag of an entry: 端口, Docker, 手动添加, Agent 添加, 发布. */
-.tag{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--t1);font-size:9.5px;font-weight:500;line-height:1;flex:none;white-space:nowrap}
-.tag.dk{background:var(--line-2);color:var(--t2)}
 .add-sp{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line-2);color:var(--t3);font-size:18px;line-height:1;font-style:normal}
 .add-sp.s2{border-radius:12px}
 .add-empty{margin:0 2px;font-size:12px;color:var(--t3)}

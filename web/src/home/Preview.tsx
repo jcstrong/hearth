@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
-import type { Candidate, HomeApp, Size } from '../lib/types'
+import type { HomeApp, Size } from '../lib/types'
 import { previewOf } from '../lib/widget'
 import { closePreview } from '../home/keyboard'
 import { showToast, useStore } from '../state/store'
@@ -9,7 +9,7 @@ import { EmbedPreview } from '../widget/EmbedPreview'
 import { RegionFrame, useRegionParams } from '../widget/RegionFrame'
 import { AppCard } from './AppCard'
 import { useBoardGeometry, useViewportHeight, useViewportWidth } from './geometry'
-import { previewScale } from './nav'
+import { candidateAsApp, previewScale } from './nav'
 import './overlay.css'
 
 // Used when the board is not mounted (nothing to measure): a typical desktop cell.
@@ -27,8 +27,9 @@ const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
  *    page, interactive (EmbedPreview);
  *  - an app with pages of its own: the block of the largest declared one,
  *    magnified — and interactive here, where on the board it only shows;
- *  - an app without a widget: the M3 app card, magnified. A candidate of the
- *    「添加应用」panel is shown the same way; it has no widgets yet.
+ *  - an app without a widget: the M3 app card, magnified, saying where the
+ *    app came from. A candidate of the「添加应用」panel is shown the same
+ *    way; it has no widgets yet.
  * The focus stays inside while it is open and goes back to the block when it
  * closes.
  */
@@ -84,24 +85,6 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
 
   render(): ReactNode {
     return this.state.failed ? null : this.props.children
-  }
-}
-
-/**
- * A candidate as the app card shows it: name, icon and the address a click
- * would open. It has no widgets and no health yet.
- */
-function candidateAsApp(c: Candidate): HomeApp {
-  return {
-    id: c.app_id ?? c.id,
-    name: c.name,
-    icon: c.icon,
-    kind: 'link',
-    source: 'discovered',
-    widgets: [],
-    url: c.url ?? c.local_url,
-    local_url: c.local_url,
-    remote_url: c.remote_url,
   }
 }
 

@@ -4,6 +4,9 @@
 .ic.s20{width:20px;height:20px}.ic.s20 .mg{font-size:10px}.ic.s20 .emoji{font-size:14px}
 .ic.s28{width:28px;height:28px}.ic.s28 .mg{font-size:13px}.ic.s28 .emoji{font-size:20px}
 .ic.s44{width:44px;height:44px}.ic.s44 .mg{font-size:18px}.ic.s44 .emoji{font-size:30px}
+/* The tag that says where an app came from (端口, Docker, 手动添加, Agent 添加, 发布): on a cell of「添加应用」and on the default preview card. */
+.tag{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--t1);font-size:9.5px;font-weight:500;line-height:1;flex:none;white-space:nowrap}
+.tag.dk{background:var(--line-2);color:var(--t2)}
 .st-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--t3)}
 .st-dot.ok{background:var(--ok)}
 .st-dot.warn{background:var(--warn-dot)}

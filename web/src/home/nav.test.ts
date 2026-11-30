@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { pack } from '../grid/pack'
-import type { LayoutItem, Placement, Size } from '../lib/types'
-import { anchorMotion, navigate, placeMenu, placeNearAnchor, previewScale, wrapIndex, type Direction } from './nav'
+import { appSource } from '../lib/source'
+import type { Candidate, IconMeta, LayoutItem, Placement, Size } from '../lib/types'
+import { anchorMotion, candidateAsApp, navigate, placeMenu, placeNearAnchor, previewScale, wrapIndex, type Direction } from './nav'
 
 const item = (key: string, size: Size): LayoutItem => ({ key, kind: 'app', app_id: key, size })
 
@@ -120,6 +121,58 @@ test('previewScale: table', () => {
 
 test('previewScale: degenerate block', () => {
   assert.equal(previewScale({ width: 0, height: 100 }, { width: 800, height: 600 }), 1)
+})
+
+test('candidateAsApp: the card of a candidate, saying where it was found', () => {
+  const icon: IconMeta = { type: 'glyph', glyph: { char: 'P', light: { bg: '', fg: '' }, dark: { bg: '', fg: '' } } }
+  const base = { bind: 'loopback' as const, icon, first_seen: 1, last_seen: 2 }
+  const docker: Candidate = {
+    ...base,
+    id: 'docker:plex:32400',
+    source: 'docker',
+    port: 32400,
+    name: 'Plex',
+    container: 'plex',
+    process: 'docker-proxy',
+    local_url: 'http://127.0.0.1:32400/',
+    url: 'http://nas.example:32400/',
+    remote_url: 'https://nas.tailnet.example:32400/',
+  }
+  const port: Candidate = {
+    ...base,
+    id: 'port:18789',
+    source: 'port',
+    port: 18789,
+    name: 'Gateway',
+    process: 'node',
+    local_url: 'http://127.0.0.1:18789/',
+  }
+
+  const d = candidateAsApp(docker)
+  assert.deepEqual(
+    { id: d.id, name: d.name, icon: d.icon, kind: d.kind, source: d.source, widgets: d.widgets, url: d.url, local_url: d.local_url, remote_url: d.remote_url },
+    {
+      id: 'docker:plex:32400',
+      name: 'Plex',
+      icon,
+      kind: 'link',
+      source: 'discovered',
+      widgets: [],
+      url: 'http://nas.example:32400/',
+      local_url: 'http://127.0.0.1:32400/',
+      remote_url: 'https://nas.tailnet.example:32400/',
+    },
+  )
+  // It has no widgets and no health, so the preview falls back to the app card.
+  assert.equal(d.widgets.length, 0)
+  assert.equal(d.health, undefined)
+  assert.equal(d.description, undefined)
+  // What Docker runs reads as Docker whatever answered the port; the rest keeps its process and port.
+  assert.deepEqual(appSource(d), { tag: 'Docker', meta: 'plex' })
+  assert.deepEqual(appSource(candidateAsApp(port)), { tag: '端口', meta: 'node :18789' })
+  // A candidate without the address of the LAN still opens, and reads the same, through its local address.
+  const p = candidateAsApp(port)
+  assert.equal(p.url, 'http://127.0.0.1:18789/')
 })
 
 test('placeNearAnchor: centres when no anchor, aligns near anchor, clamps inside margin', () => {
