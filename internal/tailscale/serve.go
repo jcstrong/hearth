@@ -257,6 +257,22 @@ func (sc *ServeConfig) ProxiesOnPort(port int) []string {
 	return out
 }
 
+// Proxies lists the "/" proxy target of every web entry, background and
+// foreground alike, by the "host:port" it is served at. Where a foreground
+// run serves a host and port the background config has too, its handler is
+// the one that counts. A target may be "" (a text or file handler).
+func (sc *ServeConfig) Proxies() map[string]string {
+	out := make(map[string]string, len(sc.Web)+len(sc.foregroundWeb))
+	for _, web := range []map[string]WebHost{sc.Web, sc.foregroundWeb} {
+		for k, wh := range web {
+			if h, ok := wh.Handlers["/"]; ok {
+				out[k] = h.Proxy
+			}
+		}
+	}
+	return out
+}
+
 // FunnelAllowed reports whether Funnel may publish port to the public
 // internet. The host part of the entry is not compared: a port open to the
 // internet under any name is not one Hearth may put an app without login on.

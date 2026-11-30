@@ -137,7 +137,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	}
 	remote := map[int]string{}
 	if raw, _, err := s.d.Tailnet.GetServeConfig(sctx); err == nil {
-		remote = remoteFromServe(raw)
+		remote = remoteFromServe(raw, s.d.isLocalHost)
 	}
 	lanIPv4 := ""
 	if dnsName == "" {
@@ -284,17 +284,35 @@ func answersAsPage(p discover.Probe, err error) bool {
 	return err == nil && p.HTML && p.Status >= 200 && p.Status <= 499
 }
 
-// remoteFromServe maps local port → public address using the tailscale serve
-// config: a Web entry whose "/" handler proxies to http://127.0.0.1:<port> or
-// http://localhost:<port> (trailing slash optional) gives that port the entry's
-// own address. Read-only.
-func remoteFromServe(raw []byte) map[int]string {
+// remoteFromServe maps local port → tailnet address from the tailscale serve
+// config: a "/" proxy to a port of this machine, in the background config or
+// set up by a foreground `tailscale serve`, gives that port the entry's own
+// address. isLocal says whether a proxy target's host is this machine.
+// Read-only.
+func remoteFromServe(raw []byte, isLocal func(string) bool) map[int]string {
 	out := map[int]string{}
 	sc, err := tailscale.ParseServeConfig(raw)
 	if err != nil {
 		return out
 	}
-	for key, wh := range sc.Web {
+	servedLocalPorts(sc, isLocal, out)
+	return out
+}
+
+// servedLocalPorts adds to out, by local port, the tailnet address of every
+// serve entry that proxies to a port of this machine (proxiedLocalPort says
+// which). Among several entries for one local port the one on the lowest
+// tailnet port wins, so the answer does not depend on the order of the
+// config's maps.
+func servedLocalPorts(sc *tailscale.ServeConfig, isLocal func(string) bool, out map[int]string) {
+	type entry struct {
+		host   string
+		rport  int
+		target string
+	}
+	proxies := sc.Proxies()
+	entries := make([]entry, 0, len(proxies))
+	for key, target := range proxies {
 		host, portStr, err := net.SplitHostPort(key)
 		if err != nil {
 			continue
@@ -303,16 +321,52 @@ func remoteFromServe(raw []byte) map[int]string {
 		if err != nil {
 			continue
 		}
-		proxy := strings.TrimSuffix(wh.Handlers["/"].Proxy, "/")
-		for _, prefix := range []string{"http://127.0.0.1:", "http://localhost:"} {
-			if rest, ok := strings.CutPrefix(proxy, prefix); ok {
-				if lp, err := strconv.Atoi(rest); err == nil && lp > 0 {
-					out[lp] = tailscale.URL(host, rport)
-				}
-			}
+		entries = append(entries, entry{host: host, rport: rport, target: target})
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].rport != entries[j].rport {
+			return entries[i].rport < entries[j].rport
+		}
+		return entries[i].host < entries[j].host
+	})
+	for _, e := range entries {
+		if lp := proxiedLocalPort(e.target, isLocal); lp > 0 && out[lp] == "" {
+			out[lp] = tailscale.URL(e.host, e.rport)
 		}
 	}
-	return out
+}
+
+// proxiedLocalPort is the port on this machine a serve proxy target forwards
+// to, 0 when it is not one. The target may name the machine any way it can:
+// 127.0.0.1, localhost, ::1, the address of one of its network cards, its own
+// name; older tailscale versions wrote it without the scheme. An https
+// target, one with a path or a query of its own (that entry serves part of a
+// service, not the service) and one on another machine are not.
+func proxiedLocalPort(target string, isLocal func(string) bool) int {
+	t := strings.TrimSpace(target)
+	if t == "" {
+		return 0
+	}
+	if !strings.Contains(t, "://") {
+		t = "http://" + t
+	}
+	u, err := url.Parse(t)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return 0
+	}
+	if !isLocal(u.Hostname()) {
+		return 0
+	}
+	port := u.Port()
+	if port == "" {
+		port = "80"
+	}
+	lp, err := strconv.Atoi(port)
+	if err != nil || lp < 1 || lp > 65535 {
+		return 0
+	}
+	return lp
 }
 
 // skipPorts are the well-known non-web ports discovery never reports.

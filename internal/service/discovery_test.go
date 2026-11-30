@@ -218,7 +218,7 @@ func scanFixture(t *testing.T) scanInput {
 			8096:  {HTML: true, Status: 200, Title: "Jellyfin"},
 			8080:  {HTML: false, Status: 200}, // H3: json
 		},
-		remote:      remoteFromServe([]byte(p6Serve)),
+		remote:      remoteFromServe([]byte(p6Serve), testLocalHost),
 		dnsName:     "box.tailnet-name.ts.net.",
 		apps:        []App{{ID: "jellyfin", Name: "Jellyfin", Kind: "link", LocalURL: "http://127.0.0.1:8096/"}},
 		scanAt:      1763200000000,
@@ -546,8 +546,18 @@ func TestRunScheduler(t *testing.T) {
 	}
 }
 
+// testLocalHost stands in for Deps.isLocalHost where the machine is the one
+// the fixtures describe: 127.0.0.1, ::1, the name "box", 192.168.1.162.
+func testLocalHost(host string) bool {
+	switch host {
+	case "127.0.0.1", "::1", "localhost", "box", "192.168.1.162":
+		return true
+	}
+	return false
+}
+
 func TestRemoteFromServe(t *testing.T) {
-	remote := remoteFromServe([]byte(p6Serve))
+	remote := remoteFromServe([]byte(p6Serve), testLocalHost)
 	if remote[18789] != "https://box.tailnet-name.ts.net:18789/" {
 		t.Fatalf("18789 = %q", remote[18789])
 	}
@@ -558,11 +568,68 @@ func TestRemoteFromServe(t *testing.T) {
 		t.Fatalf("5111 missing: %v", remote)
 	}
 	// broken config, empty config: no panic, no mappings
-	if m := remoteFromServe([]byte(`not json`)); len(m) != 0 {
+	if m := remoteFromServe([]byte(`not json`), testLocalHost); len(m) != 0 {
 		t.Fatalf("broken = %v", m)
 	}
-	if m := remoteFromServe(nil); len(m) != 0 {
+	if m := remoteFromServe(nil, testLocalHost); len(m) != 0 {
 		t.Fatalf("empty = %v", m)
+	}
+
+	// An entry the user made by hand, by whatever address: the entry's own
+	// address is the service's. What is not a proxy to a service of this
+	// machine gives nothing.
+	const bg = `{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/":{"Proxy":%s}}}}}`
+	const fg = `{"Foreground":{"a1":{"TCP":{"443":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:443":{"Handlers":{"/":{"Proxy":%s}}}}}}}`
+	for _, tc := range []struct {
+		name, proxy, want string
+		foreground        bool
+	}{
+		{"the LAN address", `http://192.168.1.162:3000`, "https://box.tailnet-name.ts.net:3000/", false},
+		{"IPv6 loopback", `http://[::1]:3000`, "https://box.tailnet-name.ts.net:3000/", false},
+		{"the machine's own name", `http://box:3000/`, "https://box.tailnet-name.ts.net:3000/", false},
+		{"no scheme, as older versions wrote it", `192.168.1.162:3000`, "https://box.tailnet-name.ts.net:3000/", false},
+		{"no port, so 80", `http://127.0.0.1`, "https://box.tailnet-name.ts.net:3000/", false},
+		{"a foreground tailscale serve", `http://192.168.1.162:3000`, "https://box.tailnet-name.ts.net/", true},
+		{"https behind it", `https://127.0.0.1:3000`, "", false},
+		{"a path of its own", `http://127.0.0.1:3000/api`, "", false},
+		{"a query of its own", `http://127.0.0.1:3000?x=1`, "", false},
+		{"another machine", `http://192.168.1.50:3000`, "", false},
+		{"no target at all", ``, "", false},
+	} {
+		raw := fmt.Sprintf(bg, strconv.Quote(tc.proxy))
+		if tc.foreground {
+			raw = fmt.Sprintf(fg, strconv.Quote(tc.proxy))
+		}
+		local := 3000
+		if tc.proxy == `http://127.0.0.1` {
+			local = 80
+		}
+		m := remoteFromServe([]byte(raw), testLocalHost)
+		wantN := 1
+		if tc.want == "" {
+			wantN = 0
+		}
+		if m[local] != tc.want || len(m) != wantN {
+			t.Errorf("%s: %v, want only %d = %q", tc.name, m, local, tc.want)
+		}
+	}
+
+	// Only the "/" handler is the service; one under a path serves part of it.
+	part := `{"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/api":{"Proxy":"http://127.0.0.1:3000"}}}}}`
+	if m := remoteFromServe([]byte(part), testLocalHost); len(m) != 0 {
+		t.Fatalf("a handler under a path gave %v", m)
+	}
+
+	// Two entries for one service: the one on the lowest tailnet port, whichever way round they are written.
+	two := `{"Web":{"box.tailnet-name.ts.net:8446":{"Handlers":{"/":{"Proxy":"http://192.168.1.162:3000"}}},
+	               "box.tailnet-name.ts.net:3001":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000/"}}}}}`
+	flipped := `{"Web":{"box.tailnet-name.ts.net:3001":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000/"}}},
+	                "box.tailnet-name.ts.net:8446":{"Handlers":{"/":{"Proxy":"http://192.168.1.162:3000"}}}}}`
+	for _, raw := range []string{two, flipped} {
+		m := remoteFromServe([]byte(raw), testLocalHost)
+		if len(m) != 1 || m[3000] != "https://box.tailnet-name.ts.net:3001/" {
+			t.Fatalf("%s: %v", raw, m)
+		}
 	}
 }
 

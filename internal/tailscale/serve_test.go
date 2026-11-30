@@ -2,6 +2,7 @@ package tailscale
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -167,6 +168,31 @@ func TestFunnelAndForegroundAreReadOnly(t *testing.T) {
 	}
 	if len(sc.TCP) != 2 {
 		t.Errorf("TCP = %v; the foreground port must not have been added to the background section", sc.TCP)
+	}
+}
+
+func TestProxiesListsBackgroundAndForeground(t *testing.T) {
+	sc, err := ParseServeConfig([]byte(funnelSample))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"ubuntu.tailb07d66.ts.net:443":  "http://127.0.0.1:7700",
+		"ubuntu.tailb07d66.ts.net:5111": "http://127.0.0.1:5111",
+	}
+	if got := sc.Proxies(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Proxies() = %v, want %v", got, want)
+	}
+	// Where both serve one host and port, the foreground handler is the one that counts.
+	sc, _ = ParseServeConfig([]byte(`{"Web":{"box.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:1"}}}},` +
+		`"Foreground":{"a":{"Web":{"box.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:2"}}}}}}}`))
+	if got := sc.Proxies()["box.ts.net:443"]; got != "http://127.0.0.1:2" {
+		t.Fatalf("Proxies()[443] = %q, want the foreground target", got)
+	}
+	// A web host without a "/" handler is no proxy of a service.
+	sc, _ = ParseServeConfig([]byte(`{"Web":{"box.ts.net:8443":{"Handlers":{"/api":{"Proxy":"http://127.0.0.1:1"}}}}}`))
+	if got := sc.Proxies(); len(got) != 0 {
+		t.Fatalf("Proxies() = %v, want none", got)
 	}
 }
 
