@@ -33,8 +33,10 @@
 
 /* "显示为": the sandbox's inline label, and dashed buttons for sizes without a widget. */
 /* In the dark looks card-2 sits within a hair of the menu, so the size buttons
-   vanished into it; there they take the canvas, the one surface apart from it. */
-:root[data-mode=dark] .sizes button:not(.missing),:root[data-mode=night] .sizes button:not(.missing){background:var(--canvas)}
+   vanished into it; there they take the canvas, the one surface apart from it.
+   The current size is left out: its text is on-accent (near-black) from menu.css
+   and only reads on the accent background, not on the canvas. */
+:root[data-mode=dark] .sizes button:not(.missing):not(.on),:root[data-mode=night] .sizes button:not(.missing):not(.on){background:var(--canvas)}
 .sz-label { font-size: 11px; color: var(--t3); padding: 6px 10px 2px; }
 .sizes button.missing { background: transparent; border: 1px dashed var(--line-2); }
 .sizes button.missing.on { background: var(--accent); color: var(--on-accent); border-color: var(--on-accent); }
