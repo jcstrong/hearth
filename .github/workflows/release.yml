@@ -1,0 +1,79 @@
+# A version goes out when its tag is pushed:
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# The checks of ci.yml run first. Then `make dist` builds the two Linux
+# archives, and they become the assets of the release under the names that
+# scripts/install.sh downloads (releases/latest/download/<name>, or
+# releases/download/<tag>/<name> for --version). A tag with -rc, -beta or
+# -alpha in it becomes a pre-release, which releases/latest/download/ does not
+# lead to: the one-line installer takes such a version only with --version.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # make dist takes the version from git describe: it needs the tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build
+        run: make dist
+
+      # What install.sh will get: each archive holds the one file `hearth`, the
+      # checksums are theirs, and the binary names the version it is released
+      # as. The amd64 one runs here; the arm64 one can only be listed.
+      - name: Check the archives
+        run: |
+          set -e
+          cd dist
+          sha256sum -c hearth-linux-amd64.tar.gz.sha256 hearth-linux-arm64.tar.gz.sha256
+          for a in amd64 arm64; do
+            [ "$(tar -tzf "hearth-linux-$a.tar.gz")" = hearth ] || { echo "hearth-linux-$a.tar.gz does not hold exactly the file hearth" >&2; exit 1; }
+          done
+          check=$(mktemp -d)
+          tar -xzf hearth-linux-amd64.tar.gz -C "$check"
+          got=$("$check/hearth" version)
+          echo "$got"
+          case $got in
+            "hearth $GITHUB_REF_NAME (commit "*) ;;
+            *) echo "the binary does not name the tag $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -- dist/hearth-linux-amd64.tar.gz dist/hearth-linux-amd64.tar.gz.sha256 \
+                 dist/hearth-linux-arm64.tar.gz dist/hearth-linux-arm64.tar.gz.sha256
+          case $GITHUB_REF_NAME in
+            *-rc*|*-beta*|*-alpha*) set -- --prerelease "$@" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hearth $GITHUB_REF_NAME" --generate-notes "$@"
