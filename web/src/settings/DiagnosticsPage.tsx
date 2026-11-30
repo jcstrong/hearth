@@ -75,6 +75,37 @@ function buildRedactedReport(
   return lines.join('\n')
 }
 
+/**
+ * One check: a status dot, its title with one word for the state at the end,
+ * a sentence, and under it what to do about a problem. Only the issues carry
+ * that last line; what can be done stands at the end of the text column.
+ */
+function CheckRow({ check: c }: { check: DiagnosticCheck }) {
+  const { action } = c
+  return (
+    <div className="st-chk">
+      <span className={`st-dot ${c.status}`} />
+      <div className="st-tx">
+        <div className="st-tt">
+          <span className="st-nm">{c.title}</span>
+          <span className="st-word">{STATUS_TEXT[c.status]}</span>
+        </div>
+        <div className="st-ds">{c.detail}</div>
+        {(c.fix_hint || action) && (
+          <div className="dg-fix">
+            {c.fix_hint && <span className="dg-fix-tx">{c.fix_hint}</span>}
+            {action && (
+              <button type="button" className="btn sm" onClick={() => runAction(action)}>
+                {action.label}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function DiagnosticsPage() {
   const [data, setData] = useState<Diagnostics | null>(null)
   const [loading, setLoading] = useState(false)
@@ -178,24 +209,7 @@ export function DiagnosticsPage() {
           <SectionHead title="异常与待修复" />
           <div className="st-card">
             {issues.map((c) => (
-              <div key={c.id} className="st-diag-item">
-                <div className="st-diag">
-                  <span className={`st-dot ${c.status}`} />
-                  <span className="st-nm">{c.title}</span>
-                  <span className="st-ds">{c.detail}</span>
-                  <span className="st-st">{STATUS_TEXT[c.status]}</span>
-                </div>
-                {(c.fix_hint || c.action) && (
-                  <div className="dg-fix-row">
-                    {c.fix_hint && <span className="dg-fix-tx">{c.fix_hint}</span>}
-                    {c.action && (
-                      <button type="button" className="btn sm" onClick={() => runAction(c.action!)}>
-                        {c.action.label}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              <CheckRow key={c.id} check={c} />
             ))}
           </div>
         </section>
@@ -216,7 +230,7 @@ export function DiagnosticsPage() {
             </button>
           </div>
           {pushReport && (
-            <div className="st-sub dg-probe-res">
+            <div className="st-sub pad dg-probe-res">
               {pushReport.recommended_proxy && pushReport.configured_proxy !== pushReport.recommended_proxy && (
                 <div className="dg-rec">
                   <span>
@@ -267,7 +281,7 @@ export function DiagnosticsPage() {
             </button>
           </div>
           {healthReport && (
-            <div className="st-sub dg-probe-res">
+            <div className="st-sub pad dg-probe-res">
               <div className="dg-health-sum">
                 <span>
                   本次共探测 {healthReport.probed} 个应用：正常 {healthReport.up} 个，异常 {healthReport.down} 个
@@ -283,14 +297,7 @@ export function DiagnosticsPage() {
         <div className="st-card">
           {normal.length === 0 && !data && <Lead icon={<span className="st-dot ok" />} title="等待检查" desc="点击右上角刷新检查" />}
           {normal.map((c) => (
-            <div key={c.id} className="st-diag-item">
-              <div className="st-diag">
-                <span className={`st-dot ${c.status}`} />
-                <span className="st-nm">{c.title}</span>
-                <span className="st-ds">{c.detail}</span>
-                <span className="st-st">{STATUS_TEXT[c.status]}</span>
-              </div>
-            </div>
+            <CheckRow key={c.id} check={c} />
           ))}
           {data?.runtime && (
             <div className="dg-runtime">

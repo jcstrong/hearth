@@ -180,7 +180,7 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 .st-chk{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:0;padding:9px 14px}
 .st-chk>.st-dot{margin-top:6px}
 .st-chk .st-tt{justify-content:space-between}
-.st-word{font-size:12px;font-weight:400;color:var(--t3)}
+.st-word{flex:none;font-size:12px;font-weight:400;color:var(--t3);white-space:nowrap}
 .st-check code{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* ---- the app page ---- */
@@ -303,6 +303,7 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 :root[data-device=phone][data-orientation=landscape] .st-head{height:calc(38px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) 0 16px}
 :root[data-device=phone][data-orientation=landscape] .st-body{padding:12px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) 16px}
 :root[data-device=phone][data-orientation=landscape] .st-body>*:not(:empty)+*,
+:root[data-device=phone][data-orientation=landscape] .st-page>*+*,
 :root[data-device=phone][data-orientation=landscape] .st-page-app>*+*,
 :root[data-device=phone][data-orientation=landscape] .nw-sec+.nw-sec,
 :root[data-device=phone][data-orientation=landscape] .nw-banner+.nw-sec{margin-top:14px}
@@ -317,6 +318,7 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 :root[data-device=phone][data-orientation=landscape] .st-danger-zone{flex-direction:row;align-items:center}
 :root[data-device=phone][data-orientation=landscape] .st-danger-zone .btn{align-self:center}
 :root[data-device=phone][data-orientation=landscape] .st-kv{grid-template-columns:84px minmax(0,1fr)}
+:root[data-device=phone][data-orientation=landscape] .dg-runtime{grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-device=phone][data-orientation=landscape] .st-widget-detail{padding:11px 14px}
 :root[data-device=phone][data-orientation=landscape] .st-source-choice{grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-device=phone][data-orientation=landscape] .st-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
@@ -328,25 +330,34 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 :root[data-device=phone][data-orientation=landscape] .nw-cell.end{justify-content:flex-end;text-align:right}
 :root[data-device=phone][data-orientation=landscape] .wp-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
 
-/* ---- diagnostics redesign ---- */
+/* ---- diagnostics ---- */
+/* The page is one block inside .st-body, as the app page is, so the space between the banner and the sections is set here. */
+.st-page>*+*{margin-top:22px}
 .dg-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;flex-wrap:wrap}
 .dg-banner.warn{border-color:var(--warn)}
 .dg-banner.bad{border-color:var(--bad)}
-.dg-banner-tx{min-width:0;flex:1}
+/* The text keeps 240px of its own: where the two buttons do not fit beside that, they drop to a line of their own under the text, at its end, instead of squeezing the title onto two lines. */
+.dg-banner-tx{min-width:0;flex:1 1 240px}
 .dg-banner-tt{font-size:14px;font-weight:600;color:var(--t1)}
 .dg-banner-ds{margin-top:2px;font-size:12px;color:var(--t2)}
-.dg-banner-act{display:flex;align-items:center;gap:8px;flex:none}
+.dg-banner-act{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
 .dg-banner-act .btn{display:inline-flex;align-items:center;gap:5px}
 .dg-banner-act .btn svg{width:14px;height:14px}
-.dg-fix-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px 10px 28px;flex-wrap:wrap}
-.dg-fix-tx{font-size:12px;color:var(--t2);flex:1;min-width:180px}
+/* What to do about a problem, under its sentence: the hint takes what is left beside the button, which stands at the end of the text column; where the two do not fit beside each other, the button drops to a line of its own, still at the end. */
+.dg-fix{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px}
+.dg-fix-tx{font-size:12px;line-height:1.4;color:var(--t2);flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.dg-fix .btn{margin-left:auto;flex:none}
+/* What a probe found, under its row. The row has no icon, so the block is a `pad` one: its content starts where the row's text does. */
 .dg-probe-res{display:flex;flex-direction:column;gap:10px}
-.dg-rec{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--t1);font-size:12px;flex-wrap:wrap}
-.dg-rec code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.dg-rec{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--t1);font-size:12px;flex-wrap:wrap}
+.dg-rec>span{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.dg-rec .btn{margin-left:auto}
+.dg-rec code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
 .dg-routes{display:flex;flex-direction:column;gap:8px}
 .dg-route{padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line-2)}
 .dg-route-hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;color:var(--t1);margin-bottom:6px}
-.dg-targets{display:flex;flex-direction:column;gap:4px;padding-left:14px}
+/* The targets start under the route's label: past its 8px dot and the 8px after it. */
+.dg-targets{display:flex;flex-direction:column;gap:4px;padding-left:16px}
 .dg-target{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
 .dg-target-nm{color:var(--t2)}
 .dg-target-st.ok{color:var(--ok)}
