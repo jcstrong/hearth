@@ -32,14 +32,14 @@ func testSubAndOpts(t *testing.T, endpoint string) (PushSubscription, PushOption
 		t.Fatal(err)
 	}
 	return PushSubscription{
-			Endpoint: endpoint,
-			P256dh:   p256dh,
-			Auth:     auth,
-		}, PushOptions{
-			VAPIDPublicKey:  vapidPub,
-			VAPIDPrivateKey: vapidPriv,
-			Subscriber:      "mailto:test@example.com",
-		}
+		Endpoint: endpoint,
+		P256dh:   p256dh,
+		Auth:     auth,
+	}, PushOptions{
+		VAPIDPublicKey:  vapidPub,
+		VAPIDPrivateKey: vapidPriv,
+		Subscriber:      "mailto:test@example.com",
+	}
 }
 
 func TestWebPushAutoHealsLocalProxyWhenDirectFails(t *testing.T) {

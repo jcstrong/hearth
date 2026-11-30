@@ -38,17 +38,17 @@ type SaveLayoutReq struct {
 // LayoutOp is one step edit (batch plan §3.5). Index is 0-based into the list
 // without the moved block.
 type LayoutOp struct {
-	Op     string     `json:"op"` // place | resize | remove | restore | add_spacer | arrange | copy_from
-	AppID  string     `json:"app_id,omitempty"`
-	Key    string     `json:"key,omitempty"`
-	Size   uikit.Size `json:"size,omitempty"`
+	Op       string     `json:"op"` // place | resize | remove | restore | add_spacer | arrange | copy_from
+	AppID    string     `json:"app_id,omitempty"`
+	Key      string     `json:"key,omitempty"`
+	Size     uikit.Size `json:"size,omitempty"`
 	Index    *int       `json:"index,omitempty"`
 	Before   string     `json:"before,omitempty"` // app id or item key
 	After    string     `json:"after,omitempty"`
 	At       *[2]int    `json:"at,omitempty"`
 	BandRows int        `json:"band_rows,omitempty"`
 	Mode     string     `json:"mode,omitempty"`
-	From   LayoutID   `json:"from,omitempty"`
+	From     LayoutID   `json:"from,omitempty"`
 	// NewInstance always adds another block of the app instead of moving its
 	// first instance.
 	NewInstance bool `json:"new_instance,omitempty"`
