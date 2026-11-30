@@ -5,14 +5,17 @@
 # The checks of ci.yml run first. Then `make dist` builds the two Linux
 # archives, and they become the assets of the release under the names that
 # scripts/install.sh downloads (releases/latest/download/<name>, or
-# releases/download/<tag>/<name> for --version). A tag with -rc, -beta or
+# releases/download/<tag>/<name> for --version). The version is given to make
+# rather than left to git describe: several tags can point at one commit (the
+# final one at the commit its release candidate was tested on), and a release
+# should not depend on which of them describe picks. A tag with -rc, -beta or
 # -alpha in it becomes a pre-release, which releases/latest/download/ does not
 # lead to: the one-line installer takes such a version only with --version.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
 
 permissions:
   contents: read
@@ -30,8 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # make dist takes the version from git describe: it needs the tags.
-          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-go@v7
@@ -45,7 +46,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Build
-        run: make dist
+        run: make dist VERSION="$GITHUB_REF_NAME"
 
       # What install.sh will get: each archive holds the one file `hearth`, the
       # checksums are theirs, and the binary names the version it is released
