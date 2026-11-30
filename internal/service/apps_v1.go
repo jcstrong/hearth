@@ -224,7 +224,9 @@ type NewLinkApp struct {
 type AppMetaPatch struct {
 	Name         *string        `json:"name,omitempty"`
 	Description  *string        `json:"description,omitempty"`
-	URL          *string        `json:"url,omitempty"` // links only
+	URL          *string        `json:"url,omitempty"`        // links only
+	LocalURL     *string        `json:"local_url,omitempty"`  // links / discovered apps
+	RemoteURL    *string        `json:"remote_url,omitempty"` // links / discovered apps
 	Icon         *IconPatch     `json:"icon,omitempty"`
 	Widgets      *[]WidgetDecl  `json:"widgets,omitempty"`      // replace all; service & static only
 	Integrations *[]Integration `json:"integrations,omitempty"` // replace all
@@ -813,6 +815,8 @@ type appSnap struct {
 	Icon         IconDef       `json:"icon"`
 	Description  string        `json:"description"`
 	URL          string        `json:"url"`
+	LocalURL     string        `json:"local_url,omitempty"`
+	RemoteURL    string        `json:"remote_url,omitempty"`
 	Widgets      []WidgetDecl  `json:"widgets"`
 	Integrations []Integration `json:"integrations"`
 
@@ -823,6 +827,7 @@ type appSnap struct {
 func appSnapOf(m store.AppMeta) appSnap {
 	return appSnap{
 		Name: m.Name, Icon: IconDef{}, Description: m.Description, URL: m.URL,
+		LocalURL: m.LocalURL, RemoteURL: m.RemoteURL,
 		Widgets: parseWidgets(m.Widgets), Integrations: parseIntegrations(m.Integrations),
 		PreviewURL: m.PreviewURL, PreviewOrientation: m.PreviewOrientation,
 	}
@@ -835,6 +840,8 @@ type appSnapFields struct {
 	Icon         *IconDef       `json:"icon"`
 	Description  *string        `json:"description"`
 	URL          *string        `json:"url"`
+	LocalURL     *string        `json:"local_url"`
+	RemoteURL    *string        `json:"remote_url"`
 	Widgets      *[]WidgetDecl  `json:"widgets"`
 	Integrations *[]Integration `json:"integrations"`
 
@@ -900,9 +907,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	if err := a.validate(); err != nil {
 		return zero, err
 	}
-	if p.Name == nil && p.Description == nil && p.URL == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
+	if p.Name == nil && p.Description == nil && p.URL == nil && p.LocalURL == nil && p.RemoteURL == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
 		p.PreviewURL == nil && p.PreviewOrientation == nil {
-		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, icon, widgets, integrations, preview_url and/or preview_orientation")
+		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, icon, widgets, integrations, preview_url and/or preview_orientation")
 	}
 	var name *string
 	if p.Name != nil {
@@ -989,6 +996,31 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 				return err
 			}
 		}
+		var localURLVal, remoteURLVal *string
+		if p.LocalURL != nil {
+			if kind != "link" && app.Source != "discovered" {
+				return herr.New("app_kind_mismatch", "local_url only applies to link or discovered apps", "only a link or discovered app can edit its LAN address")
+			}
+			v := strings.TrimSpace(*p.LocalURL)
+			if v != "" {
+				if err := validateLinkURL(v); err != nil {
+					return err
+				}
+			}
+			localURLVal = &v
+		}
+		if p.RemoteURL != nil {
+			if kind != "link" && app.Source != "discovered" {
+				return herr.New("app_kind_mismatch", "remote_url only applies to link or discovered apps", "only a link or discovered app can edit its remote address")
+			}
+			v := strings.TrimSpace(*p.RemoteURL)
+			if v != "" {
+				if err := validateLinkURL(v); err != nil {
+					return err
+				}
+			}
+			remoteURLVal = &v
+		}
 		raw, err := tx.AppIconDef(ctx, appID)
 		if err != nil {
 			return storeErr(err, "failed to read icon definition")
@@ -1020,6 +1052,13 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 		if p.URL != nil {
 			next.URL = *p.URL
+		}
+		if localURLVal != nil {
+			next.LocalURL = *localURLVal
+			syncLocal, nextLocalURL = true, *localURLVal
+		}
+		if remoteURLVal != nil {
+			next.RemoteURL = *remoteURLVal
 		}
 		if previewURL != nil {
 			next.PreviewURL = *previewURL
@@ -1112,15 +1151,17 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return nil
 		}
 		// A link whose address changed gets the local_url that goes with the
-		// new one, in the same write.
-		if p.URL != nil {
+		// new one, in the same write, unless local_url was set explicitly.
+		if p.URL != nil && p.LocalURL == nil {
 			if lu, ok := s.d.linkLocalURL(App{URL: *p.URL, Source: app.Source}); ok {
+				next.LocalURL = lu
 				nextLocalURL, syncLocal = lu, true
 			}
 		}
 		summary := "修改 " + cur.Name + " 的信息"
 		if before.Name != after.Name && before.Icon == after.Icon &&
 			before.Description == after.Description && before.URL == after.URL &&
+			before.LocalURL == after.LocalURL && before.RemoteURL == after.RemoteURL &&
 			before.PreviewURL == after.PreviewURL && before.PreviewOrientation == after.PreviewOrientation &&
 			reflect.DeepEqual(before.Widgets, after.Widgets) &&
 			reflect.DeepEqual(before.Integrations, after.Integrations) {
@@ -1156,6 +1197,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 	}
 	app.Name, app.Description, app.URL = next.Name, next.Description, next.URL
+	app.LocalURL, app.RemoteURL = next.LocalURL, next.RemoteURL
 	app.PreviewURL, app.PreviewOrientation = next.PreviewURL, next.PreviewOrientation
 	app.Widgets, app.Integrations = next.Widgets, next.Integrations
 	h, err := s.homeApp(ctx, app, nextDef)

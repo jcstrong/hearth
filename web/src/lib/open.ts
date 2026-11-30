@@ -10,6 +10,25 @@ function isLocalHost(hostname: string): boolean {
   return h === 'localhost' || h === '127.0.0.1' || h === '::1'
 }
 
+function isRemoteHostname(hostname: string): boolean {
+  const h = hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (h.endsWith('.ts.net')) return true
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
+  if (!m) return false
+  const a = Number(m[1])
+  const b = Number(m[2])
+  return a === 100 && b >= 64 && b <= 127
+}
+
+function isLoopbackUrl(raw: string | undefined): boolean {
+  if (!raw) return false
+  try {
+    return isLocalHost(new URL(raw).hostname)
+  } catch {
+    return false
+  }
+}
+
 /** Brackets an IPv6 literal so it can sit in a URL authority without ambiguity. */
 function hostAuthority(hostname: string): string {
   const h = hostname.replace(/^\[|\]$/g, '')
@@ -77,14 +96,28 @@ export function resolveOpenTarget(
     if (pageOrigin && pageOrigin !== 'null') return { url: `${pageOrigin.replace(/\/+$/, '')}${path}` }
     return { url: `${secure ? 'https' : 'http'}://${hostAuthority(pageHostname)}${path}` }
   }
-  const elsewhere = app.kind === 'link' && (app.source === 'discovered' || !app.lan_port)
-  if (app.url && elsewhere) return { url: app.url }
+  const preferRemote = secure || isRemoteHostname(pageHostname)
+  // A loopback-only link found by discovery keeps opening its own address (whether those go
+  // through an access port is an open decision).
+  if (app.lan_port && app.kind === 'link' && app.source === 'discovered' && app.url) return { url: app.url }
   if (app.lan_port) {
-    const base = secure && app.remote_url ? app.remote_url : (lanAddress(app, pageHostname) as string)
+    const base = preferRemote && app.remote_url ? app.remote_url : (lanAddress(app, pageHostname) as string)
     return { url: app.kind === 'link' ? withLinkPath(base, app.url) : base }
   }
+  const nonLoopbackLocal = app.local_url && !isLoopbackUrl(app.local_url) ? app.local_url : undefined
+  const loopbackLocal = app.local_url && isLoopbackUrl(app.local_url) && isLocalHost(pageHostname) ? app.local_url : undefined
+  if (preferRemote) {
+    if (app.remote_url) return { url: app.remote_url }
+    if (nonLoopbackLocal) return { url: nonLoopbackLocal }
+    if (app.url) return { url: app.url }
+    if (loopbackLocal) return { url: loopbackLocal }
+    return { reason: NO_ADDRESS_MESSAGE }
+  }
+  if (nonLoopbackLocal) return { url: nonLoopbackLocal }
+  if (app.url && !app.local_url && !app.remote_url) return { url: app.url }
   if (app.remote_url) return { url: app.remote_url }
-  if (app.local_url && isLocalHost(pageHostname)) return { url: app.local_url }
+  if (app.url) return { url: app.url }
+  if (loopbackLocal) return { url: loopbackLocal }
   return { reason: NO_ADDRESS_MESSAGE }
 }
 

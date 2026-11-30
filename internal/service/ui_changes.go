@@ -330,13 +330,20 @@ func (s *UIService) restoreSnapshot(ctx context.Context, tx *store.Tx, a Actor, 
 		if f.URL != nil {
 			next.URL = *f.URL
 			// local_url follows a link's address: where on this machine it lives, if it does.
-			if full, err := tx.GetApp(ctx, id); err == nil {
-				if lu, ok := s.d.linkLocalURL(full); ok {
-					if err := tx.SetAppLocalURL(ctx, id, lu, s.d.Now().Unix()); err != nil {
-						return storeErr(err, "failed to save the local address")
+			if f.LocalURL == nil {
+				if full, err := tx.GetApp(ctx, id); err == nil {
+					full.URL = *f.URL
+					if lu, ok := s.d.linkLocalURL(full); ok {
+						next.LocalURL = lu
 					}
 				}
 			}
+		}
+		if f.LocalURL != nil {
+			next.LocalURL = *f.LocalURL
+		}
+		if f.RemoteURL != nil {
+			next.RemoteURL = *f.RemoteURL
 		}
 		// Snapshots older than the preview settings carry neither key.
 		if f.PreviewURL != nil {

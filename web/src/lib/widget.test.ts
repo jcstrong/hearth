@@ -261,14 +261,14 @@ test('previewTarget: the preview address, else the link own address with its pat
     { name: 'a link to somewhere else without a preview address, an HTTP one inside an HTTPS page: mixed content', app: { ...ELSEWHERE, url: 'http://example.test/dash/' }, secure: true, want: { kind: 'mixed', url: 'http://example.test/dash/' } },
     { name: 'a link to somewhere else', app: { ...ELSEWHERE, preview_url: 'https://example.test/mobile/' }, want: { kind: 'url', url: 'https://example.test/mobile/', via: 'declared' } },
     { name: 'a link to somewhere else, an HTTP one inside an HTTPS page: mixed content', app: { ...ELSEWHERE, preview_url: 'http://example.test/mobile/' }, secure: true, want: { kind: 'mixed', url: 'http://example.test/mobile/' } },
-    { name: 'no address this page can open', app: { kind: 'service', source: 'cli', local_url: 'http://192.168.1.10:8080/', remote_url: undefined, lan_port: undefined }, want: null },
+    { name: 'no address this page can open', app: { kind: 'service', source: 'cli', local_url: 'http://127.0.0.1:8080/', remote_url: undefined, lan_port: undefined }, want: null },
     { name: 'an address that is not http(s)', app: { ...OWN, preview_url: 'ftp://192.168.1.10/files/' }, want: { kind: 'invalid' } },
     { name: 'a preview address that is no address', app: { ...OWN, preview_url: 'notaurl' }, want: { kind: 'invalid' } },
   ]
   for (const t of table) assert.deepEqual(previewTarget(t.app, NAS, t.secure ?? false), t.want, t.name)
   // Without an access port the app is reached by its own address, and only from the machine itself.
-  const own = { kind: 'service', source: 'cli', local_url: 'http://192.168.1.10:8080/', remote_url: undefined, lan_port: undefined } as const
-  assert.deepEqual(previewTarget(own, 'localhost', false), { kind: 'url', url: 'http://192.168.1.10:8080/', via: 'declared' })
+  const own = { kind: 'service', source: 'cli', local_url: 'http://127.0.0.1:8080/', remote_url: undefined, lan_port: undefined } as const
+  assert.deepEqual(previewTarget(own, 'localhost', false), { kind: 'url', url: 'http://127.0.0.1:8080/', via: 'declared' })
 })
 
 test('previewWidget: the page region the preview page is loaded from, if any', () => {
@@ -290,7 +290,7 @@ test('previewWidget: the page region the preview page is loaded from, if any', (
   const httpsApp = { ...OWN, remote_url: REMOTE, widgets: [remoteNow] }
   assert.equal(previewWidget(httpsApp, previewTarget(httpsApp, TAILNET_HOST, true), TAILNET_HOST, true), remoteNow)
   // No page to show: nothing to say.
-  const none: Parameters<typeof previewWidget>[0] = { kind: 'service', source: 'cli', local_url: 'http://192.168.1.10:8080/', remote_url: undefined, lan_port: undefined, widgets: [now] }
+  const none: Parameters<typeof previewWidget>[0] = { kind: 'service', source: 'cli', local_url: 'http://127.0.0.1:8080/', remote_url: undefined, lan_port: undefined, widgets: [now] }
   assert.deepEqual(previewWidget(none, previewTarget(none, NAS, false), NAS, false), null)
 })
 

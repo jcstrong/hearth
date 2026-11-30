@@ -129,11 +129,13 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 		containers = cs
 	}
 
-	// Tailnet, best effort: the DNS name for url, the serve entries for
-	// remote_url.
+	// Tailnet, best effort: the DNS name / IP for direct access, the serve
+	// entries for tailscale serve URLs.
 	dnsName := ""
-	if st, err := s.d.Tailnet.Status(sctx); err == nil && st.Self.DNSName != "" {
+	tailscaleIP := ""
+	if st, err := s.d.Tailnet.Status(sctx); err == nil {
 		dnsName = st.Self.DNSName
+		tailscaleIP = st.TailscaleIPv4()
 	}
 	remote := map[int]string{}
 	var serve []byte // the config as read; nil when it could not be read
@@ -141,10 +143,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 		serve = raw
 		remote = remoteFromServe(raw, s.d.isLocalHost)
 	}
-	lanIPv4 := ""
-	if dnsName == "" {
-		lanIPv4 = src.LANIPv4()
-	}
+	lanIPv4 := src.LANIPv4()
 
 	selfPorts := selfPortSet(s.d.SelfListen, discover.SelfPorts(listeners, procs, s.d.SelfExe))
 
@@ -178,7 +177,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	now := s.d.Now().UnixMilli()
 	rows := buildCandidates(scanInput{
 		listeners: listeners, processes: procs, containers: containers,
-		probes: probes, viaLoop: viaLoop, remote: remote, dnsName: dnsName, lanIPv4: lanIPv4,
+		probes: probes, viaLoop: viaLoop, remote: remote, dnsName: dnsName, tailscaleIP: tailscaleIP, lanIPv4: lanIPv4,
 		apps: apps, scanAt: now, selfPorts: selfPorts, staticPorts: s.d.StaticPorts, proxyPorts: s.d.proxyPorts(),
 	})
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
@@ -240,8 +239,8 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 		}
 		url := manual[s.d.appLocalPort(a)]
 		switch {
-		case url != "" && url != a.RemoteURL:
-		case url == "" && a.RemoteURL != "":
+		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || strings.HasPrefix(a.RemoteURL, "https://")):
+		case url == "" && strings.HasPrefix(a.RemoteURL, "https://"):
 		default:
 			continue
 		}
@@ -486,7 +485,8 @@ type scanInput struct {
 	viaLoop     map[int]bool           // ports that answered on 127.0.0.1, not on the bound address
 	remote      map[int]string         // local port → tailnet URL
 	dnsName     string                 // "" when Tailscale is unreachable
-	lanIPv4     string                 // used when dnsName is empty
+	tailscaleIP string                 // node's Tailscale IPv4 when connected
+	lanIPv4     string                 // node's LAN IPv4
 	apps        []App                  // non-deleted apps
 	scanAt      int64                  // ms
 	selfPorts   map[int]bool           // config port ∪ exe-matched ports
@@ -601,27 +601,47 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 		row.IconSlug = d.slug
 
 		localHost := loopbackHost
-		if bind == discover.BindIP && ip != "" {
-			localHost = ip
+		switch bind {
+		case discover.BindAll:
+			if in.lanIPv4 != "" {
+				localHost = in.lanIPv4
+			}
+		case discover.BindIP:
+			if ip != "" {
+				localHost = ip
+			}
 		}
 		row.LocalURL = "http://" + hostPort(localHost, p) + "/"
 		row.RemoteURL = in.remote[p]
-		switch {
-		case row.RemoteURL != "":
-			row.URL = row.RemoteURL
-		case bind == discover.BindAll:
-			host := strings.TrimSuffix(in.dnsName, ".")
-			if host == "" {
-				host = in.lanIPv4
+		switch bind {
+		case discover.BindAll:
+			if row.RemoteURL == "" && in.tailscaleIP != "" {
+				row.RemoteURL = "http://" + hostPort(in.tailscaleIP, p) + "/"
 			}
-			if host != "" {
-				row.URL = "http://" + hostPort(host, p) + "/"
+			switch {
+			case in.lanIPv4 != "":
+				row.URL = row.LocalURL
+			case row.RemoteURL != "":
+				row.URL = row.RemoteURL
+			default:
+				if host := strings.TrimSuffix(in.dnsName, "."); host != "" {
+					row.URL = "http://" + hostPort(host, p) + "/"
+				} else {
+					row.URL = row.LocalURL
+				}
 			}
-		case bind == discover.BindIP:
+		case discover.BindIP:
+			if row.RemoteURL == "" && isTailscaleCGNAT(ip) {
+				row.RemoteURL = row.LocalURL
+			}
 			row.URL = row.LocalURL
+		default:
+			if row.RemoteURL != "" {
+				row.URL = row.RemoteURL
+			}
 		}
-		// loopback-only services keep url empty: they are not reachable from
-		// outside the machine.
+		// loopback-only services keep url empty unless exposed via tailscale serve:
+		// they are not reachable from outside the machine.
 		row.AppID = matchApp(in.apps, p)
 		drafts = append(drafts, d)
 	}
@@ -686,14 +706,27 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 	return out
 }
 
+// isTailscaleCGNAT reports whether ip is an IPv4 address in 100.64.0.0/10.
+func isTailscaleCGNAT(raw string) bool {
+	ip := net.ParseIP(raw)
+	if ip == nil {
+		return false
+	}
+	v4 := ip.To4()
+	return v4 != nil && v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127
+}
+
 // matchApp links a candidate to an existing app: a service app on the same
-// port, or any app whose local_url is http://127.0.0.1:<port>.
+// port, or any app whose local_url (or port) targets port.
 func matchApp(apps []App, port int) string {
 	for _, a := range apps {
 		if appKind(a) == "service" && a.Port == port {
 			return a.ID
 		}
-		if u, err := url.Parse(a.LocalURL); err == nil && u.Hostname() == "127.0.0.1" {
+		if a.Port == port && a.Port > 0 {
+			return a.ID
+		}
+		if u, err := url.Parse(a.LocalURL); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
 			if p, err := strconv.Atoi(u.Port()); err == nil && p == port {
 				return a.ID
 			}

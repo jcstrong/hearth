@@ -261,6 +261,10 @@ export interface AppMetaPatch {
   description?: string
   /** 只对 link 有效 */
   url?: string
+  /** 局域网地址（link / discovered） */
+  local_url?: string
+  /** 远程地址（link / discovered） */
+  remote_url?: string
   icon?: { src?: string; dark?: string; mono?: string; glyph?: string }
   /** 整体替换（单个组件增删改用 putWidget / removeWidget）；各类型应用均可配置组件 */
   widgets?: WidgetDecl[]
@@ -700,6 +704,7 @@ export interface AppNetwork {
   id: string
   name: string
   kind: AppKind
+  local_url?: string
   lan_port?: number
   remote: AppRemote
 }

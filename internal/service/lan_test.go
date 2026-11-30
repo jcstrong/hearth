@@ -459,6 +459,31 @@ func TestEnsureLanGivesEveryAppOfThisMachineAPort(t *testing.T) {
 	if a, _ := svc.Apps.Get(bg, "adopted"); a.LocalURL != "http://127.0.0.1:8096/" {
 		t.Errorf("an adopted link's local address = %q", a.LocalURL)
 	}
+
+	// Editing local_url of a link to a non-loopback LAN IP drops its lanproxy port;
+	// switching it back to loopback assigns one again.
+	if _, err := svc.UI.SetMeta(bg, ActorUser, "adopted", AppMetaPatch{LocalURL: strp("http://192.168.1.20:8096/")}, false); err != nil {
+		t.Fatal(err)
+	}
+	targets, _ = svc.Apps.LanTargets(bg)
+	for _, tg := range targets {
+		if tg.AppID == "adopted" {
+			t.Fatalf("non-loopback link must not have a lanproxy target: %+v", tg)
+		}
+	}
+	if _, err := svc.UI.SetMeta(bg, ActorUser, "adopted", AppMetaPatch{LocalURL: strp("http://127.0.0.1:8096/")}, false); err != nil {
+		t.Fatal(err)
+	}
+	targets, _ = svc.Apps.LanTargets(bg)
+	foundAdopted := false
+	for _, tg := range targets {
+		if tg.AppID == "adopted" && tg.Target == "http://127.0.0.1:8096" {
+			foundAdopted = true
+		}
+	}
+	if !foundAdopted {
+		t.Fatalf("loopback link must regain a lanproxy target: %+v", targets)
+	}
 }
 
 func TestLanPortsRunOut(t *testing.T) {

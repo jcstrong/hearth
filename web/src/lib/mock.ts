@@ -1176,7 +1176,7 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
   const { dry_run, ...patch } = body
   return transact(dry_run === true, () => {
     const base = requireMockApp(id)
-    const keys = (['name', 'description', 'url', 'icon', 'widgets', 'integrations', 'preview_url', 'preview_orientation'] as const).filter(
+    const keys = (['name', 'description', 'url', 'local_url', 'remote_url', 'icon', 'widgets', 'integrations', 'preview_url', 'preview_orientation'] as const).filter(
       (k) => patch[k] !== undefined,
     )
     if (keys.length === 0) fail(400, 'empty_patch', '没有要修改的内容', '至少给出一个字段')
@@ -1184,6 +1184,16 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
     if (patch.url !== undefined) {
       if (base.kind !== 'link') fail(409, 'app_kind_mismatch', `${id} 不是链接，不能设置打开地址`, 'url only applies to link apps')
       if (!validLinkUrl(patch.url)) fail(400, 'invalid_url', `地址 ${patch.url} 不合法`, URL_HINT)
+    }
+    if (patch.local_url !== undefined) {
+      if (base.kind !== 'link' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改局域网地址`, 'local_url only applies to link or discovered apps')
+      const lu = patch.local_url.trim()
+      if (lu !== '' && !validLinkUrl(lu)) fail(400, 'invalid_url', `地址 ${patch.local_url} 不合法`, URL_HINT)
+    }
+    if (patch.remote_url !== undefined) {
+      if (base.kind !== 'link' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改远程地址`, 'remote_url only applies to link or discovered apps')
+      const ru = patch.remote_url.trim()
+      if (ru !== '' && !validLinkUrl(ru)) fail(400, 'invalid_url', `地址 ${patch.remote_url} 不合法`, URL_HINT)
     }
     // The preview settings have their own rules (mock-widgets.ts).
     const preview = previewPatch(patch as unknown as Record<string, unknown>, id)
@@ -1209,6 +1219,8 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
     if (patch.name !== undefined || patch.icon) applyAppearance(id, patch.name?.trim(), patch.icon)
     if (patch.description !== undefined) base.description = patch.description || undefined
     if (patch.url !== undefined) base.url = patch.url
+    if (patch.local_url !== undefined) base.local_url = patch.local_url.trim() || undefined
+    if (patch.remote_url !== undefined) base.remote_url = patch.remote_url.trim() || undefined
     if (patch.widgets !== undefined) base.widgets = structuredClone(patch.widgets)
     let secretsChanged = false
     if (patch.integrations !== undefined) {

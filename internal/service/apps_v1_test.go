@@ -253,6 +253,24 @@ func TestSetMeta(t *testing.T) {
 		t.Fatalf("⑤ code = %s", errCode(err))
 	}
 
+	// ⑥ local_url / remote_url edit on link / discovered app, and rejected on service app
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, "demo", AppMetaPatch{LocalURL: strp("http://192.168.1.10:5199/")}, false); errCode(err) != "app_kind_mismatch" {
+		t.Fatalf("⑥ service local_url code = %s", errCode(err))
+	}
+	lu := "http://192.168.31.162:8123/"
+	ru := "http://100.90.80.9:8123/"
+	res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{LocalURL: &lu, RemoteURL: &ru}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Result.LocalURL != lu || res.Result.RemoteURL != ru {
+		t.Fatalf("⑥ res = %+v", res.Result)
+	}
+	gotA, err := svc.Apps.Get(ctx, "a")
+	if err != nil || gotA.LocalURL != lu || gotA.RemoteURL != ru {
+		t.Fatalf("⑥ stored = %+v err = %v", gotA, err)
+	}
+
 	// ⑥ revert restores widgets
 	res, err = svc.UI.SetMeta(ctx, ActorUser, "demo", AppMetaPatch{Widgets: &one}, false)
 	if err != nil {

@@ -43,7 +43,7 @@ func TestStatus(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = w.Write([]byte(`{"BackendState":"Running","CertDomains":["box.tail1.ts.net"],"Self":{"DNSName":"box.tail1.ts.net."}}`))
+		_, _ = w.Write([]byte(`{"BackendState":"Running","CertDomains":["box.tail1.ts.net"],"Self":{"DNSName":"box.tail1.ts.net.","TailscaleIPs":["fd7a:115c:a1e0::1","100.90.80.9"]}}`))
 	})
 	st, err := c.Status(context.Background())
 	if err != nil {
@@ -51,6 +51,12 @@ func TestStatus(t *testing.T) {
 	}
 	if st.BackendState != "Running" || st.Self.DNSName != "box.tail1.ts.net." || len(st.CertDomains) != 1 {
 		t.Fatalf("got %#v", st)
+	}
+	if got := st.TailscaleIPv4(); got != "100.90.80.9" {
+		t.Fatalf("TailscaleIPv4() = %q, want 100.90.80.9", got)
+	}
+	if got := (Status{}).TailscaleIPv4(); got != "" {
+		t.Fatalf("empty Status.TailscaleIPv4() = %q, want empty", got)
 	}
 }
 

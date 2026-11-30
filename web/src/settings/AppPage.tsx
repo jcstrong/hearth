@@ -26,7 +26,6 @@ import {
   DELETE_CONFIRM_TITLE,
   ROTATE_CONFIRM,
   ROTATE_CONFIRM_TITLE,
-  addressMeta,
   deleteConfirmBody,
   heroMeta,
   infoRows,
@@ -362,6 +361,12 @@ function AppPageBody({
   const [url, setUrl] = useState(app.url ?? '')
   const [urlErr, setUrlErr] = useState(false)
   useEffect(() => setUrl(app.url ?? ''), [app.url])
+  const [localUrl, setLocalUrl] = useState(app.local_url ?? '')
+  const [localUrlErr, setLocalUrlErr] = useState(false)
+  useEffect(() => setLocalUrl(app.local_url ?? ''), [app.local_url])
+  const [remoteUrl, setRemoteUrl] = useState(app.remote_url ?? '')
+  const [remoteUrlErr, setRemoteUrlErr] = useState(false)
+  useEffect(() => setRemoteUrl(app.remote_url ?? ''), [app.remote_url])
 
   /**
    * One meta write: apply the returned app, toast「已保存」; errors go to a
@@ -375,6 +380,10 @@ function AppPageBody({
         (res): PreviewSave => {
           setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
           showToast('已保存')
+          if (patch.url !== undefined || patch.local_url !== undefined || patch.remote_url !== undefined) {
+            void refreshApps()
+            void reload()
+          }
           return 'saved'
         },
         (e: unknown): PreviewSave => {
@@ -406,6 +415,17 @@ function AppPageBody({
     setUrlErr(false)
     if (t !== (app.url ?? '')) void saveMeta({ url: t })
   }
+  const saveAddr = (field: 'local_url' | 'remote_url', raw: string, current: string, setErr: (b: boolean) => void): void => {
+    const t = raw.trim()
+    if (t !== '' && !validLinkUrl(t)) {
+      setErr(true)
+      return
+    }
+    setErr(false)
+    if (t !== current) void saveMeta({ [field]: t })
+  }
+  const saveLocalUrl = (): void => saveAddr('local_url', localUrl, app.local_url ?? '', setLocalUrlErr)
+  const saveRemoteUrl = (): void => saveAddr('remote_url', remoteUrl, app.remote_url ?? '', setRemoteUrlErr)
   const iconValue = app.icon.type === 'emoji' ? (app.icon.emoji ?? '') : (app.icon.src ?? '')
 
   // ---- 地址
@@ -691,6 +711,125 @@ function AppPageBody({
               />
             </div>
           </div>
+          {app.kind !== 'builtin' && (app.kind === 'link' || app.source === 'discovered') && (app.source === 'discovered' || !!app.local_url || !!app.remote_url) && (
+            <>
+              <div className="st-frow">
+                <label htmlFor="ap-local-url">局域网地址</label>
+                <div className="st-field st-fld">
+                  <div className="st-vv">
+                    <input
+                      id="ap-local-url"
+                      className="st-inp"
+                      placeholder="http://192.168.1.10:8123/"
+                      value={localUrl}
+                      aria-invalid={localUrlErr || undefined}
+                      onChange={(e) => {
+                        setLocalUrl(e.target.value)
+                        setLocalUrlErr(false)
+                      }}
+                      onBlur={saveLocalUrl}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveLocalUrl()
+                      }}
+                    />
+                    {localUrl.trim() !== '' && <CopyButton text={localUrl.trim()} label="复制局域网地址" />}
+                  </div>
+                  {localUrlErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8123/</div>}
+                  {lan.kind === 'address' && <div className="st-subhint">经 Hearth 访问端口：{lan.address}</div>}
+                </div>
+              </div>
+              <div className="st-frow">
+                <label htmlFor="ap-remote-url">远程地址</label>
+                <div className="st-field st-fld">
+                  <div className="st-vv">
+                    <input
+                      id="ap-remote-url"
+                      className="st-inp"
+                      placeholder="http://100.x.x.x:8123/"
+                      value={remoteUrl}
+                      aria-invalid={remoteUrlErr || undefined}
+                      onChange={(e) => {
+                        setRemoteUrl(e.target.value)
+                        setRemoteUrlErr(false)
+                      }}
+                      onBlur={saveRemoteUrl}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveRemoteUrl()
+                      }}
+                    />
+                    {remoteUrl.trim() !== '' && <CopyButton text={remoteUrl.trim()} label="复制远程地址" />}
+                    {ctx.can_expose === true && (
+                      <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
+                        {exposing ? '正在暴露…' : '暴露到 tailnet'}
+                      </button>
+                    )}
+                  </div>
+                  {remoteUrlErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://100.90.80.9:8123/</div>}
+                </div>
+              </div>
+            </>
+          )}
+          {app.kind === 'link' && app.source !== 'discovered' && !app.local_url && !app.remote_url && (
+            <div className="st-frow">
+              <label htmlFor="ap-url">打开地址</label>
+              <div className="st-field st-fld">
+                <div className="st-vv">
+                  <input
+                    id="ap-url"
+                    className="st-inp"
+                    placeholder="http://192.168.1.10:8096/"
+                    value={url}
+                    aria-invalid={urlErr || undefined}
+                    onChange={(e) => {
+                      setUrl(e.target.value)
+                      setUrlErr(false)
+                    }}
+                    onBlur={saveUrl}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveUrl()
+                    }}
+                  />
+                  {url.trim() !== '' && <CopyButton text={url.trim()} label="复制打开地址" />}
+                </div>
+                {urlErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8096/</div>}
+              </div>
+            </div>
+          )}
+          {app.kind !== 'builtin' && app.kind !== 'link' && app.source !== 'discovered' && (
+            <>
+              <div className="st-frow">
+                <span className="st-lb">局域网地址</span>
+                <div className="st-field st-vv">
+                  {lan.kind === 'address' ? (
+                    <>
+                      <code className="st-code">{lan.address}</code>
+                      <CopyButton text={lan.address} label="复制局域网地址" />
+                    </>
+                  ) : (
+                    <span>{lan.text}</span>
+                  )}
+                </div>
+              </div>
+              <div className="st-frow">
+                <span className="st-lb">远程地址</span>
+                <div className="st-field st-vv">
+                  {app.remote_url ? (
+                    <>
+                      <code className="st-code">{app.remote_url}</code>
+                      <CopyButton text={app.remote_url} label="复制远程地址" />
+                    </>
+                  ) : (
+                    <span>未暴露</span>
+                  )}
+                  {ctx.can_expose === true && (
+                    <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
+                      {exposing ? '正在暴露…' : '暴露到 tailnet'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -728,66 +867,6 @@ function AppPageBody({
           onSaved={saveCrop}
           onClose={() => onPick(null)}
         />
-      )}
-
-      {app.kind !== 'builtin' && (
-        <section>
-          <SectionHead title="地址" meta={addressMeta(app)} />
-          <div className="st-card st-form">
-            {app.kind === 'link' && (
-              <div className="st-frow">
-                <label htmlFor="ap-url">打开地址</label>
-                <div className="st-field st-fld">
-                  <input
-                    id="ap-url"
-                    className="st-inp"
-                    placeholder="http://192.168.1.10:8096/"
-                    value={url}
-                    aria-invalid={urlErr || undefined}
-                    onChange={(e) => {
-                      setUrl(e.target.value)
-                      setUrlErr(false)
-                    }}
-                    onBlur={saveUrl}
-                  />
-                  {urlErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8096/</div>}
-                </div>
-              </div>
-            )}
-            <div className="st-frow">
-              <span className="st-lb">局域网地址</span>
-              <div className="st-field st-vv">
-                {lan.kind === 'address' ? (
-                  <>
-                    <code className="st-code">{lan.address}</code>
-                    <CopyButton text={lan.address} label="复制局域网地址" />
-                  </>
-                ) : (
-                  <span>{lan.text}</span>
-                )}
-              </div>
-            </div>
-            <div className="st-frow">
-              <span className="st-lb">远程地址</span>
-              <div className="st-field st-vv">
-                {app.remote_url ? (
-                  <>
-                    <code className="st-code">{app.remote_url}</code>
-                    <CopyButton text={app.remote_url} label="复制远程地址" />
-                  </>
-                ) : (
-                  <span>未暴露</span>
-                )}
-                {ctx.can_expose === true && (
-                  <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
-                    {exposing ? '正在暴露…' : '暴露到 tailnet'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          <Footnote>每个应用的访问端口与暴露状态在「网络与远程访问」里统一管理。</Footnote>
-        </section>
       )}
 
       {app.kind !== 'builtin' && (

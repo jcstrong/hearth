@@ -127,8 +127,19 @@ type Status struct {
 	BackendState string   `json:"BackendState"`
 	CertDomains  []string `json:"CertDomains"`
 	Self         struct {
-		DNSName string `json:"DNSName"`
+		DNSName      string   `json:"DNSName"`
+		TailscaleIPs []string `json:"TailscaleIPs"`
 	} `json:"Self"`
+}
+
+// TailscaleIPv4 returns the node's first Tailscale IPv4 address, or "" when none is present.
+func (s Status) TailscaleIPv4() string {
+	for _, raw := range s.Self.TailscaleIPs {
+		if ip := net.ParseIP(raw); ip != nil && ip.To4() != nil {
+			return ip.To4().String()
+		}
+	}
+	return ""
 }
 
 // Status reads the daemon state.

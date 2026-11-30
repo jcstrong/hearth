@@ -262,8 +262,16 @@ export function remoteCell(app: AppNetwork, usable: boolean): RemoteCell {
     case 'exposed':
       return { kind: 'address', pill, port, url: r.url, action: null, unexpose: true }
     case 'manual':
-      // Exposed through an entry of the user's: no badge of its own, one line says whose it is.
-      return { kind: 'address', pill, port, url: r.url, note: '经你手动添加的 serve 条目暴露，Hearth 不改动它。', action: null, unexpose: false }
+      // Exposed through an entry of the user's or direct Tailscale IP: no badge of its own, one line says how it's reached.
+      return {
+        kind: 'address',
+        pill,
+        port,
+        url: r.url,
+        note: r.url?.startsWith('http://') ? '经 Tailscale IP 直连，不经 tailscale serve。' : '经你手动添加的 serve 条目暴露，Hearth 不改动它。',
+        action: null,
+        unexpose: false,
+      }
     case 'broken':
       return { kind: 'address', pill, port, url: r.url, note: '条目在，但应用没有在运行。', action: null, unexpose: true }
     case 'changed':
@@ -321,6 +329,16 @@ export function lanCell(app: AppNetwork, host: string): LanCell {
     return host
       ? { kind: 'address', text: `${host}:${app.lan_port}`, url: `http://${host}:${app.lan_port}/` }
       : { kind: 'text', text: `端口 ${app.lan_port}` }
+  }
+  if (app.local_url) {
+    try {
+      const u = new URL(app.local_url)
+      if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost' && u.hostname !== '::1') {
+        return { kind: 'address', text: u.host, url: app.local_url }
+      }
+    } catch {
+      // ignore invalid URL
+    }
   }
   if (app.remote.state === 'external') return { kind: 'text', text: '不经 Hearth' }
   return { kind: 'text', text: '同 Hearth' }

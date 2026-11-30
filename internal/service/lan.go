@@ -128,8 +128,39 @@ func (d Deps) proxyPorts() [2]int {
 	return d.ProxyPorts
 }
 
+// isLoopbackOrigin reports whether raw's host is a loopback address.
+func isLoopbackOrigin(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// localLinkOrigin returns the origin on this machine a link app points to,
+// or "" when the link points elsewhere or at a Hearth port.
+func (d Deps) localLinkOrigin(a App) string {
+	if origin, ok := d.linkOrigin(a.LocalURL); ok {
+		return origin
+	}
+	// Links older than the local-address rule kept only their address. One
+	// that names this machine is the same thing as a recorded local one.
+	if a.LocalURL == "" {
+		if origin, ok := d.linkOrigin(a.URL); ok {
+			return origin
+		}
+	}
+	return ""
+}
+
 // lanTarget is the address an app's access port forwards to, "" for apps with
-// nothing on this machine to forward to (official apps, links elsewhere).
+// nothing on this machine to forward to (official apps, links elsewhere, or
+// links already reachable directly on a non-loopback LAN/Tailscale IP).
 func (d Deps) lanTarget(a App) string {
 	switch appKind(a) {
 	case "service", "static":
@@ -140,15 +171,8 @@ func (d Deps) lanTarget(a App) string {
 			return "http://127.0.0.1:" + strconv.Itoa(a.Port)
 		}
 	case "link":
-		if origin, ok := d.linkOrigin(a.LocalURL); ok {
+		if origin := d.localLinkOrigin(a); origin != "" && isLoopbackOrigin(origin) {
 			return origin
-		}
-		// Links older than the local-address rule kept only their address. One
-		// that names this machine is the same thing as a recorded local one.
-		if a.LocalURL == "" {
-			if origin, ok := d.linkOrigin(a.URL); ok {
-				return origin
-			}
 		}
 	}
 	return ""
@@ -209,6 +233,11 @@ func (d Deps) newLanExposure(ctx context.Context, appID, target string, now int6
 // where the app lives on this machine, which for a link is not always
 // loopback.
 func (d Deps) remoteTarget(a App) string {
+	if appKind(a) == "link" {
+		if t := d.localLinkOrigin(a); t != "" {
+			return t
+		}
+	}
 	if t := d.lanTarget(a); t != "" {
 		return t
 	}
@@ -220,7 +249,7 @@ func (d Deps) remoteTarget(a App) string {
 // app has nothing on this machine (links elsewhere).
 func (d Deps) appLocalPort(a App) int {
 	if appKind(a) == "link" {
-		return targetPort(d.lanTarget(a))
+		return targetPort(d.localLinkOrigin(a))
 	}
 	return a.Port
 }

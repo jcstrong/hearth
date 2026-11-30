@@ -810,11 +810,12 @@ type ServeState struct {
 
 // AppNetwork is one app on the page.
 type AppNetwork struct {
-	ID      string    `json:"id"`
-	Name    string    `json:"name"`
-	Kind    string    `json:"kind"`
-	LanPort int       `json:"lan_port,omitempty"` // 0 for links elsewhere and official apps
-	Remote  AppRemote `json:"remote"`
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Kind     string    `json:"kind"`
+	LocalURL string    `json:"local_url,omitempty"`
+	LanPort  int       `json:"lan_port,omitempty"` // 0 for links elsewhere and official apps
+	Remote   AppRemote `json:"remote"`
 }
 
 // AppRemote is an app's tailnet address.
@@ -883,7 +884,7 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 			case app.NoExpose:
 				r.State = RemoteNoExpose
 			}
-			out.Apps = append(out.Apps, AppNetwork{ID: app.ID, Name: app.Name, Kind: appKind(app), LanPort: lanPorts[app.ID], Remote: r})
+			out.Apps = append(out.Apps, AppNetwork{ID: app.ID, Name: app.Name, Kind: appKind(app), LocalURL: app.LocalURL, LanPort: lanPorts[app.ID], Remote: r})
 		}
 		return out, nil
 	}
@@ -936,7 +937,7 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 				out.Warnings = append(out.Warnings, "「"+app.Name+"」的远程地址所在端口 "+strconv.Itoa(r.Port)+" 允许 Funnel，可能对公网开放。")
 			}
 		}
-		out.Apps = append(out.Apps, AppNetwork{ID: app.ID, Name: app.Name, Kind: appKind(app), LanPort: lanPorts[app.ID], Remote: r})
+		out.Apps = append(out.Apps, AppNetwork{ID: app.ID, Name: app.Name, Kind: appKind(app), LocalURL: app.LocalURL, LanPort: lanPorts[app.ID], Remote: r})
 	}
 	seen := map[int]bool{}
 	for _, port := range append(sc.UsedPorts(), sc.ForegroundPorts()...) {
@@ -978,7 +979,7 @@ func (a *AppService) viewApp(ctx context.Context, app App, row store.ManagedExpo
 		return AppRemote{State: RemoteManual, Port: targetPort(app.RemoteURL), URL: app.RemoteURL}
 	}
 	if kind == "link" {
-		if a.d.lanTarget(app) != "" {
+		if a.d.localLinkOrigin(app) != "" {
 			return AppRemote{State: RemoteManualPending}
 		}
 		return AppRemote{State: RemoteExternal}

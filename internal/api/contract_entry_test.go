@@ -116,7 +116,7 @@ func TestContractEntry(t *testing.T) {
 	checkShape(t, "scan_result.json", body)
 
 	// home_app.link.json: the link creation and the adoption answers
-	code, body = do(t, "POST", base+"/api/apps/link", `{"name":"Immich","url":"http://192.168.1.10:2283/"}`)
+	code, body = do(t, "POST", base+"/api/apps/link", `{"name":"Immich","url":"http://192.168.1.10:2299/"}`)
 	if code != 201 {
 		t.Fatalf("link status = %d body = %s", code, body)
 	}

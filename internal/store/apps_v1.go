@@ -12,6 +12,8 @@ type AppMeta struct {
 	Name         string
 	Description  string
 	URL          string
+	LocalURL     string
+	RemoteURL    string
 	IconDef      string
 	Widgets      string
 	Integrations string
@@ -37,17 +39,17 @@ func (t *Tx) InsertApp(ctx context.Context, a App) error { return insertApp(ctx,
 // AppMeta returns the metadata of one non-deleted app; ErrNotFound otherwise.
 func (r Reads) AppMeta(ctx context.Context, id string) (AppMeta, error) {
 	var m AppMeta
-	var desc, u, iconDef, widgets, integrations sql.NullString
+	var desc, u, lu, ru, iconDef, widgets, integrations sql.NullString
 	err := r.q.QueryRowContext(ctx,
-		`SELECT name, description, url, icon_def, widgets, integrations, preview_url, preview_orientation FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
-		Scan(&m.Name, &desc, &u, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation)
+		`SELECT name, description, url, local_url, remote_url, icon_def, widgets, integrations, preview_url, preview_orientation FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
+		Scan(&m.Name, &desc, &u, &lu, &ru, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation)
 	if isNoRows(err) {
 		return AppMeta{}, ErrNotFound
 	}
 	if err != nil {
 		return AppMeta{}, fmt.Errorf("get app meta %q: %w", id, err)
 	}
-	m.Description, m.URL, m.IconDef, m.Widgets, m.Integrations = desc.String, u.String, iconDef.String, widgets.String, integrations.String
+	m.Description, m.URL, m.LocalURL, m.RemoteURL, m.IconDef, m.Widgets, m.Integrations = desc.String, u.String, lu.String, ru.String, iconDef.String, widgets.String, integrations.String
 	return m, nil
 }
 
@@ -65,9 +67,9 @@ func (t *Tx) PutAppMeta(ctx context.Context, id string, m AppMeta, now int64) er
 		integrations = "[]"
 	}
 	res, err := t.q.ExecContext(ctx,
-		`UPDATE apps SET name = ?, description = ?, url = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, updated_at = ?
+		`UPDATE apps SET name = ?, description = ?, url = ?, local_url = ?, remote_url = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, updated_at = ?
 		 WHERE id = ? AND deleted_at IS NULL`,
-		m.Name, nullString(m.Description), nullString(m.URL), nullString(m.IconDef), widgets, integrations,
+		m.Name, nullString(m.Description), nullString(m.URL), nullString(m.LocalURL), nullString(m.RemoteURL), nullString(m.IconDef), widgets, integrations,
 		m.PreviewURL, m.PreviewOrientation, now, id)
 	if err != nil {
 		return fmt.Errorf("put app meta %q: %w", id, err)

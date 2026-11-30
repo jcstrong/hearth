@@ -16,8 +16,16 @@ const serviceOffTailnet: Input = { kind: 'service', source: 'mcp', local_url: LO
 const staticPage: Input = { kind: 'static', source: 'cli', local_url: 'http://127.0.0.1:17800/', lan_port: 8502 }
 // A link recognised as this machine's own address (留白转链接 to a local service).
 const localLink: Input = { kind: 'link', source: 'manual', url: LINK, local_url: LINK, lan_port: 8503 }
-// A link found by discovery: it has a local address and an access port, and opens as it did before.
-const discovered: Input = { kind: 'link', source: 'discovered', url: LINK, local_url: LOCAL, lan_port: 8504 }
+// A link found by discovery on 0.0.0.0: direct LAN and Tailscale IP addresses, no lan_port.
+const discoveredDirect: Input = {
+  kind: 'link',
+  source: 'discovered',
+  url: 'http://192.168.31.162:8123/',
+  local_url: 'http://192.168.31.162:8123/',
+  remote_url: 'http://100.90.80.9:8123/',
+}
+// A loopback-only discovered link still uses lan_port.
+const discoveredLoopback: Input = { kind: 'link', source: 'discovered', url: LOCAL, local_url: LOCAL, lan_port: 8504 }
 const external: Input = { kind: 'link', source: 'manual', url: 'https://github.com/' }
 const legacy: Input = { kind: 'service', source: 'mcp', local_url: LOCAL, remote_url: REMOTE }
 
@@ -56,8 +64,13 @@ test('resolveOpenTarget: the rule table of the network design', () => {
   // Links elsewhere open their own address, wherever the page is.
   assert.deepEqual(http(external, LAN), url('https://github.com/'))
   assert.deepEqual(https(external, TAILNET), url('https://github.com/'))
-  assert.deepEqual(http(discovered, LAN), url(LINK), 'a discovered link keeps opening its own address')
-  assert.deepEqual(https(discovered, TAILNET), url(LINK))
+
+  // Direct-port discovered apps pick local_url on LAN/localhost and remote_url on Tailscale IP or *.ts.net.
+  assert.deepEqual(http(discoveredDirect, '192.168.31.162'), url('http://192.168.31.162:8123/'))
+  assert.deepEqual(http(discoveredDirect, 'localhost'), url('http://192.168.31.162:8123/'))
+  assert.deepEqual(http(discoveredDirect, '100.90.80.9'), url('http://100.90.80.9:8123/'))
+  assert.deepEqual(https(discoveredDirect, TAILNET), url('http://100.90.80.9:8123/'))
+  assert.deepEqual(http(discoveredLoopback, LAN), url(LOCAL), 'a loopback discovered link keeps opening its own address')
 
   // A server without access ports: the old order.
   assert.deepEqual(http(legacy, 'localhost'), url(REMOTE), 'remote wins over local')
