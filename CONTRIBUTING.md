@@ -34,9 +34,9 @@ cd web && npm run dev:mock
 
 ## 持续集成与发版
 
-推送到 GitHub 后，CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）会在 Linux 上自动运行上面三项检查，另加 `gofmt`、`make vet` 与 linux/arm64 交叉编译；`main` 的每次推送和每个 Pull Request 都会运行。
+推送到 GitHub 后，CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）会在 Linux 上自动运行前端静态检查（`make check-web`）、前端测试与 Go 测试，另加 `gofmt`、`make vet`、`install.sh` 的语法检查与 dry run、linux/arm64 交叉编译；`main` 的每次推送和每个 Pull Request 都会运行。
 
-发版只需推送一个 `v` 开头的 tag：
+发版只需推送一个版本 tag（`v` 加三段版本号，如 `v0.1.0`）：
 
 ```bash
 git tag v0.1.0
