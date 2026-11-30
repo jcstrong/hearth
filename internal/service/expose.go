@@ -268,8 +268,10 @@ func (s *AppService) restoreServeEntry(ctx context.Context, app App, recorded st
 // followManualEntry records, as the app's tailnet address, an entry the user
 // made for its service that no scan has recorded yet; "" when there is none,
 // or when the serve config cannot be read (what is wrong with Tailscale is
-// said by the checks that follow). Only the store is written: the entry is
-// the user's and stays theirs.
+// said by the checks that follow). An entry that does not answer like its
+// service gives the app the direct tailnet address instead, as a scan would
+// (Deps.entryAddress). Only the store is written: the entry is the user's
+// and stays theirs.
 func (s *AppService) followManualEntry(ctx context.Context, app App) (string, error) {
 	sc, err := s.readServe(ctx)
 	if err != nil {
@@ -279,7 +281,8 @@ func (s *AppService) followManualEntry(ctx context.Context, app App) (string, er
 	if err != nil {
 		return "", storeErr(err, "failed to read exposures")
 	}
-	url := servedLocalPorts(sc, s.d.isLocalHost, hearth)[s.d.appLocalPort(app)]
+	port := s.d.appLocalPort(app)
+	url := s.d.entryAddress(ctx, port, servedLocalPorts(sc, s.d.isLocalHost, hearth)[port])
 	if url == "" {
 		return "", nil
 	}

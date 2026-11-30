@@ -28,6 +28,9 @@ type fakeTailnet struct {
 	// conflictOnce makes the first write fail with 412 to exercise the retry.
 	conflictOnce bool
 	down         bool
+	// ips are the node's Tailscale addresses, as Status reports them; empty
+	// until a test sets them.
+	ips []string
 }
 
 func newFakeTailnet(raw string) *fakeTailnet {
@@ -43,6 +46,7 @@ func (f *fakeTailnet) Status(context.Context) (tailscale.Status, error) {
 	}
 	st := tailscale.Status{BackendState: f.state, CertDomains: []string{strings.TrimSuffix(f.dns, ".")}}
 	st.Self.DNSName = f.dns
+	st.Self.TailscaleIPs = f.ips
 	return st, nil
 }
 

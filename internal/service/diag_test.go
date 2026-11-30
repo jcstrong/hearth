@@ -45,6 +45,8 @@ type diagSource struct {
 	containers []discover.Container
 	contErr    error
 	procs      map[uint64]discover.Proc
+	// probeFn answers the probes when set; without it a probe gives an empty result.
+	probeFn func(ctx context.Context, rawURL string) (discover.Probe, error)
 }
 
 func (s *diagSource) Listeners(context.Context) ([]discover.Listen, error) {
@@ -56,7 +58,10 @@ func (s *diagSource) Processes(context.Context) (map[uint64]discover.Proc, error
 func (s *diagSource) Containers(context.Context) ([]discover.Container, error) {
 	return s.containers, s.contErr
 }
-func (s *diagSource) Probe(context.Context, string) (discover.Probe, error) {
+func (s *diagSource) Probe(ctx context.Context, rawURL string) (discover.Probe, error) {
+	if s.probeFn != nil {
+		return s.probeFn(ctx, rawURL)
+	}
 	return discover.Probe{}, nil
 }
 func (s *diagSource) LANIPv4() string { return "" }

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/jcstrong/hearth/internal/discover"
@@ -170,6 +172,34 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	viaLoop := map[int]bool{}
 	probeAll(sctx, src, targets, probes, viaLoop)
 
+	// A serve entry that does not answer gives its port the direct tailnet
+	// address instead; entryJudge says which entries can be told from here.
+	fallback := map[int]string{}
+	if serve != nil {
+		if sc, err := tailscale.ParseServeConfig(serve); err == nil {
+			hearth, err := serveRecordedPorts(sctx, s.d.Store)
+			if err != nil {
+				slog.Warn("discovery: the tailnet entries Hearth keeps were not read", "err", err.Error())
+			} else {
+				judge := newEntryJudge(listeners, tailscaleIP)
+				judged := []entryTarget{}
+				for port, entry := range servedLocalPorts(sc, s.d.isLocalHost, hearth) {
+					own, ok := probes[port]
+					if !ok {
+						continue
+					}
+					if tg, ok := judge.target(port, entry, viaLoop[port], own); ok {
+						judged = append(judged, tg)
+					}
+				}
+				fallback = entryFallback(sctx, src, judged)
+				for port := range fallback {
+					delete(remote, port)
+				}
+			}
+		}
+	}
+
 	apps, err := s.d.Store.ListApps(sctx)
 	if err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to list apps")
@@ -183,7 +213,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
 	}
-	s.followServeEntries(ctx, apps, serve, s.d.Now().Unix())
+	s.followServeEntries(ctx, apps, serve, fallback, s.d.Now().Unix())
 	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
 	}); err != nil {
@@ -217,9 +247,11 @@ func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
 // came before the app, and forgotten once it is gone. Entries Hearth keeps a
 // record of are not the user's (serveRecordedPorts). serve is the config as
 // this scan read it; when it could not be read (nil) nothing is declared
-// gone, and what is recorded stays. A failure only reaches the log: the next
-// scan tries again.
-func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, now int64) {
+// gone, and what is recorded stays. fallback holds, by local port, the direct
+// address this scan gives a port whose entry does not answer (entryFallback):
+// the app follows it there as it would follow the entry's own address. A
+// failure only reaches the log: the next scan tries again.
+func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, fallback map[int]string, now int64) {
 	if serve == nil {
 		return
 	}
@@ -237,7 +269,11 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 		if appKind(a) == "builtin" {
 			continue
 		}
-		url := manual[s.d.appLocalPort(a)]
+		port := s.d.appLocalPort(a)
+		url := manual[port]
+		if fb := fallback[port]; fb != "" {
+			url = fb
+		}
 		switch {
 		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || strings.HasPrefix(a.RemoteURL, "https://")):
 		case url == "" && strings.HasPrefix(a.RemoteURL, "https://"):
@@ -250,9 +286,12 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		if changed {
-			if url == "" {
+			switch {
+			case url == "":
 				slog.Info("discovery: an app forgets its tailnet address: the entry behind it is gone", "app", a.ID, "was", a.RemoteURL)
-			} else {
+			case fallback[port] == url:
+				slog.Info("discovery: an app takes the direct tailnet address: the entry behind it does not answer", "app", a.ID, "was", a.RemoteURL, "url", url)
+			default:
 				slog.Info("discovery: an app takes the tailnet address of an entry the user made", "app", a.ID, "url", url)
 			}
 		}
@@ -613,11 +652,13 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 		}
 		row.LocalURL = "http://" + hostPort(localHost, p) + "/"
 		row.RemoteURL = in.remote[p]
+		// With no entry behind it, the service's own tailnet address is the
+		// remote one.
+		if direct := directTailnet(bind, ip, false, in.tailscaleIP, p); row.RemoteURL == "" && direct != "" {
+			row.RemoteURL = direct
+		}
 		switch bind {
 		case discover.BindAll:
-			if row.RemoteURL == "" && in.tailscaleIP != "" {
-				row.RemoteURL = "http://" + hostPort(in.tailscaleIP, p) + "/"
-			}
 			switch {
 			case in.lanIPv4 != "":
 				row.URL = row.LocalURL
@@ -631,9 +672,6 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 				}
 			}
 		case discover.BindIP:
-			if row.RemoteURL == "" && isTailscaleCGNAT(ip) {
-				row.RemoteURL = row.LocalURL
-			}
 			row.URL = row.LocalURL
 		default:
 			if row.RemoteURL != "" {
@@ -714,6 +752,202 @@ func isTailscaleCGNAT(raw string) bool {
 	}
 	v4 := ip.To4()
 	return v4 != nil && v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127
+}
+
+// directTailnet is the address a service on port can be reached at over the
+// tailnet with no serve entry, "" when there is none: the service must
+// listen on every interface (and the node's Tailscale address be known) or
+// on that address itself, and answer there, not only through loopback.
+func directTailnet(bind discover.Bind, ip string, viaLoop bool, tailscaleIP string, port int) string {
+	if viaLoop {
+		return ""
+	}
+	switch bind {
+	case discover.BindAll:
+		if tailscaleIP == "" {
+			return ""
+		}
+		return "http://" + hostPort(tailscaleIP, port) + "/"
+	case discover.BindIP:
+		if !isTailscaleCGNAT(ip) {
+			return ""
+		}
+		return "http://" + hostPort(ip, port) + "/"
+	}
+	return ""
+}
+
+// entryTarget is one serve entry to judge: its address, the service's
+// tailnet address without it, and what the service answered itself.
+type entryTarget struct {
+	port   int
+	url    string         // the entry's address
+	direct string         // the service's tailnet address without the entry
+	own    discover.Probe // what the service answered itself
+}
+
+// entryJudge tells which serve entries can be judged from this machine. One
+// on a port another service holds on every interface cannot: tailscaled's
+// listener does not come up there (the service's own port number, as a
+// rule), so a request from this machine reaches the service without passing
+// the entry while one from the tailnet goes through it, and what a probe
+// here sees says nothing about the entry.
+type entryJudge struct {
+	held        map[int]bool // tailnet ports a service holds on every interface
+	last        map[int]discover.Listen
+	tailscaleIP string
+}
+
+// newEntryJudge reads the listeners as buildCandidates does: for a port the
+// last one decides.
+func newEntryJudge(listeners []discover.Listen, tailscaleIP string) entryJudge {
+	j := entryJudge{held: map[int]bool{}, last: map[int]discover.Listen{}, tailscaleIP: tailscaleIP}
+	for _, l := range listeners {
+		if l.Bind == discover.BindAll {
+			j.held[l.Port] = true
+		}
+		j.last[l.Port] = l
+	}
+	return j
+}
+
+// target is the entry at address for the service on port, ok false when the
+// entry cannot be judged from here or the service has no direct tailnet
+// address to fall back to.
+func (j entryJudge) target(port int, address string, viaLoop bool, own discover.Probe) (entryTarget, bool) {
+	u, err := url.Parse(address)
+	if err != nil {
+		return entryTarget{}, false
+	}
+	rport := 443
+	if p := u.Port(); p != "" {
+		if rport, err = strconv.Atoi(p); err != nil {
+			return entryTarget{}, false
+		}
+	}
+	l, ok := j.last[port]
+	if !ok || rport == port || j.held[rport] {
+		return entryTarget{}, false
+	}
+	direct := directTailnet(l.Bind, l.IP, viaLoop, j.tailscaleIP, port)
+	if direct == "" {
+		return entryTarget{}, false
+	}
+	return entryTarget{port: port, url: address, direct: direct, own: own}, true
+}
+
+// entryFallback probes the entries, 8 at a time, and returns by local port
+// the direct address of each whose entry does not answer its service
+// (entryAnswers). Nothing is returned for an entry that could not be told:
+// its address stays. Read-only, best effort: a probe that fails says so in
+// the log, nothing more.
+func entryFallback(ctx context.Context, src discover.Source, targets []entryTarget) map[int]string {
+	out := map[int]string{}
+	var (
+		mu  sync.Mutex
+		wg  sync.WaitGroup
+		sem = make(chan struct{}, 8)
+	)
+	for _, tg := range targets {
+		wg.Add(1)
+		go func(tg entryTarget) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			p, err := src.Probe(ctx, tg.url)
+			if entryAnswers(p, err, tg.own) {
+				return
+			}
+			mu.Lock()
+			out[tg.port] = tg.direct
+			mu.Unlock()
+			detail := fmt.Sprint(err)
+			if err == nil {
+				detail = "HTTP " + strconv.Itoa(p.Status)
+			}
+			slog.Info("discovery: a serve entry does not answer like its service, the direct tailnet address is used instead",
+				"port", tg.port, "entry", tg.url, "answer", detail)
+		}(tg)
+	}
+	wg.Wait()
+	return out
+}
+
+// entryAnswers says whether what came back through a serve entry shows that
+// the address works: what the service answers itself counts, and so do 401
+// and 403, a login being the service's business. An error the service does
+// not give itself, any 5xx, a refused connection or a failed TLS handshake
+// do not: a browser would not show the page either. A probe that could not
+// tell (a timeout, a name that does not resolve here, a reset) is not held
+// against the entry.
+func entryAnswers(p discover.Probe, err error, own discover.Probe) bool {
+	if err != nil {
+		return !entryDead(err)
+	}
+	switch {
+	case p.Status >= 500:
+		return false
+	case p.Status >= 400 && p.Status != 401 && p.Status != 403:
+		return own.Status >= 400 && own.Status < 500 && own.Status != 401 && own.Status != 403
+	}
+	return true
+}
+
+// entryDead reports whether a failed probe shows the address not working:
+// nothing listens there, or the TLS handshake failed.
+func entryDead(err error) bool {
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return true
+	}
+	var verify *tls.CertificateVerificationError
+	var header tls.RecordHeaderError
+	var alert tls.AlertError
+	return errors.As(err, &verify) || errors.As(err, &header) || errors.As(err, &alert)
+}
+
+// entryAddress is the tailnet address the serve entry at address gives the
+// service on port: the entry's own, or the service's direct one when the
+// entry does not answer like the service and the service can be reached
+// directly. It asks what a scan has at hand, so Expose judges an entry as
+// the next scan will. Whatever cannot be read leaves the entry's address.
+func (d Deps) entryAddress(ctx context.Context, port int, address string) string {
+	if d.Discover == nil {
+		return address
+	}
+	listeners, err := d.Discover.Listeners(ctx)
+	if err != nil {
+		return address
+	}
+	tailscaleIP := ""
+	if st, err := d.Tailnet.Status(ctx); err == nil {
+		tailscaleIP = st.TailscaleIPv4()
+	}
+	judge := newEntryJudge(listeners, tailscaleIP)
+	l, ok := judge.last[port]
+	if !ok {
+		return address
+	}
+	// What the service answers itself, asked where a scan asks it.
+	host := loopbackHost
+	if l.Bind == discover.BindIP && l.IP != "" {
+		host = l.IP
+	}
+	own, err := d.Discover.Probe(ctx, "http://"+hostPort(host, port)+"/")
+	if err != nil {
+		return address
+	}
+	tg, ok := judge.target(port, address, false, own)
+	if !ok {
+		return address
+	}
+	if direct := entryFallback(ctx, d.Discover, []entryTarget{tg})[port]; direct != "" {
+		return direct
+	}
+	return address
 }
 
 // matchApp links a candidate to an existing app: a service app on the same
