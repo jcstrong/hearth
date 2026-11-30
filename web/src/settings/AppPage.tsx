@@ -732,7 +732,6 @@ function AppPageBody({
                         if (e.key === 'Enter') saveLocalUrl()
                       }}
                     />
-                    {localUrl.trim() !== '' && <CopyButton text={localUrl.trim()} label="复制局域网地址" />}
                   </div>
                   {localUrlErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8123/</div>}
                   {lan.kind === 'address' && <div className="st-subhint">经 Hearth 访问端口：{lan.address}</div>}
@@ -757,7 +756,6 @@ function AppPageBody({
                         if (e.key === 'Enter') saveRemoteUrl()
                       }}
                     />
-                    {remoteUrl.trim() !== '' && <CopyButton text={remoteUrl.trim()} label="复制远程地址" />}
                     {ctx.can_expose === true && (
                       <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
                         {exposing ? '正在暴露…' : '暴露到 tailnet'}
@@ -801,10 +799,7 @@ function AppPageBody({
                 <span className="st-lb">局域网地址</span>
                 <div className="st-field st-vv">
                   {lan.kind === 'address' ? (
-                    <>
-                      <code className="st-code">{lan.address}</code>
-                      <CopyButton text={lan.address} label="复制局域网地址" />
-                    </>
+                    <code className="st-code">{lan.address}</code>
                   ) : (
                     <span>{lan.text}</span>
                   )}
@@ -814,10 +809,7 @@ function AppPageBody({
                 <span className="st-lb">远程地址</span>
                 <div className="st-field st-vv">
                   {app.remote_url ? (
-                    <>
-                      <code className="st-code">{app.remote_url}</code>
-                      <CopyButton text={app.remote_url} label="复制远程地址" />
-                    </>
+                    <code className="st-code">{app.remote_url}</code>
                   ) : (
                     <span>未暴露</span>
                   )}

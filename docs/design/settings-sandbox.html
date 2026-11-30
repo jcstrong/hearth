@@ -1610,8 +1610,8 @@ function widgetsSection(){
 /* 地址：按「局域网访问端口 + tailnet 端口」的模型（B4）。静态页面不再有单独的 /a/<id>/ 路径 */
 function addressSection(){
   return `<section><div class="sec-hd"><h3>地址</h3><span class="m">静态页面 · 由 Hearth 托管</span></div><div class="card"><div class="info-grid"><dl class="kv">
-    <dt>局域网地址</dt><dd><div class="vv"><span class="code">http://home-server:8501/</span>${copyIcon('http://home-server:8501/')}</div></dd>
-    <dt>远程地址</dt><dd><div class="vv"><span class="code">https://home-server.tailb07d66.ts.net:8443/</span>${copyIcon('https://home-server.tailb07d66.ts.net:8443/')}</div></dd>
+    <dt>局域网地址</dt><dd><div class="vv"><span class="code">http://home-server:8501/</span></div></dd>
+    <dt>远程地址</dt><dd><div class="vv"><span class="code">https://home-server.tailb07d66.ts.net:8443/</span></div></dd>
   </dl></div></div>${fn('预览地址只用于交互预览与区域框选，不会改写这里的打开地址。每个应用的访问端口与暴露状态在「网络与远程访问」里统一管理。')}</section>`;
 }
 function notifySection(){
