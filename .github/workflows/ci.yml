@@ -1,0 +1,68 @@
+# The checks of CONTRIBUTING.md, on every push to main and every pull request.
+# They run on Linux, which is where Hearth runs and which a development Mac
+# does not have. release.yml calls this workflow (workflow_call) before it
+# builds a version.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+# A newer push to the same branch, or a new commit in the same pull request,
+# replaces the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Nothing after the checkout pushes, so the token is not left in the
+          # git configuration, where the dependencies and the tests could read it.
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # make check-web expects the dependencies to be installed; only `make web`
+      # installs them. The front end is built here, first, so that the Go tests
+      # and the binary below embed the real one.
+      - name: Front end
+        run: |
+          (cd web && npm ci)
+          make check-web
+
+      - name: Front-end tests
+        run: node --test bin/tests/web.test.mjs
+
+      - name: gofmt
+        run: |
+          files=$(gofmt -l cmd internal web/embed.go)
+          test -z "$files" || { printf 'not formatted with gofmt:\n%s\n' "$files"; exit 1; }
+
+      - name: Go vet
+        run: make vet
+
+      - name: Go tests
+        run: make test
+
+      # The arm64 archive of a release is cross-compiled. Without this it would
+      # be built for the first time when a tag is pushed.
+      - name: linux/arm64 binary
+        run: make build-linux-arm64
