@@ -1,4 +1,5 @@
 import { resolveOpenTarget } from '../lib/open'
+import { ApiError } from '../lib/api'
 import type { AppMetaPatch, HomeApp, Integration, PreviewOrientation } from '../lib/types'
 import { validLinkUrl } from './appform'
 
@@ -44,6 +45,23 @@ export function previewUrlProblem(url: string, appId?: string): string | null {
   if (url === '' || validLinkUrl(url) || isHostedPreviewPath(url, appId)) return null
   return '填完整的 http(s) 地址（如 http://192.168.1.10:8096/），或托管预览路径 /w/' + (appId || '<app_id>') + '/<name>'
 }
+
+/** The code the server refuses a preview address with: it saw the page refuse to be framed. */
+export const PREVIEW_REFUSED_CODE = 'preview_not_embeddable'
+/** Said under the address field while it holds an address the server refused to keep. */
+export const PREVIEW_REFUSED_TEXT = '该页面不允许被嵌入，无法配置为预览'
+
+/** Whether a failed write is the server refusing the preview address; nothing was saved then. */
+export function previewRefused(e: unknown): boolean {
+  return e instanceof ApiError && e.code === PREVIEW_REFUSED_CODE
+}
+
+/**
+ * How a write of the preview settings came out: saved; refused, because the
+ * page will not be framed — the section says so under the field itself; or
+ * failed, which the page toasts.
+ */
+export type PreviewSave = 'saved' | 'refused' | 'failed'
 
 /** Formats registered integrations (without secrets) for copying into an agent request. */
 export function formatAgentIntegrationsHint(appId: string, integrations: readonly Integration[]): string {

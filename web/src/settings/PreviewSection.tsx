@@ -7,8 +7,10 @@ import {
   isHostedPreviewPath,
   orientationOf,
   PREVIEW_ORIENTATIONS,
+  PREVIEW_REFUSED_TEXT,
   previewUrlOf,
   previewUrlProblem,
+  type PreviewSave,
 } from './preview'
 import { Footnote, Lead, SectionHead } from './parts'
 import { CopyIcon, ExternalIcon } from './icons'
@@ -30,8 +32,12 @@ interface Props {
   settings: boolean
   /** Opens the preview of the app's block, as the space bar does. */
   onPreview: () => void
-  /** Writes the settings, shows what came back and says it is saved. */
-  onSave: (patch: AppMetaPatch) => void
+  /**
+   * Writes the settings and says how it came out; what failed is toasted by
+   * the page, a preview address the page refuses is said here, under its
+   * field.
+   */
+  onSave: (patch: AppMetaPatch) => Promise<PreviewSave>
 }
 
 export function PreviewSection({ app, integrations, appPrompt, blockKey, editing, settings, onPreview, onSave }: Props) {
@@ -39,6 +45,10 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
   const segId = useId()
   const [url, setUrl] = useState(app.preview_url ?? '')
   const [urlErr, setUrlErr] = useState(false)
+  // The address the server saw refuse to be framed, said under the field for
+  // as long as the field holds it. The field keeps what was typed, to be
+  // corrected; the app keeps what it had.
+  const [refused, setRefused] = useState<string | null>(null)
   // An outside change of the stored address refills the field.
   useEffect(() => setUrl(app.preview_url ?? ''), [app.preview_url])
 
@@ -51,7 +61,9 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
       return
     }
     setUrlErr(false)
-    if (t !== (app.preview_url ?? '')) onSave({ preview_url: t })
+    setRefused(null)
+    if (t === (app.preview_url ?? '')) return
+    void onSave({ preview_url: t }).then((out) => setRefused(out === 'refused' ? t : null))
   }
 
   const copyForAgent = (): void => {
@@ -61,6 +73,7 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
 
   const trimmedUrl = previewUrlOf(url)
   const hosted = isHostedPreviewPath(trimmedUrl, app.id)
+  const isRefused = refused !== null && refused === trimmedUrl
 
   return (
     <section>
@@ -100,7 +113,7 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
                   inputMode="url"
                   placeholder="填写后空格预览将显示该交互页面"
                   value={url}
-                  aria-invalid={urlErr || undefined}
+                  aria-invalid={urlErr || isRefused || undefined}
                   onChange={(e) => {
                     setUrl(e.target.value)
                     setUrlErr(false)
@@ -115,6 +128,8 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
                 />
                 {urlErr ? (
                   <div className="st-fe">{previewUrlProblem(trimmedUrl, app.id)}</div>
+                ) : isRefused ? (
+                  <div className="st-fe">{PREVIEW_REFUSED_TEXT}</div>
                 ) : hosted ? (
                   <div className="st-subhint">
                     <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 agent 用集成 API 生成交互预览
@@ -136,7 +151,7 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
                     role="radio"
                     aria-checked={orientationOf(app) === o.value}
                     onClick={() => {
-                      if (orientationOf(app) !== o.value) onSave({ preview_orientation: o.value })
+                      if (orientationOf(app) !== o.value) void onSave({ preview_orientation: o.value })
                     }}
                   >
                     {o.label}

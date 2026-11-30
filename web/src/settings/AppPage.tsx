@@ -50,7 +50,7 @@ import { IconPicker } from './IconPicker'
 import { ApiIcon, BellIcon, CopyIcon, ExternalIcon, InfoIcon } from './icons'
 import { Footnote, Lead, SectionHead } from './parts'
 import { PreviewSection } from './PreviewSection'
-import { regionAddress, supportsPreview } from './preview'
+import { previewRefused, regionAddress, supportsPreview, type PreviewSave } from './preview'
 import { kindOf, regionDecl, regionName, removeWidgetBody, removedWidgetText, sourceText } from './widgetrows'
 import { WidgetsSection } from './WidgetsSection'
 
@@ -363,15 +363,26 @@ function AppPageBody({
   const [urlErr, setUrlErr] = useState(false)
   useEffect(() => setUrl(app.url ?? ''), [app.url])
 
-  /** One meta write: apply the returned app, toast「已保存」; errors go to a toast. */
-  const saveMeta = (patch: AppMetaPatch): Promise<void> =>
+  /**
+   * One meta write: apply the returned app, toast「已保存」; errors go to a
+   * toast, except a preview address the page refuses to be framed in, which
+   * the preview section says under its field.
+   */
+  const saveMeta = (patch: AppMetaPatch): Promise<PreviewSave> =>
     api
       .appMeta(appId, patch)
-      .then((res) => {
-        setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
-        showToast('已保存')
-      })
-      .catch(toastError)
+      .then(
+        (res): PreviewSave => {
+          setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
+          showToast('已保存')
+          return 'saved'
+        },
+        (e: unknown): PreviewSave => {
+          if (previewRefused(e)) return 'refused'
+          toastError(e)
+          return 'failed'
+        },
+      )
 
   const saveName = (): void => {
     const t = name.trim()
@@ -691,7 +702,7 @@ function AppPageBody({
         integrations={integrations}
         appPrompt={ctx.prompt}
         onPreview={openExistingPreview}
-        onSave={(patch) => void saveMeta(patch)}
+        onSave={saveMeta}
       />
 
       <WidgetsSection

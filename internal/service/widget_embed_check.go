@@ -156,6 +156,51 @@ func (s *UIService) probeEmbed(ctx context.Context, res EmbedCheckResult, ancest
 	return res
 }
 
+// EmbedRefused is the code a preview address is refused with: the server saw
+// the page it leads to refuse to be framed.
+const EmbedRefused = "preview_not_embeddable"
+
+const embedRefusedHint = "use a page that allows being framed, host a preview page of the app's own (widget_set with as_preview), or leave preview_url empty"
+
+// previewRefused is the error to refuse a preview address with, or nil. The
+// page the address leads to is asked whether a page at one of framers may
+// show it, the way the embed check of a widget asks; framers empty means the
+// page that shows the preview is not known. Only what the server saw refuse
+// refuses: a page it could not reach, or one that went on to another
+// address, is kept as before, since what a browser can reach and frame is
+// not the server's to say. Not asked: an empty address (the app's own page),
+// a Hearth-hosted page (/w/…), the official page of an official app, and
+// the address the app keeps already, so that a write which passes it along
+// with another field does not fail on it.
+func (s *UIService) previewRefused(ctx context.Context, appID, v string, framers []string) error {
+	if v == "" || strings.HasPrefix(v, "/w/") {
+		return nil
+	}
+	r := s.d.Store.Reads()
+	app, err := getApp(ctx, r, appID)
+	if err != nil {
+		return nil // the write itself says what is wrong with the app
+	}
+	if app.Kind == "builtin" && isBuiltinOwnPage(v, appID) {
+		return nil
+	}
+	if cur, err := r.AppMeta(ctx, appID); err == nil && cur.PreviewURL == v {
+		return nil
+	}
+	res := s.probeEmbed(ctx, EmbedCheckResult{URL: v, Reason: EmbedCheckInvalidURL, CheckedAt: s.d.Now().UnixMilli()}, framers)
+	switch res.Reason {
+	case EmbedCheckXFrameOptions:
+		return herr.New(EmbedRefused,
+			fmt.Sprintf("the page at %s sets X-Frame-Options: %s, so it cannot be shown in a preview", v, *res.XFrameOptions),
+			embedRefusedHint)
+	case EmbedCheckFrameAncestors:
+		return herr.New(EmbedRefused,
+			fmt.Sprintf("the page at %s lets only %s frame it (Content-Security-Policy: frame-ancestors), so it cannot be shown in a preview", v, *res.FrameAncestors),
+			embedRefusedHint)
+	}
+	return nil
+}
+
 // embedClient is the client of embed probes: the transport of the process's
 // client, so the machine's proxy settings apply, the probe's own timeout, and
 // no redirect to another origin.

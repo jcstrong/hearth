@@ -1,7 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { ApiError } from '../lib/api'
 import type { HomeApp } from '../lib/types'
-import { PREVIEW_ORIENTATIONS, agentPreviewRequest, orientationOf, previewAddress, previewPatch, previewUrlOf, previewUrlProblem, regionAddress, supportsPreview } from './preview'
+import {
+  PREVIEW_ORIENTATIONS,
+  PREVIEW_REFUSED_CODE,
+  PREVIEW_REFUSED_TEXT,
+  agentPreviewRequest,
+  orientationOf,
+  previewAddress,
+  previewPatch,
+  previewRefused,
+  previewUrlOf,
+  previewUrlProblem,
+  regionAddress,
+  supportsPreview,
+} from './preview'
 
 const REMOTE = 'https://box.tailnet-name.ts.net:8443/'
 const LAN = '192.168.1.20'
@@ -113,4 +127,22 @@ test('agentPreviewRequest: includes steps, completion criteria, and avoids dupli
   )
   assert.ok(withCtx.includes('\n\n---\nHearth 应用上下文'))
   assert.ok(!withCtx.includes('已配置集成 API'))
+})
+
+test('previewRefused: the server saying the page will not be framed, and nothing else', () => {
+  const refusal = new ApiError(400, {
+    code: PREVIEW_REFUSED_CODE,
+    message: 'the page at https://nas.example/ sets X-Frame-Options: DENY, so it cannot be shown in a preview',
+    fix_hint: 'use a page that allows being framed',
+  })
+  assert.equal(PREVIEW_REFUSED_CODE, 'preview_not_embeddable')
+  assert.equal(previewRefused(refusal), true)
+  // Another refusal of the write is not this one.
+  assert.equal(previewRefused(new ApiError(400, { code: 'invalid_url', message: 'preview_url is not an address' })), false)
+  assert.equal(previewRefused(new ApiError(0, { code: 'network_error', message: '网络错误' })), false)
+  // A look-alike that did not come from the server.
+  assert.equal(previewRefused({ code: PREVIEW_REFUSED_CODE, message: 'a plain object' }), false)
+  assert.equal(previewRefused(new Error('preview_not_embeddable')), false)
+  assert.equal(previewRefused(undefined), false)
+  assert.equal(PREVIEW_REFUSED_TEXT, '该页面不允许被嵌入，无法配置为预览')
 })

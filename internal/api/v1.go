@@ -120,7 +120,9 @@ func (h *handler) putMeta(w http.ResponseWriter, r *http.Request) {
 		h.writeUIError(w, err)
 		return
 	}
-	out, err := h.svc.UI.SetMeta(r.Context(), service.ActorUser, r.PathValue("id"), req.AppMetaPatch, req.DryRun)
+	// The page that asks is the one that would show the app's preview, so
+	// where it lives is what a new preview address is checked against.
+	out, err := h.svc.UI.SetMetaAskedFrom(r.Context(), service.ActorUser, r.PathValue("id"), req.AppMetaPatch, req.DryRun, framingOrigins(r))
 	h.reply(w, out, err)
 }
 

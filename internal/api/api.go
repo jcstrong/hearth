@@ -345,7 +345,8 @@ func statusFor(e *herr.Error) int {
 	case "invalid_argument", "port_not_listening", "port_bound_to_all_interfaces", "no_free_remote_port":
 		return http.StatusBadRequest
 	case "invalid_url", "invalid_widget", "invalid_integration", "invalid_settings",
-		"static_path_invalid", "static_entry_missing", "static_symlink", "embed_self_forbidden":
+		"static_path_invalid", "static_entry_missing", "static_symlink", "embed_self_forbidden",
+		"preview_not_embeddable":
 		return http.StatusBadRequest
 	case "candidate_not_found", "widget_not_found", "iconlib_not_found":
 		return http.StatusNotFound

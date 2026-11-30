@@ -884,6 +884,18 @@ func iconDefRaw(d IconDef) string {
 // SetMeta changes an app's metadata. Every write is
 // recorded as change kind "app" with a superset snapshot.
 func (s *UIService) SetMeta(ctx context.Context, a Actor, appID string, p AppMetaPatch, dryRun bool) (WriteResult[HomeApp], error) {
+	return s.setMeta(ctx, a, appID, p, dryRun, nil)
+}
+
+// SetMetaAskedFrom is SetMeta for a page that asks: framers are the origins
+// Hearth is served at for it, the pages that would show the app's preview.
+// They decide whether a page with a frame-ancestors list of its own admits
+// one; asked without them, only a list that admits every host does.
+func (s *UIService) SetMetaAskedFrom(ctx context.Context, a Actor, appID string, p AppMetaPatch, dryRun bool, framers []string) (WriteResult[HomeApp], error) {
+	return s.setMeta(ctx, a, appID, p, dryRun, framers)
+}
+
+func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMetaPatch, dryRun bool, framers []string) (WriteResult[HomeApp], error) {
 	var zero WriteResult[HomeApp]
 	if err := a.validate(); err != nil {
 		return zero, err
@@ -904,6 +916,13 @@ func (s *UIService) SetMeta(ctx context.Context, a Actor, appID string, p AppMet
 	if p.PreviewURL != nil {
 		v := strings.TrimSpace(*p.PreviewURL)
 		if err := validatePreviewURL(appID, v); err != nil {
+			return zero, err
+		}
+		// A page the server saw refuse to be framed is not kept as the
+		// preview address, in a dry run as in the write. Asked before the
+		// transaction opens, so that the page's answer is not waited for
+		// on a connection the write holds.
+		if err := s.previewRefused(ctx, appID, v, framers); err != nil {
 			return zero, err
 		}
 		previewURL = &v
