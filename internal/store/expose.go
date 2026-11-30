@@ -91,6 +91,28 @@ func (s *Store) SetAppRemoteURL(ctx context.Context, id, remoteURL string, now i
 	return nil
 }
 
+// FollowServeEntry keeps the tailnet address of an app that has no entry of
+// Hearth's in step with the entry the user made for its service: remoteURL is
+// recorded, and "" forgets it once that entry is gone. Nothing is written for
+// an app that has an entry of Hearth's (its address is the reconcile's to
+// keep), nor when the address is already the one given; changed says whether
+// a row was. updated_at is bumped so apps.changed fires.
+func (s *Store) FollowServeEntry(ctx context.Context, id, remoteURL string, now int64) (changed bool, err error) {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE apps SET remote_url = ?, updated_at = ?
+		WHERE id = ? AND deleted_at IS NULL AND remote_url IS NOT ?
+		  AND NOT EXISTS (SELECT 1 FROM exposures WHERE app_id = ? AND kind = ? AND deleted_at IS NULL)`,
+		nullString(remoteURL), now, id, nullString(remoteURL), id, KindTailscaleServe)
+	if err != nil {
+		return false, fmt.Errorf("follow the serve entry of %q: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("follow the serve entry of %q: %w", id, err)
+	}
+	return n > 0, nil
+}
+
 // ManagedExposureInfo pairs one live Hearth-created exposure with its app's
 // name and liveness, for the network page.
 type ManagedExposureInfo struct {

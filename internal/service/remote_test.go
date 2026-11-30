@@ -736,6 +736,100 @@ func TestExposePointsTheEntryWhereTheAppLives(t *testing.T) {
 	}
 }
 
+func TestAnEntryTheUserMadeIsTheAppsAddress(t *testing.T) {
+	// The user exposed a service of this machine by hand, in the foreground,
+	// and only then added the link. Until a scan records it nothing of
+	// Hearth's says so; the network page reads the entry as it is, and
+	//「暴露」takes it as the app's address instead of putting a second entry
+	// beside it.
+	const entry = `{"Foreground":{"a1":{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000/"}}}}}}}`
+	const want = "https://box.tailnet-name.ts.net:3000/"
+	addLink := func(e *remoteEnv) App {
+		t.Helper()
+		link, err := e.svc.Apps.AddLink(bg, ActorUser, NewLinkApp{Name: "Music", URL: "http://127.0.0.1:3000/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.dial["127.0.0.1:3000"] = true
+		return link
+	}
+	alreadyExposed := func(err error) bool {
+		return code(err) == "not_exposable" && fixHint(err) == "already exposed at "+want
+	}
+
+	e := newRemoteEnv(t, entry)
+	link := addLink(e)
+	if r := remoteOf(t, e.state(t), link.ID); r.State != RemoteManual || r.Managed || r.Port != 3000 || r.URL != want {
+		t.Fatalf("the page before anything is recorded: %+v", r)
+	}
+	if a, _ := e.st.GetApp(bg, link.ID); a.RemoteURL != "" {
+		t.Fatalf("the page recorded something: %+v", a)
+	}
+	if _, err := e.svc.Apps.Expose(bg, link.ID); !alreadyExposed(err) {
+		t.Fatalf("Expose: %v (hint %q)", err, fixHint(err))
+	}
+	if a, _ := e.svc.Apps.Get(bg, link.ID); a.RemoteURL != want || a.Kind != "link" || a.Managed {
+		t.Fatalf("app = %+v", a)
+	}
+	if rows, _ := e.st.ListExposuresOf(bg, link.ID, store.KindTailscaleServe); len(rows) != 0 || e.tn.writes != 0 {
+		t.Fatalf("a second entry was made: rows = %+v, writes = %d", rows, e.tn.writes)
+	}
+	if r := remoteOf(t, e.state(t), link.ID); r.State != RemoteManual || r.URL != want {
+		t.Fatalf("the page after: %+v", r)
+	}
+
+	// The same where Hearth may read but not write, as on a machine where it
+	// is not the operator: before a refused write, and for ten minutes after.
+	d := newRemoteEnv(t, entry)
+	d.tn.writeDenied = true
+	dlink := addLink(d)
+	if err := d.svc.Apps.ExposeSelf(bg); code(err) != "serve_write_failed" {
+		t.Fatalf("ExposeSelf: %v", err)
+	}
+	if _, err := d.svc.Apps.Expose(bg, dlink.ID); !alreadyExposed(err) {
+		t.Fatalf("Expose with writes refused: %v (hint %q)", err, fixHint(err))
+	}
+	if d.tn.writes != 0 {
+		t.Fatalf("writes = %d: the user's entry needs none", d.tn.writes)
+	}
+
+	// By the machine's LAN address, where it has one.
+	if ip := lanAddressOfThisMachine(); ip != "" {
+		l := newRemoteEnv(t, `{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://`+ip+`:3000"}}}}}`)
+		llink := addLink(l)
+		if r := remoteOf(t, l.state(t), llink.ID); r.State != RemoteManual || r.URL != want {
+			t.Fatalf("the page, entry by the LAN address: %+v", r)
+		}
+		if _, err := l.svc.Apps.Expose(bg, llink.ID); !alreadyExposed(err) {
+			t.Fatalf("Expose, entry by the LAN address: %v (hint %q)", err, fixHint(err))
+		}
+	}
+}
+
+func TestAnEntryOfHearthsOwnIsNotTheUsers(t *testing.T) {
+	// A port with an entry Hearth made for another app: a link to the same
+	// service, adopted from a candidate, is not "already exposed" by the
+	// user's hand, and gets an entry of its own as before.
+	e := newRemoteEnv(t, emptyServe)
+	e.svc.Apps.d.Prober = fakeProber{5199: netprobe.Loopback}
+	if _, err := e.svc.Apps.Publish(bg, PublishRequest{Name: "Demo", ID: "demo", Port: 5199}); err != nil {
+		t.Fatal(err)
+	}
+	e.seed(t, store.App{ID: "same-service", Name: "Same service", Kind: "link", Owner: "user", Source: "discovered",
+		URL: "http://box.tailnet-name.ts.net:5199/", LocalURL: "http://127.0.0.1:5199/", Port: 5199})
+	e.dial["127.0.0.1:5199"] = true
+	if r := remoteOf(t, e.state(t), "same-service"); r.State != RemoteManualPending {
+		t.Fatalf("the page: %+v", r)
+	}
+	app, err := e.svc.Apps.Expose(bg, "same-service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" || app.Kind != "service" {
+		t.Fatalf("app = %+v", app)
+	}
+}
+
 func TestReconcilerRunKicksAndStops(t *testing.T) {
 	// The fake tailscaled has no lock of its own, so nothing of it is read
 	// until Run has returned: the closed channel orders that.

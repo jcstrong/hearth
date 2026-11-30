@@ -215,6 +215,16 @@ func (d Deps) remoteTarget(a App) string {
 	return "http://127.0.0.1:" + strconv.Itoa(a.Port)
 }
 
+// appLocalPort is the port an app's service answers on, on this machine: a
+// published app's own port, or the one in a link's local address. 0 when the
+// app has nothing on this machine (links elsewhere).
+func (d Deps) appLocalPort(a App) int {
+	if appKind(a) == "link" {
+		return targetPort(d.lanTarget(a))
+	}
+	return a.Port
+}
+
 // pickLanPort returns the lowest access port that no app holds and nothing
 // listens on. taken is read on the pool's single connection, so it is passed
 // in instead of looked up again.

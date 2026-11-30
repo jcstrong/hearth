@@ -13,6 +13,21 @@ import (
 	"github.com/jcstrong/hearth/internal/tailscale"
 )
 
+// serveRecordedPorts lists the tailnet ports Hearth keeps a record of an
+// entry on, whoever's app it is for and one a deleted app left behind
+// included: what is served there is not an entry the user made.
+func serveRecordedPorts(ctx context.Context, st *store.Store) (map[int]bool, error) {
+	rows, err := st.ListManagedExposures(ctx, store.KindTailscaleServe)
+	if err != nil {
+		return nil, err
+	}
+	ports := make(map[int]bool, len(rows))
+	for _, r := range rows {
+		ports[r.RemotePort] = true
+	}
+	return ports, nil
+}
+
 // exposable checks whether an app could get a tailnet entry right now:
 //
 //   - service / static: no entry of Hearth's yet, and no tailnet address it
@@ -103,6 +118,16 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	}
 	if err := exposable(ctx, s.d, app); err != nil {
 		return App{}, err
+	}
+	// An entry the user made for this service is the app's tailnet address,
+	// as a scan records it: nothing is written to tailscale serve, and no
+	// second entry is put beside it.
+	url, err := s.followManualEntry(ctx, app)
+	if err != nil {
+		return App{}, err
+	}
+	if url != "" {
+		return App{}, herr.New("not_exposable", "this app is already exposed on the tailnet", "already exposed at "+url)
 	}
 	if look.Err != nil {
 		return App{}, look.Err
@@ -238,4 +263,32 @@ func (s *AppService) restoreServeEntry(ctx context.Context, app App, recorded st
 		}
 	}
 	return nil
+}
+
+// followManualEntry records, as the app's tailnet address, an entry the user
+// made for its service that no scan has recorded yet; "" when there is none,
+// or when the serve config cannot be read (what is wrong with Tailscale is
+// said by the checks that follow). Only the store is written: the entry is
+// the user's and stays theirs.
+func (s *AppService) followManualEntry(ctx context.Context, app App) (string, error) {
+	sc, err := s.readServe(ctx)
+	if err != nil {
+		return "", nil
+	}
+	hearth, err := serveRecordedPorts(ctx, s.d.Store)
+	if err != nil {
+		return "", storeErr(err, "failed to read exposures")
+	}
+	url := servedLocalPorts(sc, s.d.isLocalHost, hearth)[s.d.appLocalPort(app)]
+	if url == "" {
+		return "", nil
+	}
+	changed, err := s.d.Store.FollowServeEntry(ctx, app.ID, url, s.d.Now().Unix())
+	if err != nil {
+		return "", storeErr(err, "failed to save the remote address")
+	}
+	if changed {
+		slog.Info("remote: an app takes the tailnet address of an entry the user made", "app", app.ID, "url", url)
+	}
+	return url, nil
 }

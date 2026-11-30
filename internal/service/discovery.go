@@ -136,7 +136,9 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 		dnsName = st.Self.DNSName
 	}
 	remote := map[int]string{}
+	var serve []byte // the config as read; nil when it could not be read
 	if raw, _, err := s.d.Tailnet.GetServeConfig(sctx); err == nil {
+		serve = raw
 		remote = remoteFromServe(raw, s.d.isLocalHost)
 	}
 	lanIPv4 := ""
@@ -182,6 +184,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
 	}
+	s.followServeEntries(ctx, apps, serve, s.d.Now().Unix())
 	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
 	}); err != nil {
@@ -206,6 +209,54 @@ func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
 		slog.Warn("discovery: stale candidates not purged", "err", err.Error())
 	} else if n > 0 {
 		slog.Info("discovery: stale candidates purged", "count", n)
+	}
+}
+
+// followServeEntries keeps the tailnet address of an app that has no entry
+// of Hearth's in step with the entry the user made for its service: the
+// address is recorded when the entry is there, as Adopt does when the entry
+// came before the app, and forgotten once it is gone. Entries Hearth keeps a
+// record of are not the user's (serveRecordedPorts). serve is the config as
+// this scan read it; when it could not be read (nil) nothing is declared
+// gone, and what is recorded stays. A failure only reaches the log: the next
+// scan tries again.
+func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, now int64) {
+	if serve == nil {
+		return
+	}
+	sc, err := tailscale.ParseServeConfig(serve)
+	if err != nil {
+		return
+	}
+	hearth, err := serveRecordedPorts(ctx, s.d.Store)
+	if err != nil {
+		slog.Warn("discovery: the tailnet entries Hearth keeps were not read", "err", err.Error())
+		return
+	}
+	manual := servedLocalPorts(sc, s.d.isLocalHost, hearth)
+	for _, a := range apps {
+		if appKind(a) == "builtin" {
+			continue
+		}
+		url := manual[s.d.appLocalPort(a)]
+		switch {
+		case url != "" && url != a.RemoteURL:
+		case url == "" && a.RemoteURL != "":
+		default:
+			continue
+		}
+		changed, err := s.d.Store.FollowServeEntry(ctx, a.ID, url, now)
+		if err != nil {
+			slog.Warn("discovery: an app's tailnet address could not follow its serve entry", "app", a.ID, "err", err.Error())
+			continue
+		}
+		if changed {
+			if url == "" {
+				slog.Info("discovery: an app forgets its tailnet address: the entry behind it is gone", "app", a.ID, "was", a.RemoteURL)
+			} else {
+				slog.Info("discovery: an app takes the tailnet address of an entry the user made", "app", a.ID, "url", url)
+			}
+		}
 	}
 }
 
@@ -290,21 +341,21 @@ func answersAsPage(p discover.Probe, err error) bool {
 // address. isLocal says whether a proxy target's host is this machine.
 // Read-only.
 func remoteFromServe(raw []byte, isLocal func(string) bool) map[int]string {
-	out := map[int]string{}
 	sc, err := tailscale.ParseServeConfig(raw)
 	if err != nil {
-		return out
+		return map[int]string{}
 	}
-	servedLocalPorts(sc, isLocal, out)
-	return out
+	return servedLocalPorts(sc, isLocal, nil)
 }
 
-// servedLocalPorts adds to out, by local port, the tailnet address of every
-// serve entry that proxies to a port of this machine (proxiedLocalPort says
-// which). Among several entries for one local port the one on the lowest
-// tailnet port wins, so the answer does not depend on the order of the
-// config's maps.
-func servedLocalPorts(sc *tailscale.ServeConfig, isLocal func(string) bool, out map[int]string) {
+// servedLocalPorts maps local port → tailnet address for every serve entry
+// that proxies to a port of this machine (proxiedLocalPort says which). An
+// entry on a tailnet port in hearth is left out: Hearth keeps a record of it,
+// so it is not one the user made (serveRecordedPorts). Among several entries
+// left for one local port the one on the lowest tailnet port wins, so the
+// answer does not depend on the order of the config's maps.
+func servedLocalPorts(sc *tailscale.ServeConfig, isLocal func(string) bool, hearth map[int]bool) map[int]string {
+	out := map[int]string{}
 	type entry struct {
 		host   string
 		rport  int
@@ -318,7 +369,7 @@ func servedLocalPorts(sc *tailscale.ServeConfig, isLocal func(string) bool, out 
 			continue
 		}
 		rport, err := strconv.Atoi(portStr)
-		if err != nil {
+		if err != nil || hearth[rport] {
 			continue
 		}
 		entries = append(entries, entry{host: host, rport: rport, target: target})
@@ -334,6 +385,7 @@ func servedLocalPorts(sc *tailscale.ServeConfig, isLocal func(string) bool, out 
 			out[lp] = tailscale.URL(e.host, e.rport)
 		}
 	}
+	return out
 }
 
 // proxiedLocalPort is the port on this machine a serve proxy target forwards

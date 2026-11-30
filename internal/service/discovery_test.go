@@ -633,6 +633,111 @@ func TestRemoteFromServe(t *testing.T) {
 	}
 }
 
+// flakyServe is fakeTailnet whose serve config can be made unreadable, as
+// when tailscaled is out of reach.
+type flakyServe struct {
+	*fakeTailnet
+	unreachable bool
+}
+
+func (f *flakyServe) GetServeConfig(context.Context) ([]byte, string, error) {
+	if f.unreachable {
+		return nil, "", errors.New("localapi GET /localapi/v0/serve-config: dial: connect: no such file or directory")
+	}
+	return f.fakeTailnet.GetServeConfig(bg)
+}
+
+func TestScanFollowsTheUsersServeEntry(t *testing.T) {
+	var now int64 = 1763100000000
+	src := &fakeSource{procs: map[uint64]discover.Proc{41001: {Name: "node"}}}
+	src.listeners = []discover.Listen{{Port: 2283, Bind: discover.BindAll, Inodes: []uint64{41001}}}
+	src.setProbes(map[int]discover.Probe{2283: {HTML: true, Status: 200, Title: "Immich"}})
+	tn := newFakeTailnet(`{}`)
+	svc, st := newDiscSvc(t, src, tn, nil, &now)
+	ts := &flakyServe{fakeTailnet: tn}
+	svc.Discovery.d.Tailnet = ts
+
+	// An app adopted by a scan that saw no entry; an app of Hearth's own on
+	// another port with its entry; and a link to that same other port.
+	apps := []store.App{
+		{ID: "immich", HostID: "local", Name: "Immich", Kind: "link", Owner: "user", Source: "discovered",
+			Status: "active", URL: "http://box.tail1.ts.net:2283/", LocalURL: "http://127.0.0.1:2283/", Port: 2283, CreatedAt: 1, UpdatedAt: 1},
+		{ID: "own", HostID: "local", Name: "Own", Kind: "service", Source: "cli", Status: "active", Managed: true,
+			LocalURL: "http://127.0.0.1:5199/", Port: 5199, RemoteURL: "https://box.tail1.ts.net:3001/", CreatedAt: 1, UpdatedAt: 1},
+		{ID: "twin", HostID: "local", Name: "Twin", Kind: "link", Owner: "user", Source: "discovered",
+			Status: "active", URL: "http://box.tail1.ts.net:5199/", LocalURL: "http://127.0.0.1:5199/", Port: 5199, CreatedAt: 1, UpdatedAt: 1},
+	}
+	for _, a := range apps {
+		if err := st.InsertApp(bg, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.InsertExposure(bg, store.Exposure{ID: "ts:3001", AppID: "own", Kind: store.KindTailscaleServe, RemotePort: 3001,
+		Target: "http://127.0.0.1:5199", URL: "https://box.tail1.ts.net:3001/", Managed: true, CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	scan := func() {
+		t.Helper()
+		now += 60_000
+		if _, err := svc.Discovery.Scan(bg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := func(id string) store.App {
+		t.Helper()
+		a, err := st.GetApp(bg, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+
+	// The user exposes Immich by hand, in the foreground: the next scan gives
+	// the app the address, as adopting it after the entry would have. The
+	// entry Hearth made for "own" is not the user's, so "twin", on the same
+	// port, gets nothing from it.
+	ts.raw = `{"TCP":{"3001":{"HTTPS":true},"8446":{"HTTPS":true}},
+	  "Web":{"box.tail1.ts.net:3001":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5199"}}},
+	         "box.tail1.ts.net:8446":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5199"}}}},
+	  "Foreground":{"a1":{"TCP":{"3000":{"HTTPS":true}},"Web":{"box.tail1.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:2283"}}}}}}}`
+	const want = "https://box.tail1.ts.net:3000/"
+	scan()
+	if a := app("immich"); a.RemoteURL != want || a.Kind != "link" || a.Managed {
+		t.Fatalf("immich = %+v", a)
+	}
+	if c, err := st.Reads().GetCandidate(bg, "port:2283"); err != nil || c.RemoteURL != want || c.URL != want {
+		t.Fatalf("candidate = %+v err = %v", c, err)
+	}
+	if a := app("own"); a.RemoteURL != "https://box.tail1.ts.net:3001/" || a.UpdatedAt != 1 {
+		t.Fatalf("an app of Hearth's own was touched: %+v", a)
+	}
+	if a := app("twin"); a.RemoteURL != "https://box.tail1.ts.net:8446/" {
+		t.Fatalf("twin takes the user's entry, not Hearth's: %+v", a)
+	}
+
+	// Nothing moved: the next scan writes nothing.
+	stamp := app("immich").UpdatedAt
+	scan()
+	if a := app("immich"); a.RemoteURL != want || a.UpdatedAt != stamp {
+		t.Fatalf("written again: %+v", a)
+	}
+
+	// Tailscale out of reach: what is recorded stays.
+	ts.unreachable = true
+	scan()
+	if a := app("immich"); a.RemoteURL != want || a.UpdatedAt != stamp {
+		t.Fatalf("the address was dropped while tailscaled was out of reach: %+v", a)
+	}
+
+	// The entry is gone: the next scan forgets the address.
+	ts.unreachable = false
+	ts.raw = `{}`
+	scan()
+	if a := app("immich"); a.RemoteURL != "" || a.UpdatedAt <= stamp {
+		t.Fatalf("the address outlived its entry: %+v", a)
+	}
+}
+
 func TestScanExcludesHearthItself(t *testing.T) {
 	// M4 TS2 FAIL1: the scan runs in another process than serve, so the
 	// configured listen (7700, the default) points nowhere while serve listens
