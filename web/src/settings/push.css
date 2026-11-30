@@ -1,0 +1,60 @@
+/* Web Push block of the notification settings. The look is the notification
+   page of the settings sample; the classes are the block's own (wp-) until
+   the settings window is rebuilt on that design as a whole. */
+.wp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.wp-card>:not(:first-child){border-top:1px solid var(--line-2)}
+.wp-fn{margin-top:8px;padding:0 2px;font-size:12px;line-height:1.5;color:var(--t2)}
+
+/* The title row: an icon, the name with its badge, a line under it, and a help toggle. */
+.wp-lead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:8px 14px}
+.wp-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--line-2);color:var(--t2);flex:none}
+.wp-ic svg{width:17px;height:17px}
+.wp-tx{min-width:0}
+.wp-tt{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:500;line-height:1.35;color:var(--t1)}
+.wp-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-ds{margin-top:2px;font-size:12px;line-height:1.4;color:var(--t2);overflow-wrap:anywhere}
+.wp-pill{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--accent-soft);color:var(--t1);font-size:11px;font-weight:500;white-space:nowrap;flex:none}
+
+/* The switch of this device. */
+.wp-tgl{position:relative;flex:none;width:38px;height:22px;border-radius:11px;background:var(--track);border:1px solid var(--line-2);transition:background .15s,border-color .15s}
+.wp-tgl::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--plate);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s,background .15s} /* allow-color: the knob's own drop shadow, as in the sample */
+.wp-tgl[aria-checked=true]{background:var(--accent);border-color:transparent}
+.wp-tgl[aria-checked=true]::after{left:18px;background:var(--on-accent);box-shadow:none}
+.wp-tgl:disabled{opacity:.5;cursor:default}
+
+/* A device row, and what opens under it. */
+.wp-dev{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:42px;padding:7px 14px 7px 52px}
+.wp-dev-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px 10px 52px}
+.wp-rt{display:flex;align-items:center;gap:4px}
+.wp-rt.gap8{gap:8px}
+.wp-st{font-size:12px;color:var(--t3);white-space:nowrap}
+.wp-st.bad{color:var(--bad)}
+.wp-ibtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--t2);flex:none}
+.wp-ibtn:hover,.wp-ibtn[aria-expanded=true]{background:var(--card-2);color:var(--t1)}
+.wp-ibtn svg{width:16px;height:16px}
+/* The question mark, the way into a folded guide: lighter than the ⋯, lit up on hover and while open. */
+.wp-ibtn.help{color:var(--t3)}
+.wp-ibtn.help:hover,.wp-ibtn.help[aria-expanded=true]{background:var(--card-2);color:var(--t1)}
+.wp-card .btn.sm{height:26px;padding:0 10px;font-size:12px}
+.wp-card .btn:disabled{opacity:.5;cursor:default}
+.wp-rn{width:180px;height:28px}
+
+/* A guide: what keeps this browser from subscribing and what to do about it. */
+.wp-guide{padding:10px 14px 10px 52px}
+.wp-g1{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:500;line-height:1.45;color:var(--t1)}
+.wp-g1 svg{width:15px;height:15px;flex:none;color:var(--warn);margin-top:2px}
+.wp-guide.wp-info .wp-g1 svg{color:var(--t2)}
+.wp-g2{margin-top:3px;font-size:12px;line-height:1.5;color:var(--t2)}
+.wp-g2.spaced{margin-top:8px}
+.wp-guide ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.wp-guide li{display:flex;gap:8px;font-size:12px;line-height:1.45}
+.wp-guide li b{font-weight:500;color:var(--t1);flex:none;min-width:78px}
+.wp-guide li span{color:var(--t2);min-width:0;overflow-wrap:anywhere}
+.wp-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+/* One step under another where the settings window is a single narrow column. */
+:root[data-device='phone'] .wp-steps{grid-template-columns:minmax(0,1fr)}
+.wp-step{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--card-2);font-size:12px;line-height:1.4;color:var(--t1)}
+.wp-step .n{display:flex;align-items:center;justify-content:space-between}
+.wp-step .n i{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600;display:grid;place-items:center}
+.wp-step .n svg{width:18px;height:18px;color:var(--t2)}
+.ps-help-act{margin-top:6px}

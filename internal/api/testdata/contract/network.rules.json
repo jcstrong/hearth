@@ -1,0 +1,4 @@
+{
+  "network.json": {"optional": ["warnings", "apps[].lan_port", "apps[].remote.port", "apps[].remote.url"], "nullable": []},
+  "network.off.json": {"optional": ["tailscale.dns_name", "hearth.remote_url", "hearth.remote_port", "warnings", "apps[].lan_port", "apps[].remote.port", "apps[].remote.url"], "nullable": ["serve"]}
+}

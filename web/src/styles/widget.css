@@ -1,0 +1,41 @@
+/*
+ * Widget anatomy: header / hero / caption / body / footer. Moved verbatim from
+ * docs/design/sandbox.html (rules under "组件解剖"). M3 renders no widgets; M4
+ * and M5 build on this.
+ * Changes: .phone becomes :root[data-device=phone]; the bar track colour is the
+ * server's `track` token, which replaces both of the sandbox's per-mode rules.
+ */
+.w{display:flex;flex-direction:column;padding:var(--pad)}
+.wh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--t2);height:18px}
+.wh .mini{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-size:10px;overflow:hidden}
+.wh .mini img{width:100%;height:100%}
+.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);font-size:11px}
+.hero{font-size:var(--hero);font-weight:600;letter-spacing:-0.03em;line-height:1;color:var(--t1)}
+.hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:3px}
+.capn{font-size:13px;color:var(--t2);margin-top:6px}
+.foot{margin-top:auto;font-size:11px;color:var(--t3)}
+.bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:6px 0 5px}
+.bar b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar b.warn{background:var(--warn-dot)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px}
+.stats div{display:flex;flex-direction:column;gap:3px}
+.stats span{font-size:11px;color:var(--t3)}
+.stats strong{font-size:22px;font-weight:600;letter-spacing:-0.02em}
+:root[data-device=phone] .stats strong{font-size:18px}
+.stats strong small{font-size:12px;font-weight:500;color:var(--t2);margin-left:1px}
+.spark{margin-top:auto;height:44%;width:100%}
+:root[data-device=phone] .spark{height:38%}
+.list{margin-top:8px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:9px;height:34px;border-top:1px solid var(--line);font-size:13px}
+.row:first-child{border-top:0}
+.row .x{color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{margin-left:auto;font-size:11px;color:var(--t3);white-space:nowrap}
+.row .ai{width:18px;height:18px;flex:none}
+.row .ai img{width:100%;height:100%}
+.dot.ring{background:transparent;box-shadow:inset 0 0 0 1.6px var(--t3)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:11px;background:var(--card-2);font-size:11px;color:var(--t2)}
+.cnt{min-width:18px;height:18px;border-radius:9px;background:var(--card-2);color:var(--t1);font-size:11px;display:grid;place-items:center;padding:0 5px}
+.cells{display:flex;flex-wrap:wrap;gap:4px;margin-top:14px}
+.cells i{width:12px;height:12px;border-radius:3px;background:var(--ok);opacity:.55}
+.cells i.cb{background:var(--bad);opacity:1}
+.cells i.cw{background:var(--warn-dot);opacity:1}

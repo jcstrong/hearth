@@ -1,0 +1,9 @@
+{
+  "widget_crop.json": {"optional": ["change_id","warnings","result.description","result.local_url","result.remote_url","result.health","result.unread","result.notify_7d","result.notify_last_at","result.url","result.muted_until","result.icon.src","result.icon.dark","result.icon.mono","result.icon.emoji","result.widgets[].embed.remote_url","result.widgets[].embed.crop","result.widgets[].embed.crops.m","result.widgets[].embed.crops.l","result.widgets[].embed.preview_only","result.container","result.image","result.process","result.icon_slug","result.lan_port","result.preview_url"], "nullable": []},
+  "home_app.fresh.json": {"optional": ["description","local_url","remote_url","health","unread","notify_7d","notify_last_at","url","muted_until","icon.src","icon.dark","icon.mono","icon.emoji","widgets[].embed.remote_url","widgets[].embed.crop","widgets[].embed.crops.m","widgets[].embed.crops.l","widgets[].embed.preview_only","preview_url","container","image","process","icon_slug","lan_port"], "nullable": []},
+  "embed_check.json": {"optional": [], "nullable": ["x_frame_options","frame_ancestors"]},
+  "embed_check.blocked.json": {"optional": [], "nullable": ["x_frame_options","frame_ancestors"]},
+  "embed_check.frame_ancestors.json": {"optional": [], "nullable": ["x_frame_options","frame_ancestors"]},
+  "embed_check.unreachable.json": {"optional": [], "nullable": ["status","x_frame_options","frame_ancestors"]},
+  "embed_check.invalid_url.json": {"optional": [], "nullable": ["status","x_frame_options","frame_ancestors"]}
+}

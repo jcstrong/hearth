@@ -1,0 +1,139 @@
+/*
+ * The picker (Picker.tsx): the page a region is framed on, the selection on
+ * it, and the card as it will look. Drawn over everything but the toast;
+ * settings (24) and the preview (25) stay under it. The page in the canvas is
+ * someone else's — its own colours are its — and everything around it uses
+ * semantic tokens only.
+ */
+
+.pk-scrim{position:fixed;inset:0;z-index:26;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--scrim);animation:pk-fade .14s ease-out}
+@keyframes pk-fade{from{opacity:0}to{opacity:1}}
+.pk-modal{width:min(96vw,1280px);height:min(92vh,860px);height:min(92dvh,860px);display:flex;flex-direction:column;overflow:hidden;position:relative;background:var(--card);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);color:var(--t1);font-size:13px;line-height:1.4;animation:pk-in .14s cubic-bezier(.2,.8,.2,1)}
+@keyframes pk-in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+.pk-modal:focus{outline:none}
+@media (prefers-reduced-motion:reduce){.pk-scrim,.pk-modal{animation:none}}
+
+/* ---- the bar on top: what is framed, the size, and the way out ---- */
+.pk-top{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--menu);border-bottom:1px solid var(--line-2)}
+.pk-top>b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pk-spacer{flex:1}
+
+/* ---- the page and the card beside it ---- */
+.pk-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--pk-side,420px)}
+.pk-body{overflow:auto;background:var(--canvas);padding:40px 24px 24px;display:flex}
+/* margin:auto, not justify-content: a page wider than this area starts at its left edge, where the scrolling begins. */
+.pk-canvas{position:relative;flex:none;margin:auto;background:var(--card);box-shadow:var(--shadow-lift);user-select:none;touch-action:none;contain:layout}
+.pk-page{width:100%;height:100%;border:0;display:block;pointer-events:none;background:var(--card)}
+.pk-overlay{position:absolute;inset:0;cursor:crosshair;touch-action:none;overflow:hidden;outline:none}
+.pk-dim{position:absolute;background:var(--scrim);pointer-events:none}
+.pk-rect{position:absolute;border:2px solid var(--accent);cursor:move;touch-action:none;z-index:1}
+.pk-coords{position:absolute;left:0;top:-26px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:500;padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none}
+.pk-rect.is-low .pk-coords{top:auto;bottom:-26px}
+.pk-handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:var(--shadow);z-index:2}
+.pk-handle::before{content:"";position:absolute;inset:-5px;border-radius:inherit}
+.pk-handle.nw{left:-9px;top:-9px;cursor:nwse-resize}
+.pk-handle.ne{right:-9px;top:-9px;cursor:nesw-resize}
+.pk-handle.sw{left:-9px;bottom:-9px;cursor:nesw-resize}
+.pk-handle.se{right:-9px;bottom:-9px;cursor:nwse-resize}
+.pk-handle.n{left:50%;top:-7px;margin-left:-8px;width:16px;height:8px;border-radius:5px;cursor:ns-resize}
+.pk-handle.s{left:50%;bottom:-7px;margin-left:-8px;width:16px;height:8px;border-radius:5px;cursor:ns-resize}
+.pk-handle.w{left:-7px;top:50%;margin-top:-8px;width:8px;height:16px;border-radius:5px;cursor:ew-resize}
+.pk-handle.e{right:-7px;top:50%;margin-top:-8px;width:8px;height:16px;border-radius:5px;cursor:ew-resize}
+.pk-overlay.is-dragging .pk-handle{background:var(--accent)}
+/* Thirds, while the selection has the card's proportion. */
+.pk-guides{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .12s}
+.pk-guides i{position:absolute;background:color-mix(in srgb,var(--on-accent) 55%,transparent)}
+.pk-guides .v1{left:33.33%;top:0;bottom:0;width:1px}
+.pk-guides .v2{left:66.66%;top:0;bottom:0;width:1px}
+.pk-guides .h1{top:33.33%;left:0;right:0;height:1px}
+.pk-guides .h2{top:66.66%;left:0;right:0;height:1px}
+.pk-nopage{max-width:360px;margin:auto;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);color:var(--t2);font-size:12.5px;line-height:1.55}
+
+/* ---- the column: how to draw, the page's width, the card ---- */
+/* The column scrolls as a whole; what is in it is laid out by the inner box. */
+.pk-side{border-left:1px solid var(--line-2);background:var(--menu);overflow:auto;min-width:0}
+.pk-side-in{display:flex;flex-direction:column;gap:10px;padding:16px;min-width:0}
+.pk-side h4{font-size:12.5px;font-weight:600;color:var(--t1);line-height:1.4}
+.pk-side p{font-size:11.5px;color:var(--t2);line-height:1.55}
+.pk-side p b{color:var(--t1);font-weight:600}
+.pk-side .pk-hint{font-size:11px;color:var(--t3);line-height:1.5}
+.pk-side .pk-warn{color:var(--warn)}
+.pk-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.pk-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:8px;background:var(--card-2)}
+.pk-seg button{height:24px;padding:0 9px;border-radius:6px;font-size:12px;color:var(--t2)}
+.pk-seg button:hover:not(:disabled){color:var(--t1)}
+.pk-seg button.on{background:var(--card);color:var(--t1);font-weight:600}
+.pk-seg button:disabled{opacity:.45;cursor:default}
+.pk-ref{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)}
+.pk-inp{width:64px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);color:var(--t1);font:inherit;font-size:12px;text-align:right}
+.pk-inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.pk-inp.is-bad{border-color:var(--bad)}
+/* The card at its real size inside, scaled down to the column's width when it has to be. */
+.pk-shell{position:relative;overflow:hidden;flex:none;border:1px solid var(--line-2);background:var(--card);box-shadow:var(--shadow);border-radius:var(--r)}
+.pk-mini{position:absolute;left:0;top:0;transform-origin:0 0}
+.pk-read{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.pk-line{display:flex;align-items:center;gap:8px}
+.pk-line>span:first-child{color:var(--t3);width:52px;flex:none}
+.pk-line b{font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
+.pk-pill{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;font-size:11px;font-weight:500;white-space:nowrap;flex:none;background:var(--line-2);color:var(--t2)}
+.pk-pill.pk-acc{background:var(--accent-soft);color:var(--t1)}
+.pk-pill.pk-fine{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.pk-pill.pk-small,.pk-pill.pk-large{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pk-pill.pk-tiny{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+
+/* ---- free-ratio margin fill & edge eyedropper ---- */
+.pk-fill-panel{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
+.pk-seg-full{display:flex;width:100%}
+.pk-seg-full button{flex:1}
+.pk-edge-rows{display:flex;flex-direction:column;gap:6px}
+.pk-edge-row{display:grid;grid-template-columns:28px 34px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px;color:var(--t2)}
+.pk-edge-row.has-sys{grid-template-columns:28px 34px minmax(0,1fr) auto auto}
+.pk-swatch{width:34px;height:24px;border-radius:6px;border:1px solid var(--line-2);cursor:pointer;padding:0;background:var(--card-2)}
+.pk-swatch.is-active{outline:2px solid var(--accent);outline-offset:2px}
+.pk-ed-val{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--t1);background:var(--card-2);border:1px solid var(--line-2);border-radius:6px;padding:3px 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-edge-row.is-flash .pk-ed-val{outline:2px solid var(--accent);outline-offset:1px}
+.pk-btn-xs{height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);color:var(--t1);font-size:11px;font-weight:500;white-space:nowrap}
+.pk-btn-xs:hover{background:var(--card-2)}
+.pk-btn-sm{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);color:var(--t1);font-size:12px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pk-btn-sm:hover{background:var(--card-2)}
+.pk-btn-sm:disabled{opacity:.45;cursor:default}
+.pk-color-input,.pk-file-input{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.pk-canvas.is-eyedropping .pk-rect{pointer-events:none}
+.pk-canvas.is-eyedropping .pk-dim{display:none}
+.pk-catch{position:absolute;inset:0;z-index:30;cursor:crosshair;touch-action:none}
+/* While the eyedropper waits for a screenshot the layer lets the pointer through — the page on the left is still looked at and scrolled — and only its tools take it. */
+.pk-catch.is-waiting{pointer-events:none}
+.pk-ed-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap;box-shadow:var(--shadow-lift);max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+/* Under the banner: how a screenshot gets here, and the way out. */
+.pk-ed-tools{position:absolute;left:50%;top:52px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto;max-width:calc(100% - 32px)}
+.pk-ed-tools-row{display:flex;gap:6px}
+.pk-ed-tools .pk-btn-xs{background:var(--menu);box-shadow:var(--shadow)}
+.pk-ed-note{padding:3px 10px;border-radius:999px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow);font-size:11px;line-height:1.5;color:var(--t2);text-align:center}
+/* The screenshot is a canvas that already holds its pixels. The box around it is nothing (display:contents), so the canvas lies in the layer itself: as large as the window allows, clear of the banner and the tools, in proportion as any replaced element is. */
+.pk-shot{display:contents}
+.pk-shot canvas{position:absolute;left:50%;top:calc(50% + 28px);transform:translate(-50%,-50%);max-width:calc(100% - 64px);max-height:calc(100% - 160px);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow-lift);background:var(--card)}
+.pk-loupe{position:fixed;z-index:32;pointer-events:none;display:flex;align-items:center;gap:8px;padding:5px 11px 5px 5px;border-radius:10px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift);font-size:12px;font-weight:500;color:var(--t1);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-loupe.is-off{color:var(--t3);font-weight:400;padding:6px 11px}
+.pk-loupe i{display:block;width:28px;height:28px;border-radius:7px;border:1px solid var(--line-2);flex:none}
+.pk-loupe.is-off i{display:none}
+
+/* ---- a phone: the whole screen, clear of the cut-out and the home indicator ---- */
+:root[data-device=phone] .pk-scrim{padding:0}
+:root[data-device=phone] .pk-modal{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+:root[data-device=phone] .pk-top{padding:6px 10px;gap:6px}
+:root[data-device=phone] .pk-body{padding:16px}
+:root[data-device=phone] .pk-side-in{padding:12px}
+/* Held sideways it is wide but not tall: two columns, a narrower one on the right. */
+:root[data-device=phone][data-rail] .pk-main{grid-template-columns:minmax(0,1fr) min(36vw,300px)}
+
+/* ---- narrow (under 640px): the page on top, where it can scroll sideways; the card under it ---- */
+:root[data-narrow] .pk-scrim{padding:0}
+:root[data-narrow] .pk-modal{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+:root[data-narrow] .pk-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,46%) minmax(0,1fr)}
+:root[data-narrow] .pk-body{padding:16px}
+:root[data-narrow] .pk-side{border-left:0;border-top:1px solid var(--line-2)}
+:root[data-narrow] .pk-top .pk-pill.pk-acc{display:none}
+/* Held upright, the banner does not fit one line: it wraps rather than losing its end, and the tools sit under it. A phone has its own way to take a screenshot. */
+:root[data-narrow] .pk-ed-banner{white-space:normal;text-align:center;line-height:1.45;border-radius:14px}
+:root[data-narrow] .pk-ed-tools{top:66px}
+:root[data-narrow] .pk-ed-note-desk{display:none}

@@ -1,0 +1,30 @@
+/* 「添加应用」: the sections and their cells, on the design of the settings sample.
+   Semantic tokens only. Loaded after edit.css (LibraryPanel imports it). */
+.add-sec{margin-top:14px}
+.add-sec:first-child{margin-top:2px}
+.add-h{display:flex;align-items:center;gap:6px;min-height:24px;margin:0 2px 6px;font-size:12px;font-weight:600;color:var(--t2)}
+.add-sec.is-collapsed .add-h{margin-bottom:0}
+.add-toggle{display:inline-flex;align-items:center;gap:5px;padding:3px 6px 3px 2px;border-radius:6px;font-size:12px;font-weight:600;color:var(--t2);text-align:left}
+.add-toggle:hover,.add-toggle:focus-visible{background:var(--card-2);color:var(--t1)}
+.add-chev{width:14px;height:14px;flex:none;color:var(--t3);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.add-sec.is-collapsed .add-chev{transform:rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){.add-chev{transition:none}}
+.add-h .cnt{font-weight:400;color:var(--t3)}
+.add-h .sp{flex:1}
+.add-action{padding:2px 6px;border-radius:6px;font-size:12px;font-weight:400;color:var(--t2);flex:none}
+.add-action:hover{background:var(--card-2);color:var(--t1)}
+.add-action:disabled{opacity:.5;cursor:default}
+.add-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.add-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px 2px 7px;border-radius:10px}
+.add-it:hover,.add-it:focus-visible{background:var(--card-2)}
+.add-it[aria-busy=true]{opacity:.5}
+.add-ic{display:grid;place-items:center;height:44px}
+.add-it .nm{max-width:100%;font-size:12px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The line under the name: a tag and a detail. Its height is kept when empty, so the cells line up. */
+.add-it .mt{display:flex;align-items:center;gap:3px;max-width:100%;min-height:15px;margin-top:-2px;font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden}
+.tag{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--t1);font-size:9.5px;font-weight:500;line-height:1;flex:none}
+.tag.dk{background:var(--line-2);color:var(--t2)}
+.tag.new{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.add-sp{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line-2);color:var(--t3);font-size:18px;line-height:1;font-style:normal}
+.add-sp.s2{border-radius:12px}
+.add-empty{margin:0 2px;font-size:12px;color:var(--t3)}

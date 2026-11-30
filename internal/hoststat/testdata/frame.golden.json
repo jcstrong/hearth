@@ -1,0 +1,242 @@
+{
+  "at": "2026-11-25T12:00:05Z",
+  "supported": true,
+  "hostname": "box",
+  "cpu": {
+    "cores": 4,
+    "model": "Example CPU E4-2400 @ 2.40GHz",
+    "percent": 60,
+    "core_percent": [
+      60,
+      60,
+      60,
+      60
+    ]
+  },
+  "memory": {
+    "total": 16646537216,
+    "used": 8167817216,
+    "free": 8478720000,
+    "percent": 49.0661637914065
+  },
+  "load": {
+    "load1": 0.52,
+    "load5": 0.41,
+    "load15": 0.33
+  },
+  "uptime_sec": 2015045,
+  "system": {
+    "os": "Ubuntu 24.04.1 LTS",
+    "kernel": "6.8.0-31-generic"
+  },
+  "disks": {
+    "mounts": [
+      {
+        "mount": "/",
+        "device": "/dev/mapper/ubuntu--vg-ubuntu--lv",
+        "fstype": "ext4",
+        "usage": {
+          "total": 532480000000,
+          "used": 225280000000,
+          "free": 245760000000,
+          "percent": 47.82608695652174
+        }
+      },
+      {
+        "mount": "/boot",
+        "device": "/dev/nvme0n1p2",
+        "fstype": "ext4",
+        "usage": {
+          "total": 1024000000,
+          "used": 307200000,
+          "free": 665600000,
+          "percent": 31.57894736842105
+        }
+      },
+      {
+        "mount": "/boot/efi",
+        "device": "/dev/nvme0n1p1",
+        "fstype": "vfat",
+        "usage": {
+          "total": 512000000,
+          "used": 153600000,
+          "free": 358400000,
+          "percent": 30
+        }
+      },
+      {
+        "mount": "/mnt/My Disk",
+        "device": "/dev/sdb1",
+        "fstype": "ext4",
+        "usage": {
+          "total": 2048000000000,
+          "used": 1024000000000,
+          "free": 1024000000000,
+          "percent": 50
+        }
+      },
+      {
+        "mount": "/mnt/backup",
+        "device": "/dev/sdc1",
+        "fstype": "zfs",
+        "usage": {
+          "total": 4096000000000,
+          "used": 2560000000000,
+          "free": 1536000000000,
+          "percent": 62.5
+        }
+      },
+      {
+        "mount": "/mnt/data",
+        "device": "/dev/sda1",
+        "fstype": "ext4",
+        "usage": {
+          "total": 2000000000000,
+          "used": 1000000000000,
+          "free": 1000000000000,
+          "percent": 50
+        }
+      },
+      {
+        "mount": "/mnt/media",
+        "device": "nas.example:/exports/media",
+        "fstype": "nfs4",
+        "usage": {
+          "total": 9216000000000,
+          "used": 4096000000000,
+          "free": 5120000000000,
+          "percent": 44.44444444444444
+        }
+      },
+      {
+        "mount": "/mnt/merged",
+        "device": "/dev/fuse",
+        "fstype": "fuse.mergerfs",
+        "usage": {
+          "total": 4096000000000,
+          "used": 1536000000000,
+          "free": 2560000000000,
+          "percent": 37.5
+        }
+      },
+      {
+        "mount": "/var/lib",
+        "device": "rpool/ROOT/ubuntu_1234",
+        "fstype": "zfs",
+        "usage": {
+          "total": 4096000000000,
+          "used": 1024000000000,
+          "free": 3072000000000,
+          "percent": 25
+        }
+      }
+    ],
+    "read_bps": 314572.8,
+    "write_bps": 629145.6
+  },
+  "net": {
+    "interfaces": [
+      "eth0",
+      "wlan0"
+    ],
+    "rx_bps": 1100000,
+    "tx_bps": 250000,
+    "history": [
+      {
+        "at": "2026-11-25T12:00:05Z",
+        "rx_bps": 1100000,
+        "tx_bps": 250000
+      }
+    ]
+  },
+  "processes": {
+    "top": [
+      {
+        "pid": 512,
+        "name": "node (worker)",
+        "cpu_percent": 150,
+        "memory_bytes": 419430400
+      },
+      {
+        "pid": 421,
+        "name": "hearth",
+        "cpu_percent": 3,
+        "memory_bytes": 167772160
+      },
+      {
+        "pid": 300,
+        "name": "database",
+        "cpu_percent": 1.2,
+        "memory_bytes": 838860800
+      },
+      {
+        "pid": 1,
+        "name": "systemd",
+        "cpu_percent": 0,
+        "memory_bytes": 8192000
+      },
+      {
+        "pid": 600,
+        "name": "cron",
+        "cpu_percent": 0,
+        "memory_bytes": 6144000
+      }
+    ]
+  },
+  "containers": {
+    "list": [
+      {
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "name": "cache",
+        "image": "redis:7",
+        "state": "exited",
+        "status": "Exited (0) 2 hours ago",
+        "memory_unavailable": "the container is not running"
+      },
+      {
+        "id": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+        "name": "db",
+        "image": "postgres:16",
+        "state": "running",
+        "status": "Up 3 days",
+        "memory": {
+          "current": 734003200,
+          "anon": 734003200,
+          "inactive_file": 0,
+          "limit": 0
+        }
+      },
+      {
+        "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "web",
+        "image": "nginx:1.27",
+        "state": "running",
+        "status": "Up 3 days",
+        "memory": {
+          "current": 52428800,
+          "anon": 31457280,
+          "inactive_file": 8388608,
+          "limit": 268435456
+        }
+      },
+      {
+        "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "worker",
+        "image": "example/worker:latest",
+        "state": "paused",
+        "status": "Up 5 hours (Paused)",
+        "memory_unavailable": "its cgroup is not under system.slice, where a daemon with root rights keeps it (rootless Docker and cgroup v1 are not supported)"
+      }
+    ]
+  },
+  "docker": {
+    "state": "ok"
+  },
+  "history": [
+    {
+      "at": "2026-11-25T12:00:05Z",
+      "cpu": 60,
+      "mem": 49.0661637914065
+    }
+  ]
+}

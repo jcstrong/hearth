@@ -1,0 +1,15 @@
+{
+  "label": "室外温度",
+  "value": "12",
+  "unit": "℃",
+  "caption": "晴 · 湿度 45% · 北风 3 级",
+  "progress": 0.8,
+  "badge": {"text": "舒适", "state": "ok"},
+  "stats": [
+    {"label": "最高", "value": "18", "unit": "℃"},
+    {"label": "最低", "value": "4", "unit": "℃"},
+    {"label": "风速", "value": "3", "unit": "级"},
+    {"label": "降水概率", "value": "10", "unit": "%"}
+  ],
+  "note": "每小时更新"
+}

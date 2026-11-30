@@ -1,0 +1,78 @@
+/*
+ * Snapshots: the list above the change log and the read-only preview.
+ * Colours are semantic tokens only. Inside the preview the tokens are the
+ * snapshot's own, set as inline custom properties on .snv, so the same rules
+ * draw it in the snapshot's colours while the page keeps its theme.
+ * Stacking: the preview sits with the settings window (24), above the
+ * drawer (15) and the menu (20).
+ */
+
+/* ---- list ---- */
+.sn { display: flex; flex-direction: column; gap: 8px; }
+.sn-hint { font-size: 12px; line-height: 1.45; color: var(--t3); padding: 0 4px 2px; }
+.sn-list { list-style: none; display: flex; flex-direction: column; }
+.sn-row { display: flex; align-items: center; gap: 8px; padding: 10px 6px; border-top: 1px solid var(--line-2); border-radius: 8px; }
+.sn-row:first-child { border-top: 0; }
+.sn-row:hover { background: var(--card-2); }
+.sn-main { flex: 1; min-width: 0; }
+.sn-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t3); }
+.sn-cur, .sn-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; }
+.sn-cur { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sn-tag { background: var(--card-2); color: var(--t2); }
+.sn-summary { margin-top: 2px; font-size: 13px; color: var(--t1); overflow-wrap: anywhere; }
+.sn-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.sn-link { height: 28px; padding: 0 8px; border-radius: 7px; font-size: 12px; color: var(--t2); }
+.sn-link:hover { background: var(--card-2); color: var(--t1); }
+.sn-row .btn { height: 28px; padding: 0 10px; }
+.sn-row .btn:disabled { opacity: .5; cursor: default; }
+
+/* ---- preview ---- */
+.snv-scrim { position: fixed; inset: 0; z-index: 24; background: var(--scrim); animation: snv-fade .14s ease-out; }
+@keyframes snv-fade { from { opacity: 0; } to { opacity: 1; } }
+.snv {
+  position: fixed;
+  z-index: 24;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 32px));
+  max-height: min(720px, calc(100dvh - 32px));
+  background: var(--menu);
+  color: var(--t1);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lift);
+  font-size: 13px;
+  animation: snv-in .14s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes snv-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@media (prefers-reduced-motion: reduce) { .snv, .snv-scrim { animation: none; } }
+.snv-head { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 12px 18px; border-bottom: 1px solid var(--line); }
+.snv-heading { flex: 1; min-width: 0; }
+.snv-heading h2 { font-size: 15px; font-weight: 600; }
+.snv-heading p { margin-top: 2px; font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
+.snv-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.snv-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.snv-tabs button { height: 28px; padding: 0 12px; border-radius: 7px; background: var(--card-2); font-size: 12px; color: var(--t2); }
+.snv-tabs button:hover { color: var(--t1); }
+.snv-tabs button[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
+
+/* The board sits on the snapshot's canvas; the cells are its cards. A board
+   too wide for the stage scrolls it (safe center: start-aligned once it overflows). */
+.snv-stage { display: grid; place-items: safe center; padding: 14px; background: var(--canvas); border: 1px solid var(--line-2); border-radius: calc(var(--r) * .6); overflow-x: auto; }
+.snv-board { position: relative; flex: none; }
+.snv-tile { position: absolute; background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--r) * var(--snv-k)); box-shadow: var(--shadow); }
+.snv-tile.is-spacer { background: transparent; border: 1px dashed var(--line-2); box-shadow: none; }
+
+.snv-facts { margin: 0; display: flex; flex-direction: column; }
+.snv-fact { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+.snv-fact:first-child { border-top: 0; }
+.snv-fact dt { color: var(--t3); font-size: 12px; }
+.snv-fact dd { margin: 0; overflow-wrap: anywhere; }
+.snv-body .pn-note { padding: 0; }
+
+.snv-foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.snv-foot .btn:disabled { opacity: .5; cursor: default; }

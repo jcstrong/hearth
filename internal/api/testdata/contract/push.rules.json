@@ -1,0 +1,4 @@
+{
+  "push.json": {"optional": ["subscriptions[].client", "subscriptions[].user_agent", "subscriptions[].last_ok_at", "subscriptions[].last_error", "proxy.masked"], "nullable": []},
+  "push.test.json": {"optional": ["[].error"], "nullable": []}
+}

@@ -1,0 +1,839 @@
+{
+ "type": "pack",
+ "generated_by": "手算，批次计划 §3.6 的 V1–V3 与补充用例；TS 测试读同一文件",
+ "cases": [
+  {
+   "name": "V1-desktop-horizontal-bands",
+   "grid": {
+    "cols": 12,
+    "band_rows": 6
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "m"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "m"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "icon"
+    },
+    {
+     "key": "app:e",
+     "kind": "app",
+     "app_id": "e",
+     "size": "icon"
+    },
+    {
+     "key": "app:f",
+     "kind": "app",
+     "app_id": "f",
+     "size": "icon"
+    },
+    {
+     "key": "app:g",
+     "kind": "app",
+     "app_id": "g",
+     "size": "icon"
+    },
+    {
+     "key": "app:h",
+     "kind": "app",
+     "app_id": "h",
+     "size": "icon"
+    },
+    {
+     "key": "app:i",
+     "kind": "app",
+     "app_id": "i",
+     "size": "icon"
+    },
+    {
+     "key": "app:j",
+     "kind": "app",
+     "app_id": "j",
+     "size": "icon"
+    },
+    {
+     "key": "app:k",
+     "kind": "app",
+     "app_id": "k",
+     "size": "icon"
+    },
+    {
+     "key": "app:l",
+     "kind": "app",
+     "app_id": "l",
+     "size": "l"
+    },
+    {
+     "key": "app:m",
+     "kind": "app",
+     "app_id": "m",
+     "size": "icon"
+    },
+    {
+     "key": "app:n",
+     "kind": "app",
+     "app_id": "n",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:c",
+     "x": 8,
+     "y": 2,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:d",
+     "x": 0,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:e",
+     "x": 1,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:f",
+     "x": 2,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:g",
+     "x": 3,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:h",
+     "x": 4,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:i",
+     "x": 5,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:j",
+     "x": 6,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:k",
+     "x": 7,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:l",
+     "x": 12,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:m",
+     "x": 8,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:n",
+     "x": 9,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "V2-desktop-vertical",
+   "grid": {
+    "cols": 12,
+    "band_rows": 0
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "m"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "m"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "icon"
+    },
+    {
+     "key": "app:e",
+     "kind": "app",
+     "app_id": "e",
+     "size": "icon"
+    },
+    {
+     "key": "app:f",
+     "kind": "app",
+     "app_id": "f",
+     "size": "icon"
+    },
+    {
+     "key": "app:g",
+     "kind": "app",
+     "app_id": "g",
+     "size": "icon"
+    },
+    {
+     "key": "app:h",
+     "kind": "app",
+     "app_id": "h",
+     "size": "icon"
+    },
+    {
+     "key": "app:i",
+     "kind": "app",
+     "app_id": "i",
+     "size": "icon"
+    },
+    {
+     "key": "app:j",
+     "kind": "app",
+     "app_id": "j",
+     "size": "icon"
+    },
+    {
+     "key": "app:k",
+     "kind": "app",
+     "app_id": "k",
+     "size": "icon"
+    },
+    {
+     "key": "app:l",
+     "kind": "app",
+     "app_id": "l",
+     "size": "l"
+    },
+    {
+     "key": "app:m",
+     "kind": "app",
+     "app_id": "m",
+     "size": "icon"
+    },
+    {
+     "key": "app:n",
+     "kind": "app",
+     "app_id": "n",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:c",
+     "x": 8,
+     "y": 2,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:d",
+     "x": 0,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:e",
+     "x": 1,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:f",
+     "x": 2,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:g",
+     "x": 3,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:h",
+     "x": 4,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:i",
+     "x": 5,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:j",
+     "x": 6,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:k",
+     "x": 7,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:l",
+     "x": 8,
+     "y": 4,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:m",
+     "x": 0,
+     "y": 5,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:n",
+     "x": 1,
+     "y": 5,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "V3-phone",
+   "grid": {
+    "cols": 4,
+    "band_rows": 0
+   },
+   "phone": true,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "m"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "icon"
+    },
+    {
+     "key": "app:e",
+     "kind": "app",
+     "app_id": "e",
+     "size": "icon"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "s"
+    },
+    {
+     "key": "app:f",
+     "kind": "app",
+     "app_id": "f",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 0,
+     "y": 4,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:d",
+     "x": 0,
+     "y": 6,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:e",
+     "x": 1,
+     "y": 6,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:c",
+     "x": 2,
+     "y": 6,
+     "w": 2,
+     "h": 2
+    },
+    {
+     "key": "app:f",
+     "x": 0,
+     "y": 7,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "grid": {
+    "cols": 12,
+    "band_rows": 0
+   },
+   "phone": false,
+   "items": [],
+   "expect": []
+  },
+  {
+   "name": "band-spill-then-hole-fill",
+   "grid": {
+    "cols": 12,
+    "band_rows": 6
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "xl"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 8,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:c",
+     "x": 0,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "width-clamped-to-cols",
+   "grid": {
+    "cols": 4,
+    "band_rows": 0
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 0,
+     "y": 4,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "vertical-icon-backfills-under-small-blocks",
+   "grid": {
+    "cols": 12,
+    "band_rows": 0
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "s"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "m"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "l"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "s"
+    },
+    {
+     "key": "app:e",
+     "kind": "app",
+     "app_id": "e",
+     "size": "icon"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 2,
+     "h": 2
+    },
+    {
+     "key": "app:b",
+     "x": 2,
+     "y": 0,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:c",
+     "x": 6,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:d",
+     "x": 10,
+     "y": 0,
+     "w": 2,
+     "h": 2
+    },
+    {
+     "key": "app:e",
+     "x": 0,
+     "y": 2,
+     "w": 1,
+     "h": 1
+    }
+   ]
+  },
+  {
+   "name": "horizontal-second-band-wraps-rows",
+   "grid": {
+    "cols": 12,
+    "band_rows": 6
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "l"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "l"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "l"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "l"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 4,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:c",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    },
+    {
+     "key": "app:d",
+     "x": 12,
+     "y": 0,
+     "w": 4,
+     "h": 4
+    }
+   ]
+  },
+  {
+   "name": "horizontal-seam-bridge-three-xl",
+   "grid": {
+    "cols": 12,
+    "band_rows": 6
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "xl"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "xl"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "xl"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:b",
+     "x": 8,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    },
+    {
+     "key": "app:c",
+     "x": 16,
+     "y": 0,
+     "w": 8,
+     "h": 4
+    }
+   ]
+  },
+  {
+   "name": "horizontal-wraps-inside-band-before-bridging",
+   "grid": {
+    "cols": 12,
+    "band_rows": 6
+   },
+   "phone": false,
+   "items": [
+    {
+     "key": "app:a",
+     "kind": "app",
+     "app_id": "a",
+     "size": "icon"
+    },
+    {
+     "key": "app:b",
+     "kind": "app",
+     "app_id": "b",
+     "size": "m"
+    },
+    {
+     "key": "app:c",
+     "kind": "app",
+     "app_id": "c",
+     "size": "m"
+    },
+    {
+     "key": "app:d",
+     "kind": "app",
+     "app_id": "d",
+     "size": "m"
+    }
+   ],
+   "expect": [
+    {
+     "key": "app:a",
+     "x": 0,
+     "y": 0,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "app:b",
+     "x": 1,
+     "y": 0,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:c",
+     "x": 5,
+     "y": 0,
+     "w": 4,
+     "h": 2
+    },
+    {
+     "key": "app:d",
+     "x": 0,
+     "y": 2,
+     "w": 4,
+     "h": 2
+    }
+   ]
+  }
+ ]
+}

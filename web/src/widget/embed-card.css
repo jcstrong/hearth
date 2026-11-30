@@ -1,0 +1,35 @@
+/*
+ * An embedded page in a block of the board (EmbedCard): what surrounds the
+ * frame of CropFrame (crop-frame.css) — the notices that take the page's
+ * place when it cannot be had, and the cover while the page is still being
+ * looked at. Sits inside the tile's box. Colours are semantic tokens only.
+ */
+
+.ec{position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border-radius:calc(var(--r) - 1px)}
+/* The box above the strip; it is what a notice is laid out by. */
+.ec-body{position:absolute;inset:0 0 16px 0;container-type:size}
+
+/* The server's look at the page is still out: the page loads under this unseen,
+   so one that refuses to be shown is never flashed. The bars are the skeleton's. */
+.ec-wait{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--card)}
+.ec-wait i{display:block;height:10px;border-radius:4px;background:var(--card-2)}
+.ec-wait i:nth-child(1){width:45%}
+.ec-wait i:nth-child(2){width:70%;height:22px}
+.ec-wait i:nth-child(3){width:55%}
+
+/* ---- the notices ---- */
+
+/* A notice lays itself out by the room it has: a column on a small card, the reason added on a taller one, everything in a row on a wide one. */
+.ec-notice{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;color:var(--t1)}
+.ec-ic{flex:none;width:30px;height:30px;border-radius:9px;background:var(--accent-soft);color:var(--t1);display:grid;place-items:center}
+.ec-ic svg{width:18px;height:18px}
+.ec-tx{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ec-t{font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.ec-d{display:none;font-size:11.5px;color:var(--t2);line-height:1.55;overflow-wrap:anywhere}
+.ec-ac{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:100%}
+.ec-ac .btn{height:24px;padding:0 8px;border-radius:7px;font-size:11px}
+@container (min-height:150px){.ec-notice{gap:10px}.ec-ic{width:36px;height:36px;border-radius:11px}.ec-ic svg{width:22px;height:22px}.ec-t{font-size:14px}.ec-ac .btn{height:26px;padding:0 10px;font-size:11.5px}}
+@container (min-height:230px){.ec-d{display:block}.ec-t{font-size:15px}.ec-ic{width:44px;height:44px;border-radius:13px}.ec-ic svg{width:26px;height:26px}.ec-ac .btn{height:30px;font-size:12.5px}}
+@container (min-width:600px) and (min-height:330px){.ec-notice{flex-direction:row;text-align:left;gap:18px;padding:24px}.ec-tx{flex:1;align-items:flex-start;gap:6px}.ec-ac{flex:none;flex-direction:column;align-items:stretch;justify-content:center}}
+/* On the smallest cards there is room for one button: the first, which is the one that matters. */
+@container (max-height:150px) and (max-width:220px){.ec-ac .btn:not(:first-child){display:none}}

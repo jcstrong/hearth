@@ -1,0 +1,306 @@
+# Hearth curated icon library — slugs of homarr-labs/dashboard-icons
+# (Apache-2.0). One icon per line: `slug[,alias…]`. Lines starting with #
+# and blank lines are ignored; everything after a # on a line is ignored.
+#
+# Matching (internal/iconlib/lib.go): an app is matched by its id first,
+# then by its name lower-cased with whitespace removed — so aliases should
+# be written in that form (e.g. `homeassistant`, `hass`). The first line
+# claiming an alias wins. Only slugs that scripts/iconlib-update.sh actually
+# downloaded (listed in index.json) take part in matching.
+#
+# Regenerate with: bash scripts/iconlib-update.sh
+# (it reports any slug the CDN no longer serves in missing.txt; some brands
+# ship PNG-only in dashboard-icons and have no svg/, e.g. debian, ubuntu,
+# digitalocean, ghost, code-server — they are simply absent here).
+
+# ---- media servers & libraries ----
+jellyfin,jellyfinmedia
+emby
+plex,plexmediaserver,plexmedia
+kodi,xbmc
+navidrome
+airsonic,airsonicadvanced
+funkwhale
+audiobookshelf
+kavita
+komga
+calibre
+calibre-web,calibreweb
+readarr
+musicbrainz
+stash
+owncast
+peertube
+mastodon
+
+# ---- *arr stack, requests & indexers ----
+radarr
+sonarr
+lidarr
+prowlarr
+bazarr
+overseerr
+jellyseerr
+ombi,ombirequests
+tautulli
+jackett
+flaresolverr
+requestrr
+notifiarr
+nzbhydra2,nzbhydra
+autobrr
+tdarr
+
+# ---- downloaders ----
+qbittorrent,qbit,qb
+transmission
+deluge
+sabnzbd
+nzbget
+jdownloader,jdownloader2
+rutorrent
+flood
+pyload
+
+# ---- photos ----
+immich
+photoprism
+piwigo
+
+# ---- files, sync & backup ----
+nextcloud
+owncloud
+seafile
+filebrowser
+syncthing
+dufs
+minio
+duplicati
+kopia
+alist
+radicale
+
+# ---- dashboards & machine panels ----
+homarr
+heimdall
+glances
+casaos
+umbrel
+
+# ---- monitoring & metrics ----
+grafana
+prometheus
+influxdb
+netdata
+zabbix
+netbox
+librenms
+nagios
+telegraf
+loki
+uptime-kuma,uptimekuma
+gatus
+healthchecks
+beszel
+dozzle
+
+# ---- containers & orchestration ----
+docker
+portainer
+dockge
+watchtower
+kubernetes,k8s
+k3s
+rancher
+ceph
+
+# ---- virtualization & NAS operating systems ----
+proxmox,proxmoxve,pve
+truenas,truenascore,truenasscale
+unraid
+openmediavault,omv
+cockpit
+synology,synologydsm
+qnap
+
+# ---- routers & network gear ----
+openwrt
+opnsense
+pfsense
+mikrotik,routeros
+unifi,unificontroller,unifi-controller
+omada
+
+# ---- DNS & filtering ----
+pi-hole,pihole
+adguard-home,adguard,adguardhome
+blocky
+unbound
+nextdns
+
+# ---- VPN & overlay networks ----
+tailscale
+wireguard
+openvpn
+zerotier,zerotierone
+netbird
+headscale
+
+# ---- web servers & reverse proxies ----
+nginx
+nginx-proxy-manager,npm,nginxproxymanager
+traefik
+caddy
+haproxy
+cloudflared
+
+# ---- auth & secrets ----
+authentik
+authelia
+keycloak
+vault,hashicorpvault
+bitwarden
+vaultwarden,bitwardenrs
+passbolt
+lldap
+keepassxc
+
+# ---- databases & data ----
+mariadb
+mysql
+postgresql,postgres,pg
+redis
+valkey
+mongodb,mongo
+adminer
+pgadmin
+elasticsearch
+meilisearch
+metabase
+apache-superset,superset
+supabase
+appwrite
+pocketbase
+qdrant
+
+# ---- notes, knowledge & documents ----
+memos
+obsidian
+joplin
+logseq
+outline
+bookstack
+wikijs,wiki-js
+dokuwiki
+tiddlywiki
+mediawiki
+notion
+trilium,triliumnotes
+appflowy
+paperless-ngx,paperless
+hedgedoc,hackmd
+
+# ---- RSS & reading ----
+freshrss
+miniflux
+wallabag
+linkding
+kutt
+shlink
+
+# ---- finance & household ----
+firefly-iii,fireflyiii,firefly
+actual-budget,actualbudget
+ghostfolio
+mealie
+tandoor-recipes,tandoor
+grocy
+homebox
+
+# ---- smart home ----
+home-assistant,homeassistant,hass,hassio,homeassistantcore
+openhab
+homebridge
+zigbee2mqtt,z2m
+mosquitto,mosquittomqtt,eclipsemosquitto
+esphome
+tasmota
+frigate
+motioneye
+
+# ---- automation & workflows ----
+n8n
+node-red,nodered
+huginn
+activepieces
+changedetection
+
+# ---- AI & LLM ----
+ollama
+open-webui,openwebui,ollamawebui
+localai,local-ai
+comfyui
+flowise
+lobe-chat,lobechat
+claude-ai,claude
+anthropic
+facebook
+
+# ---- git, CI & development ----
+github
+gitlab
+gitea
+forgejo
+codeberg
+jenkins
+woodpecker-ci
+harbor
+vscode,visualstudiocode
+sonarqube
+sentry
+hoppscotch
+diagrams-net,drawio,draw-io,diagramsnet
+terraform
+ansible
+
+# ---- search ----
+searxng,searx
+
+# ---- communication & notifications ----
+gotify
+ntfy
+pushover
+element
+jitsi
+mattermost
+rocket-chat,rocketchat
+zulip
+mailcow
+roundcube
+
+# ---- security ----
+crowdsec
+
+# ---- remote access & utilities ----
+guacamole,apacheguacamole
+rustdesk
+pikvm
+cyberchef
+it-tools
+excalidraw
+privatebin
+send
+etherpad
+vikunja
+wordpress,wp
+raspberry-pi,rpi,raspberrypi
+aws
+hetzner
+vultr
+cloudflare
+
+# ---- common self-hosted services ----
+# most are already listed above (homarr, immich, searxng, glances, alist,
+# plex, cockpit, vaultwarden, tailscale, obsidian, dufs — webdav). These have
+# no dashboard-icons svg and fall through to the home page / first-letter
+# pipeline: xiaomusic, mihomo/clash, bark.

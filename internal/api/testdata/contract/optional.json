@@ -1,0 +1,21 @@
+{
+  "system_info.json": {"optional": [], "nullable": []},
+  "home_app.service.json": {"optional": ["preview_url","preview_orientation","description","local_url","remote_url","health","unread","notify_7d","notify_last_at","url","muted_until","icon.src","icon.dark","icon.mono","icon.emoji","widgets[].source","widgets[].embed","widgets[].template","widgets[].page","container","image","process","icon_slug","lan_port"], "nullable": []},
+  "home_app.link.json": {"optional": ["preview_url","preview_orientation","description","local_url","remote_url","health","unread","notify_7d","notify_last_at","url","muted_until","icon.src","icon.dark","icon.mono","icon.emoji","widgets[].source","widgets[].embed","widgets[].template","widgets[].page","container","image","process","icon_slug","lan_port"], "nullable": []},
+  "home_app.static.json": {"optional": ["preview_url","preview_orientation","description","local_url","remote_url","health","unread","notify_7d","notify_last_at","url","muted_until","icon.src","icon.dark","icon.mono","icon.emoji","widgets[].source","widgets[].embed","widgets[].template","widgets[].page","container","image","process","icon_slug","lan_port"], "nullable": []},
+  "app_context.json": {"optional": ["app.preview_url","app.preview_orientation","app.description","app.local_url","app.remote_url","app.health","app.unread","app.notify_7d","app.notify_last_at","app.url","app.muted_until","app.icon.src","app.icon.dark","app.icon.mono","app.icon.emoji","app.widgets[].source","app.widgets[].embed","app.widgets[].template","app.widgets[].page","workdir","layouts[].key","layouts[].size","integrations[].url","integrations[].note","integrations[].auth_kind","integrations[].auth_name","integrations[].key_hint","notify.key_hint","notify.muted_until","static_version","health_checked_at","app.container","app.image","app.process","app.icon_slug","notify.endpoint","notify.example","app.lan_port","widget_reports"], "nullable": ["exposure"]},
+  "layout.multi.json": {"optional": ["items[].app_id","items[].x","items[].y"], "nullable": []},
+  "candidates.json": {"optional": ["[].title","[].process","[].container","[].image","[].url","[].remote_url","[].app_id","[].icon.src","[].icon.dark","[].icon.mono","[].icon.emoji","[].alt_ports"], "nullable": []},
+  "scan_result.json": {"optional": ["candidates[].title","candidates[].process","candidates[].container","candidates[].image","candidates[].url","candidates[].remote_url","candidates[].app_id","candidates[].icon.src","candidates[].icon.dark","candidates[].icon.mono","candidates[].icon.emoji","candidates[].alt_ports"], "nullable": []},
+  "notifications_recent.json": {"optional": ["items[].app_id","items[].app_name","items[].url","outlet.last_failure"], "nullable": []},
+  "seen_result.json": {"optional": [], "nullable": []},
+  "bark_devices.json": {"optional": ["[].last_at"], "nullable": []},
+  "dnd.json": {"optional": [], "nullable": []},
+  "notify_result.json": {"optional": ["app_id","url","deliveries[].error","muted"], "nullable": []},
+  "settings.json": {"optional": [], "nullable": []},
+  "diagnostics.json": {"optional": ["checks[].fix_hint","checks[].action","runtime"], "nullable": []},
+  "iconlib.json": {"optional": [], "nullable": []},
+  "write_result.home_app.json": {"optional": ["change_id","preview_url","warnings","result.preview_url","result.preview_orientation","result.description","result.local_url","result.remote_url","result.health","result.unread","result.notify_7d","result.notify_last_at","result.url","result.muted_until","result.icon.src","result.icon.dark","result.icon.mono","result.icon.emoji","result.widgets[].source","result.widgets[].embed","result.widgets[].template","result.widgets[].page","result.container","result.image","result.process","result.icon_slug","result.lan_port"], "nullable": []},
+  "write_result.settings.json": {"optional": ["change_id","warnings"], "nullable": []},
+  "notify_key.json": {"optional": [], "nullable": []}
+}

@@ -1,0 +1,1073 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/jcstrong/hearth/internal/config"
+	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/service"
+	"github.com/jcstrong/hearth/internal/uikit"
+)
+
+// V1 commands: link apps, meta, exposure, muting, discovery,
+// notifications, settings, diagnostics, and layout place --new. They only
+// parse flags, call the service layer and print; --json prints the same body
+// as the corresponding REST route.
+
+// foreverMute is the mute timestamp of 9999-12-31.
+const foreverMute = int64(253402300799000)
+
+// ---- flag parsing ----
+
+// parseWidgetFlag parses <name>:<s,m,l,xl>[:<refresh>], e.g. "today:m,l:600".
+// What is printed of a declaration (`app list --json`) is this syntax, so a
+// declaration parses into the text it was printed as. Space around the parts
+// and empty sizes are of no account, as with --sizes. Deeper validation
+// (name pattern, size values, refresh range) lives in the service layer.
+func parseWidgetFlag(s string) (service.WidgetDecl, error) {
+	// Bytes that are not UTF-8 become U+FFFD, as they would on the wire: the
+	// declaration parses into text that parses back into the same declaration.
+	s = strings.ToValidUTF8(s, "\uFFFD")
+	parts := strings.Split(s, ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return service.WidgetDecl{}, herr.New("invalid_argument", "--widget must be <name>:<s,m,l,xl>[:<refresh>]",
+			`example: --widget today:m,l:600`)
+	}
+	// The sizes start as an empty list: a declaration whose sizes part is
+	// empty ("preview::300") must not carry a nil one, which would be stored
+	// and sent as null.
+	decl := service.WidgetDecl{Name: strings.TrimSpace(parts[0]), Sizes: []uikit.Size{}}
+	for _, sz := range strings.Split(parts[1], ",") {
+		if sz = strings.TrimSpace(sz); sz != "" {
+			decl.Sizes = append(decl.Sizes, uikit.Size(sz))
+		}
+	}
+	if len(parts) == 3 {
+		n, err := strconv.Atoi(strings.TrimSpace(parts[2]))
+		if err != nil {
+			return service.WidgetDecl{}, herr.New("invalid_argument", "the refresh part of --widget must be seconds", `example: --widget today:m,l:600`)
+		}
+		decl.Refresh = n
+	}
+	return decl, nil
+}
+
+func parseWidgetFlags(flags []string) ([]service.WidgetDecl, error) {
+	var out []service.WidgetDecl
+	for _, f := range flags {
+		d, err := parseWidgetFlag(f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// parseIntegrationFlag parses <name>|<url>|<note>; url and note may be empty
+// ("名称||说明"). With only two segments the second is the note, so
+// "名称|说明" works without the empty url field.
+func parseIntegrationFlag(s string) (service.Integration, error) {
+	parts := strings.Split(s, "|")
+	switch len(parts) {
+	case 2:
+		return service.Integration{Name: parts[0], Note: parts[1]}, nil
+	case 3:
+		return service.Integration{Name: parts[0], URL: parts[1], Note: parts[2]}, nil
+	}
+	return service.Integration{}, herr.New("invalid_argument", "--integration must be <name>|<url>|<note>",
+		`example: --integration '高德地图 API|https://restapi.amap.com/v3|查路线'`)
+}
+
+func parseIntegrationFlags(flags []string) ([]service.Integration, error) {
+	var out []service.Integration
+	for _, f := range flags {
+		x, err := parseIntegrationFlag(f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+// parseMuteFor turns --for 1h|8h|forever into the muted_until timestamp.
+func parseMuteFor(v string, now time.Time) (int64, error) {
+	switch v {
+	case "1h":
+		return now.Add(time.Hour).UnixMilli(), nil
+	case "8h":
+		return now.Add(8 * time.Hour).UnixMilli(), nil
+	case "forever":
+		return foreverMute, nil
+	}
+	return 0, herr.New("invalid_argument", "--for must be 1h, 8h or forever", "example: hearth app mute demo --for 8h")
+}
+
+// openURL is the address a user opens: the link's own url, else the local one.
+func openURL(a service.App) string {
+	if a.URL != "" {
+		return a.URL
+	}
+	return a.LocalURL
+}
+
+// ---- app subcommands ----
+
+// newV1AppCmds returns the `hearth app` subcommands added in V1.
+func newV1AppCmds(cfg *config.Config) []*cobra.Command {
+	return []*cobra.Command{
+		newAppAddCmd(cfg), newAppMetaCmd(cfg), newAppWidgetCmd(cfg), newAppAPICmd(cfg), newAppExposeCmd(cfg), newAppUnexposeCmd(cfg),
+		newAppMuteCmd(cfg), newAppRotateKeyCmd(cfg), newAppDeleteCmd(cfg),
+	}
+}
+
+func newAppWidgetCmd(cfg *config.Config) *cobra.Command {
+	w := &cobra.Command{
+		Use:   "widget",
+		Short: "Attach, update or remove widgets on any existing app (including link / discovered services)",
+	}
+	w.AddCommand(newAppWidgetSetCmd(cfg), newAppWidgetRmCmd(cfg), newAppWidgetClearCropCmd(cfg))
+	return w
+}
+
+func newAppWidgetSetCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	var source, sizesStr, targetURL, remoteURL, tplKind, dataURL, hosting, filePath, entry, placeSize, placeLayout string
+	var refresh int
+	var previewOnly, asPreview bool
+	cmd := &cobra.Command{
+		Use:   "set <app_id> <name>",
+		Short: "Attach or update a widget directly on an existing app",
+		Long: `Attach or update a widget directly on ANY existing app (including link and
+discovered third-party services). Never create a fake app to host a widget.
+A call replaces the whole declaration: pass everything it should keep.
+
+Sources:
+  embed     A region of an existing web page. You register the address and the
+            sizes; the user frames the region in Hearth (preview or Settings).
+            A size shows it on its home card once framed. Take a framed region
+            away with: hearth app widget clear-crop <app_id> <name> --size <s>
+  template  A card Hearth renders from a JSON API (metric | list | status);
+            Hearth fetches --data-url every --refresh seconds
+  page      Hearth-hosted HTML (--file <path>) or self-hosted
+            /hearth/widget/<name>
+
+A page Hearth hosts is checked when it is registered, on --dry-run too: each
+finding is one "warning: lint <code> @ <file>:<line>" line and never blocks.
+Pass --as-preview (with source=page, --file <path>) to host an interactive
+preview page at /w/<app_id>/<name> and point app.preview_url at it.
+See hearth agent-docs for the data shapes, the checks and the canvas.`,
+		Example: `  hearth app widget set weather now --source embed --sizes m --url https://box.tailnet-name.ts.net:8080/now/ --place-size m
+  hearth app widget set nas disks --source template --template-kind status --data-url http://127.0.0.1:8080/api/disks --sizes s,m --refresh 3600
+  hearth app widget set photos stats --source page --file ./stats.html --sizes m --place-size m
+  hearth app widget set plex preview --source page --file ./preview.html --as-preview`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			req := service.WidgetUpsertRequest{
+				Name:        args[1],
+				Source:      source,
+				Refresh:     refresh,
+				Hosting:     hosting,
+				Entry:       entry,
+				PlaceSize:   uikit.Size(placeSize),
+				PlaceLayout: service.LayoutID(placeLayout),
+				AsPreview:   asPreview,
+			}
+			for _, sz := range strings.Split(sizesStr, ",") {
+				if sz = strings.TrimSpace(sz); sz != "" {
+					req.Sizes = append(req.Sizes, uikit.Size(sz))
+				}
+			}
+			if len(req.Sizes) == 0 && !asPreview {
+				return herr.New("invalid_argument", "--sizes is required unless --as-preview is set", "pass --sizes s,m or --as-preview")
+			}
+			if targetURL != "" || remoteURL != "" || previewOnly {
+				req.Embed = &service.WidgetEmbed{URL: targetURL, RemoteURL: remoteURL, PreviewOnly: previewOnly}
+			}
+			if tplKind != "" || dataURL != "" {
+				req.Template = &service.WidgetTemplate{Kind: tplKind, DataURL: dataURL}
+			}
+			if filePath != "" {
+				abs, err := filepath.Abs(filePath)
+				if err != nil {
+					return herr.Wrap(err, "static_path_invalid", "cannot resolve "+filePath, "pass a readable .html file, directory or .zip")
+				}
+				req.StaticPath = abs
+			}
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			res, err := svc.UI.UpsertWidget(cmd.Context(), f.actor(), args[0], req, f.dryRun)
+			if err != nil {
+				return err
+			}
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, fmt.Sprintf("配置 %s 的组件 %s", args[0], args[1]))
+		},
+	}
+	f.addWrite(cmd, true)
+	fl := cmd.Flags()
+	fl.StringVar(&source, "source", "", "widget source: embed, template or page")
+	fl.StringVar(&sizesStr, "sizes", "", "comma-separated sizes: s,m,l,xl (optional when --as-preview is set)")
+	fl.IntVar(&refresh, "refresh", 0, "refresh interval in seconds (0 or 60–86400)")
+	fl.StringVar(&targetURL, "url", "", "for embed: target page http(s) URL (defaults to app URL)")
+	fl.StringVar(&remoteURL, "remote-url", "", "for embed: optional HTTPS remote URL")
+	fl.BoolVar(&previewOnly, "preview-only", false, "for embed: only display in preview modal")
+	fl.StringVar(&tplKind, "template-kind", "", "for template: metric, list or status")
+	fl.StringVar(&dataURL, "data-url", "", "for template: read-only JSON API URL for periodic refresh")
+	fl.StringVar(&hosting, "hosting", "", "for page: hearth or app")
+	fl.StringVar(&filePath, "file", "", "for page: .html file, directory or .zip hosted by Hearth")
+	fl.StringVar(&entry, "entry", "", "for page with --file: entry HTML file (default index.html)")
+	fl.StringVar(&placeSize, "place-size", "", "optional: also place/resize app on home screen (icon|s|m|l|xl)")
+	fl.StringVar(&placeLayout, "place-layout", "", "optional layout id for --place-size")
+	fl.BoolVar(&asPreview, "as-preview", false, "for page with hosting=hearth: set app.preview_url to /w/<app_id>/<name>")
+	return cmd
+}
+
+func newAppAPICmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	var queryFlags []string
+	var accept string
+	cmd := &cobra.Command{
+		Use:   "api <app_id> <integration_name> [path]",
+		Short: "Send a read-only GET through Hearth's integration proxy (uses server-held API secrets)",
+		Example: `  hearth app api plex Plex library/sections --accept application/json
+  hearth app api immich Immich api/server/statistics --json`,
+		Args: cobra.RangeArgs(2, 3),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			subPath := ""
+			if len(args) == 3 {
+				subPath = strings.TrimPrefix(args[2], "/")
+			}
+			q := url.Values{}
+			for _, kv := range queryFlags {
+				k, v, ok := strings.Cut(kv, "=")
+				if !ok || strings.TrimSpace(k) == "" {
+					return herr.New("invalid_argument", "--query must be key=value", "example: --query X-Plex-Container-Size=10")
+				}
+				q.Add(strings.TrimSpace(k), v)
+			}
+			hdr := http.Header{}
+			if accept != "" {
+				hdr.Set("Accept", accept)
+			} else {
+				hdr.Set("Accept", "application/json, text/plain;q=0.8, */*;q=0.5")
+			}
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			resp, err := svc.UI.ProxyIntegration(cmd.Context(), args[0], args[1], subPath, http.MethodGet, q, hdr)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), struct {
+					Status      int    `json:"status"`
+					ContentType string `json:"content_type"`
+					Body        string `json:"body"`
+				}{Status: resp.Status, ContentType: resp.ContentType, Body: string(resp.Body)})
+			}
+			_, err = cmd.OutOrStdout().Write(resp.Body)
+			if err == nil && len(resp.Body) > 0 && resp.Body[len(resp.Body)-1] != '\n' {
+				_, err = fmt.Fprintln(cmd.OutOrStdout())
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringArrayVar(&queryFlags, "query", nil, "query parameter as key=value (repeatable)")
+	cmd.Flags().StringVar(&accept, "accept", "", "Accept header (defaults to application/json)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "wrap status, content_type and body as JSON")
+	return cmd
+}
+
+func newAppWidgetRmCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	cmd := &cobra.Command{
+		Use:     "rm <app_id> <name>",
+		Short:   "Remove a widget from an app",
+		Example: `  hearth app widget rm app-58090 player`,
+		Args:    cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			res, err := svc.UI.RemoveWidget(cmd.Context(), f.actor(), args[0], args[1], f.dryRun)
+			if err != nil {
+				return err
+			}
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, fmt.Sprintf("移除 %s 的组件 %s", args[0], args[1]))
+		},
+	}
+	f.addWrite(cmd, true)
+	return cmd
+}
+
+// newAppWidgetClearCropCmd takes the region the user framed for one size of an
+// embed widget away. It is the only change to a framed region an agent can
+// make: a region is drawn by eye, so setting one stays with the user in Hearth.
+func newAppWidgetClearCropCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	var size string
+	cmd := &cobra.Command{
+		Use:   "clear-crop <app_id> <name> --size <size>",
+		Short: "Clear the region the user framed for one size of an embed widget",
+		Long: `Take the framed region of one size away from an embed widget, for instance
+when it shows the wrong part of the page. The size shows no region until the
+user frames one again in Hearth. Agents cannot frame a region; this is the
+only change to one they can make. Applies immediately and is recorded as a
+change; revert with hearth change revert <change_id>.`,
+		Example: `  hearth app widget clear-crop weather region-m --size m`,
+		Args:    cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			sz := uikit.Size(strings.TrimSpace(size))
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			res, err := svc.UI.SetWidgetCrop(cmd.Context(), f.actor(), args[0], args[1], service.WidgetCropRequest{Size: sz}, f.dryRun)
+			if err != nil {
+				return err
+			}
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, cropDrySummary(args[0], args[1], sz, res))
+		},
+	}
+	f.addWrite(cmd, true)
+	cmd.Flags().StringVar(&size, "size", "", "the size whose region to clear: s, m, l or xl, one the widget covers (required)")
+	_ = cmd.MarkFlagRequired("size")
+	return cmd
+}
+
+func newAppAddCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	var req service.NewLinkApp
+	cmd := &cobra.Command{
+		Use:   "add --name <n> --url <u>",
+		Short: "Add a link app (any http(s) address) to the home screen",
+		Example: `  hearth app add --name Immich --url http://192.168.1.10:2283/
+  hearth app add --name 路由器 --url http://192.168.1.1/ --icon 📶`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Apps.AddLink(cmd.Context(), f.actor(), req)
+			if err != nil {
+				return err
+			}
+			return printAdded(cmd, svc, app, f.asJSON)
+		},
+	}
+	f.addWrite(cmd, false)
+	fl := cmd.Flags()
+	fl.StringVar(&req.Name, "name", "", "display name (required)")
+	fl.StringVar(&req.URL, "url", "", "full http(s) address (required)")
+	fl.StringVar(&req.Icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
+	fl.StringVar(&req.Description, "description", "", "one-line description")
+	_ = cmd.MarkFlagRequired("name")
+	_ = cmd.MarkFlagRequired("url")
+	return cmd
+}
+
+// printAdded prints the "added" line, or the HomeApp JSON like POST /api/apps/link.
+func printAdded(cmd *cobra.Command, svc *service.Services, app service.App, asJSON bool) error {
+	if asJSON {
+		return homeAppJSON(cmd, svc, app.ID)
+	}
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), "added %s  %s\n", app.ID, openURL(app))
+	return err
+}
+
+// homeAppJSON writes the HomeApp of id, the shared --json body of the V1
+// write commands (link, expose, mute, adopt).
+func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
+	ha, err := svc.UI.HomeApp(cmd.Context(), id)
+	if err != nil {
+		return err
+	}
+	return writeJSON(cmd.OutOrStdout(), ha)
+}
+
+func newAppMetaCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	var name, description, url, icon string
+	var integrationFlags []string
+	var clearIntegrations bool
+	cmd := &cobra.Command{
+		Use:   "meta <id>",
+		Short: "Change an app's info and the APIs it integrates",
+		Long: `Change an app's metadata: name, description, url (links only), icon, and the
+APIs it integrates. Applies immediately and is recorded as a change; revert
+with hearth change revert <change_id>. --clear-integrations removes every
+integration declaration. Widgets are not declared here: use
+hearth app widget set / rm / clear-crop.`,
+		Example: `  hearth app meta demo --integration '高德地图 API|https://restapi.amap.com/v3|查路线'
+  hearth app meta demo --name 演示 --clear-integrations`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			fl := cmd.Flags()
+			var p service.AppMetaPatch
+			if fl.Changed("name") {
+				p.Name = &name
+			}
+			if fl.Changed("description") {
+				p.Description = &description
+			}
+			if fl.Changed("url") {
+				p.URL = &url
+			}
+			if fl.Changed("icon") {
+				p.Icon = &service.IconPatch{Src: &icon}
+			}
+			if len(integrationFlags) > 0 || clearIntegrations {
+				xs, err := parseIntegrationFlags(integrationFlags)
+				if err != nil {
+					return err
+				}
+				p.Integrations = &xs
+			}
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			var before service.HomeApp
+			if f.dryRun && !f.asJSON {
+				if before, err = svc.UI.HomeApp(cmd.Context(), args[0]); err != nil {
+					return err
+				}
+			}
+			res, err := svc.UI.SetMeta(cmd.Context(), f.actor(), args[0], p, f.dryRun)
+			if err != nil {
+				return err
+			}
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, metaDrySummary(before, p, res))
+		},
+	}
+	f.addWrite(cmd, true)
+	fl := cmd.Flags()
+	fl.StringVar(&name, "name", "", "display name (1–40 characters)")
+	fl.StringVar(&description, "description", "", "one-line description")
+	fl.StringVar(&url, "url", "", "open address (link apps only)")
+	fl.StringVar(&icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
+	fl.StringArrayVar(&integrationFlags, "integration", nil, "integrated API '<name>|<url>|<note>', repeatable")
+	fl.BoolVar(&clearIntegrations, "clear-integrations", false, "remove every integration declaration")
+	return cmd
+}
+
+func newAppExposeCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	cmd := &cobra.Command{
+		Use:   "expose <id>",
+		Short: "Expose an app on the tailnet through tailscale serve",
+		Long: `Create a tailscale serve entry for the app and record its remote address.
+The entry is created and owned by Hearth; do not run "tailscale serve"
+yourself. Links to a service of this machine become full apps. An entry that
+was removed by hand is written again, on the port it had. Tailscale has to be
+set up for this; publishing does not.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Apps.Expose(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			if f.asJSON {
+				return homeAppJSON(cmd, svc, app.ID)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "exposed %s  %s\n", app.ID, app.RemoteURL)
+			return err
+		},
+	}
+	f.addWrite(cmd, false)
+	return cmd
+}
+
+func newAppUnexposeCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	cmd := &cobra.Command{
+		Use:   "unexpose <id>",
+		Short: "Take an app off the tailnet: its tailscale serve entry goes and it is no longer exposed automatically",
+		Long: `Take an app off the tailnet. The tailscale serve entry Hearth made for it
+is removed and the app forgets its tailnet address; the app stays, with its
+access port. A published app is left out of the automatic exposure from then
+on, as one published with --no-expose: "hearth app expose" puts it back. An
+entry someone changed by hand is not Hearth's and stays where it is. Tailscale
+has to be reachable for this, so that the address is really gone.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Apps.Unexpose(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			if f.asJSON {
+				return homeAppJSON(cmd, svc, app.ID)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "unexposed %s (%s)\n", app.ID, app.Name)
+			return err
+		},
+	}
+	f.addWrite(cmd, false)
+	return cmd
+}
+
+func newAppMuteCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	var forDur string
+	var off bool
+	cmd := &cobra.Command{
+		Use:   "mute <id> (--for 1h|8h|forever | --off)",
+		Short: "Mute an app's notifications for a while, or cancel the mute",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if (off && forDur != "") || (!off && forDur == "") {
+				return herr.New("invalid_argument", "pass exactly one of --for <1h|8h|forever> or --off",
+					"example: hearth app mute demo --for 8h")
+			}
+			var until *int64
+			if !off {
+				v, err := parseMuteFor(forDur, time.Now())
+				if err != nil {
+					return err
+				}
+				until = &v
+			}
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Apps.Mute(cmd.Context(), args[0], until)
+			if err != nil {
+				return err
+			}
+			if f.asJSON {
+				return homeAppJSON(cmd, svc, app.ID)
+			}
+			w := cmd.OutOrStdout()
+			if app.MutedUntil > time.Now().UnixMilli() {
+				_, err = fmt.Fprintf(w, "muted %s until %s\n", app.ID, time.UnixMilli(app.MutedUntil).Format("2006-01-02 15:04"))
+			} else {
+				_, err = fmt.Fprintf(w, "unmuted %s\n", app.ID)
+			}
+			return err
+		},
+	}
+	f.addWrite(cmd, false)
+	cmd.Flags().StringVar(&forDur, "for", "", "1h, 8h or forever")
+	cmd.Flags().BoolVar(&off, "off", false, "cancel the mute")
+	return cmd
+}
+
+func newAppRotateKeyCmd(cfg *config.Config) *cobra.Command {
+	var f uiFlags
+	cmd := &cobra.Command{
+		Use:   "rotate-key <id>",
+		Short: "Regenerate an app's notify key (the old one stops working at once)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			key, err := svc.Apps.RotateNotifyKey(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			if f.asJSON {
+				return writeJSON(cmd.OutOrStdout(), map[string]string{"notify_key": key})
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "notify_key: %s（只显示这一次）\n", key)
+			return err
+		},
+	}
+	f.addWrite(cmd, false)
+	return cmd
+}
+
+func newAppDeleteCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "delete <id>",
+		Short: "Delete an app and the tailscale serve entry Hearth created for it",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Apps.Delete(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), map[string]any{"app": app})
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "deleted %s\n", app.ID)
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+// ---- discover ----
+
+// newV1RootCmds returns the new top-level commands: discover, settings, doctor.
+func newV1RootCmds(cfg *config.Config) []*cobra.Command {
+	return []*cobra.Command{newDiscoverCmd(cfg), newSettingsCmd(cfg), newDoctorCmd(cfg)}
+}
+
+func newDiscoverCmd(cfg *config.Config) *cobra.Command {
+	cmd := &cobra.Command{Use: "discover", Short: "Scan this machine for web services and add them as apps"}
+	runScan := func(cmd *cobra.Command, _ []string) error {
+		svc, st, err := openServices(cmd.Context(), *cfg)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = st.Close() }()
+		res, err := svc.Discovery.Scan(cmd.Context())
+		if err != nil {
+			return err
+		}
+		if jsonFlag(cmd) {
+			return writeJSON(cmd.OutOrStdout(), res)
+		}
+		return printCandidates(cmd.OutOrStdout(), res.Candidates)
+	}
+	cmd.RunE = runScan
+	cmd.Args = cobra.NoArgs
+	var asJSON bool
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+
+	scan := &cobra.Command{
+		Use: "scan", Short: "Scan now and list the candidates", Args: cobra.NoArgs,
+		RunE: runScan,
+	}
+	scan.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+
+	list := &cobra.Command{
+		Use: "list", Short: "List the known candidates", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			cs, err := svc.Discovery.Candidates(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if jsonFlag(cmd) {
+				return writeJSON(cmd.OutOrStdout(), cs)
+			}
+			return printCandidates(cmd.OutOrStdout(), cs)
+		},
+	}
+	list.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+
+	adopt := &cobra.Command{
+		Use:   "adopt <candidate-id>",
+		Short: "Add a discovered candidate as a link app",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			app, err := svc.Discovery.Adopt(cmd.Context(), service.ActorCLI, args[0])
+			if err != nil {
+				return err
+			}
+			return printAdded(cmd, svc, app, jsonFlag(cmd))
+		},
+	}
+	adopt.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+
+	cmd.AddCommand(scan, list, adopt)
+	return cmd
+}
+
+// jsonFlag reports whether --json was given on cmd.
+func jsonFlag(cmd *cobra.Command) bool {
+	v, _ := cmd.Flags().GetBool("json")
+	return v
+}
+
+func printCandidates(w io.Writer, cs []service.Candidate) error {
+	if len(cs) == 0 {
+		_, err := fmt.Fprintln(w, "no candidates")
+		return err
+	}
+	for _, c := range cs {
+		u := c.URL
+		if u == "" {
+			u = c.LocalURL
+		}
+		added := "-"
+		if c.AppID != "" {
+			added = "已添加为 " + c.AppID
+		}
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.ID, c.Name, u, added); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ---- notifications ----
+
+func newNotifyRecentCmd(cfg *config.Config) *cobra.Command {
+	var limit int
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "recent [--limit N]",
+		Short: "Show recent notifications and the unread count",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			rec, err := svc.Notify.Recent(cmd.Context(), limit)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), rec)
+			}
+			w := cmd.OutOrStdout()
+			for _, it := range rec.Items {
+				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n",
+					time.UnixMilli(it.CreatedAt).Format("2006-01-02 15:04"), it.AppName, it.Title, it.Delivery); err != nil {
+					return err
+				}
+			}
+			_, err = fmt.Fprintf(w, "unread %d\n", rec.Unread)
+			return err
+		},
+	}
+	cmd.Flags().IntVar(&limit, "limit", 0, "how many to show (default 20, max 50)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+func newNotifySeenCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "seen",
+		Short: "Mark every notification as read",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			// "标到最新": MarkSeen clamps to the newest notification id.
+			res, err := svc.Notify.MarkSeen(cmd.Context(), math.MaxInt64)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), res)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "seen %d\n", res.SeenID)
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+// ---- settings ----
+
+func newSettingsCmd(cfg *config.Config) *cobra.Command {
+	cmd := &cobra.Command{Use: "settings", Short: "Read and change the home screen settings (name, favicon)"}
+
+	get := &cobra.Command{
+		Use:   "get",
+		Short: "Show the home screen settings",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			s, err := svc.UI.Settings(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if jsonFlag(cmd) {
+				return writeJSON(cmd.OutOrStdout(), s)
+			}
+			w := cmd.OutOrStdout()
+			for _, e := range []struct {
+				k string
+				v string
+			}{
+				{"display_name", s.DisplayName},
+				{"favicon", s.Favicon},
+				{"favicon_href", s.FaviconHref},
+				{"hostname", s.Hostname},
+				{"version", strconv.Itoa(s.Version)},
+			} {
+				if _, err := fmt.Fprintf(w, "%s: %s\n", e.k, e.v); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	get.Flags().Bool("json", false, "output JSON")
+
+	var f uiFlags
+	var displayName, favicon string
+	set := &cobra.Command{
+		Use:   "set [--display-name <n>] [--favicon <ref>]",
+		Short: "Change the home screen settings; applies immediately and can be reverted",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			fl := cmd.Flags()
+			var p service.SettingsPatch
+			if fl.Changed("display-name") {
+				p.DisplayName = &displayName
+			}
+			if fl.Changed("favicon") {
+				p.Favicon = &favicon
+			}
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			var before service.Settings
+			if f.dryRun && !f.asJSON {
+				if before, err = svc.UI.Settings(cmd.Context()); err != nil {
+					return err
+				}
+			}
+			res, err := svc.UI.SetSettings(cmd.Context(), f.actor(), p, f.dryRun)
+			if err != nil {
+				return err
+			}
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, settingsDrySummary(before, p, res))
+		},
+	}
+	f.addWrite(set, true)
+	set.Flags().StringVar(&displayName, "display-name", "", "home screen name shown in the top bar (at most 40 characters)")
+	set.Flags().StringVar(&favicon, "favicon", "", "icon reference: URL, data:image/, emoji or lib:<slug>; empty resets to the Hearth logo")
+
+	cmd.AddCommand(get, set)
+	return cmd
+}
+
+// ---- doctor ----
+
+func newDoctorCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "doctor",
+		Short: "Check notification outlets, Docker, port scanning, static hosting, app health, host metrics, the systemd service and linger",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			d, err := svc.Diag.Run(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), d)
+			}
+			w := cmd.OutOrStdout()
+			for _, c := range d.Checks {
+				if _, err := fmt.Fprintf(w, "[%s] %s  %s\n", c.Status, c.Title, c.Detail); err != nil {
+					return err
+				}
+				if c.FixHint != "" {
+					if _, err := fmt.Fprintf(w, "    → %s\n", c.FixHint); err != nil {
+						return err
+					}
+				}
+			}
+			if d.Summary == "bad" {
+				// The report is already on stdout; the error only sets the
+				// exit code (doctor exits 1 when the summary is bad).
+				return herr.New("doctor_bad", "diagnostics summary is bad; see the report above",
+					"follow each fix_hint, then run hearth doctor again")
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+// ---- layout place --new ----
+
+// replaceLayoutPlace swaps the layout `place` command for one that also
+// accepts --new (for new_instance). ui_cmds.go belongs to an
+// earlier batch, so the V1 variant re-uses its builder and mirrors its flags.
+func replaceLayoutPlace(layout *cobra.Command, cfg *config.Config) {
+	for _, c := range layout.Commands() {
+		if c.Name() == "place" {
+			layout.RemoveCommand(c)
+			break
+		}
+	}
+	layout.AddCommand(newLayoutPlaceV1Cmd(cfg))
+}
+
+func newLayoutPlaceV1Cmd(cfg *config.Config) *cobra.Command {
+	var size, before, after, at string
+	var index int
+	var anew bool
+	return layoutWriteCmd(cfg, "place <app_id>", "Add an app to a layout or move it (--new adds another instance)", cobra.ExactArgs(1),
+		func(cmd *cobra.Command) {
+			f := cmd.Flags()
+			f.StringVar(&size, "size", "", "icon, s, m, l or xl")
+			f.IntVar(&index, "index", 0, "0-based position in the list without this app")
+			f.StringVar(&before, "before", "", "place before this app id or item key")
+			f.StringVar(&after, "after", "", "place after this app id or item key")
+			f.StringVar(&at, "at", "", "grid cell x,y to drop onto")
+			f.BoolVar(&anew, "new", false, "add another instance of the app instead of moving the first one")
+		},
+		func(cmd *cobra.Command, args []string) (service.LayoutOp, error) {
+			op := service.LayoutOp{Op: "place", AppID: args[0], Size: uikit.Size(size), Before: before, After: after, NewInstance: anew}
+			if cmd.Flags().Changed("index") {
+				op.Index = &index
+			}
+			if at != "" {
+				xs, ys, ok := strings.Cut(at, ",")
+				x, errX := strconv.Atoi(strings.TrimSpace(xs))
+				y, errY := strconv.Atoi(strings.TrimSpace(ys))
+				if !ok || errX != nil || errY != nil {
+					return op, herr.New("invalid_position", "--at is not x,y", "example: --at 4,2")
+				}
+				op.At = &[2]int{x, y}
+			}
+			return op, nil
+		})
+}
+
+// ---- shared printers ----
+
+// printWriteV1 prints a V1 write result: `applied <change_id>`, or
+// `dry run: <summary>` on a dry run.
+func printWriteV1[T any](w io.Writer, res service.WriteResult[T], asJSON bool, drySummary string) error {
+	if asJSON {
+		return writeJSON(w, res)
+	}
+	if res.Status == service.StatusDryRun {
+		if drySummary == "" {
+			drySummary = "没有变化"
+		}
+		if _, err := fmt.Fprintf(w, "dry run: %s\n", drySummary); err != nil {
+			return err
+		}
+	} else if res.ChangeID != "" {
+		if _, err := fmt.Fprintf(w, "applied %s\n", res.ChangeID); err != nil {
+			return err
+		}
+	} else if _, err := fmt.Fprintln(w, "applied"); err != nil {
+		return err
+	}
+	if res.PreviewURL != "" {
+		if _, err := fmt.Fprintf(w, "preview: %s\n", res.PreviewURL); err != nil {
+			return err
+		}
+	}
+	for _, warn := range res.Warnings {
+		if _, err := fmt.Fprintln(w, "warning: "+warn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// metaDrySummary mirrors the change summary of SetMeta for the
+// dry-run line. WriteResult does not carry the summary and the service layer
+// is outside this batch's files, so the CLI derives it from the patch: a
+// patch that only sets a different name renames, everything else is
+// "修改 <旧名> 的信息". A no-change dry run reports the service's warning.
+func metaDrySummary(before service.HomeApp, p service.AppMetaPatch, res service.WriteResult[service.HomeApp]) string {
+	if len(res.Warnings) > 0 {
+		return res.Warnings[0]
+	}
+	renameOnly := p.Name != nil && p.Description == nil && p.URL == nil &&
+		p.Icon == nil && p.Integrations == nil
+	if renameOnly {
+		trimmed := strings.TrimSpace(*p.Name)
+		if trimmed != before.Name {
+			return "把 " + before.Name + " 改名为 " + trimmed
+		}
+	}
+	return "修改 " + before.Name + " 的信息"
+}
+
+// cropDrySummary mirrors the summary of SetWidgetCrop for the dry-run line,
+// the same way: a clear that changes nothing reports the service's warning.
+func cropDrySummary(appID, name string, size uikit.Size, res service.WriteResult[service.HomeApp]) string {
+	if len(res.Warnings) > 0 {
+		return res.Warnings[0]
+	}
+	return fmt.Sprintf("清除 %s 的组件 %s 在 %s 上的框选", appID, name, strings.ToUpper(string(size)))
+}
+
+// settingsDrySummary mirrors SetSettings' summary the same way.
+func settingsDrySummary(before service.Settings, p service.SettingsPatch, res service.WriteResult[service.Settings]) string {
+	if len(res.Warnings) > 0 {
+		return res.Warnings[0]
+	}
+	nameChanged := p.DisplayName != nil && strings.TrimSpace(*p.DisplayName) != before.DisplayName
+	faviconChanged := p.Favicon != nil && *p.Favicon != before.Favicon
+	switch {
+	case nameChanged && faviconChanged:
+		return "修改主屏设置"
+	case nameChanged:
+		shown := strings.TrimSpace(*p.DisplayName)
+		if shown == "" {
+			shown = before.Hostname
+		}
+		return "主屏名称改为 " + shown
+	case faviconChanged:
+		return "更换 Favicon"
+	}
+	return ""
+}

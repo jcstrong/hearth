@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="zh-CN" data-builtin="containers" data-widget="summary">
+<head>
+<meta charset="utf-8">
+<title>容器</title>
+<style>
+  /* The card itself — background, border, radius — is the home screen's tile;
+     this page draws only what is inside it. Colours come from the kit's tokens. */
+  .w{min-width:0}
+  .w>*{flex-shrink:0}
+  .wh{min-width:0}
+  .wh-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wh .meta{white-space:nowrap;padding-left:8px;flex:none}
+  .dotline{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+  .dotline.warn{background:var(--warn-dot)}
+  .dotline.bad{background:var(--bad)}
+  .dotline.off{background:var(--t3)}
+  .foot{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+  .foot>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .foot .r{margin-left:auto;flex:none}
+  .foot.errfoot{white-space:normal;line-height:1.4;display:block}
+  .na{font-style:normal;color:var(--t3)}
+  .warnt{color:var(--warn)}
+  .sep{opacity:.7;padding:0 3px}
+
+  /* State dots and segmented composition bar */
+  .sx{background:var(--ok);opacity:.82;flex:none}
+  .sx.paused,.sx.created,.sx.removing,.sx.unknown{background:var(--t3);opacity:.55}
+  .sx.exited{background:var(--exited);opacity:1}
+  .sx.restarting{background:var(--warn-dot);opacity:1}
+  .sx.dead{background:var(--bad);opacity:1}
+  .sd{width:7px;height:7px;border-radius:50%}
+  .sl-pill{font-size:10.5px;font-weight:500;padding:1px 6px;border-radius:5px;background:var(--card);color:var(--t3);white-space:nowrap;flex:none}
+  .sl-pill.exited{color:var(--exited);background:color-mix(in srgb,var(--exited) 14%,transparent)}
+  .sl-pill.restarting{color:var(--warn);background:color-mix(in srgb,var(--warn-dot) 18%,transparent)}
+  .sl-pill.dead{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+  .comp-bar{display:flex;height:5px;border-radius:999px;background:var(--track);overflow:hidden;gap:2px;flex:none}
+  .comp-bar i{display:block;height:100%;border-radius:999px;min-width:4px}
+  .comp-bar i.run{background:var(--ok)}
+  .comp-bar i.rs{background:var(--warn-dot)}
+  .comp-bar i.ex{background:var(--exited)}
+  .comp-bar i.dead{background:var(--bad)}
+  .comp-bar i.off{background:var(--t3)}
+
+  /* m: asymmetric Bento overview card on the left + priority container list on the right */
+  .mbody{display:flex;gap:10px;align-items:stretch;margin-top:10px;flex:1;min-height:0;min-width:0}
+  .msum{width:132px;flex:none;background:var(--card-2);border-radius:10px;padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0}
+  .msum-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;color:var(--t3)}
+  .msum-tag{font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap}
+  .msum-num{font-size:26px;font-weight:600;letter-spacing:-.035em;line-height:1;color:var(--t1);white-space:nowrap}
+  .msum-num small{font-size:12px;font-weight:500;color:var(--t3);margin-left:2px;letter-spacing:0}
+  .msum-sub{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mlist{flex:1;min-width:0;background:var(--card-2);border-radius:10px;padding:4px 10px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+  .trow{display:flex;align-items:center;gap:7px;flex:1 1 0;min-height:0;font-size:12.5px;min-width:0}
+  .trow+.trow{border-top:1px solid var(--line-2)}
+  .trow .x{flex:1;min-width:0;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow .m{font-size:11.5px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none}
+  .w[data-narrow] .msum{width:112px;padding:8px 9px}
+  .w[data-narrow] .msum-num{font-size:22px}
+  .w[data-v=compact] .mbody,.w[data-v=nano] .mbody{margin-top:6px;gap:8px}
+  .w[data-v=compact] .msum,.w[data-v=nano] .msum{padding:8px 9px}
+  .w[data-v=compact] .msum-num{font-size:22px}
+  .w[data-v=compact] .trow{font-size:12px}
+  .w[data-v=nano] .msum-num{font-size:19px}
+  .w[data-v=nano] .trow{font-size:11px;gap:6px}
+  .w[data-v=nano] .trow .m{font-size:10.5px}
+  .w[data-size=m] .foot{margin-top:8px}
+  .w[data-size=m][data-v=compact] .foot,.w[data-size=m][data-v=nano] .foot{display:none}
+
+  /* l: 3-card KPI strip + composition bar + detailed container list */
+  .lkpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;flex:none}
+  .lkpi{background:var(--card-2);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .lkpi>span{font-size:10.5px;color:var(--t3);white-space:nowrap}
+  .lkpi strong{font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1.05;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lkpi strong.ok{color:var(--ok)}
+  .lkpi strong.warn{color:var(--warn)}
+  .lkpi strong small{font-size:11px;font-weight:500;color:var(--t3);margin-left:1px;letter-spacing:0}
+  .l-bar{margin-top:8px}
+  .sect{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);height:16px;margin-top:10px;white-space:nowrap;min-width:0}
+  .sect .r{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .list{display:flex;flex-direction:column;min-width:0;margin-top:2px;flex:1;min-height:0;overflow:hidden}
+  .crow{display:flex;align-items:center;gap:8px;font-size:12.5px;flex:none}
+  .crow+.crow{border-top:1px solid var(--line-2)}
+  .cname{flex:1;min-width:0;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mbar{width:46px;height:4px;border-radius:2px;background:var(--track);overflow:hidden;flex:none}
+  .mbar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+  .cmem{font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none;min-width:52px;text-align:right}
+  :root[data-device=phone] .crow{gap:7px}
+  .w[data-v=compact] .lkpis{gap:6px;margin-top:8px}
+  .w[data-v=compact] .lkpi{padding:6px 8px}
+  .w[data-v=compact] .lkpi strong{font-size:17px}
+  .w[data-v=compact] .l-bar{margin-top:6px}
+  .w[data-v=compact] .sect{margin-top:8px;height:14px;font-size:10px}
+  .w[data-v=compact] .crow{font-size:12px;gap:6px}
+  .w[data-v=compact] .cmem{font-size:11px;min-width:46px}
+  .w[data-size=l] .foot{margin-top:auto;padding-top:6px}
+
+  /* A frame that stopped coming: what it said stays, dimmed */
+  .w.stale .msum-num,.w.stale .lkpi strong,.w.stale .trow .m,.w.stale .cmem,.w.stale .sl-pill{color:var(--t3)}
+  .w.stale .comp-bar,.w.stale .mbar{opacity:.45}
+
+  /* Skeleton, and a sentence where the list would be */
+  .skel{display:flex;flex-direction:column;gap:8px;height:100%;min-width:0}
+  .skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
+  .skel-m{flex:1;min-height:0;display:flex;gap:10px}
+  .skel-box{border-radius:10px;background:var(--card-2);min-height:30px}
+  .skel-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}
+  .skel-k{height:52px;border-radius:9px;background:var(--card-2)}
+  .skel-big{flex:1 1 0;min-height:30px;border-radius:9px;background:var(--card-2)}
+  .errline{font-size:13px;color:var(--t2);margin-top:10px}
+  .errsub{font-size:11px;color:var(--t3);margin-top:2px;line-height:1.4}
+  .w[data-v=nano] .errline{margin-top:3px;font-size:12px;line-height:1.3}
+  .w[data-v=nano] .errsub{font-size:10px;line-height:1.35}
+  .w[data-v=nano] .errline,.w[data-v=nano] .errsub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .w[data-v=nano] .foot{font-size:10px;line-height:1.35}
+  .w[data-v=nano] .foot.errfoot{margin-top:1px}
+
+  /* A value that changed fades in over its old one */
+  .n{position:relative}
+  .xf-new{display:block;animation:xfIn .12s ease-out both}
+  .xf-old{position:absolute;inset:0;display:block;pointer-events:none;animation:xfOut .12s ease-out both}
+  @keyframes xfIn{from{opacity:0}to{opacity:1}}
+  @keyframes xfOut{from{opacity:1}to{opacity:0}}
+  @media (prefers-reduced-motion: reduce){
+    .xf-new,.xf-old{animation:none}
+    .xf-old{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="w"></div>
+<script>
+(() => {
+  'use strict';
+
+  const METRICS = '/apps/containers/api/metrics';
+  const INTERVAL = 5000;      // the collector's own period
+  const STALE_AFTER = 15000;  // three frames without a newer one: what is shown counts as old
+  const GIVE_UP = 8000;       // ms an ask may stay out before it counts as failed
+
+  const root = document.documentElement;
+  const card = document.querySelector('.w');
+  const q = new URLSearchParams(location.search);
+  // One page for the two sizes of the declaration; the home screen says which.
+  const size = q.get('size') === 'l' ? 'l' : 'm';
+  const phone = q.get('device') === 'phone';
+  root.dataset.device = phone ? 'phone' : 'desktop';
+
+  /* ---------- DOM helpers (no markup strings) ---------- */
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = String(text);
+    return node;
+  }
+
+  /* ---------- Reading the answer ---------- */
+  const NODOCKER = ['missing', 'denied', 'down'];
+  const WHY = {
+    missing: {t: '这台机器上没有找到 Docker', s: '装好 Docker 之后会自动列出容器。'},
+    denied: {t: 'Hearth 没有权限读取 Docker', s: '要把 Hearth 的用户加进 docker 组。'},
+    down: {t: 'Docker 没有在运行', s: 'Docker 启动之后会自动列出容器。'},
+    any: {t: '这台机器上读不到 Docker', s: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。'},
+  };
+
+  function viewOf(body) {
+    if (!body || typeof body !== 'object') throw new Error('malformed');
+    const at = String(body.at || ''), host = typeof body.hostname === 'string' ? body.hostname : '';
+    if (body.containers && Array.isArray(body.containers.list)) {
+      const raw = body.containers;
+      const list = raw.list.filter(c => c && typeof c === 'object').map(c => ({
+        name: String(c.name == null ? '' : c.name),
+        state: String(c.state == null ? '' : c.state),
+        mem: typeof c.memory_bytes === 'number' && isFinite(c.memory_bytes) ? Math.max(0, c.memory_bytes) : null,
+      }));
+      const counts = countsFrom(raw, list);
+      return {kind: 'list', at, host, list, counts};
+    }
+    const st = body.docker && body.docker.state;
+    if (typeof st !== 'string') throw new Error('malformed');
+    return st === 'error' ? {kind: 'fail', at} : {kind: 'nodocker', why: NODOCKER.includes(st) ? st : 'any', at};
+  }
+
+  async function ask() {
+    const ctl = new AbortController(), giveUp = setTimeout(() => ctl.abort(), GIVE_UP);
+    let body = null;
+    try {
+      const r = await fetch(METRICS, {cache: 'no-store', signal: ctl.signal});
+      body = await r.json();
+      if (r.ok) return viewOf(body);
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(giveUp);
+    }
+    return body && body.error && body.error.code === 'metrics_unsupported' ? {kind: 'linux'} : null;
+  }
+
+  /* ---------- State ---------- */
+  const state = {view: null, asked: false, born: 0};
+  let timer = 0, ticker = 0, arm = 0, busy = false;
+
+  async function poll() {
+    timer = 0;
+    if (busy || document.hidden) return;
+    render();
+    busy = true;
+    let v = null;
+    try { v = await ask(); } finally { busy = false; }
+    state.asked = true;
+    if (v) {
+      state.born = v.at && (!state.view || v.at !== state.view.at) ? performance.now() : v.at ? state.born : 0;
+      state.view = v;
+    }
+    render();
+    if (!document.hidden) timer = setTimeout(poll, INTERVAL);
+  }
+
+  const stale = () => state.born > 0 && performance.now() - state.born >= STALE_AFTER;
+  function ago() {
+    const s = Math.max(0, Math.floor((performance.now() - state.born) / 1000));
+    return s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : `${Math.floor(s / 3600)} 小时前`;
+  }
+
+  function syncTicker() {
+    clearTimeout(arm); arm = 0;
+    if (ticker) { clearInterval(ticker); ticker = 0; }
+    if (document.hidden) return;
+    if (stale()) ticker = setInterval(render, 1000);
+    else if (state.born) arm = setTimeout(render, STALE_AFTER - (performance.now() - state.born) + 50);
+  }
+
+  /* ---------- Formatting, states, counts and order ---------- */
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const KiB = 1024, MiB = 1048576, GiB = 1073741824, TiB = 1099511627776;
+  const trim1 = v => String(+(+v).toFixed(1));
+  function fmtBytes(b) {
+    if (b == null || !isFinite(b)) return null;
+    if (b >= TiB) return trim1(b / TiB) + ' TB';
+    if (b >= GiB) return (b / GiB >= 100 ? String(Math.round(b / GiB)) : trim1(b / GiB)) + ' GB';
+    if (b >= MiB) return trim1(b / MiB) + ' MB';
+    return Math.round(b / KiB) + ' KB';
+  }
+  const clock = at => (/\dT(\d\d:\d\d:\d\d)/.exec(String(at || '')) || [])[1] || '';
+
+  const SL = {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'};
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const stateLabel = s => has(SL, s) ? SL[s] : '未知';
+  const tone = c => has(SL, c.state) ? c.state : 'unknown';
+
+  function countsFrom(raw, cons) {
+    let run = 0, stopped = 0, rs = 0;
+    for (const x of cons) {
+      if (x.state === 'running') run++;
+      else if (x.state === 'paused' || x.state === 'exited' || x.state === 'created' || x.state === 'dead') stopped++;
+      else rs++;
+    }
+    const n = (v, fb) => (typeof v === 'number' && isFinite(v) ? v : fb);
+    return {
+      total: n(raw && raw.total, cons.length),
+      run: n(raw && raw.running, run),
+      stopped: n(raw && raw.stopped, stopped),
+      rs: n(raw && raw.restarting, rs),
+    };
+  }
+
+  function totalMem(cons) {
+    let sum = 0, any = false, max = 0;
+    for (const c of cons) {
+      if (c.state === 'running' && c.mem != null) {
+        sum += c.mem;
+        if (c.mem > max) max = c.mem;
+        any = true;
+      }
+    }
+    return {sum: any ? sum : null, max};
+  }
+
+  function compBar(cons, extraCls) {
+    const bar = el('div', 'comp-bar' + (extraCls ? ' ' + extraCls : ''));
+    const total = cons.length || 1;
+    let run = 0, rs = 0, ex = 0, dead = 0, off = 0;
+    for (const c of cons) {
+      if (c.state === 'running') run++;
+      else if (c.state === 'restarting') rs++;
+      else if (c.state === 'exited') ex++;
+      else if (c.state === 'dead') dead++;
+      else off++;
+    }
+    for (const [cnt, cls] of [[run, 'run'], [rs, 'rs'], [ex, 'ex'], [dead, 'dead'], [off, 'off']]) {
+      if (!cnt) continue;
+      const seg = el('i', cls);
+      seg.style.width = ((cnt / total) * 100).toFixed(2) + '%';
+      bar.appendChild(seg);
+    }
+    return bar;
+  }
+
+  function appendCap(parent, c, short) {
+    parent.append(`${c.run} / ${c.total} 运行中`);
+    if (c.stopped) parent.append(el('span', 'sep', '·'), `${c.stopped}${short ? ' 停止' : ' 个已停止'}`);
+    if (c.rs) parent.append(el('span', 'sep', '·'), el('span', 'warnt', `${c.rs}${short ? ' 重启' : ' 个重启中'}`));
+  }
+
+  function appendMem(target, c) {
+    const f = fmtBytes(c.mem);
+    if (f == null) target.appendChild(el('i', 'na', '—'));
+    else target.textContent = f;
+  }
+
+  const rank = c => c.state === 'restarting' ? 0 : c.state === 'dead' ? 1 : c.state === 'exited' ? 2 : c.state === 'running' ? 4 : 3;
+  function sortCons(cons) {
+    const hi = x => (x.mem == null ? -1 : x.mem);
+    return cons.slice().sort((x, y) => rank(x) - rank(y) || (x.state === 'running' ? hi(y) - hi(x) : 0) || x.name.localeCompare(y.name));
+  }
+
+  /* ---------- Drawing ---------- */
+  const padOf = () => parseFloat(getComputedStyle(root).getPropertyValue('--pad')) || 16;
+
+  function layoutM(ih, iw) {
+    const V = ih < 126 ? 'nano' : ih < (phone ? 148 : 158) ? 'compact' : 'full';
+    const foot = V === 'full';
+    const rows = V === 'nano' ? 2 : 3;
+    return {V, foot, rows, narrow: iw < 326};
+  }
+
+  function layoutL(ih, iw, cons) {
+    const V = ih < 300 ? 'compact' : 'full', small = V === 'compact' || phone;
+    const rowH = V === 'compact' ? 25 : phone ? 28 : 30;
+    const kpiH = V === 'compact' ? 54 : 62;
+    const topFixed = 18 + (small ? 8 : 10) + kpiH + (small ? 6 : 8) + 5 + (small ? 8 : 10) + (small ? 14 : 16) + 2 + 22;
+    const rows = clamp(Math.floor((ih - topFixed) / rowH), 1, cons ? cons.length : 1);
+    return {V, rowH, rows, showBar: iw >= 250};
+  }
+
+  function buildHdr(title, v, metaOverride) {
+    let dot = '', meta = metaOverride || '';
+    if (v.kind === 'linux' || v.kind === 'retry' || v.kind === 'fail') { dot = ' bad'; meta = '读取失败'; }
+    else if (stale()) { dot = ' warn'; meta = `${ago()} · 重试中`; }
+    else if (v.kind === 'nodocker') { dot = ' off'; meta = '未配置'; }
+    else if (v.kind === 'list') {
+      if (v.list.some(c => c.state === 'restarting')) dot = ' warn';
+    }
+    const wh = el('div', 'wh');
+    wh.append(el('span', `dotline${dot}`), el('span', 'wh-t', title));
+    if (meta) wh.appendChild(el('span', 'meta', meta));
+    return wh;
+  }
+
+  function buildMsgCard(v) {
+    let line, sub, foot;
+    if (v.kind === 'linux') { line = '读不到容器列表'; sub = '系统指标只能在 Linux 主机上读取'; foot = 'Hearth 需要在 Linux 主机上运行'; }
+    else if (v.kind === 'retry') { line = '暂时读不到容器列表'; sub = '还没有拿到过数据'; foot = '正在重试 · 每隔 5 秒'; }
+    else if (v.kind === 'fail') { line = '暂时读不到容器列表'; sub = 'Docker 没有给出容器清单'; foot = '正在重试 · 每隔 5 秒'; }
+    else if (v.kind === 'nodocker') { line = WHY[v.why].t; sub = WHY[v.why].s; foot = '每 5 秒自动检查'; }
+    else { line = '还没有容器'; sub = 'Docker 在运行，里面没有任何容器'; foot = '每 5 秒'; }
+    const aged = stale() && (v.kind === 'nodocker' || v.kind === 'list');
+    const nodes = [buildHdr('容器', v, ''), el('div', 'errline', line), el('div', 'errsub', sub)];
+    if (aged) {
+      const f = el('div', 'foot');
+      f.append(el('span', '', foot), el('span', 'r', '重试中'));
+      nodes.push(f);
+    } else {
+      nodes.push(el('div', 'foot errfoot', foot));
+    }
+    return nodes;
+  }
+
+  function buildSkelM() {
+    const skel = el('div', 'skel');
+    const topBar = el('i'); topBar.style.width = '30%';
+    const body = el('div', 'skel-m');
+    const left = el('div', 'skel-box'); left.style.width = '124px'; left.style.flex = 'none';
+    const right = el('div', 'skel-box'); right.style.flex = '1';
+    body.append(left, right);
+    skel.append(topBar, body);
+    return [skel];
+  }
+
+  function buildSkelL() {
+    const skel = el('div', 'skel');
+    const topBar = el('i'); topBar.style.width = '30%';
+    const kpis = el('div', 'skel-kpis');
+    for (let i = 0; i < 3; i++) kpis.appendChild(el('div', 'skel-k'));
+    skel.append(topBar, kpis, el('div', 'skel-big'));
+    return [skel];
+  }
+
+  function buildBodyM(v, L) {
+    if (v.kind !== 'list' || !v.list.length) return {nodes: buildMsgCard(v), msg: true};
+    const cons = v.list, memStat = totalMem(cons), c = v.counts;
+    const sum = el('div', 'msum');
+    const sumTop = el('div', 'msum-top');
+    sumTop.appendChild(el('span', '', '运行中'));
+    if (c.rs > 0) sumTop.appendChild(el('span', 'msum-tag', `${c.rs} 重启`));
+    const num = el('div', 'msum-num n');
+    num.dataset.k = 'sum:run';
+    num.append(String(c.run), el('small', '', `/ ${c.total}`));
+    const sumSubText = c.rs || c.stopped
+      ? [c.rs ? `${c.rs} 重启` : '', c.stopped ? `${c.stopped} 停止` : ''].filter(Boolean).join(' · ')
+      : `内存 ${fmtBytes(memStat.sum) ?? '—'}`;
+    sum.append(sumTop, num, compBar(cons), el('div', 'msum-sub', sumSubText));
+
+    const mlist = el('div', 'mlist');
+    for (const x of sortCons(cons).slice(0, L.rows)) {
+      const row = el('div', 'trow');
+      const name = el('span', 'x', x.name); name.title = x.name;
+      row.append(el('span', `sd sx ${tone(x)}`), name);
+      if (x.state !== 'running') {
+        row.appendChild(el('span', `sl-pill ${tone(x)}`, stateLabel(x.state)));
+      } else {
+        const mem = el('span', 'm n'); mem.dataset.k = `m:${x.name}`;
+        appendMem(mem, x);
+        row.appendChild(mem);
+      }
+      mlist.appendChild(row);
+    }
+    const mbody = el('div', 'mbody');
+    mbody.append(sum, mlist);
+
+    const out = [buildHdr(v.host ? `容器 · ${v.host}` : '容器', v, L.foot ? '' : `共 ${c.total} 个`), mbody];
+    if (L.foot) {
+      const foot = el('div', 'foot');
+      const cap = el('span'); appendCap(cap, c, false);
+      foot.append(cap, el('span', 'r', stale() ? '重试中' : '每 5 秒'));
+      out.push(foot);
+    }
+    return {nodes: out, msg: false};
+  }
+
+  function buildBodyL(v, L) {
+    if (v.kind !== 'list' || !v.list.length) return {nodes: buildMsgCard(v), msg: true};
+    const cons = v.list, c = v.counts, memStat = totalMem(cons), rows = sortCons(cons).slice(0, L.rows);
+    const out = [buildHdr(v.host ? `容器 · ${v.host}` : '容器', v, clock(v.at))];
+
+    const kpis = el('div', 'lkpis');
+    const k1 = el('div', 'lkpi');
+    const k1v = el('strong', 'n' + (c.rs === 0 && c.stopped === 0 ? ' ok' : ''));
+    k1v.dataset.k = 'l:run';
+    k1v.append(String(c.run), el('small', '', `/ ${c.total}`));
+    k1.append(el('span', '', '运行中'), k1v);
+
+    const k2 = el('div', 'lkpi');
+    const k2v = el('strong', 'n' + (c.rs > 0 ? ' warn' : ''));
+    k2v.dataset.k = 'l:stop';
+    k2v.textContent = String(c.rs > 0 ? c.rs : c.stopped);
+    k2.append(el('span', '', c.rs > 0 ? '重启中' : '已停止'), k2v);
+
+    const k3 = el('div', 'lkpi');
+    const k3v = el('strong', 'n', fmtBytes(memStat.sum) ?? '—');
+    k3v.dataset.k = 'l:mem';
+    k3.append(el('span', '', '占用内存'), k3v);
+
+    kpis.append(k1, k2, k3);
+    out.push(kpis, compBar(cons, 'l-bar'));
+
+    const sect = el('div', 'sect', '容器明细');
+    const cap = el('span', 'r'); appendCap(cap, c, L.V === 'compact' || phone);
+    sect.appendChild(cap);
+    out.push(sect);
+
+    const list = el('div', 'list');
+    for (const x of rows) {
+      const row = el('div', 'crow');
+      row.style.height = `${L.rowH}px`;
+      const name = el('span', 'cname', x.name); name.title = x.name;
+      row.append(el('span', `sd sx ${tone(x)}`), name);
+      if (x.state !== 'running') {
+        row.appendChild(el('span', `sl-pill ${tone(x)}`, stateLabel(x.state)));
+      } else if (L.showBar && x.mem != null && memStat.max > 0) {
+        const mbar = el('span', 'mbar'), fill = el('i');
+        fill.style.width = `${clamp(Math.round((x.mem / memStat.max) * 100), 6, 100)}%`;
+        mbar.appendChild(fill);
+        row.appendChild(mbar);
+      }
+      const mem = el('span', 'cmem n'); mem.dataset.k = `mem:${x.name}`;
+      appendMem(mem, x);
+      row.appendChild(mem);
+      list.appendChild(row);
+    }
+    out.push(list);
+
+    const foot = el('div', 'foot');
+    const prefix = rows.length < cons.length ? `显示 ${rows.length} / ${cons.length} 个 · ` : `共 ${cons.length} 个 · `;
+    const updated = stale() ? `上次更新 ${clock(v.at)}` : `更新于 ${clock(v.at)}`;
+    foot.append(el('span', '', prefix + updated), el('span', 'r', stale() ? '重试中' : '每 5 秒'));
+    out.push(foot);
+    return {nodes: out, msg: false};
+  }
+
+  /* ---------- A value that changed fades in over its old one ---------- */
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function snapshot() {
+    const o = Object.create(null);
+    card.querySelectorAll('.n').forEach(node => {
+      if (node.dataset.k) {
+        o[node.dataset.k] = {text: node.textContent, nodes: [...node.childNodes].map(n => n.cloneNode(true))};
+      }
+    });
+    return o;
+  }
+  function settle() {
+    card.querySelectorAll('.xf-old').forEach(n => n.remove());
+    card.querySelectorAll('.xf-new').forEach(n => n.replaceWith(...n.childNodes));
+  }
+  let settleTimer = 0;
+  function fade(old) {
+    if (still) return;
+    card.querySelectorAll('.n').forEach(node => {
+      const was = old[node.dataset.k];
+      if (!was || was.text === node.textContent) return;
+      const fresh = el('span', 'xf-new');
+      while (node.firstChild) fresh.appendChild(node.firstChild);
+      const ghost = el('span', 'xf-old');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.append(...was.nodes);
+      node.append(fresh, ghost);
+    });
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 220);
+  }
+
+  let shown = '';
+  function render() {
+    const ih = root.clientHeight - 2 * padOf(), iw = root.clientWidth - 2 * padOf();
+    const v = state.view || {kind: state.asked ? 'retry' : ''};
+    const isStale = stale(), agoText = isStale ? ago() : '';
+    const isMsg = v.kind && (v.kind !== 'list' || !v.list.length);
+    const L = size === 'm' ? layoutM(ih, iw) : layoutL(ih, iw, v.kind === 'list' ? v.list : null);
+    const sig = JSON.stringify([size, L.V, L.rows, L.foot, L.narrow, L.showBar, isMsg ? [ih, iw] : 0, isStale, agoText, v]);
+    card.classList.toggle('stale', isStale);
+    if (sig === shown) {
+      syncTicker();
+      return;
+    }
+    shown = sig;
+    settle();
+    const old = snapshot();
+    card.className = 'w';
+    card.style.cssText = '';
+    card.dataset.v = L.V;
+    card.dataset.size = size;
+    if (L.narrow) card.dataset.narrow = '1'; else delete card.dataset.narrow;
+    if (isStale) card.classList.add('stale');
+
+    let built;
+    if (!v.kind) built = {nodes: size === 'm' ? buildSkelM() : buildSkelL(), msg: false};
+    else built = size === 'm' ? buildBodyM(v, L) : buildBodyL(v, L);
+    card.replaceChildren(...built.nodes);
+    if (built.msg && root.scrollHeight > root.clientHeight) {
+      const foot = card.querySelector('.foot');
+      if (foot) foot.remove();
+      if (root.scrollHeight > root.clientHeight) {
+        const sub = card.querySelector('.errsub');
+        if (sub) sub.remove();
+      }
+    }
+    fade(old);
+    syncTicker();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { clearTimeout(timer); timer = 0; syncTicker(); } else poll();
+  });
+  let raf = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+
+  render();
+  poll();
+})();
+</script>
+</body>
+</html>

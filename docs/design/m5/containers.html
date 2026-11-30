@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth · 容器 App 样张</title>
+<!--
+  官方 App「容器」样张（定稿用）。这不是实现代码。
+  - 外壳、语义 token、算格子的脚本与「主屏环境」的画框沿用同目录的 monitor.html（机器状态样张）。
+  - 卡片与全页里的颜色全部来自语义 token：每个 .frame 上的变量模拟服务端算好的 kit.css，组件本身不写色值。
+  - 格子按主屏的真实公式算（web/src/grid/metrics.ts）：设备一栏给出视口与安全区，格子随视口变化。
+  - 容器 App 是只读的：没有任何启动、停止、重启一类的按钮。
+  - 容器 App 是只读的：没有任何启动、停止、重启一类的按钮；不显示容器的 CPU。
+  - 已退出的容器用暗红，是语义 token exited（亮、暗、夜间各一个值）。
+  - 卡片先只做 icon、M、L：S 与 XL 暂不做，被设成这两档时放大显示图标与名称（「档位」开关可以看五档全做时的画法）。
+  - 数据是 internal/hoststat 一帧里与容器有关的那一部分的形状，取值全是占位值。
+-->
+<style>
+/* ---------- 主题参数（与 sandbox.html 同一套公式） ---------- */
+:root{
+  --nh:75; --nc:0.006;
+  --ah:75; --ac:0.006; --acd:0.006; --al:0.25; --ald:0.93;
+  --r:12px; --gap:12px;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+  --ctrlh:120px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:#e9e7e4;color:#222;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+
+/* ---------- 语义 token：Go 侧 uikit/tokens.go 计算后注入 kit.css（此处照抄公式） ---------- */
+.frame[data-mode=light]{
+  --canvas:oklch(0.955 var(--nc) var(--nh));
+  --card:oklch(1 0 0);
+  --card-2:oklch(0.968 var(--nc) var(--nh));
+  --line:oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.08);
+  --line-2:oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.15);
+  --track:oklch(0.92 var(--nc) var(--nh));
+  --t1:oklch(0.24 calc(var(--nc)*1.2) var(--nh));
+  --t2:oklch(0.48 var(--nc) var(--nh));
+  --t3:oklch(0.60 var(--nc) var(--nh));
+  --accent:oklch(var(--al) var(--ac) var(--ah));
+  --accent-soft:oklch(var(--al) var(--ac) var(--ah) / 0.12);
+  --on-accent:oklch(0.99 0 0);
+  --ok:#21914E; --warn:#9D6300; --warn-dot:#E5A323; --bad:#D03833; --exited:#9A2925;
+  --shadow:0 1px 2px oklch(0.2 0.02 var(--nh) / 0.05),0 8px 24px -12px oklch(0.2 0.02 var(--nh) / 0.14);
+  --mg-bg:oklch(0.93 0.045 var(--hue)); --mg-fg:oklch(0.46 0.11 var(--hue));
+  color-scheme:light;
+}
+.frame[data-mode=dark]{
+  --canvas:oklch(0.175 var(--nc) var(--nh));
+  --card:oklch(0.228 var(--nc) var(--nh));
+  --card-2:oklch(0.265 var(--nc) var(--nh));
+  --line:oklch(1 0 0 / 0.07);
+  --line-2:oklch(1 0 0 / 0.13);
+  --track:oklch(0.265 var(--nc) var(--nh));
+  --t1:oklch(0.95 var(--nc) var(--nh));
+  --t2:oklch(0.74 var(--nc) var(--nh));
+  --t3:oklch(0.60 var(--nc) var(--nh));
+  --accent:oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft:oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent:oklch(0.18 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F; --exited:#CE5249;
+  --shadow:none;
+  --mg-bg:oklch(0.32 0.045 var(--hue)); --mg-fg:oklch(0.86 0.07 var(--hue));
+  color-scheme:dark;
+}
+/* 夜间：纯黑画布（OLED），手动选择，不随系统切换。卡片三档比暗色整体下移，正文略降；
+   描边、强调色、状态色、阴影与暗色相同；条底（track）与 card-2 同值。 */
+.frame[data-mode=night]{
+  --canvas:oklch(0 0 0);
+  --card:oklch(0.16 var(--nc) var(--nh));
+  --card-2:oklch(0.21 var(--nc) var(--nh));
+  --line:oklch(1 0 0 / 0.07);
+  --line-2:oklch(1 0 0 / 0.13);
+  --track:oklch(0.21 var(--nc) var(--nh));
+  --t1:oklch(0.92 var(--nc) var(--nh));
+  --t2:oklch(0.72 var(--nc) var(--nh));
+  --t3:oklch(0.60 var(--nc) var(--nh));
+  --accent:oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft:oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent:oklch(0.18 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F; --exited:#CE5249;
+  --shadow:none;
+  --mg-bg:oklch(0.32 0.045 var(--hue)); --mg-fg:oklch(0.86 0.07 var(--hue));
+  color-scheme:dark;
+}
+/* 卡片形态 */
+.frame[data-card=outline]{--shadow:none}
+.frame[data-card=outline][data-mode=light]{--card:oklch(0.975 var(--nc) var(--nh));--line:var(--line-2)}
+.frame[data-card=outline][data-mode=night]{--card:oklch(0.16 var(--nc) var(--nh))}
+.frame[data-card=tonal]{--shadow:none;--line:transparent}
+.frame[data-card=tonal][data-mode=light]{--canvas:oklch(0.935 var(--nc) var(--nh));--card:oklch(0.99 calc(var(--nc)*0.5) var(--nh))}
+.frame[data-card=tonal][data-mode=dark]{--card:oklch(0.24 var(--nc) var(--nh))}
+.frame[data-card=tonal][data-mode=night]{--card:oklch(0.17 var(--nc) var(--nh))}
+/* 档位：手机（iPhone 两个方向）内边距 12、hero 32；桌面与平板 16、40 */
+.frame[data-tier=phone]{--pad:12px;--hero:32px}
+.frame[data-tier=desktop]{--pad:16px;--hero:40px}
+
+/* ---------- 样张外壳（沿用 monitor.html） ---------- */
+/* 外壳用普通的块级排版：每一行是会换行的 flex 容器，高度跟着换出来的行数长（嵌在纵向 flex 里的话行高只按一行算，换出来的行会盖到下一行上） */
+.ctrl{position:sticky;top:0;z-index:50;background:#fbfaf9;border-bottom:1px solid #ddd;padding:8px 20px 6px}
+.ctrl .ctl-row{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-bottom:7px}
+.g{display:flex;align-items:center;gap:6px}
+.g>span{font-size:12px;color:#777;margin-right:2px;white-space:nowrap}
+.seg{display:inline-flex;flex-wrap:wrap;background:#eeece9;border-radius:8px;padding:2px;min-width:0}
+.seg button{padding:3px 9px;border-radius:6px;font-size:12px;color:#555;white-space:nowrap}
+.seg button.on{background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg.q button.on{background:#222;color:#fff;box-shadow:none}
+.sw{display:flex;gap:4px}
+.sw button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 5px;border-radius:7px;font-size:11px;color:#555}
+.sw button i{display:flex;width:30px;height:18px;border-radius:5px;overflow:hidden;outline:1px solid rgba(0,0,0,.1)}
+.sw button i b{flex:1}
+.sw button.on{background:#eeece9;color:#111}
+.act{margin-left:auto;display:flex;gap:8px}
+.act button{padding:5px 11px;border-radius:8px;font-size:12px;background:#eeece9;color:#333;white-space:nowrap}
+.act button.pri,.act button.on{background:#222;color:#fff}
+.toc{display:flex;flex-wrap:wrap;gap:3px 16px;font-size:12px;align-items:center;margin-bottom:0}
+.toc a{color:#555;text-decoration:none;white-space:nowrap}
+.toc a:hover{color:#111}
+.toc button{font-size:12px;color:#555;padding:0 8px;white-space:nowrap}
+.toc .url{margin-left:auto;color:#999;font:11px/1.5 ui-monospace,Menlo,monospace;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:all}
+.ctrl.min .ctl-row{display:none}
+.wrap{padding:20px 24px 90px;display:flex;flex-direction:column;gap:48px}
+section{scroll-margin-top:calc(var(--ctrlh) + 14px)}
+.sec-h{font-size:12px;color:#777;margin-bottom:10px;line-height:1.65;max-width:1200px}
+.sec-h b{color:#333;font-size:13px;margin-right:6px}
+.sec-h em{font-style:normal;color:#999}
+.hs{overflow-x:auto;max-width:100%;padding-bottom:4px}
+.cap{font-size:11px;color:#777;margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;line-height:1.5}
+.cap b{color:#444;font-weight:600}
+.tag{font-size:10px;line-height:16px;padding:0 6px;border-radius:6px;background:#eeece9;color:#555;white-space:nowrap}
+.tag.done{background:#dfeadb;color:#24502f}
+.row-cards{display:flex;gap:22px;align-items:flex-start}
+.errbox{position:fixed;left:12px;bottom:12px;z-index:200;max-width:70vw;max-height:40vh;overflow:auto;background:#fff;border:1px solid #D03833;color:#D03833;border-radius:8px;padding:8px 10px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;display:none}
+
+/* ---------- 画框 ---------- */
+.frame{position:relative;overflow:hidden;background:var(--canvas);color:var(--t1);outline:1px solid rgba(0,0,0,.12);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+.frame.solo{border-radius:12px;padding:16px}
+.frame.dev{border-radius:18px;flex:none}
+.frame[data-dev=phone],.frame[data-dev=land]{border-radius:36px}
+.frame[data-dev=padp],.frame[data-dev=padl]{border-radius:24px}
+.device{display:inline-block;padding:8px;border-radius:44px;background:#111;flex:none;outline:1px solid rgba(0,0,0,.2)}
+.device .frame{outline:0}
+.device[data-dev=padp],.device[data-dev=padl]{border-radius:32px}
+body.solo .ctrl,body.solo .toc{display:none}
+body.solo .wrap{padding:0;display:block}
+
+/* 主屏环境（仅示意，不属于组件；沿用 monitor.html） */
+.home{position:absolute;inset:0}
+.safe{position:absolute;background:color-mix(in srgb,var(--t3) 9%,transparent);pointer-events:none}
+.top{position:absolute;left:0;right:0;height:44px;display:flex;align-items:center;gap:12px;padding:0 var(--side)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;min-width:0}
+.brand svg{width:22px;height:22px;color:var(--t1);flex:none}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.brand .hint{margin-left:auto;font-size:11px;color:var(--t3);font-weight:400;white-space:nowrap}
+.tb{margin-left:var(--side)}
+.ib{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--t2);flex:none}
+.ib svg{width:18px;height:18px}
+.rail{position:absolute;width:44px;top:6px;bottom:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.rail .ib{width:40px;height:40px;border-radius:12px}
+.scroller{position:absolute;overflow:auto;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.board{position:relative}
+.slot{position:absolute}
+.slot>.t{position:absolute;inset:0}
+.pos{position:absolute;left:50%;bottom:10px;width:160px;height:4px;margin-left:-80px;border-radius:2px;background:var(--track)}
+.pos i{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--t3)}
+.tile-ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px}
+.glyph{width:42%;max-width:46px;aspect-ratio:1;border-radius:24%;display:grid;place-items:center;font-size:15px;font-weight:600;background:var(--mg-bg);color:var(--mg-fg);flex:none}
+.tile-lb{font-size:12px;color:var(--t2);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.tile-big .glyph{width:22%;max-width:68px;font-size:22px}
+.tile-big .tile-lb{font-size:13px;font-weight:500;color:var(--t1)}
+.empty-t{display:flex;flex-direction:column;align-items:flex-start;padding:16px}
+.empty-t h2{font-size:15px;font-weight:600;color:var(--t1)}
+.empty-t p{font-size:13px;color:var(--t2);margin-top:6px;line-height:1.5}
+.empty-t .acts{display:flex;gap:8px;margin-top:auto}
+.empty-t .btn{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);color:var(--t1)}
+.empty-t .btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+
+/* ---------- 卡片：.t 兼作组件 iframe 的文档根（kit.css 基础规则 13px / 行高 1.4） ---------- */
+.t{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.cs{position:relative;flex:none}
+.cs>.t{position:absolute;inset:0}
+.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);min-width:0}
+.w>*{flex-shrink:0}
+.wh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--t2);height:18px;min-width:0}
+.wh-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);font-size:11px;white-space:nowrap;padding-left:8px;flex:none}
+.wh .xstrip{margin-left:auto;min-width:0}
+.dotline{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.dotline.warn{background:var(--warn-dot)}
+.dotline.bad{background:var(--bad)}
+.dotline.off{background:var(--t3)}
+.hero{font-size:var(--hero);font-weight:600;letter-spacing:-.03em;line-height:1;color:var(--t1);white-space:nowrap}
+.hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:3px}
+.capn{font-size:13px;color:var(--t2);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{margin-top:auto;font-size:11px;color:var(--t3);display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+.foot>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.foot .r{margin-left:auto;flex:none}
+.kv{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kv>span{font-size:11px;color:var(--t3);white-space:nowrap;line-height:1.4}
+.kv strong{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.na{font-style:normal;color:var(--t3)}
+.warnt{color:var(--warn)}
+.w.stale .hero,.w.stale .capn,.w.stale .kv strong,.w.stale .cmem,.w.stale .trow .m,.w.stale .sl{color:var(--t3)}
+.w.stale .segbar,.w.stale .sgrid{opacity:.5}
+
+/* 数值更新：120ms 交叉淡入（旧值叠在新值下面淡出）；prefers-reduced-motion 下不做 */
+.n{position:relative}
+.xf-new{display:block;animation:xfIn .12s ease-out both}
+.xf-old{position:absolute;inset:0;display:block;pointer-events:none;animation:xfOut .12s ease-out both}
+@keyframes xfIn{from{opacity:0}to{opacity:1}}
+@keyframes xfOut{from{opacity:1}to{opacity:0}}
+
+/* s（2×2）：运行数 + 分段条 + 已停止 / 重启中。桌面两档（完整 / 紧凑），手机三档（完整 / 紧凑 / 极简），按内容区的高度分（阈值见 TH） */
+.w[data-size=s] .hero{margin-top:12px}
+.srow{display:flex;gap:14px;margin-top:auto}
+.srow .kv{flex:1;min-width:0}
+.frame[data-tier=phone] .srow .kv strong{font-size:17px}
+.w[data-size=s][data-v=compact] .hero,.w[data-size=s][data-v=nano] .hero{margin-top:3px}
+.w[data-size=s][data-v=compact] .capn,.w[data-size=s][data-v=nano] .capn{font-size:11px;margin-top:2px}
+.w[data-size=s][data-v=compact] .srow,.w[data-size=s][data-v=nano] .srow{gap:6px}
+.w[data-size=s][data-v=compact] .segbar{margin:3px 0 2px}
+/* 紧凑档（桌面内容区不足 156）：hero 36，去掉分段条 */
+.frame[data-tier=desktop] .w[data-size=s][data-v=compact] .hero{margin-top:4px;font-size:36px}
+.frame[data-tier=desktop] .w[data-size=s][data-v=compact] .segbar{display:none}
+/* 极简档（手机内容区不足 125）：hero 28，分段条去掉 */
+.w[data-size=s][data-v=nano] .hero{margin-top:2px;font-size:28px}
+.w[data-size=s][data-v=nano] .capn{margin-top:1px}
+.w[data-size=s][data-v=nano] .segbar{display:none}
+.segbar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:4px 0;flex:none;display:flex;gap:2px}
+
+/* m（4×2）：左边状态格，右边内存占用前三 */
+.wm{padding-left:calc(var(--pad) + 4px)}
+.mbody{display:flex;gap:18px;align-items:center;margin-top:var(--mt,14px);min-width:0}
+.mgrid{flex:none}
+.mlist{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.trow{display:flex;align-items:center;gap:8px;height:30px;font-size:13px;min-width:0}
+.trow .x{flex:1;min-width:0;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .m{font-size:12px;font-weight:500;color:var(--t1);white-space:nowrap}
+.frame[data-tier=phone] .trow{height:24px}
+.w[data-v=compact] .mbody{gap:10px}
+.w[data-v=compact] .trow{height:22px;font-size:12px}
+.w[data-v=compact] .trow .m{font-size:11px}
+.w[data-v=nano] .mbody{gap:8px}
+.w[data-v=nano] .trow{height:18px;font-size:11px;gap:6px}
+.w[data-v=nano] .trow .m{font-size:10px}
+
+/* l / xl 共用 */
+.sect{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);height:16px;margin-top:14px;white-space:nowrap;min-width:0}
+.sect .r{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.list{display:flex;flex-direction:column;min-width:0}
+/* l 的列表行：状态点 · 名称 · （不在运行的才有）状态文字 · 内存 */
+.crow{display:flex;align-items:center;gap:8px;height:36px;font-size:13px}
+.crow+.crow{border-top:1px solid var(--line)}
+.cname{flex:1;min-width:0;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmem{font-size:12px;font-weight:500;color:var(--t1);white-space:nowrap;flex:none}
+.frame[data-tier=phone] .crow{height:28px;gap:7px}
+.w[data-v=compact] .sect{margin-top:10px;height:14px;font-size:10px}
+.w[data-v=compact] .crow{height:24px;font-size:12px;gap:6px}
+.w[data-v=compact] .cmem{font-size:11px}
+/* xl 的表 */
+table.ctb{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.ctb th{font-size:11px;font-weight:400;color:var(--t3);text-align:left;white-space:nowrap;padding:0 12px 0 0;height:20px}
+.ctb th.num{text-align:right}
+.ctb td{border-top:1px solid var(--line);padding:6px 12px 6px 0;vertical-align:middle}
+.ctb th:last-child,.ctb td:last-child{padding-right:0}
+.tcard .ctb td{height:var(--rh);padding-top:0;padding-bottom:0}
+.w[data-v=compact] .ctb th{height:18px;font-size:10px}
+.ell{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell-st{display:flex;align-items:center;gap:6px;min-width:0}
+.cell-st .sl{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ctb .im{color:var(--t3)}
+.ctb .cmem{font-weight:500}
+.w.stale .ctb .cmem{color:var(--t3)}
+.ctb .num{text-align:right}
+.ctb .lim{display:block;height:4px;border-radius:2px;background:var(--track);margin-top:5px;overflow:hidden}
+.ctb .lim b{display:block;height:100%;border-radius:2px;background:var(--accent)}
+.ctb .lim b.warn{background:var(--warn-dot)}
+.ctb .limt{font-size:11px;color:var(--t3);margin-top:2px}
+
+/* ---------- 容器 App：状态格、状态点、状态文字 ---------- */
+/* 状态格（方块 .st）与状态点（圆点 .sd）共用 .sx 的颜色：运行 ok；重启中 warn-dot；已失效 bad；
+   已退出 exited（暗红：比警示红沉——停止不算故障，但一眼看得出没在运行）；已暂停、已创建、移除中、未知都是中性 */
+.sx{background:var(--ok);opacity:.55;flex:none}
+.sx.paused,.sx.created,.sx.removing,.sx.unknown{background:var(--t3);opacity:.5}
+.sx.exited{background:var(--exited);opacity:1}
+.sx.restarting{background:var(--warn-dot);opacity:1}
+.sx.dead{background:var(--bad);opacity:1}
+.st{width:11px;height:11px;border-radius:3px}
+.frame[data-tier=phone] .st{width:9px;height:9px}
+.sd{width:7px;height:7px;border-radius:50%}
+.sl{font-size:11px;color:var(--t3);white-space:nowrap;flex:none}
+.sl.exited{color:var(--exited)}
+.sl.restarting{color:var(--warn)}
+.sep{opacity:.7;padding:0 3px}
+.sgrid{display:flex;gap:3px;min-width:0;overflow:hidden}
+.wgrid{display:flex;flex-wrap:wrap}
+
+/* 骨架与说明 */
+.skel{display:flex;flex-direction:column;gap:7px;height:100%;min-width:0}
+.skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
+.skel .b{height:28px}
+.skel-c{display:flex;gap:14px}
+.skel-c>div{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.skel-big{flex:1 1 0;min-height:30px;border-radius:6px;background:var(--track)}
+.skel-cell{display:block;width:11px;height:11px;border-radius:3px;background:var(--track);flex:none}
+.errline{font-size:13px;color:var(--t2);margin-top:10px}
+.errsub{font-size:11px;color:var(--t3);margin-top:2px;line-height:1.4}
+.w .errfoot{white-space:normal;line-height:1.4;display:block}
+/* s 的极简档（内容区不足 125）：标题与说明各最多两行，字号收小，脚注一行 */
+.w[data-size=s][data-v=nano] .errline{margin-top:2px;font-size:12px;line-height:1.3}
+.w[data-size=s][data-v=nano] .errsub{font-size:10px;line-height:1.35}
+.w[data-size=s][data-v=nano] .errline,.w[data-size=s][data-v=nano] .errsub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.w[data-size=s][data-v=nano] .foot.errfoot{margin-top:2px;font-size:10px;line-height:1.35}
+/* icon 档：只有图标 */
+.icface{display:flex;align-items:center;justify-content:center;height:100%}
+.icbox{background:var(--card-2);display:grid;place-items:center}
+
+/* ---------- 全页 /apps/containers/ ---------- */
+.frame.pg{border-radius:0}
+.frame.pg[data-dev=phone]{border-radius:36px}
+.page{position:absolute;inset:0;overflow:auto;font-size:14px;line-height:1.5;scrollbar-width:thin}
+.pg-in{max-width:1120px;margin:0 auto;padding:28px 32px 48px}
+.pg-head{display:flex;align-items:flex-end;gap:6px 20px;flex-wrap:wrap;margin-bottom:18px}
+.pg-title{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;min-width:0;max-width:100%}
+.pg-title svg{width:26px;height:26px;color:var(--t1);flex:none}
+.pg-host{color:var(--t3);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pg-sub{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pg-meta{margin-left:auto;font-size:12px;color:var(--t3);white-space:nowrap}
+.banner{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--t2);margin-bottom:14px}
+.pg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;min-width:0}
+.pc.wide{grid-column:1/-1}
+.pc .lb{font-size:12px;color:var(--t3);white-space:nowrap}
+.pc .val{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:6px;white-space:nowrap}
+.pc .val small{font-size:16px;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:2px}
+.pc .val.warnt{color:var(--warn)}
+.pc .sub{font-size:12px;color:var(--t3);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page.stale .n,.page.stale .val,.page.stale .cmem,.page.stale .sl{color:var(--t3)}
+.pc-h{display:flex;align-items:center;gap:12px;margin-bottom:10px;min-width:0}
+.pc-h .sgrid{margin-left:auto}
+.pg-note{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--t3);margin-top:14px;line-height:1.5}
+.pg-note .dotline{margin-top:5px}
+.pg-msg{max-width:520px;margin:15vh auto 0;padding:28px 32px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.pg-msg h1{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600}
+.pg-msg p{font-size:13px;color:var(--t2);margin-top:10px}
+.pg-msg .why{font-size:11px;color:var(--t3);margin-top:6px;word-break:break-all}
+.pg-msg .retry{display:inline-flex;align-items:center;height:32px;margin-top:16px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);color:var(--t1)}
+.page.narrow .pg-in{padding:20px 16px 40px}
+.page.narrow .pg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.page.narrow .pc{padding:14px}
+.page.narrow .pc .val{font-size:30px}
+/* 窄屏：每个容器一块 */
+.blk{padding:11px 0;border-top:1px solid var(--line)}
+.blk:first-child{border-top:0;padding-top:2px}
+.blk .l1{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.blk .l1 .cname{font-size:14px}
+.blk .l1 .cmem{font-size:13px}
+.blk .l2{display:flex;align-items:center;gap:2px;margin-top:3px;padding-left:15px;font-size:11px;color:var(--t3);min-width:0;white-space:nowrap}
+.blk .l2 .im{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.blk .l2 .warnt{flex:none}
+
+/* ---------- 口径说明与表格 ---------- */
+.notes{max-width:1000px;font-size:13px;line-height:1.75;color:#333;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.notes li b{color:#111}
+.notes code{font:12px ui-monospace,Menlo,monospace;background:#eeece9;border-radius:4px;padding:0 4px}
+.tbl-wrap{overflow-x:auto;max-width:100%}
+table.tbl{border-collapse:collapse;font-size:12px;background:#fbfaf9;border:1px solid #ddd;border-radius:10px;white-space:nowrap}
+.tbl th,.tbl td{padding:6px 12px;border-bottom:1px solid #e6e3de;text-align:left;font-variant-numeric:tabular-nums}
+.tbl th{color:#777;font-weight:500}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num,.tbl th.num{text-align:right}
+pre.spec{font:12px/1.7 ui-monospace,Menlo,monospace;background:#fbfaf9;border:1px solid #ddd;border-radius:10px;padding:14px 16px;white-space:pre-wrap;max-width:1000px}
+.note-box{max-width:760px;font-size:13px;line-height:1.75;color:#333;background:#fbfaf9;border:1px solid #ddd;border-radius:10px;padding:14px 18px}
+.note-box b{color:#111}
+
+@media (max-width:520px){
+  .wrap{padding:16px 12px 70px}
+  .frame.dev,.frame.pg[data-dev=phone],.device[data-dev=phone]{margin-left:-12px;margin-right:-12px}
+  .ctrl{padding:8px 12px 6px}
+  .toc .url{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .xf-old,.xf-new{animation:none}
+  .xf-old{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="ctrl" id="ctrl">
+  <div class="ctl-row" id="row-look"></div>
+  <div class="ctl-row sw-row" id="row-sample">
+    <div class="act"><button id="refresh" class="pri">换一帧数据</button><button id="auto" data-v="0">每 5 秒自动换帧</button></div>
+  </div>
+  <div class="ctl-row" id="row-decide"></div>
+  <div class="toc" id="toc"></div>
+</div>
+
+<div class="wrap" id="wrap"></div>
+<div class="errbox" id="errbox"></div>
+
+<script>
+/* ---------- 小工具 ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const px = v => (Math.round(v * 1000) / 1000) + 'px';
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const trim1 = v => String(+(+v).toFixed(1));
+const KiB = 1024, MiB = 1048576, GiB = 1073741824, TiB = 1099511627776;
+
+/* 页面上可见的错误框：脚本里任何一处出错都写在这里，不吞掉 */
+function errbox(msg){ const b = document.getElementById('errbox'); if(b){ b.style.display = 'block'; b.textContent += msg + '\n'; } }
+addEventListener('error', e => errbox((e.message || 'error') + ' @' + (e.lineno || '?')));
+addEventListener('unhandledrejection', e => errbox('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+
+/* 容量：TB、GB、MB、KB，≥ 100 时取整，否则一位小数。单位按 1024 进位。 */
+function fmtBytes(b){ if(b == null || !isFinite(b)) return null; if(b >= TiB) return trim1(b / TiB) + ' TB'; if(b >= GiB) return (b / GiB >= 100 ? String(Math.round(b / GiB)) : trim1(b / GiB)) + ' GB'; if(b >= MiB) return trim1(b / MiB) + ' MB'; return Math.round(b / KiB) + ' KB'; }
+const clock = at => at.slice(11, 19);
+/* 时刻只做「墙上时间的加减」：把帧里的年月日时分秒当成 UTC 来减，再按 UTC 读回来，不看浏览器时区 */
+function shiftWall(at, ms){
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)([+-]\d\d):(\d\d)$/.exec(at); if(!m) return at;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + ms);
+}
+const p2 = n => String(n).padStart(2, '0');
+/* 把帧的时刻往后挪 n 毫秒，仍写成带原来时区的 RFC 3339 */
+function shiftAt(at, ms){
+  const t = shiftWall(at, ms); if(typeof t === 'string') return at;
+  const zone = at.slice(19);
+  return `${t.getUTCFullYear()}-${p2(t.getUTCMonth() + 1)}-${p2(t.getUTCDate())}T${p2(t.getUTCHours())}:${p2(t.getUTCMinutes())}:${p2(t.getUTCSeconds())}${zone}`;
+}
+
+/* ---------- 参数（地址里给什么都只接受下面这些值，其余回落到默认） ---------- */
+const SCHEMES = [
+  {id:'ink',        name:'纸墨', nh:75,  nc:0.006, h:75,  c:0.006, l:0.25, ld:0.93},
+  {id:'celadon',    name:'青瓷', nh:170, nc:0.005, h:172, c:0.075, l:0.50, ld:0.82},
+  {id:'ultramarine',name:'群青', nh:262, nc:0.006, h:266, c:0.19,  l:0.47, ld:0.75, cd:0.12},
+  {id:'dusk',       name:'暮紫', nh:300, nc:0.004, h:300, c:0.12,  l:0.49, ld:0.77, cd:0.09},
+];
+const DEVICES = {
+  desk:{name:'桌面',        w:1440, h:900,  cls:'desktop'},
+  phone:{name:'iPhone 竖屏', w:390,  h:844,  cls:'phone',  safe:[47,0,34,0], bezel:1},
+  land:{name:'iPhone 横屏',  w:844,  h:390,  cls:'phone',  safe:[0,47,21,47], rail:'left', bezel:1},
+  padp:{name:'iPad 竖屏',   w:820,  h:1180, cls:'tablet', safe:[24,0,20,0]},
+  padl:{name:'iPad 横屏',   w:1180, h:820,  cls:'tablet', safe:[24,0,20,0]},
+};
+const SOLO = ['icon','s','m','l','xl','board','page'];
+/* 默认取值都是已经定了的：卡片先只做 icon、M、L；读不到 Docker 写「未配置」；内存按 docker stats 的口径。
+   「档位」「读不到 Docker」「内存口径」三个开关的另一个位置只是对照 */
+const DEF = {mode:'light', modes:'3', scheme:'ink', card:'raised', radius:'12', gap:'12', device:'desk', cell:'auto',
+             state:'mixed', board:'l', sizes:'iml', nodocker:'off', why:'missing', mem:'stats'};
+const S = Object.assign({auto:'0', solo:''}, DEF);
+const ENUM = {
+  mode:['light','dark','night'], modes:['3','1'],
+  scheme:SCHEMES.map(a => a.id), card:['raised','outline','tonal'], radius:['12','20','28'], gap:['12','16','20'],
+  device:Object.keys(DEVICES), state:['clean','mixed','empty','boot','stale','nodocker','fail','linux','partial'],
+  board:['s','m','l','xl'], sizes:['all','iml'], nodocker:['off','err'], why:['missing','denied','down'],
+  mem:['stats','anon'],
+};
+(()=>{
+  let q; try{ q = new URLSearchParams(location.search); }catch{ return; }
+  for(const [k, v] of q){
+    if(k === 'cell'){ if(v === 'auto' || v === 'min' || v === 'max') S.cell = v; else { const n = Number(v); if(v.trim() !== '' && Number.isFinite(n) && n > 0) S.cell = String(clamp(n, 40, 120)); } continue; }
+    if(k === 'solo'){ if(SOLO.includes(v)) S.solo = v; continue; }
+    if(Object.hasOwn(ENUM, k) && ENUM[k].includes(v)) S[k] = v;   // 只认自己的键：__proto__、constructor 一类会取到原型对象
+  }
+})();
+/* 某一个画框自己的取值：没给的沿用全局开关 */
+const eff = (o = {}) => Object.assign({}, S, o);
+
+/* ---------- 数据：internal/hoststat 一帧里与容器有关的那一部分，取值全是占位值 ----------
+   键名只是样张自己的，页面用到的字段名由后端定。 */
+const NAME = ['photos','music','git','nas','weather','notes','rss','docs','chat','proxy','db','cache','queue','mail','runner','monitor','sync','index','api','worker','backup','scan','feed','vault','draw','status'];
+const ANON  = [2870, 620, 260, 85, 180, 140, 95, 88, 76, 70, 64, 58, 52, 47, 41, 36, 30, 26, 22, 19, 16, 13, 11, 9, 7, 5];                              // 匿名页，MB
+const FILE  = [520, 96, 31, 12, 21, 17, 9, 14, 8, 8, 190, 140, 6, 11, 5, 2, 4, 7, 3, 2, 3, 1, 1, 1, 2, 1];                                              // 文件页，MB
+const INACT = [0.79, 0.52, 0.4, 0.5, 0.33, 0.6, 0.44, 0.5, 0.37, 0.25, 0.74, 0.86, 0.5, 0.36, 0.2, 0, 0.5, 0.43, 0.33, 0.5, 0.67, 0, 0.5, 0, 0.5, 0];  // 文件页里已经不活跃的那一部分
+const LIMIT = {api:512, worker:1024, draw:256};      // 内存上限，MB；没有写的就是没有上限
+const IMAGE = {db:'postgres:16', cache:'redis:7', proxy:'proxy:1.27', index:'example/index:2'};
+const OFF = {7:['exited', 'Exited (0) 2 hours ago'], 21:['exited', 'Exited (137) 3 hours ago'], 15:['restarting', 'Restarting (1) 20 seconds ago'], 24:['paused', 'Up 5 hours (Paused)']};
+const memoryOf = i => ({current:(ANON[i] + FILE[i]) * MiB, anon:ANON[i] * MiB, inactive_file:Math.round(FILE[i] * INACT[i] * MiB), limit:(LIMIT[NAME[i]] || 0) * MiB});
+function frameData(){
+  return {
+    at:'2026-11-26T12:04:32+08:00', supported:true, hostname:'box',
+    containers:{list:NAME.map((n, i) => {
+      const [state, status] = OFF[i] || ['running', `Up ${3 + i} days`], on = state === 'running' || state === 'paused';   // 采集器只在运行中与已暂停时读内存
+      return {id:(i + 1).toString(16).padStart(64, '0'), name:n, image:IMAGE[n] || `${n}:latest`, state, status,
+        memory:on ? memoryOf(i) : undefined,
+        memory_unavailable:on ? undefined : 'the container is not running'};
+    })},
+    unavailable:[],
+  };
+}
+let D = frameData();
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* 状态 → 页面看到的东西。缺的字段就是 JSON 里没有这个键（与采集器的约定一致），不补 0。
+   读不到 Docker 时帧里没有 containers；「未配置」还是「读取失败」由「读不到 Docker」开关决定 */
+function stateView(state, p){
+  const v = {state, skeleton:false, error:'', why:'', stale:false, F:null};
+  const F = () => { v.F = clone(D); return v.F; };
+  switch(state){
+    case 'boot': v.skeleton = true; break;
+    case 'linux': v.error = 'linux'; break;
+    case 'fail': v.error = 'retry'; break;
+    case 'nodocker': v.why = p.why; if(p.nodocker === 'err') v.error = 'nodocker'; break;
+    case 'stale': F().at = '2026-11-26T12:03:50+08:00'; v.stale = true; break;
+    case 'empty': F().containers.list = []; break;
+    case 'partial': { const f = F();   // 这台机器没有挂 cgroup v2：在运行的容器一个都没有内存
+      for(const c of f.containers.list){ if(c.memory){ delete c.memory; c.memory_unavailable = 'cgroup v2 is not mounted (cgroup v1 is not supported)'; } }
+      break; }
+    case 'clean': F().containers.list.forEach((c, i) => { c.state = 'running'; c.status = `Up ${3 + i} days`; c.memory = memoryOf(i); delete c.memory_unavailable; }); break;
+    default: F();
+  }
+  return v;
+}
+
+/* ---------- 网格：照 web/src/grid/metrics.ts 的公式（沿用 monitor.html） ---------- */
+function fitCell(width, cols, gap, min){ const fit = (width - (cols - 1) * gap) / cols; if(fit >= min) return Math.min(fit, 120); return Math.max(40, fit); }
+function metricsFor(devId){
+  const d = DEVICES[devId], setting = +S.gap, phone = d.cls === 'phone', gap = phone ? setting * 0.75 : setting;
+  const [st, sr, sb, sl] = d.safe || [0, 0, 0, 0], railW = d.rail ? 50 : 0;    // 图标列 44 + 6
+  const width = d.w - sl - sr - railW, height = d.h - st - sb;
+  let id, cols, bandRows = 0, cell, padTop, padBottom, side, frameTop = 60;
+  if(phone && d.w > d.h){ id = 'phone-horizontal'; cols = 8; bandRows = 4; padTop = 14; padBottom = 14; side = 16; frameTop = 0;
+    cell = clamp(Math.min((height - 28 - 3 * gap) / 4, (width - 32 - 7 * gap) / 8), 60, 120); }
+  else if(phone){ id = 'phone-vertical'; cols = 4; padTop = 14; padBottom = 14; side = 16; cell = fitCell(width - 32, 4, gap, 60); }
+  else if(d.w > d.h){ id = 'desktop-horizontal'; cols = 12; bandRows = 6; padTop = 20; padBottom = 40; side = 32; cell = clamp((height - 60 - 20 - 40 - 5 * gap) / 6, 76, 120); }
+  else { id = 'desktop-vertical'; cols = 8; padTop = 20; padBottom = 40; side = 32; cell = fitCell(width - 64, 8, gap, 76); }
+  if(S.cell !== 'auto') cell = S.cell === 'min' ? (phone ? 60 : 76) : S.cell === 'max' ? 120 : clamp(+S.cell || 0, 40, 120);
+  const bandWidth = cols * cell + (cols - 1) * gap;
+  const padLeft = id === 'desktop-horizontal' ? side : Math.max(side, (width - bandWidth) / 2);
+  return {id, tier:phone ? 'phone' : 'desktop', phone, cols, bandRows, cell, gap, padTop, padLeft, padBottom, side, frameTop, width, height, railSide:d.rail, dev:d};
+}
+function dims(kind, phone){ return {icon:[1,1], s:[2,2], m:[4,2], l:[4,4], xl:phone ? [4,4] : [8,4]}[kind]; }
+const box = (cw, ch, c, g) => [cw * c + (cw - 1) * g, ch * c + (ch - 1) * g];
+const padOf = m => m.tier === 'phone' ? 12 : 16;
+
+/* 分档阈值：按卡片内容区的高度（去掉边框与内边距） */
+const TH = {sFull:{desktop:156, phone:146}, sNano:125, mFull:{desktop:155, phone:136}, mCompact:125, lCompact:300, xCompact:360};
+
+/* ---------- 小片段 ---------- */
+const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/></svg>`;
+const GLYPH = {
+  bell:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+  gear:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 12h2.5M11.5 12H20M4 17h10.5M19.5 17H20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="12" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>`,
+  search:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+};
+/* 容器 App 的图形：三个堆叠的方块，线稿风格与机器状态的「显示器 + 折线」相同（轮廓 currentColor，一处强调色） */
+const BOX = s => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" style="color:var(--t2)" aria-hidden="true"><rect x="7.5" y="3" width="9" height="8" rx="1.6" fill="none" stroke="var(--accent)" stroke-width="1.6"/><rect x="3" y="13" width="8.5" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="12.5" y="13" width="8.5" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+
+/* ---------- 状态、计数与文字 ---------- */
+const SL = {running:'运行中', paused:'已暂停', restarting:'重启中', exited:'已退出', created:'已创建', removing:'移除中', dead:'已失效'};
+const stateLabel = s => SL[s] || '未知';
+const sc = c => SL[c.state] ? c.state : 'unknown';
+const live = c => c.state === 'running' || c.state === 'paused';    // 只有这两种状态读得到内存
+function countsOf(cons){ let run = 0, rs = 0, ps = 0; for(const c of cons){ if(c.state === 'running') run++; else if(c.state === 'restarting') rs++; else if(c.state === 'paused') ps++; } return {run, rs, ps, stopped:cons.length - run - rs, total:cons.length}; }
+/* 摘要：「23 / 26 运行中 · 2 个已停止 · 1 个重启中」。「已停止」含已暂停、已退出、已创建、已失效，不含重启中 */
+function capText(c, short){
+  const dot = '<span class="sep">·</span>';
+  let t = `${c.run} / ${c.total} 运行中`;
+  if(c.stopped) t += `${dot}${c.stopped}${short ? ' 已停止' : ' 个已停止'}`;
+  if(c.rs) t += `${dot}<span class="warnt">${c.rs}${short ? ' 重启中' : ' 个重启中'}</span>`;
+  return t;
+}
+/* 内存（已定）：docker stats 的口径，current − inactive_file。另一个数（cgroup 的 anon）只留在样张里做对照 */
+function memVal(c, p){
+  if(!c.memory) return null;
+  const v = p.mem === 'anon' ? c.memory.anon : (c.memory.current ?? 0) - (c.memory.inactive_file ?? 0);
+  return v == null ? null : Math.max(0, v);
+}
+const memText = (c, p) => { const v = memVal(c, p); return v == null ? '<i class="na">—</i>' : fmtBytes(v); };
+/* 列表的顺序（已定）：异常优先——重启中 → 其它不在运行的 → 运行中（按内存从高到低）；同一档里按名称 */
+const rank = c => c.state === 'restarting' ? 0 : c.state === 'running' ? 4 : c.state === 'dead' ? 1 : c.state === 'exited' ? 2 : 3;
+function sortCons(cons, p){
+  const byName = (x, y) => x.name.localeCompare(y.name), hi = x => memVal(x, p) ?? -1;
+  return cons.slice().sort((x, y) => rank(x) - rank(y) || (x.state === 'running' ? hi(y) - hi(x) : 0) || byName(x, y));
+}
+/* 内存占用最高的几个（在运行的里面）；一个都读不到内存时就按名称取三个在运行的 */
+function topList(cons, n, p){
+  const t = cons.filter(c => live(c) && memVal(c, p) != null).sort((x, y) => memVal(y, p) - memVal(x, p) || x.name.localeCompare(y.name)).slice(0, n);
+  return t.length ? t : cons.filter(live).sort((x, y) => x.name.localeCompare(y.name)).slice(0, n);
+}
+/* 状态格：不在运行的排前面（重启中最前） */
+function ordered(cons){ const o = c => c.state === 'running' ? 2 : c.state === 'restarting' ? 0 : 1; return cons.slice().sort((x, y) => o(x) - o(y) || x.name.localeCompare(y.name)); }
+function cellGrid(cons, size, gap, perRow, maxRows){ const cells = ordered(cons).slice(0, perRow * maxRows); return {cells, cols:Math.min(cells.length, perRow)}; }
+/* 一行状态格：格子随卡片宽度从 base 缩到 6px，再放不下就只画前面的 */
+function cellStrip(cons, iw, base, gap){
+  let size = base;
+  while(size > 6 && cons.length * size + (cons.length - 1) * gap > iw) size--;
+  return {size, gap, cells:ordered(cons).slice(0, Math.max(0, Math.floor((iw + gap) / (size + gap))))};
+}
+const stripHTML = s => s.cells.map(c => `<i class="st sx ${sc(c)}" style="width:${s.size}px;height:${s.size}px" title="${esc(c.name)}"></i>`).join('');
+const cellsHTML = (cells, size) => cells.map(c => `<i class="st sx ${sc(c)}" style="width:${size}px;height:${size}px" title="${esc(c.name)}"></i>`).join('');
+/* s 的分段条：运行中 / 已退出 / 已暂停 / 重启中各一段，宽度按个数 */
+function segBar(cons, c){
+  const seg = (n, cls) => n ? `<b class="sx ${cls}" style="flex:${n} 1 0"></b>` : '';
+  return seg(c.run, 'running') + seg(c.stopped - c.ps, 'exited') + seg(c.ps, 'paused') + seg(c.rs, 'restarting');
+}
+
+/* 抬头：状态点 + 名字 + 右侧的时间或说明。读不到 Docker 的「未配置」用中性色，不算错误；有容器在重启时换 warn-dot。
+   extra 是插在名字与时间之间的东西（XL 把一行状态格放在这里） */
+function hdr(v, title, normal, short, extra){
+  let dot = '', meta = normal || '';
+  const list = v.F && v.F.containers ? v.F.containers.list : null;
+  if(v.error){ dot = ' bad'; meta = short ? '失败' : '读取失败'; }
+  else if(v.why){ dot = ' off'; meta = '未配置'; }
+  else if(v.stale){ dot = ' warn'; meta = short ? '重试中' : '42 秒前 · 重试中'; }
+  else if(list && list.some(c => c.state === 'restarting')) dot = ' warn';
+  return `<div class="wh"><span class="dotline${dot}"></span><span class="wh-t">${esc(title)}</span>${extra || ''}${meta ? `<span class="meta">${meta}</span>` : ''}</div>`;
+}
+const footR = v => v.stale ? '重试中' : '每 5 秒';
+/* 读不到 Docker 的三种原因：帧里只有一句给人看的原因，这里按原因给不同的说法 */
+const WHY = {
+  missing:{t:'这台机器上没有找到 Docker', s:'装好 Docker 之后会自动列出容器。', raw:'the Docker socket was not found'},
+  denied: {t:'Hearth 没有权限读取 Docker', s:'要把 Hearth 的用户加进 docker 组。', raw:'no permission to use the Docker socket'},
+  down:   {t:'Docker 没有在运行', s:'Docker 启动之后会自动列出容器。', raw:'nothing answers on the Docker socket'},
+};
+/* 没有列表可画时的说明：读不到 Docker（未配置，或按「读取失败」显示）、请求失败、不是 Linux、一个容器也没有。
+   short 是 s 卡：脚注换短的说法 */
+function msgBody(v, short){
+  if(v.error === 'linux') return ['读不到容器列表', '系统指标只能在 Linux 主机上读取', short ? '仅支持 Linux 主机' : 'Hearth 需要在 Linux 主机上运行'];
+  if(v.error === 'retry') return ['暂时读不到容器列表', '还没有拿到过数据', '正在重试 · 每隔 5 秒'];
+  if(v.error === 'nodocker') return ['读不到容器列表', WHY[v.why].t, '正在重试 · 每隔 5 秒'];
+  if(v.why) return [WHY[v.why].t, WHY[v.why].s, '每 5 秒自动检查'];
+  return ['还没有容器', 'Docker 在运行，里面没有任何容器', '每 5 秒'];
+}
+function msgCard(v, short){
+  const [line, sub, foot] = msgBody(v);
+  return `${hdr(v, '容器', '', short)}<div class="errline">${line}</div><div class="errsub">${sub}</div><div class="foot errfoot">${foot}</div>`;
+}
+
+/* ---------- 五档卡片 ---------- */
+/* icon：只有图标本身，不放数值、不放状态点；icon 槽由主屏 Tile 渲染，不加载组件页面 */
+function cardIcon(w, h){
+  const s = Math.round(Math.min(w, h) * 0.56);
+  return `<div class="t"><div class="icface"><div class="icbox" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.27)}px">${BOX(Math.round(s * 0.54))}</div></div></div>`;
+}
+/* 没有对应尺寸的组件时（「只做 icon、M、L」里的 S 与 XL）：放大显示图标与名称 */
+const bigTile = () => `<div class="t tile-big"><div class="icbox" style="width:58px;height:58px;border-radius:16px">${BOX(32)}</div><div class="tile-lb">容器</div></div>`;
+
+/* s（暂不做；「档位」开关拨到「五档全做」时才看得到）：运行数 + 分段条 + 已停止 / 重启中。桌面两档（完整 / 紧凑），手机三档（完整 / 紧凑 / 极简） */
+function skelS(V){
+  const two = `<div class="skel-c" style="margin-top:auto"><div><i style="width:60%"></i></div><div><i style="width:84%"></i></div></div>`;
+  if(V === 'full') return `<div class="skel"><i style="width:34%"></i><i class="b" style="width:44%"></i><i style="width:52%"></i><i style="width:100%;height:5px"></i>${two}</div>`;
+  if(V === 'compact') return `<div class="skel"><i style="width:34%"></i><i class="b" style="width:44%"></i><i style="width:52%"></i>${two}</div>`;
+  return `<div class="skel"><i style="width:34%"></i><i class="b" style="width:40%"></i>${two}</div>`;
+}
+function cardS(w, h, m, p){
+  const v = stateView(p.state, p), ih = h - 2 - 2 * padOf(m), iw = w - 2 - 2 * padOf(m);
+  const V = m.tier === 'desktop' ? (ih < TH.sFull.desktop ? 'compact' : 'full') : (ih < TH.sNano ? 'nano' : ih < TH.sFull.phone ? 'compact' : 'full');
+  const open = `<div class="t"><div class="w" data-size="s" data-v="${V}">`;
+  if(v.skeleton) return `${open}${skelS(V)}</div></div>`;
+  if(v.error || v.why || !v.F.containers.list.length) return `${open}${msgCard(v, iw < 120)}</div></div>`;
+  const F = v.F, cons = F.containers.list, c = countsOf(cons);
+  return `<div class="t"><div class="w${v.stale ? ' stale' : ''}" data-size="s" data-v="${V}">
+    ${hdr(v, '容器', clock(F.at).slice(0, 5), iw < 120)}
+    <div class="hero n">${c.run}<small>运行中</small></div>
+    <div class="capn">共 ${c.total} 个</div>
+    <div class="segbar hero-bar">${segBar(cons, c)}</div>
+    <div class="srow">
+      <div class="kv"><span>已停止</span><strong class="n">${c.stopped}</strong></div>
+      <div class="kv"><span>重启中</span><strong class="n${c.rs ? ' warnt' : ''}">${c.rs}</strong></div>
+    </div></div></div>`;
+}
+
+/* m：左边状态格（一行 6 个，行数按剩下的高度算），右边内存占用前三。桌面两档，手机三档 */
+function cardM(w, h, m, p){
+  const v = stateView(p.state, p), ih = h - 2 - 2 * padOf(m), ph = m.tier === 'phone';
+  const V = ih < TH.mCompact ? 'nano' : ih < TH.mFull[m.tier] ? 'compact' : 'full';
+  const size = V === 'full' ? (ph ? 9 : 11) : 8, gap = V === 'full' && !ph ? 3 : 2, rowH = V === 'full' ? (ph ? 24 : 30) : V === 'compact' ? 22 : 18;
+  const mt = V === 'full' ? (ph ? 8 : 14) : 4, footMt = V === 'nano' ? 4 : 0;
+  // 状态格最多几行：放完抬头、三行列表与脚注之后还剩多少高度（桌面最多 10 行，手机最多 8 行）
+  const maxRows = clamp(Math.floor((Math.max(ih - 18 - mt - 15.4 - footMt, 3 * rowH + 4) + gap) / (size + gap)), 1, ph ? 8 : 10);
+  const open = `<div class="t"><div class="w wm" data-size="m" data-v="${V}" style="--mt:${mt}px">`;
+  if(v.skeleton){ const cell = `<span class="skel-cell" style="width:${size}px;height:${size}px;border-radius:3px"></span>`;
+    return `${open}<div class="skel"><i style="width:30%"></i><div class="mbody"><div class="wgrid" style="gap:${gap}px;width:${6 * size + 5 * gap}px">${cell.repeat(6 * Math.min(maxRows, 4))}</div><div class="mlist"><i style="width:80%"></i><i style="width:56%"></i><i style="width:68%"></i></div></div></div></div></div>`; }
+  if(v.error || v.why || !v.F.containers.list.length) return `${open}${msgCard(v)}</div></div>`;
+  const F = v.F, cons = F.containers.list, c = countsOf(cons), g = cellGrid(cons, size, gap, 6, maxRows), tops = topList(cons, 3, p);
+  return `<div class="t"><div class="w wm${v.stale ? ' stale' : ''}" data-size="m" data-v="${V}" style="--mt:${mt}px">
+    ${hdr(v, `容器 · ${F.hostname}`, '')}
+    <div class="mbody"><div class="mgrid"><div class="wgrid" style="gap:${gap}px;width:${g.cols ? g.cols * size + (g.cols - 1) * gap : 0}px">${cellsHTML(g.cells, size)}</div></div>
+      <div class="mlist">${tops.map(x => `<div class="trow"><span class="sd sx ${sc(x)}"></span><span class="x">${esc(x.name)}</span><span class="m n">${memText(x, p)}</span></div>`).join('')}</div></div>
+    <div class="foot" style="margin-top:${footMt}px"><span>${capText(c)}</span><span class="r">${footR(v)}</span></div>
+  </div></div>`;
+}
+
+/* l：状态格一行 → 容器列表（名称、状态、内存）→ 脚注。行数按可用高度算；太矮时先保列表，去掉状态格那一行 */
+/* 骨架：状态格那一行只画放得下的个数（每个 11px，间距 3px） */
+const skelCells = (iw, max) => '<span class="skel-cell"></span>'.repeat(clamp(Math.floor((iw + 3) / 14), 0, max));
+const skelL = iw => `<div class="skel"><i style="width:30%"></i><div class="sgrid" style="gap:3px">${skelCells(iw, 20)}</div><i style="width:22%;margin-top:4px"></i><i style="width:100%"></i><i style="width:100%"></i><i style="width:100%"></i><div class="skel-big"></div></div>`;
+function cardL(w, h, m, p){
+  const v = stateView(p.state, p), pad = padOf(m), ih = h - 2 - 2 * pad, iw = w - 2 - 2 * pad, ph = m.tier === 'phone';
+  const V = ih < TH.lCompact ? 'compact' : 'full', small = V === 'compact' || ph;
+  const open = `<div class="t"><div class="w" data-size="l" data-v="${V}">`;
+  if(v.skeleton) return `${open}${skelL(iw)}</div></div>`;
+  if(v.error || v.why || !v.F.containers.list.length) return `${open}${msgCard(v)}</div></div>`;
+  const F = v.F, cons = F.containers.list, c = countsOf(cons);
+  const rowH = V === 'compact' ? 24 : ph ? 28 : 32, sectMt = small ? 10 : 14, sectH = small ? 14 : 16, footMt = small ? 4 : 6, stripMt = small ? 8 : 12;
+  const room = stripH => ih - 18 - stripH - sectMt - sectH - footMt - 15.4;
+  let strip = cellStrip(cons, iw, small ? 9 : 11, small ? 2 : 3), n = Math.floor(room(stripMt + strip.size) / rowH);
+  if(n < 3){ strip = null; n = Math.floor(room(0) / rowH); }
+  n = clamp(n, 1, cons.length);
+  const rows = sortCons(cons, p).slice(0, n);
+  return `<div class="t"><div class="w${v.stale ? ' stale' : ''}" data-size="l" data-v="${V}">
+    ${hdr(v, `容器 · ${F.hostname}`, clock(F.at))}
+    ${strip ? `<div class="sgrid" style="margin-top:${stripMt}px;gap:${strip.gap}px">${stripHTML(strip)}</div>` : ''}
+    <div class="sect" style="margin-top:${sectMt}px;height:${sectH}px">容器<span class="r">${capText(c, small)}</span></div>
+    <div class="list">${rows.map(x => `<div class="crow" style="height:${rowH}px"><span class="sd sx ${sc(x)}"></span><span class="cname" title="${esc(x.name)}">${esc(x.name)}</span>${x.state === 'running' ? '' : `<span class="sl ${sc(x)}">${stateLabel(x.state)}</span>`}<span class="cmem n">${memText(x, p)}</span></div>`).join('')}</div>
+    <div class="foot" style="margin-top:${footMt}px"><span>${n < cons.length ? `显示 ${n} / ${cons.length} 个 · ` : ''}${v.stale ? `上次更新 ${clock(F.at)}` : `更新于 ${clock(F.at)}`}</span><span class="r">${footR(v)}</span></div>
+  </div></div>`;
+}
+
+/* xl（暂不做；「档位」开关拨到「五档全做」时才看得到）：抬头里带一行状态格 → 更长的列表，每行加镜像与 Docker 的状态文字 → 脚注 */
+const skelXL = () => `<div class="skel"><i style="width:30%"></i><i style="width:36%;margin-top:2px"></i><i style="width:100%"></i><i style="width:100%"></i><i style="width:100%"></i><i style="width:100%"></i><div class="skel-big"></div></div>`;
+function cardXL(w, h, m, p){
+  const v = stateView(p.state, p), pad = padOf(m), ih = h - 2 - 2 * pad, iw = w - 2 - 2 * pad;
+  const V = ih < TH.xCompact ? 'compact' : 'full';
+  const open = `<div class="t"><div class="w tcard" data-size="xl" data-v="${V}">`;
+  if(v.skeleton) return `${open}${skelXL()}</div></div>`;
+  if(v.error || v.why || !v.F.containers.list.length) return `${open}${msgCard(v)}</div></div>`;
+  const F = v.F, cons = F.containers.list;
+  const rowH = V === 'compact' ? 28 : 30, thMt = V === 'compact' ? 8 : 10, thH = V === 'compact' ? 18 : 20, footMt = V === 'compact' ? 4 : 6;
+  const strip = cellStrip(cons, iw - 125 - 7 * F.hostname.length, V === 'compact' ? 9 : 11, V === 'compact' ? 2 : 3);   // 抬头里留给状态格的宽度：去掉状态点、名字（主机名越长越宽）与时间
+  const n = clamp(Math.floor((ih - 18 - thMt - thH - footMt - 15.4) / (rowH + 1)), 1, cons.length);   // +1 是行线
+  const rows = sortCons(cons, p).slice(0, n);
+  return `<div class="t"><div class="w tcard${v.stale ? ' stale' : ''}" data-size="xl" data-v="${V}" style="--rh:${rowH}px">
+    ${hdr(v, `容器 · ${F.hostname}`, clock(F.at), false, `<div class="sgrid xstrip" style="gap:${strip.gap}px">${stripHTML(strip)}</div>`)}
+    <table class="ctb" style="margin-top:${thMt}px">${conTable(rows, p, iw)}</table>
+    <div class="foot" style="margin-top:${footMt}px"><span>${n < cons.length ? `显示 ${n} / ${cons.length} 个 · ` : `共 ${cons.length} 个 · `}${v.stale ? `上次更新 ${clock(F.at)}` : `更新于 ${clock(F.at)}`}</span><span class="r">${footR(v)}</span></div>
+  </div></div>`;
+}
+
+/* 容器表：状态 · 名称 · 镜像 · （内容区宽 ≥ 900 才有）Docker 的状态文字 · 内存 */
+function conTable(rows, p, iw, o = {}){
+  const wide = iw >= 900;
+  const cols = wide ? ['10%', null, '24%', '24%', '16%'] : ['13%', null, '32%', '17%'];
+  const head = ['状态', '名称', '镜像'].concat(wide ? ['Docker 状态'] : [], ['内存']);
+  const st = x => `<div class="cell-st"><span class="sd sx ${sc(x)}"></span><span class="sl ${sc(x)}">${stateLabel(x.state)}</span></div>`;
+  const mem = x => {
+    const lim = o.limits && x.memory && x.memory.limit ? x.memory.limit : 0, used = lim ? memVal(x, p) / lim : 0;
+    return `<span class="ell cmem n">${memText(x, p)}</span>${lim ? `<span class="lim"><b class="${used >= 0.85 ? 'warn' : ''}" style="width:${clamp(used * 100, 0, 100)}%"></b></span><span class="ell limt">上限 ${fmtBytes(lim)}</span>` : ''}`;
+  };
+  const last = head.length - 1;
+  return `<colgroup>${cols.map(c => `<col${c ? ` style="width:${c}"` : ''}>`).join('')}</colgroup>
+    <thead><tr>${head.map((t, i) => `<th${i === last ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(x => `<tr><td>${st(x)}</td><td><span class="ell cname">${esc(x.name)}</span></td><td><span class="ell im">${esc(x.image)}</span></td>${wide ? `<td><span class="ell im">${esc(x.status)}</span></td>` : ''}<td class="num">${mem(x)}</td></tr>`).join('')}</tbody>`;
+}
+
+function card(kind, w, h, m, o = {}){
+  const p = eff(o);
+  if(kind === 'xl' && m.phone) kind = 'l';   // 手机上 xl 降为 l
+  if((kind === 's' || kind === 'xl') && p.sizes === 'iml') return bigTile();
+  return kind === 'icon' ? cardIcon(w, h) : kind === 's' ? cardS(w, h, m, p) : kind === 'm' ? cardM(w, h, m, p) : kind === 'l' ? cardL(w, h, m, p) : cardXL(w, h, m, p);
+}
+function cardSize(kind, m, cell){
+  const [cw, ch] = dims(kind, m.phone), c = cell ?? m.cell; return box(cw, ch, c, m.gap);
+}
+const shortNum = v => v.toFixed(2).replace(/\.?0+$/, '');
+function cardBox(kind, m, o = {}, cell){
+  const [w, h] = cardSize(kind, m, cell);
+  return `<div class="cs" style="width:${px(w)};height:${px(h)}">${card(kind, w, h, m, o)}</div>`;
+}
+
+/* ---------- 主屏环境（沿用 monitor.html，卡片换成容器的） ---------- */
+const APPS = [['weather','W',210],['nas','N',150],['notes','N',95],['photos','P',260],['music','M',300],['git','G',30],['docs','D',40],['rss','R',20]];
+function appTile(i, big){
+  const [n, g, hue] = APPS[i % APPS.length];
+  return `<div class="t ${big ? 'tile-big' : 'tile-ic'}"><div class="glyph" style="--hue:${hue}">${g}</div><div class="tile-lb">${n}</div></div>`;
+}
+const emptyTile = `<div class="t empty-t"><h2>还没有应用</h2><p>让你的 agent 运行 hearth agent-docs，按说明发布网页</p><div class="acts"><span class="btn">复制命令</span><span class="btn pri">添加应用</span></div></div>`;
+/* 示意主屏：五个尺寸都摆进去（同 monitor.html） */
+function mainLayout(dev){
+  if(dev === 'phone') return [[0,0,2,2,'s'],[2,0,1,1,'a0'],[3,0,1,1,'a1'],[2,1,1,1,'a2'],[3,1,1,1,'a3'],[0,2,4,2,'m'],[0,4,4,4,'l'],[0,8,1,1,'a4'],[1,8,1,1,'a5'],[2,8,1,1,'a6'],[3,8,1,1,'a7']];
+  if(dev === 'land') return [[0,0,4,4,'l'],[4,0,4,2,'m'],[4,2,2,2,'s'],[6,2,1,1,'a0'],[7,2,1,1,'a1'],[6,3,1,1,'a2'],[7,3,1,1,'a3']];
+  if(dev === 'padp') return [[0,0,8,4,'xl'],[0,4,4,4,'l'],[4,4,4,2,'m'],[4,6,2,2,'s'],[6,6,1,1,'a0'],[7,6,1,1,'a1'],[6,7,1,1,'a2'],[7,7,1,1,'a3']];
+  return [[0,0,4,4,'l'],[4,0,8,4,'xl'],[0,4,2,2,'s'],[2,4,4,2,'m'],[6,4,1,1,'a0'],[7,4,1,1,'a1'],[8,4,1,1,'a2'],[9,4,1,1,'a3'],[10,4,1,1,'a4'],[11,4,1,1,'a5']];
+}
+/* 主屏上的容器卡片放在哪一个尺寸：模板里那个尺寸的槽放它，其余几个官方尺寸的槽换成别的应用的示意（B 开头是放大图标） */
+function boardLayout(dev, size){
+  if(size === 'xl' && (dev === 'phone' || dev === 'land')) size = 'l';
+  let bi = 0, used = false;
+  return mainLayout(dev).map(it => { const k = it[4];
+    if(size === 'icon') return /^a/.test(k) && !used++ ? [it[0], it[1], it[2], it[3], 'icon'] : it;
+    if(/^(s|m|l|xl)$/.test(k)) return k === size ? it : [it[0], it[1], it[2], it[3], 'B' + (bi++)];
+    return it; });
+}
+function boardFrame(devId, o = {}){
+  const m = metricsFor(devId), d = DEVICES[devId], [st, sr, sb, sl] = d.safe || [0, 0, 0, 0], p = eff(o.p);
+  const items = o.items, sideways = m.id === 'phone-horizontal', railW = d.rail ? 50 : 0, step = m.cell + m.gap;
+  let ex = {c:m.cols, r:m.bandRows || 1};
+  for(const it of items){ ex.c = Math.max(ex.c, it[0] + it[2]); ex.r = Math.max(ex.r, it[1] + it[3]); }
+  const cols = m.bandRows ? Math.max(ex.c, m.cols) : m.cols, rows = m.bandRows || ex.r;
+  const sx = sl + railW, sy = st + m.frameTop + (sideways ? 6 : -8), sw = d.w - sx - sr, sh = d.h - sy - sb;
+  const html = items.length ? items.map(([x, y, cw, ch, k]) => {
+    const [w, h] = box(cw, ch, m.cell, m.gap);
+    const inner = /^(icon|s|m|l|xl)$/.test(k) ? card(k, w, h, m, p) : /^B/.test(k) ? appTile(+k.slice(1), true) : appTile(+k.slice(1), false);
+    return `<div class="slot" style="left:${px(x * step)};top:${px(y * step)};width:${px(w)};height:${px(h)}">${inner}</div>`;
+  }).join('') : `<div class="slot" style="left:0;top:0;width:${px(box(4, 2, m.cell, m.gap)[0])};height:${px(box(4, 2, m.cell, m.gap)[1])}">${emptyTile}</div>`;
+  const safe = d.safe && d.safe.some(x => x) ? `<div class="safe" style="left:0;right:0;top:0;height:${st}px"></div><div class="safe" style="left:0;right:0;bottom:0;height:${sb}px"></div><div class="safe" style="top:${st}px;bottom:${sb}px;left:0;width:${sl}px"></div><div class="safe" style="top:${st}px;bottom:${sb}px;right:0;width:${sr}px"></div>` : '';
+  const chrome = sideways
+    ? `<div class="rail" style="left:${sl + 2}px"><span class="ib">${GLYPH.bell}</span><span class="ib">${GLYPH.search}</span><span class="ib">${GLYPH.gear}</span></div>`
+    : `<div class="top" style="top:${st}px;--side:${m.side}px"><div class="brand">${LOGO}nas<span class="dot"></span></div><span class="ib">${GLYPH.bell}</span><span class="ib">${GLYPH.gear}</span></div>`;
+  const band = cols * m.cell + (cols - 1) * m.gap;   // 比画框宽时主屏可以左右滚动，底下有位置条
+  const pos = m.bandRows && m.padLeft + band > sw ? `<div class="pos" style="left:${sx + sw / 2}px"><i style="width:${Math.round(Math.min(1, sw / (m.padLeft + band)) * 160)}px"></i></div>` : '';
+  return `<div class="frame dev" data-dev="${devId}" data-mode="${o.mode || p.mode}" data-card="${p.card}" data-tier="${m.tier}" style="width:${d.w}px;height:${o.crop || d.h}px">${safe}${chrome}
+    <div class="scroller" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px"><div class="board" style="left:${px(m.padLeft)};top:8px;width:${px(band)}px;height:${px(rows * m.cell + (rows - 1) * m.gap)}px">${html}</div></div>${pos}</div>`;
+}
+const devFrame = (devId, o) => { const h = boardFrame(devId, o); return DEVICES[devId].bezel ? `<div class="device" data-dev="${devId}">${h}</div>` : h; };
+
+/* ---------- 全页 /apps/containers/ ---------- */
+const SORT_NAME = '异常优先';
+const MEM_NAME = {stats:'docker stats 的口径', anon:'cgroup 的 anon'};
+function pgMsg(dot, title, text, raw, retry){
+  return `<div class="pg-msg"><h1><span class="dotline ${dot}"></span>${title}</h1><p>${text}</p>${raw ? `<p class="why">${esc(raw)}</p>` : ''}<span class="retry">${retry}</span></div>`;
+}
+/* 窄屏的列表：每个容器一块。第二行是状态 · 镜像 · Docker 的状态文字 */
+const blk = (x, P) => `<div class="blk"><div class="l1"><span class="sd sx ${sc(x)}"></span><span class="cname">${esc(x.name)}</span><span class="cmem n">${memText(x, P)}</span></div>
+  <div class="l2"><span class="${x.state === 'restarting' ? 'warnt' : ''}">${stateLabel(x.state)}</span><span class="sep">·</span><span class="im">${esc(x.image)}</span><span class="sep">·</span><span class="im">${esc(x.status)}</span></div></div>`;
+function pageBody(P, narrow, iw){
+  const v = stateView(P.state, P), F = v.F, cons = F.containers.list, c = countsOf(cons), sorted = sortCons(cons, P);
+  const withMem = cons.filter(x => live(x) && memVal(x, P) != null), sum = withMem.reduce((a, x) => a + memVal(x, P), 0);
+  const miss = cons.filter(x => x.state === 'running' && memVal(x, P) == null), whyMiss = miss.length ? miss[0].memory_unavailable : '';
+  const card = (lb, val, sub, cls) => `<div class="pc"><div class="lb">${lb}</div><div class="val n${cls ? ' ' + cls : ''}">${val}</div><div class="sub">${sub}</div></div>`;
+  const stats = card('运行中', `${c.run}<small>/${c.total}</small>`, `共 ${c.total} 个容器`) + card('已停止', `${c.stopped}`, c.ps ? `其中 ${c.ps} 个已暂停` : '没有已暂停的')
+    + card('重启中', `${c.rs}`, c.rs ? '有容器在反复重启' : '没有在重启的', c.rs ? 'warnt' : '')
+    + card('容器内存合计', withMem.length ? fmtBytes(sum) : '<i class="na">—</i>', miss.length && !withMem.some(x => x.state === 'running') ? '在运行的容器都读不到内存' : `${MEM_NAME[P.mem]} · 只算在运行的`);
+  const list = narrow
+    ? `<div class="pc wide"><div class="pc-h"><span class="lb">全部容器 · ${c.total} 个</span><span class="lb" style="margin-left:auto">${SORT_NAME}</span></div>${sorted.length ? sorted.map(x => blk(x, P)).join('') : '<div class="pg-note"><span class="dotline"></span><span>Docker 在运行，里面还没有任何容器。</span></div>'}</div>`
+    : `<div class="pc wide"><div class="pc-h"><span class="lb">全部容器 · ${c.total} 个</span><span class="lb">${SORT_NAME}</span>${sorted.length ? `<div class="sgrid">${stripHTML(cellStrip(cons, 440, 11, 3))}</div>` : ''}</div>${sorted.length ? `<table class="ctb">${conTable(sorted, P, iw, {limits:true})}</table>` : '<div class="pg-note"><span class="dotline"></span><span>Docker 在运行，里面还没有任何容器。</span></div>'}</div>`;
+  return `<div class="pg-in">
+    <div class="pg-head">
+      <div class="pg-title">${LOGO}<span>容器</span><span class="pg-host">${esc(F.hostname)}</span></div>
+      <div class="pg-sub">${capText(c)}</div>
+      <div class="pg-meta n">${v.stale ? `上次更新 ${clock(F.at)} · 重试中` : `更新于 ${clock(F.at)} · 每 5 秒`}</div>
+    </div>
+    ${v.stale ? `<div class="banner"><span class="dotline warn"></span>数据可能已过期：上一次成功更新在 42 秒前，正在重试。下面还是那时的数。</div>` : ''}
+    <div class="pg-grid">${stats}${list}</div>
+    ${miss.length ? `<div class="pg-note"><span class="dotline warn"></span><span>${miss.length} 个在运行的容器读不到内存，这一格显示「—」：${esc(whyMiss)}</span></div>` : ''}
+    <div class="pg-note"><span class="dotline"></span><span>只读：这里没有启动、停止或重启的操作。列表每 5 秒更新一次，包含已经停止的容器。</span></div>
+  </div>`;
+}
+function pageFrame(devId, o = {}){
+  const p = eff(o.p || {}), d = DEVICES[devId], m = metricsFor(devId), v = stateView(p.state, p), narrow = d.w < 600, iw = Math.min(1120, d.w) - 64 - 42;
+  let inner;
+  if(v.skeleton){
+    const sk = `<div class="pc"><div class="skel"><i style="width:40%"></i><i class="b" style="width:50%"></i><i style="width:70%"></i></div></div>`;
+    inner = `<div class="pg-in"><div class="pg-head"><div class="pg-title">${LOGO}<span>容器</span></div><div class="pg-meta">加载中…</div></div><div class="pg-grid">${sk.repeat(4)}<div class="pc wide"><div class="skel"><i style="width:20%"></i><i style="width:100%"></i><i style="width:100%"></i><i style="width:100%"></i></div></div></div></div>`;
+  }
+  else if(v.error && !v.F){
+    if(v.error === 'linux') inner = pgMsg('bad', '读不到容器列表', 'Hearth 需要在 Linux 主机上运行；容器列表与内存从 Docker 与 cgroup v2 读取。', 'needs Linux: containers are read from the Docker socket and cgroup v2 (this machine runs darwin)', '仍然每 5 秒重试');
+    else if(v.error === 'nodocker') inner = pgMsg('bad', '暂时读不到容器列表', WHY[v.why].t + '。', WHY[v.why].raw, '每 5 秒自动重试');
+    else inner = pgMsg('bad', '暂时读不到容器列表', '还没有拿到过数据。通常是服务刚启动或网络不通。', '', '每 5 秒自动重试');
+  }
+  else if(v.why) inner = pgMsg('off', '未配置 Docker', WHY[v.why].s, WHY[v.why].raw, '每 5 秒自动检查');
+  else inner = pageBody(p, narrow, iw);
+  return `<div class="frame pg" data-dev="${devId}" data-mode="${o.mode || p.mode}" data-card="${p.card}" data-tier="${m.tier}" style="width:${d.w}px;height:${o.crop || d.h}px"><div class="page${narrow ? ' narrow' : ''}${v.stale ? ' stale' : ''}">${inner}</div></div>`;
+}
+
+/* ---------- 各节 ---------- */
+const MODE_NAME = {light:'亮色', dark:'暗色', night:'夜间'};
+const KIND_NAME = {icon:'icon', s:'S', m:'M', l:'L', xl:'XL'};
+const modeRows = p => p.modes === '3' ? ['light', 'dark', 'night'] : [p.mode];
+const frame = (mode, body, p, extra = '') => `<div class="frame solo" data-mode="${mode}" data-card="${p.card}" data-tier="${metricsFor(p.device).tier}"${extra ? ' ' + extra : ''}>${body}</div>`;
+const tag = (txt, cls) => `<span class="tag ${cls || ''}">${txt}</span>`;
+const cnum = v => v.toFixed(2).replace(/\.?0+$/, '');
+/* 一组并排的位置：每个位置一张说明 + 一个画框。当前有「当前」标，已经定了的位置有「已定」标，其余是对照；
+   done 给 null 表示这几个位置都对（比如三种原因），只标当前 */
+function positions(list, cur, done, fn){
+  const mk = id => (id === cur ? tag('当前', 'sel') : '') + (done == null ? '' : id === done ? tag('已定', 'done') : tag('对照'));
+  return `<div class="row-cards" style="gap:16px;align-items:flex-start">${list.map(([id, name, why]) => `<div><div class="cap">${mk(id)}<b>${name}</b><span>${why}</span></div>${fn(id)}</div>`).join('')}</div>`;
+}
+
+function secBoard(){
+  const p = eff(), m = metricsFor(p.device), d = DEVICES[p.device], size = p.board === 'xl' && m.phone ? 'l' : p.board;
+  const why = S.cell === 'auto' ? `视口 ${d.w}×${d.h}` : S.cell === 'min' ? '格子取这一档的最小值，用来看最紧的情况' : S.cell === 'max' ? '格子取上限 120' : `格子手动设为 ${S.cell}`;
+  const notYet = p.sizes === 'iml' && (size === 's' || size === 'xl');
+  return `<section id="s-board"><div class="sec-h"><b>主屏 · ${d.name}</b> <em>${m.id} · ${m.cols} 列${m.bandRows ? ` × ${m.bandRows} 行一行` : ''} · 格子 ${cnum(m.cell)} / 间距 ${m.gap} · ${why}。容器卡片现在是 <b>${KIND_NAME[size]}</b>（「主屏尺寸」开关${m.phone && p.board === 'xl' ? '，手机上 XL 降为 L' : ''}）${notYet ? '，这一档暂不做，显示放大的图标与名称' : ''}；跟着上面的模式、状态与下面几个开关。横向流向的画框可以左右滚动。</em></div>
+    <div class="hs">${devFrame(p.device, {items:boardLayout(p.device, size), p})}</div></section>`;
+}
+function secSizes(){
+  const p = eff(), m = metricsFor(p.device), d = DEVICES[p.device], kinds = m.phone ? ['icon', 's', 'm', 'l'] : ['icon', 's', 'm', 'l', 'xl'];
+  const rows = modeRows(p).map(mode => frame(mode, `<div class="cap">${MODE_NAME[mode]} · ${SCHEMES.find(x => x.id === p.scheme).name}</div><div class="row-cards" style="gap:18px">${kinds.map(k => {
+    const [w, h] = cardSize(k, m, m.cell), fb = (k === 's' || k === 'xl') && p.sizes === 'iml';
+    return `<div><div class="cap">${KIND_NAME[k]} · ${shortNum(w)} × ${shortNum(h)}${fb ? ' ' + tag('暂不做：放大的图标') : ''}</div>${cardBox(k, m, {}, m.cell)}</div>`; }).join('')}</div>`, p, 'style="margin-bottom:16px"')).join('');
+  return `<section id="s-sizes"><div class="sec-h"><b>尺寸对照 · ${d.name}</b> <em>实像素，每张卡就是它在主屏上的真实大小。亮 / 暗 / 夜间各一行，用来看三种模式下状态格、数字与层级别塌。${m.phone ? '手机上 xl 降为 l。' : ''}${S.cell !== 'auto' ? `现在格子是手动设的（${S.cell}）。` : ''}${p.sizes === 'iml' ? '卡片现在只做 icon、M、L：S 与 XL 没有组件，放大显示图标与名称。' : ''}</em></div>
+    <div class="hs">${rows}</div></section>`;
+}
+const TIERS = [
+  ['iml', '只做 icon、M、L', '卡片现在只做 M 与 L（icon 档由主屏自己渲染）；S 与 XL 暂不做，被设成这两档时放大显示图标与名称'],
+  ['all', '五档全做', '对照：S 是运行与停止的计数，XL 是更长的列表。画法留着，以后要做 S 与 XL 时从这里起步'],
+];
+function secTiers(){
+  const p = eff(), m = metricsFor(p.device);
+  const body = id => frame(p.mode, `<div class="row-cards" style="gap:16px"><div><div class="cap">S</div>${cardBox('s', m, {sizes:id}, m.cell)}</div>${m.phone ? '' : `<div><div class="cap">XL</div>${cardBox('xl', m, {sizes:id}, m.cell)}</div>`}</div>`, p, 'padding:12px');
+  return `<section id="s-tiers"><div class="sec-h"><b>覆盖哪几档</b> <em>已定：卡片先只做 icon、M、L。两个位置并排，这里只画 S${m.phone ? '' : ' 与 XL'}——第一个位置是它们现在的样子，第二个位置是五档全做时的画法，留作以后要做时的参考。选中的位置会套到主屏与尺寸对照。</em></div>
+    <div class="hs">${positions(TIERS, p.sizes, 'iml', body)}</div></section>`;
+}
+const NODOCKER = [
+  ['off', '未配置 · 不算错误', '状态点是中性色，抬头写「未配置」，卡片上给一句说明；照常每 5 秒检查'],
+  ['err', '读取失败 · 算错误', '对照：状态点换红色，写「读取失败」与原因，脚注写正在重试'],
+];
+const WHYS = [['missing', '没装', 'socket 不存在'], ['denied', '没权限', 'socket 在，但没有权限用'], ['down', '没在听', 'socket 在，Docker 服务没有在运行']];
+function secNoDocker(){
+  const p = eff(), m = metricsFor(p.device);
+  const pos = NODOCKER.map(([id]) => `<div><div class="cap">${id === p.nodocker ? tag('当前', 'sel') : ''}${id === 'off' ? tag('已定', 'done') : tag('对照')}<b>${NODOCKER.find(x => x[0] === id)[1]}</b><span>${NODOCKER.find(x => x[0] === id)[2]}</span></div>
+    <div style="display:flex;flex-direction:column;gap:14px">${frame(p.mode, cardBox('l', m, {state:'nodocker', nodocker:id}, m.cell), eff({nodocker:id}), 'padding:12px')}${frame(p.mode, cardBox('m', m, {state:'nodocker', nodocker:id}, m.cell), eff({nodocker:id}), 'padding:12px')}</div></div>`).join('');
+  const whys = positions(WHYS, p.why, null, id => frame(p.mode, cardBox('m', m, {state:'nodocker', why:id}, m.cell), p, 'padding:12px'));
+  return `<section id="s-nodocker"><div class="sec-h"><b>读不到 Docker</b> <em>已定：显示「未配置」，不算错误。两个位置并排，各有一张 L、一张 M；下面一行是三种原因在 M 卡上的说法，跟着「读不到 Docker」与「原因」两个开关。上面的「状态」选「读不到 Docker」时，主屏、尺寸对照与全页都按选中的位置显示。</em></div>
+    <div class="hs"><div class="row-cards" style="gap:16px;align-items:flex-start">${pos}</div>
+    <div class="cap" style="margin-top:28px"><b>三种原因 · M</b><span>原因不同，那一句说明不同。</span></div>${whys}</div></section>`;
+}
+const STATES = [
+  ['clean',  '正常', '全部容器都在运行：状态点 ok'],
+  ['mixed',  '有不在运行的', '2 个已退出、1 个已暂停、1 个重启中：重启中的格子与文字用 warn，已退出的是暗红'],
+  ['empty',  '空列表', 'Docker 读得到，但一个容器也没有：一句说明，不算错误'],
+  ['boot',   '加载', '还没有第一帧：骨架，不转圈'],
+  ['stale',  '数据过期', '保留上一帧：数字降为 t3，状态格变淡，状态点换 warn-dot，写明多久以前、正在重试'],
+  ['nodocker','读不到 Docker', '写「未配置」；想看对照的「读取失败」，拨「读不到 Docker」开关'],
+  ['fail',   '读取失败 · 还没有数据', '请求失败且手里没有旧帧：说明 + 正在重试；有过旧帧的走上一行「数据过期」'],
+  ['linux',  '读取失败 · 不是 Linux', '整卡换一句说明 + 脚注「Hearth 需要在 Linux 主机上运行」'],
+  ['partial','部分读不到', '列表读得到，内存在运行的容器上一个都没有（这台机器没有挂 cgroup v2）：内存显示「—」'],
+];
+const stateName = s => (STATES.find(x => x[0] === s) || [0, s])[1];
+function secStates(){
+  const p = eff(), m = metricsFor(p.device);
+  const rows = STATES.map(([id, name, why]) => `<div style="margin-bottom:18px"><div class="cap"><b>${name}</b><span>${why}</span></div><div class="row-cards" style="gap:16px">${modeRows(p).map(mode => `<div><div class="cap">${MODE_NAME[mode]}</div>${frame(mode, cardBox('l', m, {state:id}, m.cell), p, 'padding:12px')}</div>`).join('')}</div></div>`).join('');
+  return `<section id="s-states"><div class="sec-h"><b>状态与降级 · ${m.tier === 'phone' ? '手机档' : '桌面档'} L 卡</b> <em>每行一种状态，${S.modes === '3' ? '亮 / 暗 / 夜间并排' : '只看当前模式'}。上面的「状态」开关可以把任意一种套到主屏、尺寸对照与全页。</em></div>
+    <div class="hs">${rows}</div></section>`;
+}
+const MEMS = [
+  ['stats', 'docker stats 的口径', 'current − inactive_file：与 docker stats、Portainer 显示的数一致'],
+  ['anon', 'cgroup 的 anon', '对照：容器自己的匿名页，通常比左边小一些'],
+];
+function secMem(){
+  const p = eff(), m = metricsFor(p.device);
+  const mt = `<div class="tbl-wrap" style="margin-top:14px"><table class="tbl"><thead><tr><th>容器</th><th class="num">cgroup 的 anon（对照）</th><th class="num">docker stats 的口径</th><th class="num">current</th></tr></thead><tbody>${topList(D.containers.list, 6, eff({mem:'stats'})).map(c => `<tr><td>${c.name}</td><td class="num">${fmtBytes(c.memory.anon)}</td><td class="num">${fmtBytes(Math.max(0, c.memory.current - c.memory.inactive_file))}</td><td class="num">${fmtBytes(c.memory.current)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<section id="s-mem"><div class="sec-h"><b>内存口径</b> <em>已定：容器内存按 docker stats 的口径。两个位置并排（M 卡），下面是内存占用最高的六个容器在两个口径下的数；选中的位置会套到主屏、尺寸对照与全页。</em></div>
+    <div class="hs">${positions(MEMS, p.mem, 'stats', id => frame(p.mode, cardBox('m', m, {mem:id}, m.cell), eff({mem:id}), 'padding:12px'))}${mt}</div></section>`;
+}
+function secPage(){
+  const p = eff(), m = metricsFor(p.device);
+  const states = [['boot', '加载'], ['empty', '空列表'], ['nodocker', '读不到 Docker'], ['fail', '读取失败'], ['stale', '数据过期'], ['partial', '部分读不到']].map(([id, name]) => `<div><div class="cap"><b>${name}</b></div><div class="device" data-dev="phone">${pageFrame('phone', {p:eff({state:id}), crop:640})}</div></div>`).join('');
+  const wideDev = m.phone ? 'desk' : p.device;
+  return `<section id="s-page"><div class="sec-h"><b>全页 /apps/containers/</b> <em>单击卡片后在新标签页打开的同源页面：一张只读的完整列表加四张统计卡，列出全部容器（名称、状态、镜像、内存），复用卡片的取数，用主屏同一套主题。画框内可以滚动；状态与内存口径跟着上面的开关。</em></div>
+    <div class="hs"><div class="cap"><b>手机宽度 390</b><span>窄屏：每个容器一块。</span></div><div class="device" data-dev="phone">${pageFrame('phone', {p})}</div>
+    <div class="cap" style="margin-top:28px"><b>${DEVICES[wideDev].name} · ${stateName(p.state)}</b><span>宽度 ≥ 600 时内容居中、最宽 1120，是一张表。</span></div>${pageFrame(wideDev, {p})}
+    <div class="cap" style="margin-top:28px"><b>全页的状态 · 手机宽度</b><span>全局的「状态」开关也会套到上面两个画框。</span></div><div class="row-cards" style="gap:16px;flex-wrap:wrap;align-items:flex-start">${states}</div></div></section>`;
+}
+function sizesTable(){
+  const head = `<tr><th>设备</th><th>视口</th><th>布局</th><th class="num">格子</th><th class="num">间距</th><th class="num">内边距</th>${['icon', 's', 'm', 'l', 'xl'].map(k => `<th class="num">${KIND_NAME[k]}</th>`).join('')}</tr>`;
+  const saveCell = S.cell; S.cell = 'auto';
+  const rows = Object.keys(DEVICES).map(id => { const m = metricsFor(id), d = DEVICES[id], c = m.cell, g = m.gap;
+    return `<tr><td>${d.name}</td><td>${d.w} × ${d.h}</td><td>${m.id}</td><td class="num">${cnum(c)}</td><td class="num">${g}</td><td class="num">${padOf(m)}</td>${['icon', 's', 'm', 'l', 'xl'].map(k => { if(k === 'xl' && m.phone) return `<td class="num">降为 l</td>`; const [w, h] = box(...dims(k, m.phone), c, g); return `<td class="num">${shortNum(w)} × ${shortNum(h)}</td>`; }).join('')}</tr>`; }).join('');
+  S.cell = saveCell;
+  const now = `<tr><td><b>现在做不做</b></td><td colspan="5" style="color:#999">icon 档由主屏自己渲染；S 与 XL 暂不做</td><td>图标</td><td>放大的图标</td><td>组件</td><td>组件</td><td>放大的图标</td></tr>`;
+  return `<div class="tbl-wrap"><table class="tbl"><thead>${head}</thead><tbody>${rows}${now}</tbody></table></div>`;
+}
+/* 已经定了的。第三项是 user 的是用户亲口答复的，是 ai 的是用户授权后按样张定下来的 */
+const DECIDED = [
+  ['覆盖哪几档', '卡片先只做 icon、M、L；S 与 XL 暂不做，被设成这两档时放大显示图标与名称。', 'user'],
+  ['读不到 Docker', '显示「未配置」，不算错误。', 'user'],
+  ['容器内存', '按 docker stats 的口径（current − inactive_file）。', 'user'],
+  ['「已退出」的颜色', '暗红。', 'user'],
+  ['容器 CPU', '不显示。', 'user'],
+  ['暗红的色值', '一个新的语义 token <code>exited</code>：亮 #9A2925，暗与夜间 #CE5249（白卡片上对比度 7.7，暗色卡片上 4.0，夜间 4.6）。机器状态样张里的容器状态格用同一个值。', 'ai'],
+  ['全页', '一张只读的完整列表加四张统计卡（运行中、已停止、重启中、容器内存合计）。', 'ai'],
+  ['读不到 Docker 的三种原因与文案', '分没装、没权限、没在听三种原因，各给一句说明、一句怎么办。', 'ai'],
+  ['列表怎么排序', '异常优先：重启中 → 其它不在运行的 → 运行中（按内存从高到低）。', 'ai'],
+  ['「已停止」怎么数', '含已暂停、已退出、已创建、已失效，不含重启中；与机器状态样张 XL 那一行容器摘要是同一个算法。', 'ai'],
+  ['Docker 的状态文字', 'Up 3 days、Exited (0) 2 hours ago 一类原样显示，不翻译；只有全页有（宽屏是表里的一列，窄屏在名称下面）。', 'ai'],
+  ['内存上限的条', '全页里只有容器设了上限才画，到 85% 换 warn-dot；卡片里只显示数字。', 'ai'],
+  ['卡片分档与取舍', '阈值见下面的规格块。M 的状态格最多桌面 10 行手机 8 行；L 按可用高度取行数，放不下的在脚注写「显示 N / M 个」；太矮时先保列表。', 'ai'],
+];
+/* 不归这份样张定的，列在这里备查 */
+const OPEN = [
+  ['读不到 Docker 的三种原因怎么认', '帧里只有一句给人看的原因，没有原因码。页面要分三种说法，数据端点得另给一个原因码；给不了时只能说笼统的一句。'],
+  ['token <code>exited</code> 要加进主屏的 token 表', '现在只在这份样张里。两个官方 App 都要用它，得先加进 uikit 的 token 表与 sandbox.html。'],
+  ['多久算「数据过期」', '与机器状态样张用同一个阈值（那边建议 15 秒）。'],
+  ['85% 这个阈值', '用量条换 warn-dot 的门槛，沿用机器状态样张，那边还没有单独拍板。'],
+  ['iPad 的安全区', '按 PWA 全屏估的（上下 24 / 20），要在真机上核对；与机器状态样张同一组数。'],
+];
+function secNotes(){
+  const p = eff(), m = metricsFor(p.device);
+  const spec = `分档阈值（内容区 = 卡片去掉 1px 边框与上下内边距；桌面与平板内边距 16，手机 12）
+m    桌面两档：完整 ≥ ${TH.mFull.desktop}；紧凑（状态格 8px，行 22）
+     手机三档：完整 ≥ ${TH.mFull.phone}（状态格 9px）；紧凑 ≥ ${TH.mCompact}；极简 < ${TH.mCompact}（行 18，数值 10–11px）
+     状态格一行 6 个，最多桌面 10 行手机 8 行，按放完抬头、三行列表与脚注之后剩的高度算
+l    完整 ≥ ${TH.lCompact}：行高 桌面与平板 32 / 手机 28；紧凑：行高 24、标题 10px
+     状态格一行放得下多少画多少（11px → 6px）；行数不足 3 行时去掉状态格那一行
+s    暂不做。以后要做时的依据：桌面两档（完整 ≥ ${TH.sFull.desktop}；紧凑去掉分段条）；
+     手机三档（完整 ≥ ${TH.sFull.phone}；紧凑 ≥ ${TH.sNano}；极简 < ${TH.sNano}）
+xl   暂不做。以后要做时的依据：完整 ≥ ${TH.xCompact}（行高 30）；紧凑（行高 28、表头 10px）；状态格放在抬头里
+     表头：状态 · 名称 · 镜像 · Docker 状态（内容区宽 ≥ 900 才有）· 内存
+当前    ${DEVICES[p.device].name} · 格子 ${cnum(m.cell)} / 间距 ${m.gap} · ${MODE_NAME[p.mode]}`;
+  return `<section id="s-notes"><div class="sec-h"><b>口径说明</b> <em>前十三件已经定了：「用户定」的是用户亲口答复的，「代用户决定」的是用户授权之后按样张定下来的。后面几件不归这份样张定，列在这里备查。</em></div>
+    <ol class="notes">
+      ${DECIDED.map((n, i) => `<li><b>${i + 1}. ${n[0]}</b>　${tag(n[2] === 'user' ? '用户定' : '已定 · 代用户决定', 'done')}　${n[1]}</li>`).join('')}
+    </ol>
+    <div class="cap" style="margin-top:22px"><b>不归这份样张定的</b></div>
+    <ol class="notes">
+      ${OPEN.map((n, i) => `<li><b>${i + 1}. ${n[0]}</b>　${n[1]}</li>`).join('')}
+    </ol>
+    <div class="cap" style="margin-top:26px"><b>尺寸表</b><span>按主屏的公式算（间距取 ${S.gap}），与机器状态样张同一张表：桌面横向 (高 − 180 − 5×间距)/6，76–120；桌面纵向与 iPad 竖屏 (宽 − 64 − (列数−1)×间距)/列数，76–120；iPhone 竖屏 (宽 − 32 − 3×间距)/4；iPhone 横屏取「高」与「宽」两个限制里较小的那个，60–120。手机间距 = 设置 × 0.75。</span></div>
+    ${sizesTable()}
+    <pre class="spec" style="margin-top:22px">${esc(spec)}</pre>
+  </section>`;
+}
+
+/* ---------- 控制台 ---------- */
+const LOOK = [
+  {k:'mode', label:'模式', o:[['light','亮'],['dark','暗'],['night','夜间']]},
+  {k:'modes', label:'对照', o:[['3','三种模式'],['1','只看当前']]},
+  {k:'scheme', label:'配色', swatch:true},
+  {k:'card', label:'卡片', o:[['raised','浮起'],['outline','描边'],['tonal','色阶']]},
+  {k:'radius', label:'圆角', o:[['12','12'],['20','20'],['28','28']]},
+  {k:'gap', label:'间距', o:[['12','12'],['16','16'],['20','20']]},
+];
+const SAMPLE = [
+  {k:'device', label:'设备', o:Object.keys(DEVICES).map(id => [id, DEVICES[id].name])},
+  {k:'cell', label:'格子', o:[['auto','按设备'],['min','最小'],['max','最大']]},
+  {k:'state', label:'状态', o:[['clean','全部在运行'],['mixed','有已停止'],['empty','空列表'],['boot','加载'],['stale','过期'],['nodocker','读不到 Docker'],['fail','读取失败'],['partial','部分读不到']]},
+  {k:'board', label:'主屏尺寸', o:[['s','S'],['m','M'],['l','L'],['xl','XL']]},
+];
+/* 这一行四个开关都已经有结论了，默认位置就是结论；另一个位置只是对照 */
+const DECIDE = [
+  {k:'sizes', label:'档位', q:1, o:[['iml','只做 icon、M、L'],['all','五档全做']]},
+  {k:'nodocker', label:'读不到 Docker', q:1, o:[['off','未配置'],['err','读取失败']]},
+  {k:'why', label:'原因', o:[['missing','没装'],['denied','没权限'],['down','没在听']]},
+  {k:'mem', label:'内存口径', q:1, o:[['stats','docker stats'],['anon','cgroup anon']]},
+];
+const TOC = [['s-board','主屏'],['s-sizes','尺寸对照'],['s-tiers','覆盖哪几档'],['s-nodocker','读不到 Docker'],['s-states','状态'],['s-mem','内存口径'],['s-page','全页'],['s-notes','口径说明与尺寸表']];
+function buildCtrl(){
+  const g = c => `<div class="g"><span>${c.label}</span>${c.swatch
+    ? `<div class="sw" data-k="scheme" id="schemes"></div>`
+    : `<div class="seg${c.q ? ' q' : ''}" data-k="${c.k}">${c.o.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div>`}</div>`;
+  document.getElementById('row-look').innerHTML = LOOK.map(g).join('');
+  document.getElementById('row-sample').insertAdjacentHTML('afterbegin', SAMPLE.map(g).join(''));
+  document.getElementById('row-decide').innerHTML = DECIDE.map(g).join('');
+  document.getElementById('schemes').innerHTML = SCHEMES.map(a => `<button type="button" data-v="${a.id}"><i><b style="background:oklch(${a.l} ${a.c} ${a.h})"></b><b style="background:oklch(${a.ld} ${a.cd ?? a.c} ${a.h})"></b></i>${a.name}</button>`).join('');
+  // 「收起」放在目录这一行：开关那几行收起以后它还得点得到
+  document.getElementById('toc').innerHTML = TOC.map(([id, n]) => `<a href="#${id}">${n}</a>`).join('') + `<button type="button" id="fold" style="margin-left:auto">收起</button><span class="url" id="url"></span>`;
+  syncSegs();
+}
+function syncSegs(){
+  document.querySelectorAll('#ctrl [data-k]').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[g.dataset.k])));
+  document.getElementById('auto').classList.toggle('on', S.auto === '1');
+}
+function queryText(){
+  const p = Object.keys(DEF).filter(k => S[k] !== DEF[k]).map(k => `${k}=${S[k]}`);
+  return p.length ? '?' + p.join('&') : '';
+}
+
+/* ---------- 渲染 ---------- */
+function applyVars(){
+  const sc = SCHEMES.find(x => x.id === S.scheme) || SCHEMES[0], st = document.documentElement.style;
+  st.setProperty('--nh', sc.nh); st.setProperty('--nc', sc.nc);
+  st.setProperty('--ah', sc.h); st.setProperty('--ac', sc.c); st.setProperty('--acd', sc.cd ?? sc.c);
+  st.setProperty('--al', sc.l); st.setProperty('--ald', sc.ld);
+  st.setProperty('--r', S.radius + 'px'); st.setProperty('--gap', S.gap + 'px');
+}
+function soloHTML(){
+  const m = metricsFor(S.device);
+  if(S.solo === 'board'){ const size = S.board === 'xl' && m.phone ? 'l' : S.board; return boardFrame(S.device, {items:boardLayout(S.device, size)}); }
+  if(S.solo === 'page') return pageFrame(S.device, {});
+  return `<div class="frame solo" data-mode="${S.mode}" data-card="${S.card}" data-tier="${m.tier}" style="padding:0;border-radius:${+S.radius + 1}px;display:inline-block">${cardBox(S.solo, m, {}, m.cell)}</div>`;
+}
+function render(){
+  applyVars();
+  const wrap = document.getElementById('wrap');
+  if(S.solo){ document.body.classList.add('solo'); wrap.innerHTML = soloHTML(); return; }
+  document.body.classList.remove('solo');
+  wrap.innerHTML = secBoard() + secSizes() + secTiers() + secNoDocker() + secStates() + secMem() + secPage() + secNotes();
+  const u = document.getElementById('url'); if(u) u.textContent = 'containers.html' + queryText();
+  try{ history.replaceState(null, '', location.pathname + queryText() + location.hash); }catch{}
+  requestAnimationFrame(syncCtrlHeight);
+}
+function syncCtrlHeight(){ document.documentElement.style.setProperty('--ctrlh', document.getElementById('ctrl').offsetHeight + 'px'); }
+
+/* 数值更新：给变了的数值做 120ms 交叉淡入 */
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function settleFades(){
+  document.querySelectorAll('.xf-old').forEach(n => n.remove());
+  document.querySelectorAll('.xf-new').forEach(n => n.replaceWith(...n.childNodes));
+}
+function crossfade(old){
+  settleFades();
+  if(reducedMotion() || !old) return;
+  document.querySelectorAll('#wrap .n').forEach((el, i) => {
+    if(i >= old.length || old[i] === el.innerHTML) return;
+    el.insertAdjacentHTML('beforeend', `<span class="xf-old" aria-hidden="true">${old[i]}</span>`);
+    el.normalize(); const kids = [...el.childNodes]; if(!kids.length) return;
+    const nw = document.createElement('span'); nw.className = 'xf-new'; el.prepend(nw);
+    while(nw.nextSibling) nw.appendChild(nw.nextSibling);
+  });
+  setTimeout(settleFades, 220);
+}
+function refresh(){
+  settleFades();
+  const old = [...document.querySelectorAll('#wrap .n')].map(el => el.innerHTML);
+  D = clone(D);
+  const j = v => Math.max(0, Math.round(v * (0.94 + Math.random() * 0.12)));
+  for(const c of D.containers.list){
+    if(c.memory){ c.memory.current = j(c.memory.current); c.memory.anon = Math.min(c.memory.current, j(c.memory.anon)); c.memory.inactive_file = Math.min(c.memory.current, j(c.memory.inactive_file)); }
+  }
+  D.at = shiftAt(D.at, 5000);
+  render(); crossfade(old);
+}
+let timer = 0;
+function setAuto(){
+  clearInterval(timer); timer = 0;
+  if(S.auto === '1') timer = setInterval(refresh, 5000);
+  document.getElementById('auto').textContent = S.auto === '1' ? '自动换帧：开（每 5 秒）' : '每 5 秒自动换帧';
+}
+
+buildCtrl();   // 先把控件建出来，下面才挂得上事件
+
+document.getElementById('ctrl').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if(!b) return;
+  const g = b.parentElement, k = g.dataset.k; if(!k) return;   // 没有 data-k 的是「自动换帧」那类单独处理的按钮
+  S[k] = b.dataset.v; syncSegs(); render();
+});
+document.getElementById('refresh').addEventListener('click', refresh);
+document.getElementById('auto').addEventListener('click', () => { S.auto = S.auto === '1' ? '0' : '1'; syncSegs(); setAuto(); });
+document.getElementById('fold').addEventListener('click', () => { const c = document.getElementById('ctrl'); c.classList.toggle('min'); document.getElementById('fold').textContent = c.classList.contains('min') ? '展开' : '收起'; requestAnimationFrame(syncCtrlHeight); });
+
+render(); setAuto();
+/* 窄窗口里控制台先收起（展开后仍然可以点「展开」） */
+if(innerWidth < 760){ const c = document.getElementById('ctrl'); c.classList.add('min'); document.getElementById('fold').textContent = '展开'; }
+new ResizeObserver(() => syncCtrlHeight()).observe(document.getElementById('ctrl'));
+
+/* 给功能走查用的入口（无头浏览器里核对溢出、试参数） */
+window.__containers = {S, DEVICES, TH, DEF, metricsFor, card, cardBox, boardFrame, pageFrame, stateView, eff, sortCons, memVal, render, refresh, settleFades, get D(){ return D; }, set D(v){ D = v; }};
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+/*
+ * Base layer: variables that are not tokens, resets, focus ring, reduced motion.
+ * Colours are never written here: every colour is a semantic token (--canvas,
+ * --card, --t1 ...) that the server computes and injects (see design/theme.ts).
+ *
+ * Attributes on <html> that the stylesheets key on:
+ *   data-mode    light | dark | night   (resolved; set by theme.ts; night is chosen by hand)
+ *   data-card    raised | outline | tonal
+ *   data-icons   color | mono
+ *   data-device  desktop | tablet | phone   (set once by app/device.ts: a mouse or trackpad
+ *               makes a desktop; a pure touch screen is a phone below 600px on its
+ *               short edge, else a tablet. Only the phone rules are keyed on it:
+ *               a tablet is drawn like a desktop.)
+ *   data-rail    left | right   (a phone held sideways: the side of the cut-out,
+ *               where the column of shortcut buttons stands)
+ *   data-narrow  (any window under 640px: the one-column layouts)
+ * `.app.editing` marks edit mode (set by App.tsx).
+ */
+:root {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* Frame variables of the sandbox (.frame.desk / .frame.phone) */
+  --pad: 16px;
+  --hero: 40px;
+  color-scheme: light dark;
+}
+:root[data-device=phone] {
+  --pad: 12px;
+  --hero: 32px;
+  --g: calc(var(--gap) * 0.75);
+}
+:root[data-mode=light] { color-scheme: light; }
+:root[data-mode=dark], :root[data-mode=night] { color-scheme: dark; }
+
+/* Reset (sandbox) */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+html { background: var(--canvas); }
+body {
+  font-family: var(--font);
+  background: var(--canvas);
+  color: var(--t1);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { min-height: 100vh; position: relative; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Boot failure card (before the first successful load) */
+.boot-error {
+  max-width: 440px; margin: 15vh auto 0; padding: 20px 24px;
+  background: var(--card); color: var(--t1);
+  border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.boot-error h1 { font-size: 16px; font-weight: 600; }
+.boot-error p { font-size: 13px; color: var(--t2); }
+.boot-error .btn { align-self: flex-start; margin-top: 4px; }
+
+/* Calm by default; with reduced motion nothing animates at all. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

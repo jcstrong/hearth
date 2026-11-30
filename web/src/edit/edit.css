@@ -1,0 +1,127 @@
+/*
+ * Edit mode, drag and drop, library, dialogs (B7). styles/edit.css (B4)
+ * holds the sandbox's rules (dot grid, "−", the frozen .slot.drag pose) and is
+ * not edited; everything live is here. Colours are semantic tokens only.
+ * Stacking: drawer 15, banner 18, menu 20, preview 25, toast 30,
+ * lifted block 35, dialog 40.
+ */
+
+/* ---- blocks while editing ---- */
+.app.editing .board .slot .t { cursor: grab; }
+.app.editing .board .slot .del { cursor: pointer; }
+.app.editing .board .slot img { -webkit-user-drag: none; }
+
+/* Placeholder: the block's own slot stays in the grid as a card-2 hole and
+   moves with the order; its content floats in .drag-ghost. This overrides the
+   sandbox's frozen demo pose on `.slot.drag .t`. */
+.app.editing .board .slot.drag { background: var(--card-2); }
+.app.editing .board .slot.drag .t { visibility: hidden; transform: none; }
+
+body.hearth-dragging, body.hearth-dragging * { cursor: grabbing !important; }
+
+/* ---- the lifted block ---- */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 35;
+  pointer-events: none;
+  will-change: transform;
+  border-radius: var(--r);
+}
+.drag-ghost > .t { transition: box-shadow .12s cubic-bezier(.2, .8, .2, 1); }
+.drag-ghost > .t:hover { transform: none; }
+.drag-ghost.up > .t { box-shadow: var(--shadow-lift); }
+.drag-ghost.settle { transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.drag-ghost.settle > .t { box-shadow: var(--shadow); transition-duration: .22s; }
+@media (prefers-reduced-motion: reduce) {
+  .drag-ghost, .drag-ghost > .t { transition: none !important; }
+}
+
+/* ---- toolbar ---- */
+.ed-tb { min-width: 0; }
+.ed-tb .btn svg { width: 16px; height: 16px; margin-right: 0; }
+.ed-tb .btn[aria-pressed=true] { background: var(--card-2); }
+.ed-tb .ib[aria-pressed=true] { background: var(--card-2); color: var(--t1); }
+.ed-ib { width: 32px; height: 32px; border-radius: 9px; }
+.ed-ib:disabled { opacity: .4; cursor: default; }
+.ed-ib:disabled:hover { background: transparent; }
+.ed-stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--t2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ed-stale .dot { background: var(--warn-dot); }
+:root[data-device=phone] .ed-tb { gap: 4px; }
+:root[data-device=phone] .ed-tb .ed-txt { display: none; }
+:root[data-device=phone] .ed-tb .ed-add { padding: 0 9px; }
+:root[data-device=phone] .ed-stale { padding: 0 9px; }
+
+/* ---- dialog ---- */
+.ed-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--scrim);
+  animation: ed-fade .14s ease-out;
+}
+.ed-dlg {
+  width: min(400px, 100%);
+  padding: 20px 20px 16px;
+  background: var(--menu);
+  color: var(--t1);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+  animation: ed-in .14s cubic-bezier(.2, .8, .2, 1);
+}
+.ed-dlg h2 { font-size: 15px; font-weight: 600; }
+.ed-dlg p { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--t2); }
+.ed-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+@keyframes ed-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ed-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---- library (inside the .drawer frame from panels.css) ---- */
+.lib-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 2px; }
+.lib-title { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.lib-where { font-size: 11.5px; color: var(--t2); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-sec { margin-top: 18px; }
+.lib-hint { font-size: 12px; color: var(--t3); margin: -2px 2px 8px; }
+.lib-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.lib-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  text-align: left;
+  color: var(--t1);
+}
+.lib-item:hover, .lib-item:focus-visible { background: var(--card-2); }
+.lib-logo { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 24%; }
+.lib-logo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; display: block; }
+.lib-logo .mg { font-size: 13px; }
+.lib-logo .emoji { font-size: 20px; }
+.lib-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-act { flex: none; font-size: 12px; color: var(--t3); }
+.lib-item:hover .lib-act { color: var(--t1); }
+.lib-spacers { display: flex; gap: 6px; }
+.lib-sp { flex: 1; }
+.lib-sw { flex: none; display: grid; border: 1px dashed var(--line-2); border-radius: 6px; }
+.lib-sw-1 { width: 14px; height: 14px; }
+.lib-sw-2 { width: 24px; height: 24px; }

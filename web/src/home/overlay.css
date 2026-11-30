@@ -1,0 +1,105 @@
+/*
+ * Context menu additions and the preview (B6). styles/menu.css holds the
+ * sandbox's menu rules and is not edited; everything the sandbox does not
+ * have lives here. Colours are semantic tokens only.
+ * Stacking: panels 15, menu 20, preview 25, toast 30 (styles/toast.css).
+ */
+
+/* ---- context menu ---- */
+.menu { animation: ov-in .14s var(--ease, cubic-bezier(.2, .8, .2, 1)); transform-origin: top left; }
+.menu:focus { outline: none; }
+@keyframes ov-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+
+/* Entries are <button>s; the sandbox styled <div>s. */
+.menu button.mi { width: 100%; text-align: left; }
+.menu .mi:focus { outline: none; background: var(--card-2); }
+.menu .mi[aria-disabled=true] { color: var(--t3); cursor: default; }
+.menu .mi[aria-disabled=true]:hover { background: transparent; }
+.menu .mi .r { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Header: logo box, name, status line. A button when there is a remote address to copy. */
+.menu .hd { width: 100%; text-align: left; }
+.menu .hd-btn { border-radius: 8px; cursor: pointer; }
+.menu .hd-btn:hover, .menu .hd-btn:focus { outline: none; background: var(--card-2); }
+.menu .hd-logo { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 24%; }
+.menu .hd-logo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; display: block; }
+.menu .hd-logo .mg { font-size: 15px; }
+.menu .hd-logo .emoji { font-size: 22px; }
+.menu .hd-text { min-width: 0; }
+.menu .hd-text b, .menu .hd-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu .hd-text span { display: block; }
+.menu .hd .dot { width: 6px; height: 6px; margin-right: 5px; vertical-align: 1px; }
+.menu .hd .hd-down { background: var(--bad); }
+
+/* "显示为": the sandbox's inline label, and dashed buttons for sizes without a widget. */
+/* In the dark looks card-2 sits within a hair of the menu, so the size buttons
+   vanished into it; there they take the canvas, the one surface apart from it. */
+:root[data-mode=dark] .sizes button:not(.missing),:root[data-mode=night] .sizes button:not(.missing){background:var(--canvas)}
+.sz-label { font-size: 11px; color: var(--t3); padding: 6px 10px 2px; }
+.sizes button.missing { background: transparent; border: 1px dashed var(--line-2); }
+.sizes button.missing.on { background: var(--accent); color: var(--on-accent); border-color: var(--on-accent); }
+
+/* ---- preview ---- */
+.pv-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  animation: pv-fade .14s ease-out;
+}
+@keyframes pv-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* The card keeps its natural size; --pv-k magnifies it around its centre. */
+.pv {
+  flex: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lift);
+  transform: scale(var(--pv-k, 1));
+  animation: pv-in .14s ease-out;
+}
+.pv:focus { outline: none; }
+@keyframes pv-in { from { transform: scale(calc(var(--pv-k, 1) * .98)); } to { transform: scale(var(--pv-k, 1)); } }
+@media (prefers-reduced-motion: reduce) {
+  .pv-scrim, .pv { animation: none; }
+}
+
+/* The hint sits on the dark scrim, so it gets a solid pill of its own. */
+.pv-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--menu);
+  border: 1px solid var(--line-2);
+  color: var(--t2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* App card (M3 preview content) */
+.appcard { height: 100%; display: flex; align-items: center; gap: 20px; padding: 20px 24px; }
+.ac-logo { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 24%; }
+.ac-logo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; display: block; }
+.ac-logo .mg { font-size: 27px; }
+.ac-logo .emoji { font-size: 40px; }
+.ac-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ac-name { font-size: 20px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--t2); }
+.ac-status .dot { width: 6px; height: 6px; }
+.ac-status .ac-down { background: var(--bad); }
+.ac-desc {
+  font-size: 13px;
+  color: var(--t2);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ac-url { font-size: 11px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

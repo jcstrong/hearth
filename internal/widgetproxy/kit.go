@@ -1,0 +1,204 @@
+package widgetproxy
+
+import (
+	"net/http"
+)
+
+// NewKitHandler serves GET /w/_kit/kit.css: the stylesheet of one
+// mode and device, cache-revalidated every time.
+func NewKitHandler(k Kit) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mode, device, _, _ := normParams(r)
+		css, err := k.KitCSS(r.Context(), mode, device == "phone")
+		if err != nil {
+			http.Error(w, "widget kit unavailable: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write([]byte(css))
+	})
+}
+
+// NewKitJSHandler serves GET /w/_kit/kit.js: the self-measurement script
+// injected into widget HTML pages so sandboxed widgets report overflow and
+// emptiness to the outer home screen frame.
+func NewKitJSHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write([]byte(kitJS))
+		}
+	})
+}
+
+const kitJS = `(function () {
+  'use strict';
+  var de = document.documentElement;
+  var sp;
+  try {
+    sp = new URLSearchParams(window.location.search || '');
+  } catch (_) {
+    sp = null;
+  }
+
+  function pickSize() {
+    var s = sp ? sp.get('size') : '';
+    if (s === 's' || s === 'm' || s === 'l' || s === 'xl') return s;
+    s = de ? de.getAttribute('data-size') : '';
+    return (s === 's' || s === 'm' || s === 'l' || s === 'xl') ? s : '';
+  }
+
+  function pickDevice() {
+    var d = sp ? sp.get('device') : '';
+    if (d === 'desktop' || d === 'tablet' || d === 'phone') return d;
+    d = de ? de.getAttribute('data-device') : '';
+    return (d === 'desktop' || d === 'tablet' || d === 'phone') ? d : 'desktop';
+  }
+
+  function isVisibleEl(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    if (window.getComputedStyle) {
+      var cs = window.getComputedStyle(el);
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+    }
+    if (el.tagName === 'IMG' && el.complete && el.naturalWidth === 0 && !el.getAttribute('alt')) {
+      return false;
+    }
+    return true;
+  }
+
+  function isEmptyPage() {
+    var bd = document.body;
+    if (!bd) return true;
+    var txt = typeof bd.innerText === 'string' ? bd.innerText : '';
+    if (txt.replace(/\s+/g, '').length > 0) return false;
+    var nodes = bd.querySelectorAll('img,svg,canvas,video,input:not([type="hidden"]),button,select,textarea');
+    for (var i = 0; i < nodes.length; i++) {
+      if (isVisibleEl(nodes[i])) return false;
+    }
+    return true;
+  }
+
+  function measure() {
+    var bd = document.body;
+    var ox = 0;
+    var oy = 0;
+    if (de) {
+      ox = Math.max(ox, Math.round(de.scrollWidth - de.clientWidth));
+      oy = Math.max(oy, Math.round(de.scrollHeight - de.clientHeight));
+    }
+    if (bd) {
+      ox = Math.max(ox, Math.round(bd.scrollWidth - bd.clientWidth));
+      oy = Math.max(oy, Math.round(bd.scrollHeight - bd.clientHeight));
+    }
+    if (!isFinite(ox) || ox < 0) ox = 0;
+    if (!isFinite(oy) || oy < 0) oy = 0;
+    return {
+      type: 'hearth:widget-report',
+      size: pickSize(),
+      device: pickDevice(),
+      viewport: (window.innerWidth || 0) + 'x' + (window.innerHeight || 0),
+      overflow_x: ox,
+      overflow_y: oy,
+      empty: isEmptyPage()
+    };
+  }
+
+  var lastKey = '';
+  var sentOnce = false;
+  function send(force) {
+    var msg = measure();
+    var key = msg.size + '|' + msg.device + '|' + msg.viewport + '|' + msg.overflow_x + '|' + msg.overflow_y + '|' + msg.empty;
+    if (!force && sentOnce && key === lastKey) return;
+    sentOnce = true;
+    lastKey = key;
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(msg, '*');
+    }
+  }
+
+  var timer = 0;
+  function scheduleThrottled() {
+    if (timer) return;
+    timer = window.setTimeout(function () {
+      timer = 0;
+      send(false);
+    }, 200);
+  }
+
+  var started = false;
+  var fallbackTimer = 0;
+  function start() {
+    if (started) {
+      send(false);
+      return;
+    }
+    started = true;
+    if (fallbackTimer) {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = 0;
+    }
+    send(true);
+    window.setTimeout(function () { send(false); }, 150);
+    window.setTimeout(function () { send(false); }, 600);
+    window.addEventListener('resize', scheduleThrottled);
+    if (typeof ResizeObserver === 'function') {
+      try {
+        var ro = new ResizeObserver(scheduleThrottled);
+        if (de) ro.observe(de);
+        if (document.body) ro.observe(document.body);
+      } catch (_) {}
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var el = e.target;
+    while (el && el.nodeType === 1 && el.tagName !== 'A' && el.tagName !== 'AREA') {
+      el = el.parentElement;
+    }
+    if (!el || !el.getAttribute) return;
+    var raw = el.getAttribute('href');
+    if (!raw) return;
+    if (raw.charAt(0) === '#') {
+      e.preventDefault();
+      if (raw.length === 1) {
+        window.scrollTo(0, 0);
+      } else {
+        var id = raw.slice(1);
+        try { id = decodeURIComponent(id); } catch (_) {}
+        var tgt = document.getElementById(id) || document.getElementsByName(id)[0];
+        if (tgt && tgt.scrollIntoView) tgt.scrollIntoView();
+      }
+      try { window.location.hash = raw; } catch (_) {}
+    } else if (raw.charAt(0) === '?') {
+      e.preventDefault();
+      window.location.href = window.location.pathname + raw;
+    }
+  });
+
+  if (document.readyState === 'complete') {
+    start();
+  } else {
+    window.addEventListener('load', start, { once: true });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        if (!started) fallbackTimer = window.setTimeout(start, 1000);
+      }, { once: true });
+    } else {
+      fallbackTimer = window.setTimeout(start, 1000);
+    }
+  }
+})();
+`

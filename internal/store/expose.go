@@ -1,0 +1,127 @@
+package store
+
+import (
+	"context"
+	"fmt"
+)
+
+// ExposeTx records a tailscale serve entry Hearth just created and moves the
+// app into its exposed state: link apps become service apps;
+// port and remote_url are filled, url cleared, managed set; notify_key is
+// replaced only when newKey is not empty. An app that was left out of the
+// tailnet (no_expose) is no longer: it was asked for a tailnet address here
+// and now. now is seconds.
+func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port int, remoteURL, newKey string, now int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
+		`UPDATE apps SET
+			kind = CASE WHEN kind = 'link' THEN 'service' ELSE kind END,
+			port = ?, remote_url = ?, url = NULL, managed = 1, no_expose = 0,
+			notify_key = CASE WHEN ? = '' THEN notify_key ELSE ? END,
+			updated_at = ?
+		WHERE id = ? AND deleted_at IS NULL`,
+		port, remoteURL, newKey, newKey, now, appID)
+	if err != nil {
+		return fmt.Errorf("expose app %q: %w", appID, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	if err := insertExposures(ctx, tx, []*Exposure{&exp}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UnexposeTx ends the tailnet exposure of an app on Hearth's side: the given
+// exposure rows go, the app forgets its tailnet address and, with noExpose,
+// is left out of the automatic exposure from then on, as a publish with
+// no_expose is. updated_at is bumped so apps.changed fires.
+func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []string, noExpose bool, now int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, id := range exposureIDs {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM exposures WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("delete exposure %q: %w", id, err)
+		}
+	}
+	res, err := tx.ExecContext(ctx,
+		`UPDATE apps SET remote_url = NULL, no_expose = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+		boolToInt(noExpose), now, appID)
+	if err != nil {
+		return fmt.Errorf("unexpose app %q: %w", appID, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return tx.Commit()
+}
+
+// UpdateServeExposure moves or repoints the recorded tailnet entry of an
+// app to where it was just rewritten.
+func (s *Store) UpdateServeExposure(ctx context.Context, oldID string, exp Exposure) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM exposures WHERE id = ?`, oldID); err != nil {
+		return fmt.Errorf("delete exposure %q: %w", oldID, err)
+	}
+	if err := insertExposures(ctx, tx, []*Exposure{&exp}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SetAppRemoteURL records the tailnet address of an app ("" clears it).
+// updated_at is bumped so apps.changed fires.
+func (s *Store) SetAppRemoteURL(ctx context.Context, id, remoteURL string, now int64) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE apps SET remote_url = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, nullString(remoteURL), now, id); err != nil {
+		return fmt.Errorf("set remote url of %q: %w", id, err)
+	}
+	return nil
+}
+
+// ManagedExposureInfo pairs one live Hearth-created exposure with its app's
+// name and liveness, for the network page.
+type ManagedExposureInfo struct {
+	Exposure
+	AppName    string
+	AppDeleted bool
+}
+
+// ListManagedExposures returns every live managed exposure of one kind joined
+// with its app, deleted apps included.
+func (s *Store) ListManagedExposures(ctx context.Context, kind string) ([]ManagedExposureInfo, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.id, e.app_id, e.kind, e.remote_port, e.target, e.url, e.managed, e.created_at,
+			COALESCE(a.name, ''), a.deleted_at IS NOT NULL
+		FROM exposures e LEFT JOIN apps a ON a.id = e.app_id
+		WHERE e.managed = 1 AND e.kind = ? AND e.deleted_at IS NULL
+		ORDER BY e.created_at, e.id`, kind)
+	if err != nil {
+		return nil, fmt.Errorf("list managed exposures: %w", err)
+	}
+	defer rows.Close()
+	out := []ManagedExposureInfo{}
+	for rows.Next() {
+		var m ManagedExposureInfo
+		var managed int
+		if err := rows.Scan(&m.ID, &m.AppID, &m.Kind, &m.RemotePort, &m.Target, &m.URL, &managed, &m.CreatedAt,
+			&m.AppName, &m.AppDeleted); err != nil {
+			return nil, fmt.Errorf("scan managed exposure: %w", err)
+		}
+		m.Managed = managed != 0
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}

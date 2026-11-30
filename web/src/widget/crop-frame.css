@@ -1,0 +1,26 @@
+/*
+ * A cropped page in a card (CropFrame): the frame that shows the page, and
+ * the strip under it. Sits inside the tile's box, which brings the card's
+ * colour and radius; colours here are semantic tokens only.
+ */
+
+.cf{position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border-radius:calc(var(--r) - 1px)}
+/* The page: laid out at its reference viewport, then moved and scaled from its corner by an inline style. */
+.cf-bands{position:absolute;left:0;right:0;top:0;bottom:16px;pointer-events:none}
+.cf-bands i{position:absolute;display:block}
+.cf-clip{position:absolute;overflow:hidden}
+.cf-page{position:absolute;left:0;top:0;border:0;display:block;transform-origin:0 0;background:transparent;pointer-events:none}
+.cf-page.is-interactive{pointer-events:auto}
+/* Over the page while it only shows. WebKit does not honour pointer-events:none on an iframe for the context menu and wheel events, so they are caught here. */
+.cf-cover{position:absolute;inset:0;z-index:2}
+/* Until each load. */
+.cf-skel{position:absolute;left:0;right:0;top:0;bottom:16px;display:flex;flex-direction:column;gap:8px;padding:12px}
+.cf-skel i{display:block;height:10px;border-radius:4px;background:var(--card-2)}
+.cf-skel i:nth-child(1){width:45%}
+.cf-skel i:nth-child(2){width:70%;height:22px}
+.cf-skel i:nth-child(3){width:55%}
+/* The strip: the app's mark, its name, and when the page last loaded. */
+.cf-strip{position:absolute;left:0;right:0;bottom:0;height:16px;display:flex;align-items:center;gap:5px;padding:0 10px;font-size:11px;line-height:1;color:var(--t3);background:var(--card);border-top:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.cf-mark{width:13px;height:13px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:600;background:var(--card-2);color:var(--t2);flex:none;overflow:hidden}
+.cf-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cf-time{margin-left:auto;flex:none}

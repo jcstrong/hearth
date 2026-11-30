@@ -1,0 +1,359 @@
+/*
+ * The settings window: its shell and the pieces its pages share, on the design
+ * of the settings sample. Classes are the window's own (st-), because names
+ * like .card or .row are taken by the widget styles. Colours are semantic
+ * tokens only. The Web Push block (push.css) and the network page
+ * (network.css) keep the classes they were built with; they sit in this shell
+ * unchanged.
+ *
+ * Placement follows <html>, which app/device.ts sets once:
+ *   data-device=desktop | tablet   a centred window with both columns
+ *   data-device=phone, data-narrow  the whole screen, in two levels: the list
+ *                                  (the side bar) and a page
+ */
+
+/* ---- shell ---- */
+.st-scrim{position:fixed;inset:0;z-index:24;background:var(--scrim);animation:st-fade .14s ease-out}
+@keyframes st-fade{from{opacity:0}to{opacity:1}}
+.st{position:fixed;z-index:24;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,calc(100vw - 48px));height:min(640px,calc(100vh - 48px));height:min(640px,calc(100dvh - 48px));display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--menu);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);overflow:hidden;font-size:13px;line-height:1.4;animation:st-in .14s cubic-bezier(.2,.8,.2,1)}
+@keyframes st-in{from{opacity:0;transform:translate(-50%,-50%) scale(.985)}to{opacity:1;transform:translate(-50%,-50%)}}
+@media (prefers-reduced-motion:reduce){.st,.st-scrim{animation:none}}
+/* A tablet held upright is narrower than the window's 880px. */
+:root[data-device=tablet] .st{width:min(820px,calc(100vw - 48px))}
+
+.st-side{border-right:1px solid var(--line-2);overflow-y:auto;padding:0 8px 10px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.st-side-head{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 10px;color:var(--t1)}
+.st-side-head h2{font-size:14px;font-weight:600}
+/* The close button of the title row is only needed where the title is the top of the screen. */
+.st-side-head .st-hbtn{display:none}
+.st-grp{font-size:11px;font-weight:500;color:var(--t3);padding:12px 10px 4px}
+.st-nav{width:100%;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px;color:var(--t2);font-size:13px;text-align:left}
+.st-nav:hover{background:var(--canvas)}
+.st-nav[aria-current=page]{background:var(--line-2);color:var(--t1);font-weight:600}
+.st-nav .st-ni{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--t3)}
+.st-nav .st-ni svg{width:16px;height:16px}
+.st-nav[aria-current=page] .st-ni{color:var(--t1)}
+.st-nav span:not(.ic):not(.st-ni){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.st-main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--canvas)}
+.st-head{flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 14px;background:var(--menu);border-bottom:1px solid var(--line-2)}
+.st-head h2{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-hbtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--t2);flex:none}
+.st-hbtn:hover{background:var(--card-2);color:var(--t1)}
+.st-hbtn svg{width:18px;height:18px}
+.st-back{display:none}
+.st-body{flex:1;min-height:0;overflow-y:auto;padding:20px 22px 28px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.st-body>*:not(:empty)+*{margin-top:22px}
+
+/* ---- section title, cards, footnotes ---- */
+.st-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;margin-bottom:8px;padding:0 2px}
+.st-sec-hd h3{margin:0;font-size:12px;font-weight:600;color:var(--t2)}
+.st-m{font-size:12px;color:var(--t3);white-space:nowrap}
+.st-rt{display:flex;align-items:center;gap:8px;flex:none}
+.st-card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.st-card>:not(:first-child){border-top:1px solid var(--line-2)}
+.st-fn{margin-top:8px;padding:0 2px;font-size:12px;line-height:1.5;color:var(--t2)}
+/* The reminder at the top of a page, only while something is wrong. */
+.st-banner{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.st-banner>.st-dot{margin:auto}
+.st-banner .st-ds{margin-top:2px}
+/* Cards stacked inside one section (the two ways of pushing), 10px apart. A
+   wrapper with nothing in it (the Web Push card is not drawn over plain HTTP,
+   nor before it has loaded) takes no space. */
+.st-stack{display:flex;flex-direction:column;gap:10px}
+.st-stack>:empty{display:none}
+
+/* ---- rows ---- */
+/* A title row: an icon, a name with its badge and a line under it, and what can be done. */
+.st-lead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:8px 14px;text-align:left;width:100%;color:inherit}
+.st-lead.noact{grid-template-columns:28px minmax(0,1fr)}
+.st-lead.tap{cursor:pointer}
+.st-lead.tap:hover{background:var(--card-2)}
+.st-lead>.st-vv{grid-column:2}
+/* The same row with `end`: what can be done there stands beside the text at
+   the row's right end, the switch last, as the Web Push block draws「此设备」.
+   The text keeps the width it has unwrapped: where the two do not fit beside
+   it, what can be done drops to a line of its own, still at the end. The
+   text never asks for more than what is left beside the icon, so the two
+   stay together. */
+.st-lead.end{display:flex;flex-wrap:wrap}
+.st-lead.end>.st-tx{flex:1 1 auto;max-width:calc(100% - 40px)}
+.st-lead.end>.st-vv{flex:none;margin-left:auto}
+/* A row under a title row that belongs to it (a device, a subscription): no
+   icon of its own, its text where the title row's text starts. */
+.st-dev{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:42px;padding:7px 14px 7px 52px}
+.st-tx{min-width:0}
+.st-tt{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:500;line-height:1.35;color:var(--t1)}
+.st-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-ds{margin-top:2px;font-size:12px;line-height:1.4;color:var(--t2);overflow-wrap:anywhere}
+.st-ic28{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--line-2);color:var(--t2);flex:none}
+.st-ic28 svg{width:17px;height:17px}
+/* An icon that is a picture of its own (an app's) is drawn without the plate under it. */
+.st-ic28.plain{background:none}
+.st-chev{width:16px;height:16px;color:var(--t3);flex:none;display:grid;place-items:center}
+.st-chev svg{width:16px;height:16px;transition:transform .15s}
+.st-lead.open .st-chev svg,.st-widget-head[aria-expanded=true] .st-chev svg{transform:rotate(90deg)}
+/* A plain row: text, then what can be done with it. */
+.st-rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:8px 14px}
+/* A line of controls inside what opened under a title row. */
+.st-sub{padding:10px 14px 10px 52px}
+.st-sub.pad{padding-left:14px}
+.st-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.st-ctl+.st-ctl{margin-top:10px}
+.st-ctl>.st-lb{font-size:12px;color:var(--t2);flex:none}
+
+/* ---- pills, switches, status dots ---- */
+.st-pill{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--line-2);font-size:11px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none}
+.st-pill.acc{background:var(--accent-soft);color:var(--t1)}
+.st-pill.st{background:color-mix(in srgb,var(--t3) 16%,transparent);color:var(--t2)}
+.st-pill.ok,.st-pill.st.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.st-pill.st.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.st-pill.st.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.st-pill svg{width:12px;height:12px;flex:none}
+.st-tgl{position:relative;flex:none;width:38px;height:22px;border-radius:11px;background:var(--track);border:1px solid var(--line-2);transition:background .15s,border-color .15s}
+.st-tgl::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--plate);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s,background .15s} /* allow-color: the knob's own drop shadow, as in the sample */
+.st-tgl[aria-checked=true]{background:var(--accent);border-color:transparent}
+.st-tgl[aria-checked=true]::after{left:18px;background:var(--on-accent);box-shadow:none}
+.st-tgl:disabled{opacity:.5;cursor:default}
+
+/* ---- buttons (the page's sizes of the shared .btn) ---- */
+.st .btn{height:30px;padding:0 12px;border-radius:8px;font-size:12.5px;font-weight:500;justify-content:center;background:var(--card);white-space:nowrap;flex:none}
+/* The primary button said again for this window: .st .btn weighs the same as the shared .btn.pri and loads after it, which left the accent-coloured text on a card-coloured button. */
+.st .btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.st .btn.sm{height:26px;padding:0 10px;font-size:12px}
+.st .btn.icon-only{width:26px;padding:3px}
+.st .btn svg{width:14px;height:14px}
+.st .btn.danger{color:var(--bad)}
+.st-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.st-ibtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--t2);flex:none}
+.st-ibtn:hover,.st-ibtn[aria-expanded=true]{background:var(--card-2);color:var(--t1)}
+.st-ibtn svg{width:16px;height:16px}
+.st-ibtn:disabled{opacity:.5;cursor:default}
+
+/* ---- forms ---- */
+/* The add-device form under a card's title row: two columns of fields, a wide one and the buttons across both. */
+.st-pform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;padding:12px 14px 12px 52px}
+.st-pform>.st-wide,.st-pform>.st-actions{grid-column:1 / -1}
+.st-pform>.st-actions{margin-top:0}
+/* A card of rows: the label on the left, the field on the right. */
+.st-form{padding:4px 0}
+.st-frow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;min-height:44px;padding:8px 14px;font-size:12.5px}
+.st-form>.st-frow+.st-frow,.st-card>.st-frow+.st-frow{border-top:1px solid var(--line-2)}
+.st-frow>label,.st-frow>.st-lb{color:var(--t2)}
+.st-frow .st-field{min-width:0}
+.st-subhint{margin-top:5px;font-size:11px;line-height:1.45;color:var(--t3)}
+.st-inp{width:100%;min-width:0;min-height:32px;padding:6px 10px;border-radius:8px;background:var(--card-2);border:1px solid transparent;color:var(--t1);font:inherit;font-size:12.5px}
+.st-inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.st-inp::placeholder{color:var(--t3)}
+.st-inp[aria-invalid=true]{border-color:var(--bad)}
+textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
+.st-inp.tin{width:92px;min-width:92px;text-align:center;flex:none}
+/* The icon picker's own fields are the shared .in; here they take the page's text size. */
+.st .in{font-size:12.5px}
+.st-fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.st-fld>label{font-size:12px;color:var(--t2)}
+.st-fe{font-size:12px;line-height:1.4;color:var(--bad)}
+.st-hint{font-size:11px;line-height:1.4;color:var(--t3)}
+.st-icon-edit{display:flex;align-items:center;gap:10px;min-width:0}
+.st-icon-edit .btn{margin-left:auto}
+.st-fav{width:36px;height:36px;display:grid;place-items:center;flex:none}
+.st-fav svg{width:28px;height:28px}
+.st-fav img{width:28px;height:28px;object-fit:contain}
+
+/* ---- text kept from the earlier pages ---- */
+.st-note{margin-top:6px;font-size:12px;line-height:1.5;color:var(--t3)}
+.st-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st-kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px 12px;margin:0;font-size:12.5px}
+.st-kv dt{font-size:12px;color:var(--t3)}
+.st-kv dd{margin:0;color:var(--t1);min-width:0;overflow-wrap:anywhere}
+.st-vv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.st-info-grid{padding:12px 14px}
+
+/* ---- code ---- */
+.st-code{display:inline-block;max-width:100%;margin:0;padding:2px 7px;border-radius:6px;background:var(--card-2);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.st-code.block{display:block;margin-top:8px;padding:10px 12px;border-radius:8px;line-height:1.55;white-space:pre;overflow-x:auto;text-overflow:clip}
+.st-fix{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-top:8px}
+.st-fix .st-code.block{flex:1 1 200px;min-width:0;margin:0}
+
+/* ---- diagnostics: a status dot, a title, one word for the state, a sentence ---- */
+.st-chk-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;padding:0 2px}
+.st-chk{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:0;padding:9px 14px}
+.st-chk>.st-dot{margin-top:6px}
+.st-chk .st-tt{justify-content:space-between}
+.st-word{font-size:12px;font-weight:400;color:var(--t3)}
+.st-check code{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---- the app page ---- */
+.st-hero{display:flex;align-items:center;gap:12px;min-width:0}
+.st-app-ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px var(--line)}
+.st-app-id{flex:1;min-width:0}
+.st-app-id .st-nm2{display:flex;align-items:center;gap:8px;min-width:0}
+.st-app-id .st-nm2 b{font-size:17px;line-height:1.35;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-app-id .st-meta{margin-top:4px;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-hero-act{display:flex;gap:8px;flex:none}
+/* The page is one block inside .st-body, so the space between its parts is set here. */
+.st-page-app>*+*{margin-top:22px}
+/* The glyph and the emoji of the two icon boxes take their size from the home
+   board's --cell, which this window does not set. */
+.st-app-ic .appicon-box,.st-app-ic .mg,.st-app-ic .emoji{width:38px;height:38px}
+.st-app-ic .mg{font-size:18px}
+.st-app-ic .emoji{font-size:30px}
+.st-fav .appicon-box,.st-fav .mg,.st-fav .emoji{width:28px;height:28px}
+.st-fav .mg{font-size:13px}
+.st-fav .emoji{font-size:20px}
+/* The sizes of an app: a badge, what serves the size, and where it comes from. */
+.st-widget{padding:0}
+.st-widget-head{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:11px;padding:11px 14px;cursor:pointer;text-align:left;width:100%;color:inherit}
+.st-widget-head:hover{background:var(--card-2)}
+/* A size row that only tells: the head's grid, without the look of something that opens. */
+.st-widget-head.st-ro{cursor:default}
+.st-widget-head.st-ro:hover{background:none}
+.st-sz-badge{width:34px;height:26px;border-radius:7px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:11.5px;display:grid;place-items:center;flex:none}
+.st-sz-badge.empty{background:var(--card);color:var(--t3);border:1px dashed var(--line-2)}
+.st-sz-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.st-sz-title{display:flex;align-items:center;gap:7px;min-width:0}
+.st-sz-title b{font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-grid-size{font-size:11px;color:var(--t3);flex:none}
+.st-sz-info>span{font-size:11.5px;line-height:1.4;color:var(--t2);overflow-wrap:anywhere}
+.st-widget.empty .st-sz-info b{color:var(--t2)}
+.st-widget-side{display:flex;align-items:center;gap:8px}
+.st-widget-side .st-chev svg{width:15px;height:15px}
+.st-detail-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--t2)}
+.st-detail-line+.st-detail-line{margin-top:9px}
+.st-detail-line .st-lb{min-width:54px;color:var(--t3)}
+.st-detail-line .st-val{color:var(--t1);min-width:0;overflow-wrap:anywhere}
+.st-int-name{display:flex;align-items:center;gap:8px;min-width:0}
+.st-int-name code{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t2);overflow-wrap:anywhere}
+.st-key-new{margin-top:10px;padding:9px 10px;border-radius:8px;background:var(--card-2);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);overflow-wrap:anywhere}
+.st-danger-zone{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+.st-danger-zone .st-ds{max-width:390px}
+/* Rows of the app page are a touch taller than the others. */
+.st-page-app .st-rowb,.st-page-app .st-lead{min-height:44px;padding-top:9px;padding-bottom:9px}
+.st-page-app .st-sub{padding:12px 14px;background:color-mix(in srgb,var(--card-2) 38%,transparent)}
+.st-page-app .st-sub .st-actions+.st-actions{margin-top:10px}
+/* Code inside the app page is inline, without a plate of its own. */
+.st-page-app .st-code{background:none;padding:0}
+
+/* ---- do-not-disturb windows ---- */
+.st-times{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.st-win{display:flex;align-items:center;gap:8px}
+.st-win+.st-win{margin-top:8px}
+.st-win .st-ibtn{color:var(--t3)}
+.st-now{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--t2)}
+.st-now svg{width:12px;height:12px;flex:none;color:var(--t3)}
+
+/* ---- confirmations ---- */
+.st-confirm{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:var(--scrim)}
+.st-dlg{width:min(380px,calc(100% - 32px));padding:18px;border-radius:14px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift)}
+.st-dlg h4{margin:0;font-size:15px;font-weight:600}
+.st-dlg p{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--t2)}
+.st-dlg p b{color:var(--t1);font-weight:600}
+.st-dlg .st-actions{justify-content:flex-end;margin-top:18px}
+
+/* ---- the icon picker ---- */
+.ip{display:flex;gap:12px;align-items:flex-start}
+.ip-def{font-size:11px;color:var(--t3)}
+.ip-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}
+.ip-grid button{display:grid;place-items:center;height:40px;border-radius:8px}
+.ip-grid button:hover,.ip-grid button:focus-visible{background:var(--card-2)}
+.ip-grid img{width:28px;height:28px;object-fit:contain}
+
+/* ---- phone, or a window too narrow: the whole screen, in two levels ---- */
+:root[data-device=phone] .st,:root[data-narrow] .st{left:0;top:0;transform:none;width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;grid-template-columns:minmax(0,1fr);animation:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+/* The two levels only exist on that screen. Anywhere else both columns are
+   always shown, whatever page is open. */
+:root[data-device=phone] .st[data-view=list] .st-main,:root[data-narrow] .st[data-view=list] .st-main{display:none}
+:root[data-device=phone] .st[data-view=detail] .st-side,:root[data-narrow] .st[data-view=detail] .st-side{display:none}
+:root[data-device=phone] .st-side,:root[data-narrow] .st-side{border-right:0;padding:8px 8px 28px}
+:root[data-device=phone] .st-side-head,:root[data-narrow] .st-side-head{padding:6px 4px 6px 8px}
+:root[data-device=phone] .st-side-head .st-hbtn,:root[data-narrow] .st-side-head .st-hbtn{display:grid}
+:root[data-device=phone] .st-back,:root[data-narrow] .st-back{display:grid}
+:root[data-device=phone] .st-head,:root[data-narrow] .st-head{padding-left:6px}
+:root[data-device=phone] .st-body,:root[data-narrow] .st-body{padding:14px 16px 32px}
+:root[data-device=phone] .st-kv,:root[data-narrow] .st-kv{grid-template-columns:80px minmax(0,1fr)}
+
+/* One column where the two do not fit. */
+/* A title row that leads somewhere keeps a third column for its chevron. */
+:root[data-device=phone] .st-lead.tap{grid-template-columns:28px minmax(0,1fr) 16px}
+:root[data-device=phone] .st-dev{padding-left:14px}
+:root[data-device=phone] .st-hero{align-items:flex-start;flex-wrap:wrap}
+:root[data-device=phone] .st-hero-act{width:100%;padding-left:58px}
+:root[data-device=phone] .st-frow,:root[data-narrow] .st-frow{grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 14px}
+:root[data-device=phone] .st-pform{grid-template-columns:minmax(0,1fr);padding-left:14px}
+:root[data-device=phone] .st-subhint{margin-top:2px}
+:root[data-device=phone] .st-lead{grid-template-columns:28px minmax(0,1fr)}
+:root[data-device=phone] .st-lead>.st-vv{grid-column:2}
+:root[data-device=phone] .st-widget-head{grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:11px 12px}
+:root[data-device=phone] .st-widget-side .st-src{display:none}
+:root[data-device=phone] .st-sub{padding:12px}
+:root[data-device=phone] .st-danger-zone{align-items:flex-start;flex-direction:column}
+:root[data-device=phone] .st-danger-zone .btn{align-self:flex-start}
+
+/* ---- phone in landscape: two-column split view with two-column cards & horizontal rows ---- */
+:root[data-device=phone][data-orientation=landscape] .st{grid-template-columns:clamp(178px,28vw,226px) minmax(0,1fr);padding:0}
+:root[data-device=phone][data-orientation=landscape] .st[data-view=list] .st-main{display:flex}
+:root[data-device=phone][data-orientation=landscape] .st[data-view=detail] .st-side{display:block}
+:root[data-device=phone][data-orientation=landscape] .st-side{display:block;border-right:1px solid var(--line-2);padding:max(6px,env(safe-area-inset-top,0px)) 8px max(12px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+:root[data-device=phone][data-orientation=landscape] .st-side-head{height:38px;padding:0 8px}
+:root[data-device=phone][data-orientation=landscape] .st-side-head .st-hbtn,
+:root[data-device=phone][data-orientation=landscape] .st-back{display:none}
+:root[data-device=phone][data-orientation=landscape] .st-grp{padding:8px 10px 3px}
+:root[data-device=phone][data-orientation=landscape] .st-nav{height:30px}
+:root[data-device=phone][data-orientation=landscape] .st-head{height:calc(38px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) 0 16px}
+:root[data-device=phone][data-orientation=landscape] .st-body{padding:12px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) 16px}
+:root[data-device=phone][data-orientation=landscape] .st-body>*:not(:empty)+*,
+:root[data-device=phone][data-orientation=landscape] .st-page-app>*+*,
+:root[data-device=phone][data-orientation=landscape] .nw-sec+.nw-sec,
+:root[data-device=phone][data-orientation=landscape] .nw-banner+.nw-sec{margin-top:14px}
+:root[data-device=phone][data-orientation=landscape] .st-frow{grid-template-columns:88px minmax(0,1fr);gap:10px;min-height:38px;padding:7px 12px}
+:root[data-device=phone][data-orientation=landscape] .st-hero{align-items:center;flex-wrap:nowrap}
+:root[data-device=phone][data-orientation=landscape] .st-hero-act{width:auto;padding-left:0}
+:root[data-device=phone][data-orientation=landscape] .st-lead,
+:root[data-device=phone][data-orientation=landscape] .st-lead.tap{grid-template-columns:28px minmax(0,1fr) auto;min-height:40px;padding:7px 12px}
+:root[data-device=phone][data-orientation=landscape] .st-lead>.st-vv{grid-column:auto}
+:root[data-device=phone][data-orientation=landscape] .st-dev{padding-left:48px}
+:root[data-device=phone][data-orientation=landscape] .st-pform{grid-template-columns:repeat(2,minmax(0,1fr));padding-left:14px}
+:root[data-device=phone][data-orientation=landscape] .st-danger-zone{flex-direction:row;align-items:center}
+:root[data-device=phone][data-orientation=landscape] .st-danger-zone .btn{align-self:center}
+:root[data-device=phone][data-orientation=landscape] .st-kv{grid-template-columns:84px minmax(0,1fr)}
+:root[data-device=phone][data-orientation=landscape] .st-widget-detail{padding:11px 14px}
+:root[data-device=phone][data-orientation=landscape] .st-source-choice{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-device=phone][data-orientation=landscape] .st-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
+:root[data-device=phone][data-orientation=landscape] .st-stack>:only-child{grid-column:1 / -1}
+:root[data-device=phone][data-orientation=landscape] .nw-lead{grid-template-columns:28px minmax(0,1fr) auto}
+:root[data-device=phone][data-orientation=landscape] .nw-lead>.nw-vv{grid-column:auto}
+:root[data-device=phone][data-orientation=landscape] .nw-nhead{display:grid}
+:root[data-device=phone][data-orientation=landscape] .nw-nrow{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:10px;padding:8px 14px}
+:root[data-device=phone][data-orientation=landscape] .nw-cell.end{justify-content:flex-end;text-align:right}
+:root[data-device=phone][data-orientation=landscape] .wp-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* ---- diagnostics redesign ---- */
+.dg-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;flex-wrap:wrap}
+.dg-banner.warn{border-color:var(--warn)}
+.dg-banner.bad{border-color:var(--bad)}
+.dg-banner-tx{min-width:0;flex:1}
+.dg-banner-tt{font-size:14px;font-weight:600;color:var(--t1)}
+.dg-banner-ds{margin-top:2px;font-size:12px;color:var(--t2)}
+.dg-banner-act{display:flex;align-items:center;gap:8px;flex:none}
+.dg-banner-act .btn{display:inline-flex;align-items:center;gap:5px}
+.dg-banner-act .btn svg{width:14px;height:14px}
+.dg-fix-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px 10px 28px;flex-wrap:wrap}
+.dg-fix-tx{font-size:12px;color:var(--t2);flex:1;min-width:180px}
+.dg-probe-res{display:flex;flex-direction:column;gap:10px}
+.dg-rec{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--t1);font-size:12px;flex-wrap:wrap}
+.dg-rec code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.dg-routes{display:flex;flex-direction:column;gap:8px}
+.dg-route{padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line-2)}
+.dg-route-hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;color:var(--t1);margin-bottom:6px}
+.dg-targets{display:flex;flex-direction:column;gap:4px;padding-left:14px}
+.dg-target{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.dg-target-nm{color:var(--t2)}
+.dg-target-st.ok{color:var(--ok)}
+.dg-target-st.bad{color:var(--bad);text-align:right;overflow-wrap:anywhere}
+.dg-health-sum{font-size:12.5px;color:var(--t2)}
+.dg-runtime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px 14px;background:var(--card-2)}
+.dg-rt-item{display:flex;flex-direction:column;gap:2px;font-size:12px}
+.dg-rt-item b{font-weight:500;color:var(--t3)}
+.dg-rt-item span{color:var(--t1);overflow-wrap:anywhere}
+:root[data-device=phone] .dg-runtime{grid-template-columns:minmax(0,1fr)}

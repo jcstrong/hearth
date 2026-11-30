@@ -1,0 +1,471 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AppIcon } from '../icon/AppIcon'
+import { MenuShell, type MenuClose } from '../home/ContextMenu'
+import { openCandidatePreview, refocus } from '../home/keyboard'
+import { CloseIcon } from '../home/icons'
+import { api } from '../lib/api'
+import { copyText } from '../lib/clipboard'
+import type { Candidate, HomeApp } from '../lib/types'
+import { toastError } from '../panels/revert'
+import {
+  closeLibraryMenu,
+  openLibraryMenu,
+  openSettings,
+  refreshApps,
+  refreshCandidates,
+  setState,
+  setUI,
+  showToast,
+  useStore,
+} from '../state/store'
+import {
+  buildSections,
+  candidateAddress,
+  candidateMeta,
+  freshAdoptions,
+  markAdopted,
+  newFoundCount,
+  readCollapsedSections,
+  toggleCollapsedSection,
+  writeCollapsedSections,
+  type LibrarySectionId,
+} from './add'
+import { addFromLibrary } from './session'
+import './edit.css'
+import './add.css'
+
+// 「添加应用」, the panel of edit mode, on the design of the settings sample:
+// the two discovery groups first (each candidate tagged「端口」or「Docker」),
+// then 我的应用 (what was just adopted on top, tagged「新采纳」), 官方, and the
+// two spacer sizes. A click adds the entry after the selected block, or at
+// the end; the added block becomes the selected one, so several adds line up
+// in order. A right click opens the entry's menu. The panel either stands
+// beside the home screen, which then leaves room for it, or takes the whole
+// screen (App.tsx decides and the stylesheet places it); nothing of the board
+// is ever covered by it.
+
+/** A candidate becomes an app first (a link app is created), then is placed like one. */
+function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise<void> } {
+  const [adopting, setAdopting] = useState<string | null>(null)
+  const adopt = async (c: Candidate): Promise<void> => {
+    setAdopting(c.id)
+    try {
+      const app = await api.adoptCandidate(c.id)
+      // While the app list reloads the panel rebuilds its sections: the new app must already count as just adopted.
+      markAdopted(app.id)
+      await refreshApps()
+      addFromLibrary({ kind: 'app', appId: app.id })
+      void refreshCandidates()
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setAdopting(null)
+    }
+  }
+  return { adopting, adopt }
+}
+
+export function LibraryPanel() {
+  const open = useStore((s) => s.ui.panel === 'library')
+  const editing = useStore((s) => s.edit !== null)
+
+  useEffect(() => {
+    if (open && !editing) setUI({ panel: null, libraryMenu: null })
+  }, [open, editing])
+
+  if (!open || !editing) return null
+  return <Library />
+}
+
+/** A cell of the grid: the icon, the name, and a line for the tag and the detail. */
+function Cell({
+  id,
+  icon,
+  name,
+  tag,
+  meta,
+  busy,
+  onPick,
+}: {
+  id: string
+  icon: HomeApp['icon']
+  name: string
+  tag?: '端口' | 'Docker' | '新采纳'
+  meta?: string | null
+  busy?: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="add-it"
+      data-add={id}
+      aria-busy={busy || undefined}
+      onClick={onPick}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        openLibraryMenu({ id, x: e.clientX, y: e.clientY })
+      }}
+    >
+      <span className="add-ic">
+        <span className="ic s44">
+          <AppIcon icon={icon} />
+        </span>
+      </span>
+      <span className="nm">{name}</span>
+      <span className="mt">
+        {tag && <span className={tag === 'Docker' ? 'tag dk' : tag === '新采纳' ? 'tag new' : 'tag'}>{tag}</span>}
+        {meta}
+      </span>
+    </button>
+  )
+}
+
+function Library() {
+  const items = useStore((s) => s.edit?.draft.items)
+  const focusKey = useStore((s) => s.ui.focusKey)
+  const apps = useStore((s) => s.apps)
+  const candidates = useStore((s) => s.candidates)
+  const ref = useRef<HTMLElement>(null)
+  const [scanning, setScanning] = useState(false)
+  const [collapsed, setCollapsed] = useState<Set<LibrarySectionId>>(() => readCollapsedSections())
+  const { adopting, adopt } = useAdopt()
+
+  useEffect(() => {
+    void refreshCandidates()
+  }, [])
+
+  // The adoptions are not store state: the app list changes right after one,
+  // and that is what makes this run again with the new「新采纳」.
+  const sections = useMemo(() => buildSections(apps, candidates ?? [], freshAdoptions()), [apps, candidates])
+
+  const anchor = useMemo(() => {
+    const it = focusKey ? items?.find((x) => x.key === focusKey) : undefined
+    if (!it) return null
+    if (it.kind === 'spacer') return '所选留白块'
+    return `「${apps.find((a) => a.id === it.app_id)?.name ?? it.app_id}」`
+  }, [focusKey, items, apps])
+
+  useEffect(() => {
+    const el = ref.current
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    el?.querySelector<HTMLElement>('.add-it, .dr-close')?.focus({ preventScroll: true })
+    return () => {
+      const now = document.activeElement
+      const lost = !now || now === document.body || el?.contains(now)
+      if (lost && opener?.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const rescan = async (): Promise<void> => {
+    if (scanning) return
+    setScanning(true)
+    try {
+      const res = await api.scan()
+      setState({ candidates: res.candidates })
+      showToast(`扫描完成，发现 ${newFoundCount(res.candidates)} 个新应用`)
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const toggleSection = (id: LibrarySectionId) => {
+    setCollapsed((prev) => {
+      const next = toggleCollapsedSection(prev, id)
+      writeCollapsedSections(next)
+      return next
+    })
+  }
+
+  const section = (id: LibrarySectionId, title: string, count: number | null, right: ReactNode, body: ReactNode) => {
+    const isCollapsed = collapsed.has(id)
+    const bodyId = `add-sec-${id}`
+    return (
+      <section className={isCollapsed ? 'add-sec is-collapsed' : 'add-sec'}>
+        <h3 className="add-h">
+          <button
+            type="button"
+            className="add-toggle"
+            aria-expanded={!isCollapsed}
+            aria-controls={bodyId}
+            onClick={() => toggleSection(id)}
+          >
+            <svg className="add-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+            <span>{title}</span>
+            {count !== null && <span className="cnt">{count}</span>}
+          </button>
+          <span className="sp" />
+          {right}
+        </h3>
+        {!isCollapsed && <div id={bodyId}>{body}</div>}
+      </section>
+    )
+  }
+
+  return (
+    <aside ref={ref} className="drawer lib" role="dialog" aria-label="添加应用">
+      <header className="dr-head">
+        <div className="lib-head">
+          <h2 className="lib-title">添加应用</h2>
+          <p className="lib-where">{anchor ? `添加到${anchor}之后` : '添加到末尾'}</p>
+        </div>
+        <button
+          type="button"
+          className="dr-close"
+          aria-label="关闭"
+          onClick={() => {
+            setUI({ panel: null, libraryMenu: null })
+          }}
+        >
+          <CloseIcon />
+        </button>
+      </header>
+      <div className="dr-body">
+        {section(
+          'ports',
+          '发现 · 端口',
+          sections.ports.length,
+          <button type="button" className="add-action" disabled={scanning} onClick={() => void rescan()}>
+            {scanning ? '扫描中…' : '重新扫描'}
+          </button>,
+          sections.ports.length > 0 ? (
+            <div className="add-grid">
+              {sections.ports.map((c) => (
+                <Cell
+                  key={c.id}
+                  id={c.id}
+                  icon={c.icon}
+                  name={c.name}
+                  tag="端口"
+                  meta={candidateMeta(c)}
+                  busy={adopting === c.id}
+                  onPick={() => void adopt(c)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="add-empty">没有新发现。</p>
+          ),
+        )}
+
+        {sections.docker.length > 0 &&
+          section(
+            'docker',
+            '发现 · Docker',
+            sections.docker.length,
+            null,
+            <div className="add-grid">
+              {sections.docker.map((c) => (
+                <Cell
+                  key={c.id}
+                  id={c.id}
+                  icon={c.icon}
+                  name={c.name}
+                  tag="Docker"
+                  meta={candidateMeta(c)}
+                  busy={adopting === c.id}
+                  onPick={() => void adopt(c)}
+                />
+              ))}
+            </div>,
+          )}
+
+        {section(
+          'mine',
+          '我的应用',
+          sections.mine.length,
+          null,
+          <div className="add-grid">
+            {sections.mine.map(({ app, fresh }) => (
+              <Cell
+                key={app.id}
+                id={app.id}
+                icon={app.icon}
+                name={app.name}
+                tag={fresh ? '新采纳' : undefined}
+                onPick={() => addFromLibrary({ kind: 'app', appId: app.id })}
+              />
+            ))}
+          </div>,
+        )}
+
+        {sections.official.length > 0 &&
+          section(
+            'official',
+            '官方',
+            sections.official.length,
+            null,
+            <div className="add-grid">
+              {sections.official.map((a) => (
+                <Cell key={a.id} id={a.id} icon={a.icon} name={a.name} onPick={() => addFromLibrary({ kind: 'app', appId: a.id })} />
+              ))}
+            </div>,
+          )}
+
+        {section(
+          'spacer',
+          '留白',
+          2,
+          null,
+          <div className="add-grid">
+            <button type="button" className="add-it" onClick={() => addFromLibrary({ kind: 'spacer', size: 'icon' })}>
+              <span className="add-ic">
+                <i className="add-sp" aria-hidden="true">
+                  ＋
+                </i>
+              </span>
+              <span className="nm">1×1 留白</span>
+              <span className="mt" aria-hidden="true" />
+            </button>
+            <button type="button" className="add-it" onClick={() => addFromLibrary({ kind: 'spacer', size: 's' })}>
+              <span className="add-ic">
+                <i className="add-sp s2" aria-hidden="true">
+                  ＋
+                </i>
+              </span>
+              <span className="nm">2×2 留白</span>
+              <span className="mt" aria-hidden="true" />
+            </button>
+          </div>,
+        )}
+      </div>
+    </aside>
+  )
+}
+
+/** The menu of one entry of the panel: different entries for a candidate and for an app. */
+export function LibraryMenu() {
+  const menu = useStore((s) => s.ui.libraryMenu)
+  const apps = useStore((s) => s.apps)
+  const candidates = useStore((s) => s.candidates)
+  const editing = useStore((s) => s.edit !== null)
+
+  const candidate = menu ? candidates?.find((c) => c.id === menu.id) : undefined
+  const app = menu && !candidate ? apps.find((a) => a.id === menu.id) : undefined
+  // The entry is gone (adopted elsewhere, deleted) or editing ended: nothing to act on.
+  const missing = menu !== null && (!editing || (!candidate && !app))
+  useEffect(() => {
+    if (missing) closeLibraryMenu()
+  }, [missing])
+
+  if (!menu || missing) return null
+  const close: MenuClose = (restoreFocus, opener) => {
+    closeLibraryMenu()
+    if (restoreFocus) refocus(opener)
+  }
+  return (
+    <MenuShell x={menu.x} y={menu.y} label={candidate?.name ?? app?.name ?? ''} close={close}>
+      {candidate ? <CandidateEntries c={candidate} /> : app ? <AppEntries app={app} /> : null}
+    </MenuShell>
+  )
+}
+
+function MenuHead({ icon, name, detail }: { icon: HomeApp['icon']; name: string; detail: string }) {
+  return (
+    <div className="hd" role="presentation">
+      <div className="hd-logo">
+        <AppIcon icon={icon} />
+      </div>
+      <div className="hd-text">
+        <b>{name}</b>
+        <span>{detail}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Copies from a menu entry: the menu closes, and the toast says what was copied. */
+async function copyFromMenu(text: string, what: string): Promise<void> {
+  closeLibraryMenu()
+  showToast((await copyText(text)) ? `已复制${what}` : '复制失败，请手动复制')
+}
+
+/** "127.0.0.1:8123" from the candidate's local address; ":8123" if it does not parse. */
+function localHost(c: Pick<Candidate, 'local_url' | 'port'>): string {
+  try {
+    return new URL(c.local_url).host
+  } catch {
+    return `:${c.port}`
+  }
+}
+
+/** A candidate is not an app yet: it can be looked at, adopted, or have its address copied. */
+function CandidateEntries({ c }: { c: Candidate }) {
+  const { adopting, adopt } = useAdopt()
+  const address = candidateAddress(c)
+  const detail = c.source === 'docker' ? `Docker · ${c.container ?? ''}` : `端口 · ${localHost(c)}`
+  return (
+    <>
+      <MenuHead icon={c.icon} name={c.name} detail={detail} />
+      <hr />
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        onClick={() => {
+          closeLibraryMenu()
+          openCandidatePreview(c.id)
+        }}
+      >
+        预览
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        aria-busy={adopting === c.id || undefined}
+        onClick={() => {
+          closeLibraryMenu()
+          void adopt(c)
+        }}
+      >
+        采纳并添加到主屏
+      </button>
+      {address && (
+        <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(address, '地址')}>
+          复制地址<span className="r">:{c.port}</span>
+        </button>
+      )}
+    </>
+  )
+}
+
+/** An app (one of mine, or an official one) is placed, opened in settings, or has its id copied. */
+function AppEntries({ app }: { app: HomeApp }) {
+  return (
+    <>
+      <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : '我的应用'} />
+      <hr />
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        onClick={() => {
+          closeLibraryMenu()
+          addFromLibrary({ kind: 'app', appId: app.id })
+        }}
+      >
+        添加到主屏
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        onClick={() => {
+          // The menu entry is gone when the window closes; the cell it was opened on gets the focus back.
+          closeLibraryMenu()
+          openSettings({ page: 'app', appId: app.id }, { selector: `.add-it[data-add="${CSS.escape(app.id)}"]` })
+        }}
+      >
+        应用设置…
+      </button>
+      <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
+        复制 App ID<span className="r">{app.id}</span>
+      </button>
+    </>
+  )
+}

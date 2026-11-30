@@ -1,0 +1,5 @@
+{
+  "widget_check.json": {"optional": [], "nullable": ["lint"]},
+  "widget_check.fresh.json": {"optional": [], "nullable": ["lint"]},
+  "widget_reports.json": {"optional": [], "nullable": []}
+}

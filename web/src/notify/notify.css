@@ -1,0 +1,25 @@
+.bell{position:fixed;z-index:20;top:64px;right:12px;width:min(380px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 88px));display:flex;flex-direction:column;background:var(--menu);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-lift);font-size:13px;animation:pn-in .14s cubic-bezier(.2,.8,.2,1);transform-origin:top right}
+/* A phone (or a window too narrow for the anchored panel): a sheet from the bottom. */
+:root[data-device=phone] .bell,:root[data-narrow] .bell{top:auto;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:auto;max-height:80vh;max-height:80dvh;transform-origin:bottom center}
+/* Held sideways, clear of the cut-out and the shortcut strip inside it. */
+:root[data-device=phone][data-rail=left] .bell{left:calc(max(env(safe-area-inset-left,0px),var(--rail-w,44px)) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px)}
+:root[data-device=phone][data-rail=right] .bell{left:calc(env(safe-area-inset-left,0px) + 12px);right:calc(max(env(safe-area-inset-right,0px),var(--rail-w,44px)) + 12px)}
+@media (prefers-reduced-motion:reduce){.bell{animation:none}}
+.bell-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 10px 8px 14px}
+.bell-head b{font-size:13px;font-weight:600}
+.bell-head button{font-size:12px;color:var(--t2);padding:4px 6px;border-radius:6px}
+.bell-head button:hover{background:var(--card-2);color:var(--t1)}
+.bell-warn{flex:none;display:flex;align-items:flex-start;gap:8px;margin:0 10px 8px;padding:8px 10px;border-radius:8px;background:var(--card-2);font-size:12px;line-height:1.45;color:var(--t1)}
+.bell-warn .dot{margin-top:4px;background:var(--warn-dot)}
+.bell-warn span:not(.dot){flex:1;min-width:0;overflow-wrap:anywhere}
+.bell-warn .btn{height:24px;padding:0 8px;font-size:12px}
+.bell-list{list-style:none;margin:0;padding:0 4px 6px;overflow-y:auto;flex:1;min-height:0}
+.bell-row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:9px 10px;border-top:1px solid var(--line);cursor:pointer}
+.bell-row:first-child{border-top:0}
+.bell-row:hover,.bell-row:focus-visible{background:var(--card-2)}
+.bell-t{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bell-t .new{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.bell-b{margin-top:2px;font-size:12px;line-height:1.45;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bell-m{margin-top:3px;font-size:11px;color:var(--t3)}
+.bell-m .bad{color:var(--bad)}
+.bell-empty{padding:28px 14px;text-align:center;font-size:13px;color:var(--t3)}

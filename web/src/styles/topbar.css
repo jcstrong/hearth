@@ -1,0 +1,22 @@
+/*
+ * Top bar. Moved verbatim from docs/design/sandbox.html (rules under "顶栏").
+ * Changes: the badge text colour keeps the sandbox value (marked allow-color);
+ * the edit-state switches (.edit-only / .view-only) live in edit.css;
+ * .ib gains a disabled state (the edit icon is disabled before the layout
+ * loads).
+ */
+.top{display:flex;align-items:center;gap:12px;height:44px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.brand svg{width:22px;height:22px;color:var(--t1)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.search{flex:0 1 440px;margin:0 auto;height:36px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--t3);font-size:13px}
+.search kbd{margin-left:auto;font:11px var(--font);color:var(--t3);border:1px solid var(--line-2);border-radius:5px;padding:1px 5px}
+.tb{display:flex;align-items:center;gap:8px}
+.ib{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--t2)}
+.ib:hover{background:var(--card-2)}
+.ib:disabled{opacity:.4;cursor:default}
+.ib:disabled:hover{background:transparent}
+.ib svg{width:18px;height:18px}
+.ib .n{position:absolute;top:3px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 4px} /* allow-color: white text on the bad red, as in the sandbox */
+.btn{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);color:var(--t1)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}

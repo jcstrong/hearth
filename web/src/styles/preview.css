@@ -1,0 +1,50 @@
+/*
+ * The interactive preview of an app's page (EmbedPreview), and what the
+ * preview of a widget page changes about that page (Preview). The preview of
+ * an app card keeps overlay.css's .pv-scrim / .pv. Colours are semantic tokens
+ * only. Stacking: preview 25, the picker 26, the toast 30.
+ */
+
+/* ---- the page of an app: whole, to click and scroll in ---- */
+
+/* Where it goes is set inline: in the middle of a desktop's viewport, or over a phone's home screen. */
+.pvx-scrim{position:fixed;z-index:25;background:var(--scrim);animation:pvx-fade .18s ease-out}
+@keyframes pvx-fade{from{opacity:0}to{opacity:1}}
+.pvx{position:fixed;display:flex;flex-direction:column;overflow:hidden;background:var(--card);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);color:var(--t1);animation:pvx-in .24s cubic-bezier(.2,.9,.2,1)}
+.pvx:focus{outline:none}
+/* Filling a phone's screen: square and flat. */
+.pvx.is-full{border:0;border-radius:0;box-shadow:none}
+@keyframes pvx-in{from{opacity:0;transform:translate(var(--pvx-dx,0px),var(--pvx-dy,0px)) scale(var(--pvx-s0,.92))}to{opacity:1;transform:translate(0,0) scale(1)}}
+@media (prefers-reduced-motion:reduce){.pvx-scrim,.pvx{animation:none}}
+
+.pvx-page{position:relative;flex:1;min-height:0;background:var(--card-2)}
+.pvx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+/* The bars while waiting, as the skeleton of a card. */
+.pvx-wait,.pvx-skel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:12px}
+.pvx-wait i,.pvx-skel i{display:block;height:10px;border-radius:4px;background:var(--card-2)}
+.pvx-wait i:nth-child(1),.pvx-skel i:nth-child(1){width:45%}
+.pvx-wait i:nth-child(2),.pvx-skel i:nth-child(2){width:70%;height:22px}
+.pvx-wait i:nth-child(3),.pvx-skel i:nth-child(3){width:55%}
+/* Over the page while the server's look at it is still out: a page that refuses is never flashed. */
+.pvx-wait{z-index:2;background:var(--card)}
+/* A notice is laid out by the room it has. */
+.pvx-notice{position:absolute;inset:0;container-type:size}
+.pvx-notice .ec-ac .btn{height:30px;padding:0 12px;font-size:12.5px}
+
+/* ---- the bar under the page: whose page it is, and the three ways out ---- */
+
+.pvx-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;border-top:1px solid var(--line-2);background:var(--menu);font-size:12px;color:var(--t1)}
+.pvx-ttl{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;white-space:nowrap;color:var(--t2)}
+/* Too narrow for all on one row: the name above, the buttons below. */
+.pvx.is-narrow .pvx-ttl{flex-basis:100%;margin-right:0}
+.pvx-mini{width:18px;height:18px;border-radius:5px;background:var(--card-2);display:grid;place-items:center;font-size:11px;flex:none}
+.pvx-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pvx-tag{font-size:11px;color:var(--t3)}
+.pvx-bar .btn{height:32px;padding:0 11px;border-radius:8px;font-size:12px;white-space:nowrap}
+.pvx-bar kbd{font:inherit;font-size:11px;font-weight:400;opacity:.65}
+
+/* ---- the page of a widget, magnified (Preview) ---- */
+
+/* Display-only on the board (RegionFrame: the frame takes no pointer, a cover is over it); in the preview it can be clicked and scrolled. Its sandbox stays without allow-same-origin, so a page of Hearth's own never acts as the user. */
+.pv .wf-frame{pointer-events:auto}
+.pv .wf-cover{display:none}

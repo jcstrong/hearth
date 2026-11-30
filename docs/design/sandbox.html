@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth 视觉沙盒</title>
+<!--
+  Hearth 视觉沙盒（2026-11-10）
+  用途：在真实画面里敲定视觉旋钮（中性色调、强调色、卡片形态、圆角、间距、图标风格），
+  调好后点「复制 JSON」发回。这不是 M3 的实现代码，只是决策工具；token 命名与 docs/视觉与交互规范.md 一致。
+  图标来自 dashboard-icons（jsDelivr CDN），加载失败时退回首字图标。
+-->
+<style>
+:root{
+  --nh:75; --nc:0.006;            /* 中性色：色相 / 彩度 */
+  --ah:75; --ac:0.006; --acd:0.006; --al:0.25; --ald:0.93; /* 强调色：色相 / 彩度 / 亮色明度 / 暗色明度 */
+  --r:20px; --gap:16px;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:#e9e7e4;color:#222;-webkit-font-smoothing:antialiased;font-size:14px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- 主题：一组参数生成亮暗两套语义 token ---------- */
+.frame[data-mode=light]{
+  --canvas: oklch(0.955 var(--nc) var(--nh));
+  --card:   oklch(1 0 0);
+  --card-2: oklch(0.968 var(--nc) var(--nh));
+  --menu:   oklch(1 0 0);
+  --line:   oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.08);
+  --line-2: oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.15);
+  --t1: oklch(0.24 calc(var(--nc)*1.2) var(--nh));
+  --t2: oklch(0.48 var(--nc) var(--nh));
+  --t3: oklch(0.60 var(--nc) var(--nh));
+  --shadow: 0 1px 2px oklch(0.2 0.02 var(--nh) / 0.05), 0 8px 24px -12px oklch(0.2 0.02 var(--nh) / 0.14);
+  --shadow-lift: 0 2px 4px oklch(0.2 0.02 var(--nh) / 0.06), 0 24px 48px -16px oklch(0.2 0.02 var(--nh) / 0.30);
+  --accent: oklch(var(--al) var(--ac) var(--ah));
+  --accent-soft: oklch(var(--al) var(--ac) var(--ah) / 0.12);
+  --on-accent: oklch(0.99 0 0);
+  --ok:#21914E; --warn:#9D6300; --warn-dot:#E5A323; --bad:#D03833; --exited:#9A2925;
+  --plate: oklch(0.955 var(--nc) var(--nh));
+  --mono-bg-l:0.93; --mono-fg-l:0.46;
+  color-scheme: light;
+}
+.frame[data-mode=dark]{
+  --canvas: oklch(0.175 var(--nc) var(--nh));
+  --card:   oklch(0.228 var(--nc) var(--nh));
+  --card-2: oklch(0.265 var(--nc) var(--nh));
+  --menu:   oklch(0.275 var(--nc) var(--nh));
+  --line:   oklch(1 0 0 / 0.07);
+  --line-2: oklch(1 0 0 / 0.13);
+  --t1: oklch(0.95 var(--nc) var(--nh));
+  --t2: oklch(0.74 var(--nc) var(--nh));
+  --t3: oklch(0.60 var(--nc) var(--nh));
+  --shadow: none;
+  --shadow-lift: 0 24px 48px -12px oklch(0 0 0 / 0.6);
+  --accent: oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft: oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent: oklch(0.18 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F; --exited:#CE5249;
+  --plate: oklch(0.93 var(--nc) var(--nh));
+  --mono-bg-l:0.32; --mono-fg-l:0.86;
+  color-scheme: dark;
+}
+/* 夜间：纯黑画布（OLED），手动选择，不随系统切换。卡片三档比暗色整体下移，正文略降；
+   描边、强调色、状态色、阴影与暗色相同。 */
+.frame[data-mode=night]{
+  --canvas: oklch(0 0 0);
+  --card:   oklch(0.16 var(--nc) var(--nh));
+  --card-2: oklch(0.21 var(--nc) var(--nh));
+  --menu:   oklch(0.22 var(--nc) var(--nh));
+  --line:   oklch(1 0 0 / 0.07);
+  --line-2: oklch(1 0 0 / 0.13);
+  --t1: oklch(0.92 var(--nc) var(--nh));
+  --t2: oklch(0.72 var(--nc) var(--nh));
+  --t3: oklch(0.60 var(--nc) var(--nh));
+  --shadow: none;
+  --shadow-lift: 0 24px 48px -12px oklch(0 0 0 / 0.6);
+  --accent: oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft: oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent: oklch(0.18 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F; --exited:#CE5249;
+  --plate: oklch(0.93 var(--nc) var(--nh));
+  --mono-bg-l:0.32; --mono-fg-l:0.86;
+  color-scheme: dark;
+}
+/* 卡片形态 */
+.frame[data-card=outline]{--shadow:none}
+.frame[data-card=outline][data-mode=light]{--card:oklch(0.975 var(--nc) var(--nh)); --line:var(--line-2)}
+.frame[data-card=outline][data-mode=night]{--card:oklch(0.16 var(--nc) var(--nh))}
+.frame[data-card=tonal]{--shadow:none; --line:transparent}
+.frame[data-card=tonal][data-mode=light]{--canvas:oklch(0.935 var(--nc) var(--nh)); --card:oklch(0.99 calc(var(--nc)*0.5) var(--nh))}
+.frame[data-card=tonal][data-mode=dark]{--card:oklch(0.24 var(--nc) var(--nh))}
+.frame[data-card=tonal][data-mode=night]{--card:oklch(0.17 var(--nc) var(--nh))}
+
+/* ---------- 沙盒外壳 ---------- */
+.ctrl{position:sticky;top:0;z-index:50;background:#fbfaf9;border-bottom:1px solid #ddd;padding:10px 24px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.ctrl .g{display:flex;align-items:center;gap:6px}
+.ctrl .g>span{font-size:12px;color:#777;margin-right:2px}
+.seg{display:inline-flex;background:#eeece9;border-radius:8px;padding:2px}
+.seg button{padding:4px 10px;border-radius:6px;font-size:12px;color:#555}
+.seg button.on{background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.sw{display:flex;gap:4px}
+.sw button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 5px;border-radius:7px;font-size:11px;color:#555}
+.sw button i{display:flex;width:30px;height:18px;border-radius:5px;overflow:hidden;outline:1px solid rgba(0,0,0,.1)}
+.sw button i b{flex:1}
+.sw button.on{background:#eeece9;color:#111}
+.copy{margin-left:auto;padding:6px 12px;border-radius:8px;background:#222;color:#fff;font-size:12px}
+.wrap{padding:24px;display:flex;flex-direction:column;gap:28px;align-items:flex-start}
+.cap{font-size:12px;color:#777;margin-bottom:8px}
+.cap b{color:#333}
+.phones{display:flex;gap:28px;flex-wrap:wrap}
+pre#out{font:12px/1.5 ui-monospace,Menlo,monospace;background:#fbfaf9;border:1px solid #ddd;border-radius:10px;padding:14px 16px;white-space:pre-wrap;max-width:1440px;width:100%}
+
+/* ---------- 画框 ---------- */
+.frame{background:var(--canvas);color:var(--t1);border-radius:14px;overflow:hidden;position:relative;outline:1px solid rgba(0,0,0,.12);font-variant-numeric:tabular-nums}
+.frame.desk{width:1440px;padding:20px 32px 40px; --pad:16px; --hero:40px; --cols:12; --inner:1376px; --cell:calc((var(--inner) - 11*var(--gap))/12)}
+.frame.phone{width:390px;height:844px;padding:14px 16px; --pad:12px; --hero:32px; --cols:4; --inner:358px; --g:calc(var(--gap)*0.75); --cell:calc((var(--inner) - 3*var(--g))/4); border-radius:36px}
+
+/* 顶栏：直接落在画布上，不做独立白条 */
+.top{display:flex;align-items:center;gap:12px;height:44px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.brand svg{width:22px;height:22px;color:var(--t1)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.search{flex:0 1 440px;margin:0 auto;height:36px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--t3);font-size:13px}
+.search kbd{margin-left:auto;font:11px var(--font);color:var(--t3);border:1px solid var(--line-2);border-radius:5px;padding:1px 5px}
+.tb{display:flex;align-items:center;gap:8px}
+.ib{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--t2)}
+.ib:hover{background:var(--card-2)}
+.ib svg{width:18px;height:18px}
+.ib .n{position:absolute;top:3px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.btn{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);color:var(--t1)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.edit-only{display:none}
+.frame.editing .edit-only{display:inline-flex}
+.frame.editing .view-only{display:none}
+
+/* ---------- 网格 ---------- */
+.board{display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell);gap:var(--g,var(--gap));grid-auto-flow:dense;position:relative}
+.slot{grid-column:span var(--w,1);grid-row:span var(--h,1);position:relative;border-radius:var(--r)}
+.t{position:absolute;inset:0;background:var(--card);border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.t:hover{transform:translateY(-1px)}
+.frame.editing .board{background-image:radial-gradient(circle,var(--line-2) 1.2px,transparent 1.4px);background-size:calc(var(--cell) + var(--g,var(--gap))) calc(var(--cell) + var(--g,var(--gap)));background-position:calc(var(--cell)/2 + 0px) calc(var(--cell)/2 + 0px)}
+.frame.editing .slot.drag{background:var(--card-2)}
+.frame.editing .slot.drag .t{transform:translate(46px,30px) rotate(-3deg) scale(1.04);box-shadow:var(--shadow-lift);z-index:5}
+.frame.editing .t .del{display:grid}
+.del{display:none;position:absolute;top:-7px;left:-7px;width:18px;height:18px;border-radius:50%;background:var(--card-2);border:1px solid var(--line-2);color:var(--t2);place-items:center;font-size:13px;line-height:1;z-index:2}
+.t.sel{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 图标块 */
+.icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.icon .logo{width:calc(var(--cell)*0.42);height:calc(var(--cell)*0.42);flex:none;display:grid;place-items:center;border-radius:24%}
+.icon .logo img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;display:block}
+.frame[data-mode=dark] .icon .logo.darklogo{background:var(--plate);padding:9%}
+.frame.mono .icon .logo img{filter:grayscale(1) contrast(1.05);opacity:.82}
+.icon .lbl{font-size:12px;color:var(--t2);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone .icon .lbl{font-size:11px}
+.phone .icon{gap:5px}
+.mg{width:100%;height:100%;border-radius:24%;display:grid;place-items:center;font-weight:600;font-size:calc(var(--cell)*0.2);
+  background:oklch(var(--mono-bg-l) 0.045 var(--hue));color:oklch(var(--mono-fg-l) 0.11 var(--hue))}
+.frame.mono .mg{background:oklch(var(--mono-bg-l) 0.006 var(--nh));color:var(--t2)}
+.badge{position:absolute;top:7px;right:7px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 5px}
+.sdot{position:absolute;top:9px;right:9px}
+.icon.off .logo{filter:grayscale(1);opacity:.45}
+.icon.off .lbl{color:var(--t3)}
+
+/* 组件解剖：header / hero / caption / footer */
+.w{display:flex;flex-direction:column;padding:var(--pad)}
+.wh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--t2);height:18px}
+.wh .mini{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-size:10px;overflow:hidden}
+.wh .mini img{width:100%;height:100%}
+.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);font-size:11px}
+.hero{font-size:var(--hero);font-weight:600;letter-spacing:-0.03em;line-height:1;color:var(--t1)}
+.hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:3px}
+.capn{font-size:13px;color:var(--t2);margin-top:6px}
+.foot{margin-top:auto;font-size:11px;color:var(--t3)}
+.bar{height:5px;border-radius:3px;background:var(--card-2);overflow:hidden;margin:6px 0 5px}
+.frame[data-mode=light] .bar{background:oklch(0.92 var(--nc) var(--nh))}
+.bar b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar b.warn{background:var(--warn-dot)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px}
+.stats div{display:flex;flex-direction:column;gap:3px}
+.stats span{font-size:11px;color:var(--t3)}
+.stats strong{font-size:22px;font-weight:600;letter-spacing:-0.02em}
+.phone .stats strong{font-size:18px}
+.stats strong small{font-size:12px;font-weight:500;color:var(--t2);margin-left:1px}
+.spark{margin-top:auto;height:44%;width:100%}
+.phone .spark{height:38%}
+.list{margin-top:8px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:9px;height:34px;border-top:1px solid var(--line);font-size:13px}
+.row:first-child{border-top:0}
+.row .x{color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{margin-left:auto;font-size:11px;color:var(--t3);white-space:nowrap}
+.row .ai{width:18px;height:18px;flex:none}
+.row .ai img{width:100%;height:100%}
+.dot.ring{background:transparent;box-shadow:inset 0 0 0 1.6px var(--t3)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:11px;background:var(--card-2);font-size:11px;color:var(--t2)}
+.cnt{min-width:18px;height:18px;border-radius:9px;background:var(--card-2);color:var(--t1);font-size:11px;display:grid;place-items:center;padding:0 5px}
+.cells{display:flex;flex-wrap:wrap;gap:4px;margin-top:14px}
+.cells i{width:12px;height:12px;border-radius:3px;background:var(--ok);opacity:.55}
+.cells i.cb{background:var(--bad);opacity:1}
+.cells i.cw{background:var(--warn-dot);opacity:1}
+
+/* 右键菜单：实色浮层，不模糊背景 */
+.menu{position:absolute;z-index:20;width:248px;background:var(--menu);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-lift);padding:6px;font-size:13px;display:none}
+.frame.menuon .menu{display:block}
+.menu .hd{display:flex;gap:10px;align-items:center;padding:8px 8px 10px}
+.menu .hd img{width:32px;height:32px}
+.menu .hd b{font-weight:600;display:block}
+.menu .hd span{font-size:11px;color:var(--t3)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.mi{display:flex;align-items:center;height:32px;padding:0 10px;border-radius:8px;color:var(--t1)}
+.mi:hover,.mi.h{background:var(--card-2)}
+.mi .r{margin-left:auto;color:var(--t3);font-size:12px}
+.mi.danger{color:var(--bad)}
+.sizes{display:flex;gap:4px;padding:4px 6px 6px}
+.sizes button{flex:1;height:28px;border-radius:7px;background:var(--card-2);font-size:12px;color:var(--t2)}
+.sizes button.on{background:var(--accent);color:var(--on-accent)}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--t1);color:var(--canvas);border-radius:12px;padding:10px 14px;font-size:13px;display:none;gap:14px;align-items:center;box-shadow:var(--shadow-lift)}
+.toast u{text-decoration:none;color:var(--canvas);font-weight:600;opacity:.85}
+.frame.editing .toast{display:flex}
+</style>
+</head>
+<body>
+
+<div class="ctrl" id="ctrl">
+  <div class="g"><span>桌面模式</span><div class="seg" data-k="mode"><button data-v="light" class="on">亮</button><button data-v="dark">暗</button></div></div>
+  <div class="g"><span>中性色</span><div class="seg" data-k="neutral"><button data-v="auto" class="on">随方案</button><button data-v="warm">暖</button><button data-v="pure">中</button><button data-v="cool">冷</button></div></div>
+  <div class="g"><span>配色方案</span><div class="sw" id="schemes"></div></div>
+  <div class="g"><span>卡片</span><div class="seg" data-k="card"><button data-v="raised">浮起</button><button data-v="outline">描边</button><button data-v="tonal" class="on">色阶</button></div></div>
+  <div class="g"><span>圆角</span><div class="seg" data-k="radius"><button data-v="12" class="on">12</button><button data-v="20">20</button><button data-v="28">28</button></div></div>
+  <div class="g"><span>间距</span><div class="seg" data-k="gap"><button data-v="12" class="on">12</button><button data-v="16">16</button><button data-v="20">20</button></div></div>
+  <div class="g"><span>图标</span><div class="seg" data-k="icons"><button data-v="color" class="on">原色</button><button data-v="mono">单色</button></div></div>
+  <div class="g"><span>状态</span><div class="seg" data-k="state"><button data-v="view" class="on">浏览</button><button data-v="edit">编辑·拖动中</button><button data-v="menu">右键菜单</button></div></div>
+  <button class="copy" id="copy">复制 JSON</button>
+</div>
+
+<div class="wrap">
+  <div>
+    <div class="cap"><b>桌面 1440</b> · 12 列 · 单元格约 100px · 只有一屏（纵向滚动，不分页）</div>
+    <div class="frame desk" id="desk" data-mode="light"></div>
+  </div>
+  <div>
+    <div class="cap"><b>手机 390</b> · 4 列 · 亮暗并排，用于判断双主题是否都成立（不跟随桌面模式开关）</div>
+    <div class="phones">
+      <div class="frame phone" id="phoneL" data-mode="light"></div>
+      <div class="frame phone" id="phoneD" data-mode="dark"></div>
+    </div>
+  </div>
+  <pre id="out"></pre>
+</div>
+
+<script>
+const CDN = n => `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/${n}.svg`;
+
+/* 配色方案：一个方案 = 中性色（温度）+ 一个强调色。强调色只用于交互（主按钮、选中、焦点、开关）和数据线，
+   不做大面积填色。亮色明度保证白字 ≥ 4.5:1，暗色明度保证深字 ≥ 4.5:1（数值见 docs/design/uikit-spec.md §3.7） */
+const SCHEMES = [
+  {id:'ink',        name:'纸墨', nh:75,  nc:0.006, h:75,  c:0.006, l:0.25, ld:0.93},
+  {id:'celadon',    name:'青瓷', nh:170, nc:0.005, h:172, c:0.075, l:0.50, ld:0.82},
+  {id:'ultramarine',name:'群青', nh:262, nc:0.006, h:266, c:0.19,  l:0.47, ld:0.75, cd:0.12},
+  {id:'dusk',       name:'暮紫', nh:300, nc:0.004, h:300, c:0.12,  l:0.49, ld:0.77, cd:0.09},
+];
+const NEUTRALS = {auto:null, warm:{h:75,c:0.006}, pure:{h:0,c:0}, cool:{h:250,c:0.008}};
+const S = {mode:'light', neutral:'auto', scheme:'ink', card:'tonal', radius:'12', gap:'12', icons:'color', state:'view'};
+
+const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/></svg>`;
+const I = {
+  bell:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`,
+  search:`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>`,
+  plus:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+};
+
+/* 应用：dark=true 表示黑色/深色 logo，暗色模式下自动加浅色底片 */
+const APPS = [
+  {n:'Jellyfin',k:'jellyfin',badge:2},{n:'Immich',k:'immich'},{n:'qBittorrent',k:'qbittorrent'},{n:'Home Assistant',k:'home-assistant'},
+  {n:'Portainer',k:'portainer',dark:true},{n:'AdGuard',k:'adguard-home'},{n:'Syncthing',k:'syncthing'},{n:'Vaultwarden',k:'vaultwarden',dark:true},
+  {n:'GitHub',k:'github',dark:true},{n:'Ollama',k:'ollama',dark:true},{n:'Navidrome',k:'navidrome'},{n:'Uptime Kuma',k:'uptime-kuma'},
+  {n:'Nextcloud',k:'nextcloud',off:true},{n:'md-drop',mg:'M',hue:250,dot:'bad'},{n:'记账本',mg:'记',hue:150},{n:'Tailscale',k:'tailscale',dark:true},
+  {n:'Gitea',k:'gitea'},{n:'Proxmox',k:'proxmox'},{n:'OpenWrt',k:'openwrt',dark:true},{n:'AList',k:'alist'},
+];
+const app = n => APPS.find(a=>a.n===n);
+function logoHTML(a){
+  if(a.mg) return `<div class="mg" style="--hue:${a.hue}">${a.mg}</div>`;
+  return `<img src="${CDN(a.k)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;mg&quot; style=&quot;--hue:60&quot;>${a.n[0]}</div>'">`;
+}
+function iconTile(a,extra=''){
+  return `<div class="slot ${extra}"><div class="t icon ${a.off?'off':''}"><span class="del">−</span>
+    <div class="logo ${a.dark?'darklogo':''}">${logoHTML(a)}</div><div class="lbl">${a.off?'已停止':a.n}</div>
+    ${a.badge?`<span class="badge">${a.badge}</span>`:''}${a.dot?`<span class="dot sdot" style="background:var(--${a.dot})"></span>`:''}</div></div>`;
+}
+function spark(vals){
+  const w=100,h=40,max=Math.max(...vals),min=Math.min(...vals);
+  const pts=vals.map((v,i)=>[i/(vals.length-1)*w, h-4-(v-min)/(max-min||1)*(h-10)]);
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const last=pts[pts.length-1];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <path d="${d} L${w} ${h} L0 ${h}Z" fill="var(--accent-soft)"/>
+    <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="2.2" fill="var(--accent)" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const CPU=[18,22,19,25,31,28,24,21,35,42,38,30,26,23,27,33,29,24,22,20,26,24,21,23];
+
+const W = {
+  heartbeat:`<div class="slot" style="--w:4;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh"><span class="dot"></span>home-server<span class="meta">已运行 23 天</span></div>
+    <div class="stats"><div><span>CPU</span><strong>23<small>%</small></strong></div><div><span>内存</span><strong>6.1<small>/16G</small></strong></div>
+    <div><span>温度</span><strong>48<small>°C</small></strong></div><div><span>负载</span><strong>0.82</strong></div></div>
+    ${spark(CPU)}</div></div>`,
+  attention:`<div class="slot" style="--w:4;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh">需要你关注<span class="cnt" style="margin-left:4px">3</span><span class="meta">刚刚</span></div>
+    <div class="list">
+      <div class="row"><span class="dot" style="background:var(--bad)"></span><span class="x">md-drop 健康检查失败</span><span class="m">12 分钟前</span></div>
+      <div class="row"><span class="dot" style="background:var(--warn-dot)"></span><span class="x">/data 已用 88%</span><span class="m">预计 23 天后满</span></div>
+      <div class="row"><span class="dot ring"></span><span class="x">3 个镜像可更新</span><span class="m">immich · jellyfin · …</span></div>
+    </div></div></div>`,
+  jjz:`<div class="slot" style="--w:2;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh"><span class="mini mg" style="--hue:45;font-size:10px">进</span>进京证</div>
+    <div style="margin-top:auto" class="hero">3<small>天</small></div>
+    <div class="capn">当前证件到期</div>
+    <div class="foot"><div class="bar"><b style="width:33%"></b></div>今年已用 4 / 12 次</div></div></div>`,
+  clock:`<div class="slot" style="--w:2;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh">北京<span class="meta">晴 12°</span></div>
+    <div style="margin-top:auto" class="hero">14:32</div>
+    <div class="capn">11月10日 周二</div></div></div>`,
+  disk:`<div class="slot" style="--w:2;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh">磁盘<span class="meta">3 块</span></div>
+    <div style="margin-top:auto" class="hero">88<small>%</small></div>
+    <div class="capn">/data · 3.5 / 4 TB</div>
+    <div class="foot"><div class="bar"><b class="warn" style="width:88%"></b></div><div class="bar"><b style="width:41%"></b></div></div></div></div>`,
+  docker:`<div class="slot" style="--w:4;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh"><span class="mini"><img src="${CDN('docker')}" alt=""></span>Docker<span class="meta">23 / 26 运行中</span></div>
+    <div class="cells">${Array.from({length:26},(_,i)=>`<i class="${i===7?'cb':i===15?'cw':i===21?'cb':''}"></i>`).join('')}</div>
+    <div class="list" style="margin-top:auto">
+      <div class="row"><span class="dot" style="background:var(--bad)"></span><span class="x">jellyfin-transcode</span><span class="m">已退出 (137)</span></div>
+      <div class="row"><span class="dot" style="background:var(--warn-dot)"></span><span class="x">nextcloud-cron</span><span class="m">重启中 · 第 3 次</span></div>
+    </div></div></div>`,
+  notify:`<div class="slot" style="--w:4;--h:2"><div class="t w"><span class="del">−</span>
+    <div class="wh">最近通知<span class="meta"><span class="chip">免打扰 · 7:30 结束 · 已静默 2 条</span></span></div>
+    <div class="list">
+      <div class="row"><span class="ai mg" style="--hue:45;border-radius:5px;font-size:10px">进</span><span class="x">进京证明天到期，记得续办</span><span class="m">08:00</span></div>
+      <div class="row"><span class="ai"><img src="${CDN('jellyfin')}" alt=""></span><span class="x">新入库：沙丘 2（2160p）</span><span class="m">昨天</span></div>
+      <div class="row"><span class="ai"><img src="${CDN('uptime-kuma')}" alt=""></span><span class="x">md-drop 无响应</span><span class="m">昨天</span></div>
+    </div></div></div>`,
+};
+
+function topbar(phone){
+  if(phone) return `<div class="top"><div class="brand">${LOGO}home-server<span class="dot"></span></div>
+    <div class="tb" style="margin-left:auto"><button class="ib">${I.search}</button><button class="ib">${I.bell}<span class="n">3</span></button></div></div>`;
+  return `<div class="top"><div class="brand">${LOGO}home-server<span class="dot"></span></div>
+    <div class="search">${I.search}搜索应用、通知、命令<kbd>⌘K</kbd></div>
+    <div class="tb"><button class="ib view-only">${I.bell}<span class="n">3</span></button>
+      <button class="btn view-only">编辑主屏</button>
+      <button class="btn edit-only">${'<span style="width:16px;height:16px;display:inline-grid;margin-right:4px">'+I.plus+'</span>'}添加组件</button>
+      <button class="btn pri edit-only">完成</button></div></div>`;
+}
+
+function deskBoard(){
+  return topbar(false) + `<div class="board">
+    ${W.heartbeat}${W.attention}${W.jjz}${W.clock}
+    ${APPS.slice(0,8).map(a=>iconTile(a, a.n==='Syncthing'?'drag':'')).join('')}
+    ${W.docker}
+    ${APPS.slice(8,16).map(a=>iconTile(a)).join('')}
+    ${W.notify}${W.disk}
+    ${APPS.slice(16,20).map(a=>iconTile(a)).join('')}
+  </div>
+  <div class="menu" style="left:${32+100+16+60}px;top:${20+44+16+2*(100+16)+60}px">
+    <div class="hd"><img src="${CDN('immich')}" alt=""><div><b>Immich</b><span><span class="dot" style="width:6px;height:6px"></span> 运行中 · immich.tail8e2c.ts.net</span></div></div>
+    <hr><div class="mi h">预览<span class="r">空格</span></div><div class="mi">复制 App ID<span class="r">immich</span></div><div class="mi">复制给 agent 的提示词</div>
+    <hr><div style="font-size:11px;color:var(--t3);padding:6px 10px 2px">显示为</div>
+    <div class="sizes"><button>图标</button><button class="on">S</button><button>M</button><button>L</button><button>XL</button></div>
+    <hr><div class="mi">通知<span class="r">静音 1 小时 ›</span></div><div class="mi">管理…</div><div class="mi">编辑外观…</div>
+    <hr><div class="mi danger">从主屏移除</div>
+  </div>
+  <div class="toast">已移除「Nextcloud」<u>撤销</u></div>`;
+}
+function phoneBoard(){
+  return topbar(true) + `<div class="board">
+    ${W.heartbeat}${W.jjz}${['Jellyfin','Immich','md-drop','记账本'].map(n=>iconTile(app(n))).join('')}
+    ${W.attention}
+    ${['qBittorrent','Home Assistant','Portainer','AdGuard','GitHub','Ollama','Vaultwarden','Nextcloud'].map(n=>iconTile(app(n))).join('')}
+  </div>`;
+}
+
+function apply(){
+  const sc = SCHEMES.find(x=>x.id===S.scheme), n = NEUTRALS[S.neutral] || {h:sc.nh,c:sc.nc}, st=document.documentElement.style;
+  const cd = sc.cd ?? sc.c;
+  st.setProperty('--ah',sc.h); st.setProperty('--ac',sc.c); st.setProperty('--al',sc.l); st.setProperty('--ald',sc.ld);
+  st.setProperty('--acd',cd);
+  st.setProperty('--nh',n.h); st.setProperty('--nc',n.c);
+  st.setProperty('--r',S.radius+'px'); st.setProperty('--gap',S.gap+'px');
+  document.querySelectorAll('.frame').forEach(f=>{ f.dataset.card=S.card; f.classList.toggle('mono',S.icons==='mono'); });
+  const d=document.getElementById('desk');
+  d.dataset.mode=S.mode; d.classList.toggle('editing',S.state==='edit'); d.classList.toggle('menuon',S.state==='menu');
+  document.querySelectorAll('#desk .icon').forEach(t=>t.classList.remove('sel'));
+  if(S.state==='menu'){ const t=[...document.querySelectorAll('#desk .icon')].find(x=>x.textContent.includes('Immich')); t&&t.classList.add('sel'); }
+  const out = {theme:{scheme:S.scheme, neutral:S.neutral, card:S.card, radius:+S.radius, gap:+S.gap, icons:S.icons},
+               accent:{light:`oklch(${sc.l} ${sc.c} ${sc.h})`, dark:`oklch(${sc.ld} ${cd} ${sc.h})`},
+               neutral:{hue:n.h, chroma:n.c},
+               note:'把这段 JSON 发回给 Claude；不满意的地方可附截图并圈出'};
+  document.getElementById('out').textContent = JSON.stringify(out,null,2);
+}
+
+document.getElementById('schemes').innerHTML = SCHEMES.map(a=>
+  `<button data-v="${a.id}" class="${a.id===S.scheme?'on':''}"><i><b style="background:oklch(${a.l} ${a.c} ${a.h})"></b><b style="background:oklch(${a.ld} ${a.cd??a.c} ${a.h})"></b></i>${a.name}</button>`).join('');
+document.getElementById('schemes').dataset.k='scheme';
+document.getElementById('ctrl').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-v]'); if(!b) return;
+  const g=b.parentElement; S[g.dataset.k]=b.dataset.v;
+  g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); apply();
+});
+document.getElementById('copy').onclick=()=>navigator.clipboard.writeText(document.getElementById('out').textContent).then(()=>{document.getElementById('copy').textContent='已复制';setTimeout(()=>document.getElementById('copy').textContent='复制 JSON',1200)});
+
+/* 支持 URL 参数直接设定，便于截图对比：?mode=dark&scheme=celadon&card=outline&state=edit */
+new URLSearchParams(location.search).forEach((v,k)=>{ if(k in S){ S[k]=v; document.querySelectorAll(`[data-k="${k}"] button`).forEach(x=>x.classList.toggle('on',x.dataset.v===v)); }});
+document.getElementById('desk').innerHTML=deskBoard();
+document.getElementById('phoneL').innerHTML=phoneBoard();
+document.getElementById('phoneD').innerHTML=phoneBoard();
+apply();
+</script>
+</body>
+</html>

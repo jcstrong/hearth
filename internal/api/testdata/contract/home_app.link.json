@@ -1,0 +1,1 @@
+{"id":"immich","name":"Immich","local_url":"http://127.0.0.1:2283/","icon":{"type":"image","src":"/api/apps/immich/icon","glyph":{"char":"I","light":{"bg":"#E6EEE9","fg":"#24382D"},"dark":{"bg":"#2B3A31","fg":"#DCEBE2"}}},"health":"up","unread":0,"kind":"link","source":"discovered","url":"http://box.tailnet-name.ts.net:2283/","widgets":[]}

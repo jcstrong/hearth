@@ -1,0 +1,241 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strconv"
+
+	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/tailscale"
+)
+
+// exposable checks whether an app could get a tailnet entry right now:
+//
+//   - service / static: no entry of Hearth's yet, and no tailnet address it
+//     already has from an entry of the user's;
+//   - link: an http address on this machine whose port answers, and no
+//     tailnet address yet;
+//   - builtin: never.
+func exposable(ctx context.Context, d Deps, a App) error {
+	kind := appKind(a)
+	if kind == "builtin" {
+		return herr.New("not_exposable", "official apps are served from Hearth's own address",
+			"official apps follow Hearth's own address")
+	}
+	exps, err := d.Store.ListExposuresOf(ctx, a.ID, store.KindTailscaleServe)
+	if err != nil {
+		return storeErr(err, "failed to read exposures")
+	}
+	if len(exps) > 0 || a.RemoteURL != "" {
+		at := a.RemoteURL
+		if at == "" {
+			at = exps[0].URL
+		}
+		return herr.New("not_exposable", "this app is already exposed on the tailnet", "already exposed at "+at)
+	}
+	if kind == "service" || kind == "static" {
+		return nil
+	}
+	origin, ok := d.linkOrigin(a.LocalURL)
+	if !ok {
+		return herr.New("not_exposable", "this link has no address on this machine",
+			"a link is exposed only when it names a service of this machine, over http")
+	}
+	if err := d.Dial(ctx, targetHost(origin)); err != nil {
+		return herr.New("not_exposable", "nothing answers at "+origin, "start the service behind the link first")
+	}
+	return nil
+}
+
+// Expose gives an app its tailnet entry: it runs the Tailscale status check,
+// picks the port, writes the entry and records it. A link to a service of
+// this machine becomes a service app with a notify key; nothing is returned
+// that must be kept secret (the key is only ever shown by rotate-key /
+// publish). An app whose entry was removed by hand gets it back, on the port
+// it had. Unlike Publish this needs a usable Tailscale: the user asked for
+// a tailnet address here and now.
+func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
+	app, err := s.d.Store.GetApp(ctx, appID)
+	if errors.Is(err, store.ErrNotFound) {
+		return App{}, appNotFound(appID)
+	}
+	if err != nil {
+		return App{}, storeErr(err, "failed to read app")
+	}
+	s.remoteMu.Lock()
+	defer s.remoteMu.Unlock()
+
+	rows, err := s.d.Store.ListExposuresOf(ctx, appID, store.KindTailscaleServe)
+	if err != nil {
+		return App{}, storeErr(err, "failed to read exposures")
+	}
+	var recorded *store.Exposure
+	for i := range rows {
+		if rows[i].Managed {
+			recorded = &rows[i]
+		}
+	}
+	look := s.tailnetLookForUse(ctx)
+	if recorded != nil && look.Err == nil {
+		// The entry is on record; what matters is whether it is still there.
+		sc, err := s.readServe(ctx)
+		if err != nil {
+			return App{}, err
+		}
+		proxies := sc.ProxiesOnPort(recorded.RemotePort)
+		switch {
+		case slices.ContainsFunc(proxies, func(t string) bool { return sameTarget(t, recorded.Target) }):
+			return App{}, herr.New("not_exposable", "this app is already exposed on the tailnet", "already exposed at "+recorded.URL)
+		case len(proxies) > 0:
+			return App{}, herr.New("serve_entry_changed",
+				fmt.Sprintf("tailnet port %d now proxies to %s, not %s", recorded.RemotePort, proxies[0], recorded.Target),
+				"someone changed this entry by hand, so it is no longer Hearth's; remove it yourself with `tailscale serve --https="+strconv.Itoa(recorded.RemotePort)+" off` if you want Hearth's entry back")
+		}
+		if err := s.restoreServeEntry(ctx, app, *recorded, look); err != nil {
+			return App{}, err
+		}
+		_, _ = s.d.ensureLan(ctx)
+		return s.Get(ctx, appID)
+	}
+	if err := exposable(ctx, s.d, app); err != nil {
+		return App{}, err
+	}
+	if look.Err != nil {
+		return App{}, look.Err
+	}
+	exp, err := s.addServeEntry(ctx, app, 0, look)
+	if err != nil {
+		return App{}, err
+	}
+	port := app.Port
+	if appKind(app) == "link" {
+		port = targetPort(exp.Target)
+	}
+	newKey := ""
+	if app.NotifyKey == "" {
+		newKey = s.d.NewKey()
+	}
+	if err := s.d.Store.ExposeTx(ctx, appID, *exp, port, exp.URL, newKey, s.d.Now().Unix()); err != nil {
+		// roll back the serve entry we just added so nothing dangles
+		s.undoServeEntry(ctx, exp)
+		if errors.Is(err, store.ErrNotFound) {
+			return App{}, appNotFound(appID)
+		}
+		return App{}, storeErr(err, "failed to save the exposure")
+	}
+	_, _ = s.d.ensureLan(ctx)
+	return s.Get(ctx, appID)
+}
+
+// Unexpose takes an app off the tailnet. The entry on record goes from
+// tailscale serve, the app forgets its tailnet address, and a published app
+// is left out of the automatic exposure from then on, as one published with
+// --no-expose is; it keeps its access port and can be exposed again on
+// request. An entry someone repointed by hand is no longer Hearth's: it
+// stays where it is and is only forgotten. An address that did not come from
+// an entry of Hearth's is not taken away at all. Like Expose, this needs a
+// usable Tailscale: the address may still be served while Hearth cannot
+// reach tailscaled, and the page would then say it is gone.
+func (s *AppService) Unexpose(ctx context.Context, appID string) (App, error) {
+	app, err := s.d.Store.GetApp(ctx, appID)
+	if errors.Is(err, store.ErrNotFound) {
+		return App{}, appNotFound(appID)
+	}
+	if err != nil {
+		return App{}, storeErr(err, "failed to read app")
+	}
+	kind := appKind(app)
+	if kind == "builtin" {
+		return App{}, herr.New("not_exposable", "official apps are served from Hearth's own address",
+			"official apps follow Hearth's own address")
+	}
+	s.remoteMu.Lock()
+	defer s.remoteMu.Unlock()
+
+	rows, err := s.d.Store.ListExposuresOf(ctx, appID, store.KindTailscaleServe)
+	if err != nil {
+		return App{}, storeErr(err, "failed to read exposures")
+	}
+	recorded, ids := []store.Exposure{}, []string{}
+	for _, r := range rows {
+		if r.Managed {
+			recorded, ids = append(recorded, r), append(ids, r.ID)
+		}
+	}
+	switch {
+	case len(recorded) == 0 && app.RemoteURL == "":
+		return App{}, herr.New("not_exposed", "this app has no tailnet address to take away",
+			"an app gets one when it is published without --no-expose, or on request: hearth app expose "+appID)
+	case len(recorded) == 0:
+		return App{}, herr.New("serve_entry_manual", "this app's tailnet address does not come from an entry Hearth made",
+			"Hearth takes away only its own entries; remove yours with `tailscale serve --https=<port> off`")
+	}
+	look := s.tailnetLookForUse(ctx)
+	if look.Err != nil {
+		return App{}, look.Err
+	}
+	if err := s.takeAway(ctx, look.Status.Self.DNSName, recorded); err != nil {
+		return App{}, err
+	}
+	published := kind == "service" || kind == "static"
+	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, s.d.Now().Unix()); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return App{}, appNotFound(appID)
+		}
+		return App{}, storeErr(err, "failed to save the exposure")
+	}
+	return s.Get(ctx, appID)
+}
+
+// takeAway removes recorded tailnet entries from tailscale serve, each while
+// it still forwards where Hearth left it: one that someone repointed by hand
+// is no longer Hearth's and stays. The records stay; the caller drops them
+// once the entry is away, so that a stop in between leaves the state the
+// page shows for an entry removed by hand, with the way back open.
+func (s *AppService) takeAway(ctx context.Context, dns string, entries []store.Exposure) error {
+	for _, e := range entries {
+		sc, err := s.readServe(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(sc.ProxiesOnPort(e.RemotePort), func(t string) bool { return sameTarget(t, e.Target) }) {
+			continue
+		}
+		port := e.RemotePort
+		if err := s.writeServe(ctx, func(sc *tailscale.ServeConfig) error {
+			sc.RemovePort(dns, port)
+			return nil
+		}); err != nil {
+			return err
+		}
+		slog.Info("remote: an app was taken off the tailnet", "app", e.AppID, "port", port)
+	}
+	return nil
+}
+
+// restoreServeEntry writes again the tailnet entry of an app that has one on
+// record: it was removed by hand, and the user asked for it back. The port
+// stays the one the entry had, so the app's address stays the same, unless
+// something else took it in the meantime.
+func (s *AppService) restoreServeEntry(ctx context.Context, app App, recorded store.Exposure, look tailnetLook) error {
+	exp, err := s.addServeEntry(ctx, app, recorded.RemotePort, look)
+	if err != nil {
+		return err
+	}
+	if exp.ID != recorded.ID || exp.Target != recorded.Target {
+		if err := s.d.Store.UpdateServeExposure(ctx, recorded.ID, *exp); err != nil {
+			s.undoServeEntry(ctx, exp)
+			return storeErr(err, "failed to save the exposure")
+		}
+	}
+	if app.RemoteURL != exp.URL {
+		if err := s.d.Store.SetAppRemoteURL(ctx, app.ID, exp.URL, s.d.Now().Unix()); err != nil {
+			return storeErr(err, "failed to save the remote address")
+		}
+	}
+	return nil
+}

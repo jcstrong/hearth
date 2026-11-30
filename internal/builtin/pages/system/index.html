@@ -1,0 +1,1277 @@
+<!doctype html>
+<html lang="zh-CN" data-builtin="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>机器状态 · Hearth</title>
+<script>
+/* 全页由后端原样输出，先从主题缓存与 kit.css 无闪烁注入语义 token，再向 /api/theme 核对最新版本。 */
+(function(){
+  var d = document.documentElement, head = document.head, KEY = 'hearth.page.mode', TC = 'hearth.theme.cache.v1';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var fine = window.matchMedia ? window.matchMedia('(any-pointer: fine), (any-hover: hover)').matches : true;
+  var iPad = navigator.maxTouchPoints > 0 && /Mac/i.test(navigator.platform || '');
+  var device = (!fine || iPad) && Math.min(window.innerWidth, window.innerHeight) < 600 ? 'phone' : 'desktop';
+  var param = '', cur = null, curKey = '';
+  function fixed(p){ return p === 'light' || p === 'dark' || p === 'night'; }
+  function resolve(p){ return fixed(p) ? p : (mq && mq.matches ? 'dark' : 'light'); }
+  try{
+    var saved = localStorage.getItem(KEY);
+    if(fixed(saved) || saved === 'system') param = saved;
+    var tc = JSON.parse(localStorage.getItem(TC) || 'null');
+    if(tc && tc.tokens){
+      var m0 = resolve(param || (tc.params && tc.params.mode) || '');
+      var tk = tc.tokens[m0] || tc.tokens.dark || {};
+      for(var k in tk) if(Object.prototype.hasOwnProperty.call(tk, k)) d.style.setProperty('--' + k, tk[k]);
+    }
+  }catch(e){}
+  function paint(){
+    var c = getComputedStyle(d).getPropertyValue('--canvas').trim(); if(!c) return;
+    var m = document.querySelector('meta[name="theme-color"]');
+    if(!m){ m = document.createElement('meta'); m.name = 'theme-color'; head.appendChild(m); }
+    m.content = c;
+  }
+  function kit(version){
+    var mode = resolve(param), key = mode + '&' + version;
+    if(key === curKey) return;
+    curKey = key;
+    d.dataset.mode = mode; d.style.colorScheme = mode === 'light' ? 'light' : 'dark';
+    var l = document.createElement('link'), old = cur; cur = l;
+    l.rel = 'stylesheet';
+    l.href = '/w/_kit/kit.css?mode=' + mode + '&device=' + device + '&v=' + version;
+    l.onload = function(){ d.dataset.kit = '1'; if(old) old.remove(); paint(); };
+    l.onerror = function(){ l.remove(); if(cur === l) cur = old; if(!old) d.dataset.kit = 'fail'; };
+    head.insertBefore(l, document.getElementById('page-style'));
+  }
+  kit(0);
+  setTimeout(function(){ if(!d.dataset.kit) d.dataset.kit = 'fail'; }, 4000);
+  fetch('/api/theme', {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(t){
+    if(!t) return;
+    try{ localStorage.setItem(TC, JSON.stringify(t)); }catch(e){}
+    var p = t.params && typeof t.params.mode === 'string' ? t.params.mode : '';
+    if(fixed(p) || p === 'system'){ param = p; try{ localStorage.setItem(KEY, p); }catch(e){} }
+    if(t.tokens){
+      var m1 = resolve(param), tk1 = t.tokens[m1] || t.tokens.dark || {};
+      for(var k in tk1) if(Object.prototype.hasOwnProperty.call(tk1, k)) d.style.setProperty('--' + k, tk1[k]);
+    }
+    kit(typeof t.version === 'number' ? t.version : 0);
+  });
+  if(mq && mq.addEventListener) mq.addEventListener('change', function(){ if(!fixed(param)) kit(0); });
+})();
+</script>
+<style id="page-style">
+/* 机器状态 · 现代非对称单屏驾驶舱 /apps/system/：
+   锁定 100dvh 零外层滚动条，支持暂停采样/手动刷新快照、7:5 非对称遥测曲线（顶置固定读数条 + 虚线副线）、
+   单调三次 Hermite 样条与 wide / tablet / land / phone 四档自适应。 */
+*{box-sizing:border-box;margin:0;padding:0}
+html[data-builtin],html[data-builtin] body{height:100%;height:100dvh;overflow:hidden;background:var(--canvas,Canvas);color:var(--t1,CanvasText);-webkit-text-size-adjust:100%}
+html[data-builtin]:not([data-kit]) body{visibility:hidden}
+.page{height:100%;height:100dvh;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+
+/* @@common —— 与 pages/system/w/overview.html 里同名的块逐字相同（有测试比对）。 */
+.n{position:relative}
+.xf-new{display:block;animation:xfIn .12s ease-out both}
+.xf-old{position:absolute;inset:0;display:block;pointer-events:none;animation:xfOut .12s ease-out both}
+@keyframes xfIn{from{opacity:0}to{opacity:1}}
+@keyframes xfOut{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){.xf-old,.xf-new{animation:none}.xf-old{display:none}}
+.na{font-style:normal;color:var(--t3)}
+.dotline{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.dotline.warn{background:var(--warn-dot)}
+.dotline.bad{background:var(--bad)}
+.dotline.off{background:var(--t3)}
+.bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;flex:none}
+.bar b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar b.warn{background:var(--warn-dot)}
+/* 数据过期：数字、条、环、状态格、曲线一起降成 t3（状态点不动：它换成 warn-dot 是在标记里写的） */
+:root .stale .n,:root .stale .hero,:root .stale .capn,:root .stale .kv strong small,:root .stale .ringc strong small,:root .stale .netline b u,:root .stale .val,:root .stale .val2 b{color:var(--t3)}
+:root .stale .bar b,:root .stale .db b,:root .stale .ct b{background:var(--t3)}
+:root .stale .arc{stroke:var(--t3)}
+.skel{display:flex;flex-direction:column;gap:7px;min-width:0}
+.skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
+.skel .b{height:28px}
+.skel .bar{margin:0}
+.skel-c{display:flex;gap:14px}
+.skel-c>div{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.skel-big{flex:1 1 0;min-height:30px;border-radius:6px;background:var(--track)}
+/* @@end-common */
+
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+/* 单屏驾驶舱容器 */
+.cockpit{
+  --cg:12px;
+  --cp:15px;
+  display:flex;flex-direction:column;height:100%;max-width:1540px;margin:0 auto;min-height:0;
+  padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  gap:var(--cg);
+}
+
+/* 顶栏 */
+.topbar{display:flex;align-items:center;gap:10px;min-height:38px;flex:none;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:8px;min-height:30px;color:var(--t1);text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;flex:none;padding:4px 8px 4px 4px;border-radius:9px;cursor:pointer;transition:background .15s,transform .1s}
+.brand:hover{background:var(--card)}
+.brand:active{background:var(--card-2);transform:scale(.97)}
+.brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.brand svg{width:20px;height:20px;flex:none}
+.crumb-sep{color:var(--t3);opacity:.55;font-size:13px;flex:none}
+.host-badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--t1);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.sys-brief{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;min-width:0}
+.warn-pill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;background:var(--track);font-size:11px;font-weight:500;color:var(--warn);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.switcher{display:inline-flex;align-items:center;padding:2px;border-radius:9px;background:var(--track);gap:2px;flex:none}
+.sw-btn{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:7px;font-size:12px;font-weight:500;color:var(--t2);text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
+.sw-btn:hover{color:var(--t1)}
+.sw-btn.on{background:var(--card);color:var(--t1);box-shadow:var(--shadow)}
+.sw-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--t2);font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap;flex:none;transition:border-color .15s,color .15s,background .15s}
+.ctl-btn:hover{color:var(--t1);border-color:var(--t3)}
+.ctl-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--t1)}
+.ctl-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl-btn svg{width:13px;height:13px;flex:none}
+.ctl-btn.icon-only{width:28px;padding:0}
+.meta-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--t2);white-space:nowrap;flex:none}
+
+/* 主网格：非对称 Bento（KPI 3+3+3+3 / 遥测 7+5 / 运维 4+4+4） */
+.bento{flex:1;min-height:0;display:grid;gap:var(--cg);grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto minmax(0,1.22fr) minmax(0,1fr)}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:var(--r,14px);box-shadow:var(--shadow);padding:var(--cp);min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.pc-h{display:flex;align-items:center;gap:8px;min-height:20px;flex:none;margin-bottom:8px;min-width:0}
+.pc-t{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pc-t svg{width:14px;height:14px;color:var(--accent);flex:none}
+.pc-t.muted svg{color:var(--t2)}
+.pc-r{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);white-space:nowrap;flex:none}
+.legend{display:inline-flex;align-items:center;gap:10px;font-size:11px;color:var(--t3)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:12px;height:2px;border-radius:2px;display:inline-block}
+.legend i.dash{height:0;border-top:2px dashed var(--t2);background:none}
+
+/* 区域定位（wide：桌面 & iPad 横屏） */
+.k-cpu{grid-column:span 3}
+.k-mem{grid-column:span 3}
+.k-dsk{grid-column:span 3}
+.k-net{grid-column:span 3}
+.c-hist{grid-column:span 7}
+.c-net{grid-column:span 5}
+.d-cores{grid-column:span 4}
+.d-mounts{grid-column:span 4}
+.d-procs{grid-column:span 4}
+.m-foot{display:none}
+
+/* KPI 卡 */
+.kpi-card{justify-content:space-between;gap:8px}
+.kpi-top{display:flex;align-items:center;gap:6px;min-width:0}
+.kpi-lb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
+.kpi-lb svg{width:13px;height:13px;color:var(--accent);flex:none}
+.kpi-lb.muted svg{color:var(--t2)}
+.kpi-tag{margin-left:auto;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-body{display:flex;align-items:center;gap:12px;min-width:0}
+.kpi-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.kpi-val{font-size:32px;font-weight:600;letter-spacing:-.035em;line-height:1;color:var(--t1);white-space:nowrap}
+.kpi-val small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--t3);margin-left:2px}
+.kpi-sub{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ringbox{position:relative;width:52px;height:52px;flex:none;display:grid;place-items:center}
+.ringbox svg{display:block;width:100%;height:100%}
+.ringc{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--t2)}
+
+/* 内存双段条 */
+.seg-bar{display:flex;height:5px;border-radius:999px;background:var(--track);overflow:hidden;gap:2px;margin-top:2px}
+.seg-bar b{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s ease-out}
+.seg-bar b.warn{background:var(--warn-dot)}
+.seg-bar i{display:block;height:100%;border-radius:999px;background:var(--line-2);flex:1}
+
+/* 速率双列（磁盘 / 网络 KPI 卡） */
+.rate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:2px 0}
+.rate-cell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rate-cell + .rate-cell{padding-left:10px;border-left:1px solid var(--line-2)}
+.rate-dir{font-size:11px;color:var(--t3);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.rate-dir em{font-style:normal;font-weight:600;color:var(--accent)}
+.rate-dir em.sec{color:var(--t2)}
+.rate-num{font-size:19px;font-weight:600;letter-spacing:-.025em;color:var(--t1);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-foot{display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line-2);font-size:11px;color:var(--t3);min-width:0}
+.kpi-foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-foot .mini-bar{flex:1;height:4px;border-radius:999px;background:var(--track);overflow:hidden;min-width:36px}
+.kpi-foot .mini-bar b{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.kpi-foot .mini-bar b.warn{background:var(--warn-dot)}
+
+/* 曲线区：顶置固定读数条 + 像素精确 SVG */
+.chart-wrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;position:relative}
+.probe-bar{height:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--t3);flex:none;min-width:0}
+.probe-left{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;white-space:nowrap}
+.probe-item{display:inline-flex;align-items:center;gap:5px;color:var(--t1);font-weight:500}
+.probe-item.sec{color:var(--t2)}
+.probe-sw{width:8px;height:2px;border-radius:2px;background:var(--accent);flex:none}
+.probe-sw.sec{height:0;border-top:2px dashed var(--t2);background:none}
+.probe-ts{color:var(--t2);font-weight:500}
+.chart-body{flex:1;min-height:0;display:flex;align-items:stretch;gap:8px;position:relative}
+.y-axis{width:42px;flex:none;position:relative;font-size:10px;color:var(--t3)}
+.y-axis.wide-y{width:54px}
+.y-axis span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap;line-height:1}
+.y-axis span:first-child{transform:translateY(0)}
+.y-axis span:last-child{transform:translateY(-100%)}
+.plot{flex:1;min-width:0;min-height:0;position:relative;cursor:crosshair;touch-action:none}
+.plot svg{display:block;width:100%;height:100%;overflow:visible}
+.x-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--t3);padding-left:50px;flex:none;line-height:1.1}
+.x-axis.wide-y{padding-left:62px}
+.plot-empty{flex:1;min-height:60px;border-radius:10px;background:var(--track);display:grid;place-items:center;font-size:12px;color:var(--t3)}
+
+/* 悬停游标（线 + 锚点，读数走顶置条不遮挡曲线） */
+.probe-line{position:absolute;top:0;bottom:0;width:1px;background:var(--t3);opacity:0;pointer-events:none;transition:opacity .1s}
+.probe-dot{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;border:2px solid var(--card)}
+.probe-dot.a{background:var(--accent)}
+.probe-dot.b{background:var(--t2)}
+.plot.probing .probe-line{opacity:.45}
+.plot.probing .probe-dot{opacity:1}
+
+/* 逐核均衡器 & 系统铭牌 */
+.cores-wrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.cores{flex:1;min-height:42px;display:grid;grid-template-columns:repeat(var(--ccols,8),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;align-content:stretch}
+.core{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;min-height:0}
+.core .ct{flex:1;width:100%;min-height:16px;border-radius:4px;background:var(--track);overflow:hidden;display:flex;align-items:flex-end}
+.core .ct b{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0;transition:height .25s ease-out}
+.core .ct b.warn{background:var(--warn-dot)}
+.core .cv{font-size:10px;font-weight:600;color:var(--t2);line-height:1.1;white-space:nowrap}
+.core .cl{font-size:9px;color:var(--t3);line-height:1;white-space:nowrap}
+.sys-spec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;padding-top:9px;border-top:1px solid var(--line-2);flex:none}
+.spec-item{display:flex;flex-direction:column;gap:1px;min-width:0}
+.spec-item span{font-size:10px;color:var(--t3)}
+.spec-item strong{font-size:12px;font-weight:500;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 翻页控件 */
+.pager{display:inline-flex;align-items:center;gap:4px}
+.pg-btn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t2);font-size:12px;line-height:1;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s}
+.pg-btn:hover:not(:disabled){color:var(--t1);border-color:var(--t3)}
+.pg-btn:disabled{opacity:.35;cursor:default}
+.pg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pg-num{font-size:11px;color:var(--t3);min-width:28px;text-align:center}
+
+/* 列表区域 */
+.list-slot{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.m-row{display:flex;flex-direction:column;justify-content:center;gap:5px;height:var(--rh,42px);border-top:1px solid var(--line-2);flex:none}
+.m-row:first-child{border-top:0}
+.m-top{display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
+.m-name{font-weight:600;color:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.m-dev{font-size:11px;color:var(--t3);max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-cap{font-size:11px;color:var(--t2);white-space:nowrap;flex:none}
+.m-pct{font-size:12px;font-weight:600;color:var(--t1);width:36px;text-align:right;flex:none}
+.m-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden}
+.m-bar b{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s ease-out}
+.m-bar b.warn{background:var(--warn-dot)}
+
+.p-row{display:flex;align-items:center;gap:8px;height:var(--prh,34px);border-top:1px solid var(--line-2);font-size:12px;flex:none;min-width:0}
+.p-row:first-child{border-top:0}
+.p-name{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px}
+.p-name strong{font-weight:500;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-name small{font-size:10px;color:var(--t3);flex:none}
+.p-bar{width:54px;height:4px;border-radius:999px;background:var(--track);overflow:hidden;flex:none}
+.p-bar b{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.p-bar b.warn{background:var(--warn-dot)}
+.p-cpu{width:46px;text-align:right;font-weight:600;color:var(--t1);flex:none}
+.p-mem{width:58px;text-align:right;font-size:11px;color:var(--t2);flex:none}
+
+/* 停靠在进程卡底部的容器概览条 */
+a.csum-pc{display:flex;align-items:center;gap:8px;margin-top:auto;padding:8px 10px;border-radius:10px;background:var(--card-2);border:1px solid var(--line-2);text-decoration:none;color:var(--t2);font-size:12px;flex:none;min-width:0;transition:border-color .15s,color .15s}
+a.csum-pc:hover{border-color:var(--accent);color:var(--t1)}
+a.csum-pc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a.csum-pc b{color:var(--t1);font-weight:600}
+a.csum-pc .warnt{color:var(--warn)}
+a.csum-pc .cstrip{display:flex;gap:2px;margin-left:4px;overflow:hidden;min-width:0}
+a.csum-pc .cstrip i{width:7px;height:7px;border-radius:2px;background:var(--ok);opacity:.65;flex:none}
+a.csum-pc .cstrip i.warn{background:var(--warn-dot);opacity:1}
+a.csum-pc .cstrip i.exited{background:var(--exited);opacity:1}
+a.csum-pc .cstrip i.bad{background:var(--bad);opacity:1}
+a.csum-pc .cstrip i.off{background:var(--t3);opacity:.55}
+a.csum-pc .go{margin-left:auto;font-weight:600;color:var(--accent);white-space:nowrap;flex:none}
+
+.xempty{flex:1;display:grid;place-items:center;min-height:40px;font-size:12px;color:var(--t3);border-radius:8px;background:var(--track)}
+
+/* 平板 / 中等窗口（620 <= W < 980 且 H > 540） */
+.page.tier-tablet .bento{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto minmax(0,1.08fr) minmax(0,1fr) minmax(0,1fr)}
+.page.tier-tablet .k-cpu,.page.tier-tablet .k-mem,.page.tier-tablet .k-dsk,.page.tier-tablet .k-net{grid-column:span 1}
+.page.tier-tablet .c-hist,.page.tier-tablet .c-net{grid-column:span 2}
+.page.tier-tablet .d-cores,.page.tier-tablet .d-mounts{grid-column:span 2}
+.page.tier-tablet .d-procs{grid-column:span 4}
+.page.tier-tablet .kpi-val{font-size:26px}
+.page.tier-tablet .ringbox{width:44px;height:44px}
+.page.tier-tablet .rate-num{font-size:15px}
+.page.tier-tablet .ctl-btn span{display:none}
+.page.tier-tablet .ctl-btn{width:28px;padding:0}
+
+/* 手机横屏 / 矮宽屏（H <= 540 且 W >= 540） */
+.page.tier-land .cockpit{
+  --cg:8px;--cp:10px;
+  padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.page.tier-land .topbar{min-height:28px;gap:7px}
+.page.tier-land .brand{font-size:14px}
+.page.tier-land .sys-brief,.page.tier-land .ringbox,.page.tier-land .kpi-sub,.page.tier-land .sys-spec,.page.tier-land .probe-bar,.page.tier-land .ctl-btn span{display:none}
+.page.tier-land .ctl-btn{width:26px;height:26px;padding:0}
+.page.tier-land .bento{grid-template-columns:1.02fr 1.38fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+.page.tier-land .k-cpu,.page.tier-land .k-mem,.page.tier-land .k-dsk,.page.tier-land .k-net{display:none}
+.page.tier-land .d-cores{grid-column:1;grid-row:1}
+.page.tier-land .d-mounts{grid-column:3;grid-row:1}
+.page.tier-land .c-hist{grid-column:2;grid-row:1}
+.page.tier-land .c-net{grid-column:2;grid-row:2}
+.page.tier-land .d-procs{grid-column:1;grid-row:2}
+.page.tier-land .m-foot{display:flex;grid-column:3;grid-row:2;flex-direction:column;justify-content:space-between;align-items:stretch}
+.page.tier-land .pc-h{margin-bottom:4px;min-height:16px}
+.page.tier-land .y-axis{width:34px}
+.page.tier-land .y-axis.wide-y{width:46px}
+.page.tier-land .x-axis{padding-left:42px}
+.page.tier-land .x-axis.wide-y{padding-left:54px}
+
+/* 手机竖屏（W < 620 且 H > 540） */
+.page.tier-phone .cockpit{
+  --cg:8px;--cp:10px;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+}
+.page.tier-phone .topbar{min-height:32px;gap:6px}
+.page.tier-phone .brand{min-width:32px;min-height:32px;padding:4px;justify-content:center}
+.page.tier-phone .brand span,.page.tier-phone .crumb-sep,.page.tier-phone .sys-brief,.page.tier-phone .host-badge,.page.tier-phone .ctl-btn span{display:none}
+.page.tier-phone .ctl-btn{width:26px;height:26px;padding:0}
+.page.tier-phone .sw-btn{padding:0 8px;height:22px;font-size:11px}
+.page.tier-phone .meta-pill{padding:0 8px;height:26px;font-size:10px}
+.page.tier-phone .bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) minmax(0,1.08fr) auto}
+.page.tier-phone .k-cpu{grid-column:1;grid-row:1}
+.page.tier-phone .k-mem{grid-column:2;grid-row:1}
+.page.tier-phone .k-dsk,.page.tier-phone .k-net,.page.tier-phone .d-cores{display:none}
+.page.tier-phone .c-hist{grid-column:1/-1;grid-row:2}
+.page.tier-phone .c-net{grid-column:1/-1;grid-row:3}
+.page.tier-phone .d-mounts{grid-column:1;grid-row:4}
+.page.tier-phone .d-procs{grid-column:2;grid-row:4}
+.page.tier-phone .m-foot{display:flex;grid-column:1/-1;grid-row:5}
+.page.tier-phone .kpi-val{font-size:24px}
+.page.tier-phone .ringbox{width:38px;height:38px}
+.page.tier-phone .ringc{font-size:10px}
+.page.tier-phone .pc-h{margin-bottom:4px;min-height:16px}
+.page.tier-phone .probe-bar{display:none}
+.page.tier-phone .y-axis{width:32px}
+.page.tier-phone .y-axis.wide-y{width:44px}
+.page.tier-phone .x-axis{padding-left:40px}
+.page.tier-phone .x-axis.wide-y{padding-left:52px}
+.page.tier-phone .m-dev,.page.tier-phone .p-bar,.page.tier-phone .p-mem{display:none}
+
+/* 窄屏与横屏底栏 */
+.m-foot{align-items:center;gap:8px;padding:8px 12px;flex-direction:row}
+.m-foot .mf-sys{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.m-foot .mf-sys strong{font-size:12px;font-weight:500;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-foot .mf-sys span{font-size:11px;color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-foot .csum-pc{margin-top:0;padding:6px 10px}
+
+/* 错误/说明居中卡 */
+.pg-center{flex:1;display:grid;place-items:center;min-height:0}
+.pg-msg{max-width:460px;width:100%;padding:24px 26px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.pg-msg h1{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;line-height:1.4}
+.pg-msg p{font-size:13px;color:var(--t2);margin-top:8px}
+.pg-msg .why{font-size:11px;color:var(--t3);margin-top:6px;word-break:break-all}
+.pg-msg .retry{display:inline-flex;align-items:center;height:32px;margin-top:14px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);color:var(--t1);background:var(--card-2);font-family:inherit;cursor:pointer}
+.pg-msg .retry:hover{border-color:var(--t3)}
+.pg-msg .retry:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 数据过期附加降色 */
+.page.stale .ct b,.page.stale .m-bar b,.page.stale .p-bar b,.page.stale .seg-bar b,.page.stale .mini-bar b,.page.stale .csum-pc .dotline{background:var(--t3)}
+.page.stale .kpi-val,.page.stale .rate-num,.page.stale .m-pct,.page.stale .p-cpu{color:var(--t3)}
+.page.stale .cstrip i{background:var(--t3)}
+</style>
+</head>
+<body>
+<main class="page" id="page"></main>
+<script>
+/* @@common —— 与 pages/system/w/overview.html 里同名的块逐字相同（有测试比对）：取数、整理帧、格式化、DOM 构建与交叉淡入。 */
+'use strict';
+const METRICS = '/apps/system/api/metrics';   // 组件页在沙盒里是空源，所以取数是一次跨源请求，端点允许任何来源读
+const POLL_MS = 5000;                         // 多久取一次；页面不可见时暂停
+const STALE_MS = 15000;                       // 最新一帧超过这么久就算数据过期（三个采样间隔）
+const HOT = 85;                               // 占用率达到这个数的那一项换 warn-dot
+const KiB = 1024, MiB = 1048576, GiB = 1073741824, TiB = 1099511627776;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+/* 读不到的量是 null：页面写「—」或「采样中」，不画成 0 */
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+const list = a => Array.isArray(a) ? a : [];
+const trim2 = v => String(+(+v).toFixed(2));
+const trim1 = v => String(+(+v).toFixed(1));
+const p2 = n => String(n).padStart(2, '0');
+
+/* 所有动态内容均通过 DOM 接口与 textContent 写入，绝不拼装 HTML 字符串 */
+function appendKid(e, c){
+  if(c == null || c === false || c === '') return;
+  if(Array.isArray(c)){ for(const x of c) appendKid(e, x); return; }
+  e.appendChild(typeof c === 'object' && c.nodeType ? c : document.createTextNode(String(c)));
+}
+function h(tag, props, ...children){
+  const e = document.createElement(tag);
+  if(props){
+    for(const k of Object.keys(props)){
+      const v = props[k];
+      if(v == null || v === false) continue;
+      if(k === 'class') e.className = v;
+      else if(k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+      else if(k === 'title') e.title = String(v);
+      else if(k === 'disabled') e.disabled = !!v;
+      else e.setAttribute(k, String(v));
+    }
+  }
+  for(const c of children) appendKid(e, c);
+  return e;
+}
+function svgEl(tag, attrs, ...children){
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  if(attrs){
+    for(const k of Object.keys(attrs)){
+      const v = attrs[k];
+      if(v != null && v !== false) e.setAttribute(k, String(v));
+    }
+  }
+  for(const c of children) if(c) e.appendChild(c);
+  return e;
+}
+
+/* 速率：≥ 1 GB/s 用 GB/s，≥ 1 MB/s 用 MB/s（最多两位小数，去掉多余的 0），不足用 KB/s。容量同理。单位按 1024 进位。 */
+function fmtRate(b){ if(b == null || !isFinite(b)) return null; if(b >= GiB) return trim2(b / GiB) + ' GB/s'; if(b >= MiB) return trim2(b / MiB) + ' MB/s'; return Math.round(b / KiB) + ' KB/s'; }
+function fmtBytes(b){ if(b == null || !isFinite(b)) return null; if(b >= TiB) return trim1(b / TiB) + ' TB'; if(b >= GiB) return (b / GiB >= 100 ? String(Math.round(b / GiB)) : trim1(b / GiB)) + ' GB'; if(b >= MiB) return trim1(b / MiB) + ' MB'; return Math.round(b / KiB) + ' KB'; }
+function fmtUptime(s){ if(s == null) return null; const d = Math.floor(s / 86400), h0 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} 天 ${h0} 时` : h0 ? `${h0} 时 ${m} 分` : `${m} 分钟`; }
+
+/* 帧自带时刻（RFC 3339，带它自己的时区，可以带小数秒）。墙上的时:分:秒直接取自字符串；
+   做加减时把年月日时分秒当成 UTC 来算再按 UTC 读回来，不看浏览器时区。 */
+const AT_RE = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:Z|([+-])(\d\d):?(\d\d))?$/;
+function parseAt(at){ const m = AT_RE.exec(at || ''); if(!m) return null; return {wall: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]), zone: m[7] ? (m[7] === '-' ? -1 : 1) * (+m[8] * 60 + +m[9]) * 60000 : 0}; }
+const clock = at => AT_RE.test(at || '') ? at.slice(11, 19) : '—';     // 时:分:秒
+const hhmm = at => clock(at).slice(0, 5);
+/* 开机时刻 = at − uptime_sec，写成「月-日 时:分」 */
+function bootClock(F){ const t = parseAt(F.at); if(!t || F.uptime == null) return '—'; const b = new Date(t.wall - F.uptime * 1000); return `${p2(b.getUTCMonth() + 1)}-${p2(b.getUTCDate())} ${p2(b.getUTCHours())}:${p2(b.getUTCMinutes())}`; }
+/* 多久以前：秒，满一分钟写分钟 */
+function ago(ms){ const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s} 秒前` : `${Math.floor(s / 60)} 分钟前`; }
+
+/* 把端点的 JSON 整理成页面用的帧：缺的字段、不是数的值都是 null，列表永远是数组；占用率收在 0–100，字节数与速率不小于 0。
+   容器有两种形状都认：服务层给机器状态的摘要（内存已经算好），和采集器的全帧（给出 current 与 inactive_file）。 */
+function normalize(raw){
+  const o = raw && typeof raw === 'object' ? raw : {}, cpu = o.cpu && typeof o.cpu === 'object' ? o.cpu : {};
+  const pc = v => { const n = num(v); return n == null ? null : clamp(n, 0, 100); };
+  const nonneg = v => { const n = num(v); return n == null ? null : Math.max(0, n); };
+  const usage = u => u && typeof u === 'object' ? {total: nonneg(u.total), used: nonneg(u.used), free: nonneg(u.free), percent: pc(u.percent)} : null;
+  const obj = p => p && typeof p === 'object' ? p : {};
+  const mnt = o.net && Array.isArray(o.net.history);
+  const rawCores = num(cpu.cores);
+  let containers = null;
+  if(o.containers && Array.isArray(o.containers.list)){
+    containers = {list: o.containers.list.slice(0, 2000).map(c => { const x = obj(c), m = obj(x.memory), cur = nonneg(m.current);
+      return {name: str(x.name, 80) || '—', state: str(x.state, 32), mem: nonneg(x.memory_bytes) != null ? nonneg(x.memory_bytes) : cur != null ? cur - (nonneg(m.inactive_file) || 0) : null}; })};
+  }
+  return {
+    at: str(o.at, 64), hostname: str(o.hostname, 253),
+    cpu: {cores: rawCores != null && rawCores > 0 ? rawCores : null, model: str(cpu.model, 120), percent: pc(cpu.percent)},
+    cores: list(cpu.core_percent).slice(0, 1024).map(pc),                      // 离线的核是 null
+    memory: usage(o.memory),
+    load: o.load && typeof o.load === 'object' ? {load1: num(o.load.load1), load5: num(o.load.load5), load15: num(o.load.load15)} : null,
+    uptime: nonneg(o.uptime_sec),
+    system: {os: str(obj(o.system).os, 120), kernel: str(obj(o.system).kernel, 120), arch: str(obj(o.system).arch, 32)},
+    disks: {mounts: list(obj(o.disks).mounts).slice(0, 512).map(m => { const x = obj(m); return {mount: str(x.mount, 300) || '—', device: str(x.device, 200), fstype: str(x.fstype, 40), usage: usage(x.usage)}; }),
+            read: nonneg(obj(o.disks).read_bps), write: nonneg(obj(o.disks).write_bps)},
+    net: {interfaces: list(obj(o.net).interfaces).slice(0, 16).map(s => str(s, 32)), rx: nonneg(obj(o.net).rx_bps), tx: nonneg(obj(o.net).tx_bps),
+          history: mnt ? o.net.history.slice(0, 600).map(p => { const x = obj(p); return {at: str(x.at, 64), rx: nonneg(x.rx_bps), tx: nonneg(x.tx_bps)}; }).filter(p => p.rx != null && p.tx != null) : null},
+    top: o.processes && Array.isArray(o.processes.top) ? o.processes.top.slice(0, 50).map(p => { const x = obj(p); return {pid: num(x.pid), name: str(x.name, 60) || '—', cpu: nonneg(x.cpu_percent), mem: nonneg(x.memory_bytes)}; }) : null,
+    containers,
+    docker: o.docker && typeof o.docker === 'object' ? {state: str(o.docker.state, 20), detail: str(o.docker.detail, 200)} : null,
+    history: list(o.history).slice(0, 600).map(p => { const x = obj(p); return {at: str(x.at, 64), cpu: pc(x.cpu), mem: pc(x.mem)}; }).filter(p => p.cpu != null && p.mem != null),
+    unavailable: list(o.unavailable).slice(0, 50).map(u => str(u, 300)),
+    unsupported: o.supported === false,
+  };
+}
+
+/* 页面看到的东西：F 是整理过的帧（还没有就是 null）；first 是「有了第一帧、还没有第二帧」。 */
+function viewOf(F){
+  const v = {F, error: '', why: '', stale: false, age: 0, first: false, hot: false};
+  if(!F) return v;
+  v.hot = F.cpu.percent != null && F.cpu.percent >= HOT;
+  v.first = F.cpu.percent == null && F.disks.read == null && F.disks.write == null && F.net.rx == null && F.net.tx == null && F.history.length === 0
+    && (F.unavailable.length === 0 || F.unavailable.some(u => /needs two frames/i.test(u)));
+  return v;
+}
+
+const naEl = () => h('i', {class: 'na'}, '—');
+const pctNode = p => p == null ? naEl() : String(Math.round(clamp(p, 0, 100)));
+const hotAt = p => p != null && p >= HOT;
+const barInner = (p, hot) => p == null ? null : h('b', {class: hot ? 'warn' : '', style: {width: clamp(p, 0, 100) + '%'}});
+const barEl = (p, hot, thin) => h('div', {class: 'bar' + (thin ? ' thin' : '')}, barInner(p, hot));
+const rateB = (u, b) => h('b', {class: 'n'}, h('u', null, u), fmtRate(b) ?? naEl());
+const pair = (a, b) => `${fmtBytes(a) ?? '—'} / ${fmtBytes(b) ?? '—'}`;
+const titled = (F, extra) => ['机器状态', F.hostname, extra].filter(Boolean).join(' · ');
+
+/* 单调三次 Hermite 样条（Fritsch–Carlson）：平滑穿过每个采样点，在极值与平坦段自动收平切线，绝不越界过冲（0% 不会凹成负数，100% 不会凸出上界） */
+function monoPath(pts){
+  const n = pts.length;
+  if(!n) return '';
+  if(n === 1) return `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  if(n === 2) return `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
+  const dx = new Array(n - 1), d = new Array(n - 1), m = new Array(n);
+  for(let i = 0; i < n - 1; i++){
+    dx[i] = Math.max(1e-6, pts[i + 1].x - pts[i].x);
+    d[i] = (pts[i + 1].y - pts[i].y) / dx[i];
+  }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for(let i = 1; i < n - 1; i++){
+    if(d[i - 1] * d[i] <= 0) m[i] = 0;
+    else {
+      const w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+    }
+  }
+  for(let i = 0; i < n - 1; i++){
+    if(d[i] === 0){ m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if(s > 9){ const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  let out = `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for(let i = 0; i < n - 1; i++){
+    const h3 = dx[i] / 3;
+    out += ` C${(pts[i].x + h3).toFixed(2)} ${(pts[i].y + m[i] * h3).toFixed(2)},${(pts[i + 1].x - h3).toFixed(2)} ${(pts[i + 1].y - m[i + 1] * h3).toFixed(2)},${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
+  }
+  return out;
+}
+
+/* 5 分钟双曲线：两条线共用一个刻度，刻度随数据起伏（上下各留 15% 的余量）；不足 60 帧时从右边往左长，右端是「现在」 */
+function sparkDual(hist){
+  if(hist.length < 2) return [h('div', {class: 'spark-empty'}, hist.length ? '曲线从第二帧开始' : '采样中')];
+  const H = 40; let lo = Math.min(...hist.map(p => Math.min(p.cpu, p.mem))), hi = Math.max(...hist.map(p => Math.max(p.cpu, p.mem)));
+  const pad = Math.max(6, (hi - lo) * 0.15); lo = Math.max(0, lo - pad); hi = Math.min(100, hi + pad);
+  const y = val => H - 1.5 - (val - lo) / ((hi - lo) || 1) * (H - 3), n = hist.length, x = i => (59 - (n - 1) + i) / 59 * 100;
+  const pts = k => hist.map((p, i) => ({x: x(i), y: y(p[k])}));
+  const cpuD = monoPath(pts('cpu')), memD = monoPath(pts('mem'));
+  return [
+    svgEl('svg', {class: 'spark', viewBox: `0 0 100 ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true'},
+      svgEl('path', {class: 'area', d: `${cpuD} L100 ${H} L${x(0).toFixed(2)} ${H}Z`, fill: 'var(--accent-soft)'}),
+      svgEl('path', {d: memD, fill: 'none', stroke: 'var(--t2)', 'stroke-width': '1.4', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round'}),
+      svgEl('path', {d: cpuD, fill: 'none', stroke: 'var(--accent)', 'stroke-width': '1.6', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round'}),
+    ),
+    h('i', {class: 'spark-dot', style: {top: `${(y(hist[n - 1].cpu) / H * 100).toFixed(1)}%`}}),
+  ];
+}
+const legendEl = () => h('span', {class: 'r legend'},
+  h('span', null, h('i', {style: {background: 'var(--accent)'}}), 'CPU'),
+  h('span', null, h('i', {style: {background: 'var(--t2)'}}), '内存'),
+);
+
+/* 容器内存按 docker stats 的口径，服务层已经算好；读不到是 null，写「—」 */
+const memNode = c => c.mem == null ? naEl() : fmtBytes(c.mem);
+const runCount = cons => cons.list.filter(x => x.state === 'running').length;
+/* 内存占用前三：只在运行的容器里按内存从高到低；一个都读不到内存时按名称取三个在运行的，内存写「—」 */
+function topMem(cons, n){
+  const run = cons.list.filter(x => x.state === 'running'), withMem = run.filter(x => x.mem != null);
+  return (withMem.length ? withMem : run).slice().sort((a, b) => (b.mem ?? 0) - (a.mem ?? 0)).slice(0, n);
+}
+/* 容器的状态颜色：运行 = ok；重启中 = warn-dot；已退出 = 暗红 exited；已失效 = bad；其余（已暂停、已创建、移除中）中性 */
+const ccls = st => st === 'running' ? '' : st === 'restarting' ? 'warn' : st === 'exited' ? 'exited' : st === 'dead' ? 'bad' : 'off';
+/* 容器状态格：一行放得下多少个。格子随卡片宽度从 11px 缩到 6px，再放不下就只画前几个（不在运行的排前面） */
+function cellStat(cons, iw, small){
+  const gap = small ? 2 : 3, order = c => c.state === 'running' ? 2 : c.state === 'restarting' ? 0 : 1;
+  const sorted = cons.list.slice().sort((a, b) => order(a) - order(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  let size = small ? 9 : 11;
+  while(size > 6 && sorted.length * size + (sorted.length - 1) * gap > iw) size--;
+  return {size, gap, cells: sorted.slice(0, Math.max(1, Math.floor((iw + gap) / (size + gap))))};
+}
+/* 磁盘列表的一行：挂载点 · 4px 条 · 百分比 · 已用 / 总量（窄卡不写最后一格） */
+function diskRow(mt, rowH, slim){
+  const u = mt.usage;
+  return h('div', {class: 'drow', style: {height: rowH + 'px'}},
+    h('span', {class: 'dn', title: mt.mount}, mt.mount),
+    h('span', {class: 'db'}, barInner(u && u.percent, hotAt(u && u.percent))),
+    h('span', {class: 'dp n'}, pctNode(u && u.percent), u && u.percent != null ? '%' : null),
+    slim ? null : h('span', {class: 'du'}, u ? pair(u.used, u.total) : '读不到'),
+  );
+}
+
+/* 数值更新：给变了的数值做 120ms 交叉淡入（旧值叠在新值上面淡出）；prefers-reduced-motion 下不做，直接换数 */
+const reducedMotion = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function nodeSig(el){
+  let s = '';
+  for(const c of el.childNodes) s += c.nodeType === 1 ? '<' + c.tagName + '>' + nodeSig(c) + '</>' : c.nodeValue;
+  return s;
+}
+function settleFades(scope){ scope.querySelectorAll('.xf-old').forEach(n => n.remove()); scope.querySelectorAll('.xf-new').forEach(n => n.replaceWith(...n.childNodes)); }
+function snapshot(scope){
+  settleFades(scope);
+  return [...scope.querySelectorAll('.n')].map(el => ({sig: nodeSig(el), nodes: [...el.childNodes].map(n => n.cloneNode(true))}));
+}
+function crossfade(scope, old){
+  settleFades(scope);
+  if(!old.length || reducedMotion()) return;
+  scope.querySelectorAll('.n').forEach((el, i) => {
+    if(i >= old.length || old[i].sig === nodeSig(el)) return;
+    const nw = h('span', {class: 'xf-new'});
+    while(el.firstChild) nw.appendChild(el.firstChild);
+    const oldSpan = h('span', {class: 'xf-old', 'aria-hidden': 'true'}, old[i].nodes);
+    el.append(nw, oldSpan);
+  });
+  setTimeout(() => settleFades(scope), 220);
+}
+
+/* 取数：每 5 秒一次，页面不可见时暂停，回到可见时立刻取一次。
+   - 拿到帧就记下「现在」与帧的时刻差，数据过期按这个差算（最新一帧距今超过 15 秒），浏览器与主机的时钟不一致也不受影响；
+     页面打开时帧就已经是旧的，分不清是时钟差还是采集停了，所以另看一条不依赖时钟的：同一帧连续端了超过 15 秒也算过期；
+   - 手里有旧帧时请求失败不换画面，等它自己过期成「数据过期」；没有旧帧时，失败满 15 秒才换成「暂时读不到数据」；
+   - 端点答 metrics_unsupported（这台机器不是 Linux）是定局，直接换成那一张说明卡，照旧每 5 秒问一次。 */
+function startPolling(render){
+  const st = {frame: null, unsupported: false, why: '', failed: false, skew: Infinity, lastOk: 0, sameSince: 0, born: performance.now()};
+  let inFlight = false, slow = 0, lastStale = false, edgeTimer = 0;
+  function view(){
+    if(document.hidden) return;
+    const nowPerf = performance.now();
+    let v;
+    if(st.unsupported) v = Object.assign(viewOf(null), {error: 'linux', why: st.why});
+    else if(st.frame){
+      const t = parseAt(st.frame.at);
+      v = viewOf(st.frame); v.age = Math.max(t ? Date.now() - (t.wall - t.zone) - st.skew : nowPerf - st.lastOk, nowPerf - st.sameSince, 0); v.stale = v.age > STALE_MS;
+    } else if(st.failed && nowPerf - st.born > STALE_MS) v = Object.assign(viewOf(null), {error: 'retry'});
+    else v = viewOf(null);
+    render(v);
+    if(v.stale !== lastStale){ lastStale = v.stale; clearInterval(slow); if(v.stale) slow = setInterval(view, 1000); }   // 过期时每秒改一次「N 秒前」
+    clearTimeout(edgeTimer);
+    if(!v.error && !v.stale){
+      const left = st.frame ? STALE_MS - v.age : st.failed ? STALE_MS - (nowPerf - st.born) : -1;
+      if(left >= 0) edgeTimer = setTimeout(view, left + 50);
+    }
+  }
+  async function poll(){
+    if(inFlight || document.hidden) return;
+    inFlight = true;
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 10000);
+    let body = null, ok = false;
+    try{ const r = await fetch(METRICS, {cache: 'no-store', signal: ac.signal}); body = await r.json().catch(() => null); ok = r.ok; }
+    catch(e){ st.failed = true; }
+    clearTimeout(timer); inFlight = false;
+    const err = body && typeof body === 'object' && body.error && typeof body.error === 'object' ? body.error : null;
+    if(ok && body && typeof body === 'object' && !err && body.supported !== false){
+      const f = normalize(body), nowPerf = performance.now();
+      st.sameSince = st.frame && st.frame.at === f.at ? st.sameSince : nowPerf;   // 同一帧（at 没变）已经端了多久
+      st.frame = f; st.failed = false; st.lastOk = nowPerf; st.unsupported = false;
+      const t = parseAt(f.at); if(t) st.skew = Math.min(st.skew, Date.now() - (t.wall - t.zone));
+    } else {
+      st.failed = true;
+      st.unsupported = (!!err && err.code === 'metrics_unsupported') || (!!body && typeof body === 'object' && body.supported === false);
+      st.why = st.unsupported ? str((err && err.message) || (body && body.reason), 300) : '';
+    }
+    view();
+  }
+  setInterval(() => { if(!document.hidden) poll(); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) poll(); });
+  render(viewOf(null));                     // 第一帧之前先画骨架，不等第一次请求
+  poll();
+  return {poll};
+}
+/* @@end-common */
+
+/* ---------- 现代单屏驾驶舱全页 ---------- */
+const logoSvg = () => svgEl('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'},
+  svgEl('path', {d: 'M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linejoin': 'round'}),
+  svgEl('path', {d: 'M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z', fill: 'var(--accent)'}),
+);
+
+function ico(paths){
+  return svgEl('svg', {viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.85', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'},
+    ...paths.map(d => svgEl('path', {d})),
+  );
+}
+const icoCpu = () => ico(['M9 9h6v6H9z', 'M9 2v3', 'M15 2v3', 'M9 19v3', 'M15 19v3', 'M2 9h3', 'M2 15h3', 'M19 9h3', 'M19 15h3', 'M5 5h14v14H5z']);
+const icoMem = () => ico(['M3 7h18v10H3z', 'M7 11v2', 'M11 11v2', 'M15 11v2', 'M6 17v2', 'M10 17v2', 'M14 17v2', 'M18 17v2']);
+const icoDisk = () => ico(['M4 6h16v12H4z', 'M4 13h16', 'M8 15.5h.01', 'M11 15.5h.01']);
+const icoNet = () => ico(['M12 3v18', 'M7 8l5-5 5 5', 'M17 16l-5 5-5-5']);
+const icoPulse = () => ico(['M3 12h4l3-7 4 14 3-7h4']);
+const icoPause = () => ico(['M9 6v12', 'M15 6v12']);
+const icoPlay = () => ico(['M8 6l10 6-10 6z']);
+const icoRefresh = () => ico(['M20 11a8 8 0 1 0 2 5.3', 'M20 4v7h-7']);
+
+function detectTier(){
+  const w = window.innerWidth, h0 = window.innerHeight;
+  if(h0 <= 540 && w >= 540) return 'land';
+  if(w < 620) return 'phone';
+  if(w < 980) return 'tablet';
+  return 'wide';
+}
+
+/* 圆环仪表：SVG 描边圆弧，百分比 ≥ 85 换 warn-dot */
+function kpiRing(pct, stale){
+  const r = 20, c = 2 * Math.PI * r, p = pct == null ? 0 : clamp(pct, 0, 100);
+  const stroke = stale ? 'var(--t3)' : hotAt(pct) ? 'var(--warn-dot)' : 'var(--accent)';
+  return h('div', {class: 'ringbox'},
+    svgEl('svg', {viewBox: '0 0 52 52', 'aria-hidden': 'true'},
+      svgEl('circle', {cx: 26, cy: 26, r, fill: 'none', stroke: 'var(--track)', 'stroke-width': 4.5}),
+      svgEl('circle', {class: 'arc', cx: 26, cy: 26, r, fill: 'none', stroke, 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-dasharray': c.toFixed(2), 'stroke-dashoffset': (c * (1 - p / 100)).toFixed(2), transform: 'rotate(-90 26 26)'}),
+    ),
+    h('div', {class: 'ringc mono n'}, pct == null ? '—' : `${Math.round(p)}%`),
+  );
+}
+
+/* 像素精确单调三次样条渲染器：支持虚线副线 + 顶置固定读数条，悬停不遮挡曲线 */
+function drawSplineChart(plotEl, cfg){
+  const W = Math.max(120, Math.round(plotEl.clientWidth)), H = Math.max(48, Math.round(plotEl.clientHeight));
+  const {pts, maxPts, top, lo, k1, k2, stale, fmtVal, l1, l2, probeBar, idleLeft, idleRight} = cfg;
+  const n = pts.length, padT = 6, padB = 6, innerH = Math.max(16, H - padT - padB);
+  const xAt = i => ((maxPts - n + i) / Math.max(1, maxPts - 1)) * (W - 6) + 3;
+  const yAt = v => padT + innerH - clamp((v - lo) / ((top - lo) || 1), 0, 1) * innerH;
+  const s1 = pts.map((p, i) => ({x: xAt(i), y: yAt(p[k1])}));
+  const s2 = pts.map((p, i) => ({x: xAt(i), y: yAt(p[k2])}));
+  const d1 = monoPath(s1), d2 = monoPath(s2);
+  const c1 = stale ? 'var(--t3)' : 'var(--accent)', c2 = stale ? 'var(--t3)' : 'var(--t2)';
+  const gid = cfg.gid;
+  const defs = svgEl('defs', null,
+    svgEl('linearGradient', {id: gid, x1: '0', y1: '0', x2: '0', y2: '1'},
+      svgEl('stop', {offset: '0%', 'stop-color': c1, 'stop-opacity': stale ? '0.10' : '0.24'}),
+      svgEl('stop', {offset: '100%', 'stop-color': c1, 'stop-opacity': '0.0'}),
+    ),
+  );
+  const gridLines = cfg.grid.map(g => {
+    const yy = yAt(g).toFixed(1);
+    return svgEl('line', {x1: 0, x2: W, y1: yy, y2: yy, stroke: 'var(--line-2)', 'stroke-width': 1, 'stroke-dasharray': g === lo ? null : '3 3'});
+  });
+  const last1 = s1[n - 1], last2 = s2[n - 1];
+  const areaD = `${d1} L${last1.x.toFixed(2)} ${H} L${s1[0].x.toFixed(2)} ${H}Z`;
+  const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true'},
+    defs,
+    ...gridLines,
+    svgEl('path', {d: areaD, fill: `url(#${gid})`}),
+    svgEl('path', {d: d2, fill: 'none', stroke: c2, 'stroke-width': 1.5, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round'}),
+    svgEl('path', {d: d1, fill: 'none', stroke: c1, 'stroke-width': 2.1, 'stroke-linecap': 'round'}),
+    svgEl('circle', {cx: last2.x.toFixed(1), cy: last2.y.toFixed(1), r: 2.6, fill: c2}),
+    svgEl('circle', {cx: last1.x.toFixed(1), cy: last1.y.toFixed(1), r: 6.0, fill: c1, 'fill-opacity': stale ? '0.12' : '0.22'}),
+    svgEl('circle', {cx: last1.x.toFixed(1), cy: last1.y.toFixed(1), r: 3.2, fill: c1, stroke: 'var(--card)', 'stroke-width': 1.5}),
+  );
+  const line = h('div', {class: 'probe-line'});
+  const dot1 = h('div', {class: 'probe-dot a'});
+  const dot2 = h('div', {class: 'probe-dot b'});
+  plotEl.replaceChildren(svg, line, dot2, dot1);
+
+  function setIdle(){
+    if(!probeBar) return;
+    probeBar.replaceChildren(
+      h('div', {class: 'probe-left mono'}, h('span', null, idleLeft)),
+      h('span', {class: 'mono'}, idleRight),
+    );
+  }
+  setIdle();
+
+  function showAt(clientX){
+    const rect = plotEl.getBoundingClientRect();
+    if(!rect.width) return;
+    const rx = clamp(clientX - rect.left, 0, rect.width);
+    let best = 0, bestDist = Infinity;
+    for(let i = 0; i < n; i++){
+      const px = s1[i].x / W * rect.width;
+      const dist = Math.abs(px - rx);
+      if(dist < bestDist){ bestDist = dist; best = i; }
+    }
+    const px = s1[best].x / W * rect.width;
+    const py1 = s1[best].y / H * rect.height;
+    const py2 = s2[best].y / H * rect.height;
+    line.style.left = px.toFixed(1) + 'px';
+    dot1.style.left = px.toFixed(1) + 'px'; dot1.style.top = py1.toFixed(1) + 'px';
+    dot2.style.left = px.toFixed(1) + 'px'; dot2.style.top = py2.toFixed(1) + 'px';
+    if(probeBar){
+      const pt = pts[best];
+      probeBar.replaceChildren(
+        h('div', {class: 'probe-left mono'},
+          h('span', {class: 'probe-ts'}, clock(pt.at)),
+          h('span', {class: 'probe-item'}, h('i', {class: 'probe-sw'}), `${l1} ${fmtVal(pt[k1])}`),
+          h('span', {class: 'probe-item sec'}, h('i', {class: 'probe-sw sec'}), `${l2} ${fmtVal(pt[k2])}`),
+        ),
+        h('span', {class: 'mono'}, idleRight),
+      );
+    }
+    plotEl.classList.add('probing');
+  }
+  function clearProbe(){
+    plotEl.classList.remove('probing');
+    setIdle();
+  }
+  plotEl.onpointerdown = e => showAt(e.clientX);
+  plotEl.onpointermove = e => { if(e.pointerType !== 'touch' || e.buttons) showAt(e.clientX); };
+  plotEl.onpointerleave = clearProbe;
+  plotEl.onpointercancel = clearProbe;
+}
+
+function buildSysChart(hist, stale, gid, tier){
+  if(hist.length < 2){
+    return h('div', {class: 'plot-empty'}, hist.length ? '曲线从第二帧开始，采满 5 分钟后画满' : '采样中…');
+  }
+  const mx = Math.max(...hist.map(p => Math.max(p.cpu, p.mem)));
+  const top = clamp(Math.ceil((mx + 6) / 25) * 25, 25, 100);
+  const grid = Array.from({length: top / 25 + 1}, (_, i) => i * 25);
+  const probeBar = h('div', {class: 'probe-bar'});
+  const plot = h('div', {class: 'plot'});
+  plot._chartCfg = {
+    gid, pts: hist, maxPts: 60, top, lo: 0, grid, k1: 'cpu', k2: 'mem', stale,
+    l1: 'CPU', l2: '内存', fmtVal: v => Math.round(v) + '%',
+    probeBar,
+    idleLeft: `采样 ${hist.length} 帧 · 峰值参考 ${top}%`,
+    idleRight: `最新 ${clock(hist[hist.length - 1].at)}`,
+  };
+  const yAxis = h('div', {class: 'y-axis mono'}, grid.map(g => h('span', {style: {top: ((1 - g / top) * 100) + '%'}}, `${g}%`)));
+  const xAxis = h('div', {class: 'x-axis mono'},
+    h('span', null, '5m 前'),
+    tier === 'wide' ? h('span', null, '2.5m') : null,
+    h('span', null, '现在'),
+  );
+  return h('div', {class: 'chart-wrap'}, probeBar, h('div', {class: 'chart-body'}, yAxis, plot), xAxis);
+}
+
+function buildNetChart(pts, stale, gid, tier){
+  if(!pts || pts.length < 2){
+    return h('div', {class: 'plot-empty'}, pts && pts.length ? '再采一分钟开始画' : '采样中…');
+  }
+  const mx = Math.max(...pts.map(p => Math.max(p.rx, p.tx)));
+  let top;
+  if(mx <= 4 * KiB) top = 4 * KiB;
+  else {
+    const unit = mx >= GiB ? GiB : mx >= MiB ? MiB : KiB, base = mx / unit;
+    top = [1, 2, 5, 10].map(k => k * Math.pow(10, Math.floor(Math.log10(base)))).find(x => x >= base) * unit;
+  }
+  const grid = [0, 0.25 * top, 0.5 * top, 0.75 * top, top];
+  const probeBar = h('div', {class: 'probe-bar'});
+  const plot = h('div', {class: 'plot'});
+  plot._chartCfg = {
+    gid, pts, maxPts: 60, top, lo: 0, grid, k1: 'rx', k2: 'tx', stale,
+    l1: '↓', l2: '↑', fmtVal: v => fmtRate(v) || '—',
+    probeBar,
+    idleLeft: `刻度上限 ${fmtRate(top) || '—'}`,
+    idleRight: `最近 ${pts.length} 分钟`,
+  };
+  const yAxis = h('div', {class: 'y-axis wide-y mono'}, grid.map(g => h('span', {style: {top: ((1 - g / top) * 100) + '%'}}, fmtRate(g))));
+  const xAxis = h('div', {class: 'x-axis wide-y mono'},
+    h('span', null, '60m 前'),
+    tier === 'wide' ? h('span', null, '30m') : null,
+    h('span', null, '现在'),
+  );
+  return h('div', {class: 'chart-wrap'}, probeBar, h('div', {class: 'chart-body'}, yAxis, plot), xAxis);
+}
+
+/* 内联翻页器：防止列表超出单屏高度 */
+function makePager(page, totalPages){
+  if(totalPages <= 1) return null;
+  return h('div', {class: 'pager'},
+    h('button', {type: 'button', class: 'pg-btn', disabled: page <= 0, 'aria-label': '上一页', 'data-page-step': '-1'}, '‹'),
+    h('span', {class: 'pg-num mono'}, `${page + 1}/${totalPages}`),
+    h('button', {type: 'button', class: 'pg-btn', disabled: page >= totalPages - 1, 'aria-label': '下一页', 'data-page-step': '1'}, '›'),
+  );
+}
+
+function csumCard(cons, docker, compact){
+  if(cons && cons.list.length > 0){
+    const run = runCount(cons), rs = cons.list.filter(c => c.state === 'restarting').length, rest = cons.list.length - run;
+    const strip = cellStat(cons, compact ? 70 : 120, true);
+    return h('a', {class: 'csum-pc', href: '/apps/containers/'},
+      h('span', {class: 'dotline' + (rs ? ' warn' : '')}),
+      h('span', null, '容器 ', h('b', {class: 'mono n'}, String(run)), `/${cons.list.length}`),
+      rs ? h('span', {class: 'warnt'}, `${rs} 重启`) : (!compact && rest ? h('span', null, `${rest} 停`) : null),
+      compact ? null : h('span', {class: 'cstrip', 'aria-hidden': 'true'}, strip.cells.slice(0, 10).map(c => h('i', {class: ccls(c.state), title: c.name}))),
+      h('span', {class: 'go'}, '查看 ›'),
+    );
+  }
+  const text = cons ? '无容器' : (docker && docker.state === 'denied' ? '无权限' : docker && docker.state === 'down' ? '未运行' : docker && docker.state === 'error' ? '读取失败' : '未配置');
+  return h('a', {class: 'csum-pc', href: '/apps/containers/'},
+    h('span', {class: 'dotline off'}),
+    h('span', null, `容器 · ${text}`),
+    h('span', {class: 'go'}, '查看 ›'),
+  );
+}
+
+function buildTopbar(F, v, tier, paused){
+  const isErr = !!v.error, hasF = !!F;
+  const dotCls = isErr ? ' bad' : paused ? ' off' : (v.stale || v.hot) ? ' warn' : '';
+  const metaTxt = isErr ? '读取失败' : !hasF ? '加载中…' : paused ? `已暂停 · ${clock(F.at)}` : v.stale ? `上次 ${clock(F.at)} · 重试中` : v.first ? '采样中 · 约 5 秒' : tier === 'phone' || tier === 'land' ? clock(F.at) : `${clock(F.at)} · 5s`;
+  const missing = hasF ? F.unavailable.filter(u => !/needs two frames/i.test(u)) : [];
+  const warnText = !paused && v.stale ? `已过期 ${ago(v.age)}` : (!v.first && missing.length ? `${missing.length} 项未采集` : '');
+  const subParts = hasF ? [F.system.os, F.system.kernel, F.uptime != null ? `运行 ${fmtUptime(F.uptime)}` : ''].filter(Boolean) : [];
+  const brand = h('a', {class: 'brand', href: '/', title: '返回 Hearth 主屏', 'aria-label': '返回 Hearth 主屏'}, logoSvg(), h('span', null, '机器状态'));
+  brand.onclick = e => {
+    if(window.self !== window.top){
+      e.preventDefault();
+      try{ window.parent.postMessage({type: 'hearth:close-preview'}, '*'); }catch(_){}
+    }
+  };
+  return h('header', {class: 'topbar'},
+    brand,
+    hasF && F.hostname ? h('span', {class: 'crumb-sep', 'aria-hidden': 'true'}, '/') : null,
+    hasF && F.hostname ? h('span', {class: 'host-badge mono', title: F.hostname}, h('span', {class: 'dotline' + (isErr ? ' bad' : (v.stale || v.hot) ? ' warn' : '')}), F.hostname) : null,
+    subParts.length ? h('span', {class: 'sys-brief', title: subParts.join(' · ')}, subParts.join(' · ')) : null,
+    h('div', {class: 'top-r'},
+      warnText ? h('span', {class: 'warn-pill', title: v.stale ? `数据可能已过期：上一次成功更新在 ${ago(v.age)}` : missing.join('；')}, warnText) : null,
+      h('nav', {class: 'switcher', 'aria-label': '官方应用切换'},
+        h('span', {class: 'sw-btn on'}, '机器状态'),
+        h('a', {class: 'sw-btn', href: '/apps/containers/'}, '容器'),
+      ),
+      h('button', {type: 'button', class: 'ctl-btn' + (paused ? ' on' : ''), 'data-act': 'pause', title: paused ? '恢复实时采样' : '暂停实时采样', 'aria-pressed': paused ? 'true' : 'false'},
+        paused ? icoPlay() : icoPause(),
+        h('span', null, paused ? '恢复' : '暂停'),
+      ),
+      h('button', {type: 'button', class: 'ctl-btn icon-only', 'data-act': 'refresh', title: '立即刷新快照', 'aria-label': '立即刷新快照'}, icoRefresh()),
+      h('div', {class: 'meta-pill mono'},
+        h('span', {class: 'dotline' + dotCls}),
+        h('span', {class: 'n'}, metaTxt),
+      ),
+    ),
+  );
+}
+
+function buildBody(v, tier, state){
+  const F = v.F, soon = v.first ? '约 5 秒后才有' : '', mem = F.memory, sys = F.system, mp = mem && mem.percent, load = F.load;
+  const ld = k => load && load[k] != null ? load[k].toFixed(2) : '—';
+  const loadStr = `${ld('load1')} / ${ld('load5')} / ${ld('load15')}`;
+  const mounts = F.disks.mounts, procs = F.top && F.top.length ? F.top : null;
+  const emptyBox = txt => h('div', {class: 'xempty'}, v.first ? '约 5 秒后才有' : txt);
+
+  /* KPI 卡 1：CPU */
+  const kpiCpu = h('section', {class: 'pc kpi-card k-cpu'},
+    h('div', {class: 'kpi-top'},
+      h('span', {class: 'kpi-lb'}, icoCpu(), '处理器'),
+      h('span', {class: 'kpi-tag mono'}, `${F.cpu.cores ?? '—'}C${sys.arch ? ' · ' + sys.arch : ''}`),
+    ),
+    h('div', {class: 'kpi-body'},
+      h('div', {class: 'kpi-main'},
+        h('div', {class: 'kpi-val mono n'}, F.cpu.percent == null ? naEl() : [String(Math.round(F.cpu.percent)), h('small', null, '%')]),
+        h('div', {class: 'kpi-sub mono n'}, soon || `负载 ${loadStr}`),
+      ),
+      kpiRing(F.cpu.percent, v.stale),
+    ),
+  );
+
+  /* KPI 卡 2：内存（带双段占比条） */
+  const kpiMem = h('section', {class: 'pc kpi-card k-mem'},
+    h('div', {class: 'kpi-top'},
+      h('span', {class: 'kpi-lb'}, icoMem(), '内存分配'),
+      h('span', {class: 'kpi-tag mono n'}, mem && mem.free != null ? `余 ${fmtBytes(mem.free)}` : ''),
+    ),
+    h('div', {class: 'kpi-body'},
+      h('div', {class: 'kpi-main'},
+        h('div', {class: 'kpi-val mono n'}, mp == null ? naEl() : [String(Math.round(mp)), h('small', null, '%')]),
+        h('div', {class: 'kpi-sub mono n'}, soon || pair(mem && mem.used, mem && mem.total)),
+      ),
+      kpiRing(mp, v.stale),
+    ),
+    h('div', {class: 'seg-bar', 'aria-hidden': 'true'},
+      mp != null ? h('b', {class: hotAt(mp) ? 'warn' : '', style: {width: clamp(mp, 0, 100).toFixed(1) + '%'}}) : null,
+      h('i'),
+    ),
+  );
+
+  /* KPI 卡 3：磁盘吞吐 + 根分区迷你条 */
+  const rootM = mounts.find(m => m.mount === '/') || mounts[0];
+  const rootPct = rootM && rootM.usage ? rootM.usage.percent : null;
+  const kpiDisk = h('section', {class: 'pc kpi-card k-dsk'},
+    h('div', {class: 'kpi-top'},
+      h('span', {class: 'kpi-lb muted'}, icoDisk(), '磁盘 I/O'),
+      h('span', {class: 'kpi-tag mono'}, `${mounts.length} 挂载点`),
+    ),
+    h('div', {class: 'rate-grid'},
+      h('div', {class: 'rate-cell'},
+        h('span', {class: 'rate-dir'}, h('em', null, '读'), 'Read'),
+        h('strong', {class: 'rate-num mono n'}, fmtRate(F.disks.read) ?? naEl()),
+      ),
+      h('div', {class: 'rate-cell'},
+        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, '写'), 'Write'),
+        h('strong', {class: 'rate-num mono n'}, fmtRate(F.disks.write) ?? naEl()),
+      ),
+    ),
+    h('div', {class: 'kpi-foot mono'},
+      h('span', null, rootM ? `${rootM.mount} ${rootPct != null ? Math.round(rootPct) + '%' : '—'}` : (soon || '全部整盘')),
+      rootPct != null ? h('div', {class: 'mini-bar'}, h('b', {class: hotAt(rootPct) ? 'warn' : '', style: {width: clamp(rootPct, 0, 100).toFixed(1) + '%'}})) : null,
+    ),
+  );
+
+  /* KPI 卡 4：网络吞吐 */
+  const kpiNet = h('section', {class: 'pc kpi-card k-net'},
+    h('div', {class: 'kpi-top'},
+      h('span', {class: 'kpi-lb'}, icoNet(), '网络吞吐'),
+      h('span', {class: 'kpi-tag mono', title: F.net.interfaces.join('、')}, F.net.interfaces.slice(0, 2).join(' · ') || '—'),
+    ),
+    h('div', {class: 'rate-grid'},
+      h('div', {class: 'rate-cell'},
+        h('span', {class: 'rate-dir'}, h('em', null, '↓'), '入站 RX'),
+        h('strong', {class: 'rate-num mono n'}, fmtRate(F.net.rx) ?? naEl()),
+      ),
+      h('div', {class: 'rate-cell'},
+        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, '↑'), '出站 TX'),
+        h('strong', {class: 'rate-num mono n'}, fmtRate(F.net.tx) ?? naEl()),
+      ),
+    ),
+    h('div', {class: 'kpi-foot'},
+      h('span', null, F.net.rx == null && !v.first ? '读不到物理网卡' : (soon || '物理网卡实时合计')),
+    ),
+  );
+
+  /* 5m 平滑曲线（7列主遥测卡） */
+  const cardHist = h('section', {class: 'pc c-hist'},
+    h('div', {class: 'pc-h'},
+      h('span', {class: 'pc-t'}, icoPulse(), tier === 'land' ? '5 分钟趋势' : '最近 5 分钟 · CPU 与内存'),
+      h('div', {class: 'pc-r'},
+        tier === 'land' ? h('span', {class: 'mono n'}, `CPU ${pctNode(F.cpu.percent)}% · 内存 ${pctNode(mp)}%`) : null,
+        h('span', {class: 'legend'},
+          h('span', null, h('i', {style: {background: v.stale ? 'var(--t3)' : 'var(--accent)'}}), 'CPU'),
+          h('span', null, h('i', {class: 'dash'}), '内存'),
+        ),
+      ),
+    ),
+    buildSysChart(F.history, v.stale, 'g-sys-' + state.gid++, tier),
+  );
+
+  /* 1h 网络平滑曲线（5列遥测卡） */
+  const cardNet = h('section', {class: 'pc c-net'},
+    h('div', {class: 'pc-h'},
+      h('span', {class: 'pc-t'}, icoNet(), tier === 'land' || tier === 'phone' ? '1 小时网络' : '最近 1 小时 · 网络速率'),
+      h('div', {class: 'pc-r'},
+        tier === 'phone' || tier === 'land' ? h('span', {class: 'mono n'}, `↓${fmtRate(F.net.rx) ?? '—'} ↑${fmtRate(F.net.tx) ?? '—'}`) : null,
+        h('span', {class: 'legend'},
+          h('span', null, h('i', {style: {background: v.stale ? 'var(--t3)' : 'var(--accent)'}}), '下行'),
+          h('span', null, h('i', {class: 'dash'}), '上行'),
+        ),
+      ),
+    ),
+    buildNetChart(F.net.history, v.stale, 'g-net-' + state.gid++, tier),
+  );
+
+  /* 逐核均衡器（含最高/最低核极值摘要） & 主机规格铭牌 */
+  const cores = F.cores;
+  const maxCoresShow = tier === 'land' ? 16 : 32;
+  const shownCores = cores.slice(0, maxCoresShow);
+  const validCores = shownCores.filter(p => p != null);
+  const hiCore = validCores.length ? Math.round(Math.max(...validCores)) : null;
+  const loCore = validCores.length ? Math.round(Math.min(...validCores)) : null;
+  const coreCols = shownCores.length <= 4 ? Math.max(1, shownCores.length) : shownCores.length <= 8 ? shownCores.length : 8;
+  const showCoreLabels = shownCores.length <= 8;
+  const cardCores = h('section', {class: 'pc d-cores'},
+    h('div', {class: 'pc-h'},
+      h('span', {class: 'pc-t'}, icoCpu(), tier === 'land' ? `CPU ${pctNode(F.cpu.percent)}% · ${F.cpu.cores ?? '—'} 核` : `逐核均衡 (${F.cpu.cores ?? '—'} 核)`),
+      h('div', {class: 'pc-r mono'},
+        tier === 'land'
+          ? h('span', {class: 'n'}, `负载 ${loadStr}`)
+          : hiCore != null
+            ? h('span', {class: 'n'}, `峰值 ${hiCore}% · 最低 ${loCore}%`)
+            : h('span', null, '采样中'),
+      ),
+    ),
+    h('div', {class: 'cores-wrap'},
+      !shownCores.length ? emptyBox('读不到逐核数据') : h('div', {class: 'cores', style: {'--ccols': String(coreCols)}},
+        shownCores.map((p, i) => h('div', {class: 'core', title: `Core ${i}: ${p == null ? '离线' : Math.round(p) + '%'}`},
+          h('span', {class: 'ct'}, p == null ? null : h('b', {class: hotAt(p) ? 'warn' : '', style: {height: clamp(p, 4, 100) + '%'}})),
+          showCoreLabels ? h('span', {class: 'cv mono n'}, p == null ? '—' : `${Math.round(p)}%`) : null,
+          showCoreLabels ? h('span', {class: 'cl mono'}, `C${i}`) : null,
+        )),
+      ),
+      h('div', {class: 'sys-spec'},
+        h('div', {class: 'spec-item'}, h('span', null, '处理器型号'), h('strong', {title: F.cpu.model}, F.cpu.model || '—')),
+        h('div', {class: 'spec-item'}, h('span', null, '系统内核'), h('strong', {class: 'mono', title: sys.kernel}, sys.kernel || '—')),
+        h('div', {class: 'spec-item'}, h('span', null, '连续运行时长'), h('strong', {class: 'mono n'}, fmtUptime(F.uptime) ?? '—')),
+        h('div', {class: 'spec-item'}, h('span', null, '最近开机时刻'), h('strong', {class: 'mono'}, bootClock(F))),
+      ),
+    ),
+  );
+
+  /* 存储挂载点（支持单屏自动分页） */
+  const mountSlot = h('div', {class: 'list-slot', 'data-list': 'mounts'});
+  const mountHeaderR = h('div', {class: 'pc-r'});
+  const cardMounts = h('section', {class: 'pc d-mounts'},
+    h('div', {class: 'pc-h'},
+      h('span', {class: 'pc-t muted'}, icoDisk(), tier === 'phone' || tier === 'land' ? `存储 (${mounts.length})` : `存储卷与挂载点 (${mounts.length})`),
+      mountHeaderR,
+    ),
+    mounts.length ? mountSlot : emptyBox('读不到挂载点'),
+  );
+  cardMounts._renderSlot = () => {
+    if(!mounts.length) return;
+    const h0 = Math.max(40, mountSlot.clientHeight), rowH = tier === 'wide' ? 42 : 34;
+    const per = Math.max(1, Math.floor(h0 / rowH));
+    const pages = Math.max(1, Math.ceil(mounts.length / per));
+    state.mountPage = clamp(state.mountPage, 0, pages - 1);
+    const slice = mounts.slice(state.mountPage * per, (state.mountPage + 1) * per);
+    const actualH = Math.floor(h0 / Math.max(1, slice.length));
+    mountSlot.style.setProperty('--rh', Math.min(50, Math.max(28, actualH)) + 'px');
+    mountSlot.replaceChildren(...slice.map(mt => {
+      const u = mt.usage, pct = u && u.percent;
+      return h('div', {class: 'm-row'},
+        h('div', {class: 'm-top'},
+          h('span', {class: 'm-name mono', title: `${mt.mount} (${mt.device || '—'} · ${mt.fstype || '—'})`}, mt.mount),
+          mt.device ? h('span', {class: 'm-dev mono', title: mt.device}, mt.device) : null,
+          h('span', {class: 'm-cap mono'}, u ? pair(u.used, u.total) : '读不到'),
+          h('span', {class: 'm-pct mono n'}, pctNode(pct), pct != null ? '%' : null),
+        ),
+        h('div', {class: 'm-bar'}, barInner(pct, hotAt(pct))),
+      );
+    }));
+    const pager = makePager(state.mountPage, pages);
+    mountHeaderR.replaceChildren(
+      tier !== 'phone' && pages <= 1 ? h('span', {class: 'mono n'}, `读 ${fmtRate(F.disks.read) ?? '—'} · 写 ${fmtRate(F.disks.write) ?? '—'}`) : null,
+      pager,
+    );
+    if(pager){
+      pager.onclick = e => {
+        const b = e.target.closest('[data-page-step]'); if(!b) return;
+        state.mountPage += Number(b.dataset.pageStep);
+        cardMounts._renderSlot();
+      };
+    }
+  };
+
+  /* 进程 Top & 容器底部入口 */
+  const procSlot = h('div', {class: 'list-slot', 'data-list': 'procs'});
+  const procHeaderR = h('div', {class: 'pc-r'});
+  const maxCpu = procs ? Math.max(100, ...procs.map(p => p.cpu || 0)) : 100;
+  const cardProcs = h('section', {class: 'pc d-procs'},
+    h('div', {class: 'pc-h'},
+      h('span', {class: 'pc-t muted'}, icoPulse(), procs ? `活跃进程 Top ${procs.length}` : '活跃进程'),
+      procHeaderR,
+    ),
+    procs ? procSlot : emptyBox(F.top ? '没有活跃进程' : '读不到进程'),
+    tier === 'wide' || tier === 'tablet' ? csumCard(F.containers, F.docker, false) : null,
+  );
+  cardProcs._renderSlot = () => {
+    if(!procs) return;
+    const h0 = Math.max(36, procSlot.clientHeight), rowH = tier === 'wide' ? 32 : 28;
+    const per = Math.max(1, Math.floor(h0 / rowH));
+    const pages = Math.max(1, Math.ceil(procs.length / per));
+    state.procPage = clamp(state.procPage, 0, pages - 1);
+    const slice = procs.slice(state.procPage * per, (state.procPage + 1) * per);
+    const actualH = Math.floor(h0 / Math.max(1, slice.length));
+    procSlot.style.setProperty('--prh', Math.min(40, Math.max(24, actualH)) + 'px');
+    procSlot.replaceChildren(...slice.map(p => {
+      const ratio = p.cpu == null ? 0 : clamp(p.cpu / maxCpu * 100, 0, 100);
+      return h('div', {class: 'p-row'},
+        h('div', {class: 'p-name'}, h('strong', {class: 'mono', title: p.name}, p.name), h('small', {class: 'mono'}, `#${p.pid ?? '—'}`)),
+        h('div', {class: 'p-bar'}, h('b', {class: hotAt(p.cpu) ? 'warn' : '', style: {width: ratio.toFixed(1) + '%'}})),
+        h('span', {class: 'p-cpu mono n'}, p.cpu == null ? naEl() : p.cpu.toFixed(1) + '%'),
+        h('span', {class: 'p-mem mono n'}, fmtBytes(p.mem) ?? naEl()),
+      );
+    }));
+    const pager = makePager(state.procPage, pages);
+    procHeaderR.replaceChildren(tier === 'wide' ? h('span', null, '按 CPU 排序') : null, pager);
+    if(pager){
+      pager.onclick = e => {
+        const b = e.target.closest('[data-page-step]'); if(!b) return;
+        state.procPage += Number(b.dataset.pageStep);
+        cardProcs._renderSlot();
+      };
+    }
+  };
+
+  /* 手机竖屏 / 横屏专用聚合底栏 */
+  const mobileFoot = h('section', {class: 'pc m-foot'},
+    h('div', {class: 'mf-sys'},
+      h('strong', {title: F.cpu.model}, tier === 'land' ? `内存 ${pctNode(mp)}% · ${pair(mem && mem.used, mem && mem.total)}` : `${sys.os || 'Linux'} · ${fmtUptime(F.uptime) ?? '—'}`),
+      h('span', null, tier === 'land' ? `已运行 ${fmtUptime(F.uptime) ?? '—'} · 开机 ${bootClock(F)}` : `负载 ${loadStr} · 开机 ${bootClock(F)}`),
+    ),
+    csumCard(F.containers, F.docker, true),
+  );
+
+  return {
+    node: h('div', {class: 'bento'}, kpiCpu, kpiMem, kpiDisk, kpiNet, cardHist, cardNet, cardCores, cardMounts, cardProcs, mobileFoot),
+    hydrate: () => {
+      cardMounts._renderSlot();
+      cardProcs._renderSlot();
+    },
+  };
+}
+
+function buildSkeleton(){
+  const sk = (...kids) => h('div', {class: 'skel'}, ...kids);
+  const kpi = cls => h('section', {class: 'pc ' + cls}, sk(h('i', {style: {width: '45%'}}), h('i', {class: 'b', style: {width: '62%'}}), h('i', {style: {width: '80%'}})));
+  const big = cls => h('section', {class: 'pc ' + cls}, sk(h('i', {style: {width: '32%'}}), h('div', {class: 'skel-big'})));
+  return h('div', {class: 'bento'},
+    kpi('k-cpu'), kpi('k-mem'), kpi('k-dsk'), kpi('k-net'),
+    big('c-hist'), big('c-net'),
+    big('d-cores'), big('d-mounts'), big('d-procs'),
+    h('section', {class: 'pc m-foot'}, sk(h('i', {style: {width: '70%'}}))),
+  );
+}
+
+function buildMessage(v){
+  const linux = v.error === 'linux';
+  return h('div', {class: 'pg-center'},
+    h('div', {class: 'pg-msg'},
+      h('h1', null, h('span', {class: 'dotline bad'}), linux ? '读不到系统指标' : '暂时读不到数据'),
+      h('p', null, linux ? 'Hearth 需要在 Linux 主机上运行；系统指标从 /proc 与 cgroup v2 读取。' : '还没有拿到过数据。通常是服务刚启动或网络不通；每 5 秒会自动重试。'),
+      linux && v.why ? h('p', {class: 'why'}, v.why) : null,
+      linux ? null : h('button', {type: 'button', class: 'retry', 'data-act': 'retry'}, '现在重试'),
+    ),
+  );
+}
+
+(function(){
+  const root = document.getElementById('page');
+  const state = {mountPage: 0, procPage: 0, gid: 1, paused: false, forceOnce: false};
+  let cur = viewOf(null), frozen = null, lastKey = '', raf = 0;
+
+  function hydratePlots(){
+    root.querySelectorAll('.plot').forEach(plot => {
+      if(plot._chartCfg && plot.clientWidth > 20 && plot.clientHeight > 20){
+        drawSplineChart(plot, plot._chartCfg);
+      }
+    });
+  }
+
+  function paintView(v){
+    if(v.F && v.F.hostname) document.title = `机器状态 · ${v.F.hostname}`;
+    const tier = detectTier();
+    const shape = tier + '|' + (v.error ? 'err:' + v.error : v.F ? 'ok' : 'skel');
+    const stateSig = v.error ? `${v.error}:${v.why}` : v.F ? `${v.stale ? ago(v.age) : ''}|${state.paused ? 'P' : 'L'}|${JSON.stringify(v.F)}` : 'skel';
+    const key = shape + '|' + (v.stale ? 1 : 0) + '|' + stateSig;
+    if(key === lastKey) return;
+    const sameShape = shape === lastKey.slice(0, shape.length);
+    lastKey = key;
+
+    const old = sameShape ? snapshot(root) : [];
+    const topbar = buildTopbar(v.F, v, tier, state.paused);
+    let bodyNode, hydrateFn = null;
+    if(v.error) bodyNode = buildMessage(v);
+    else if(v.F){ const built = buildBody(v, tier, state); bodyNode = built.node; hydrateFn = built.hydrate; }
+    else bodyNode = buildSkeleton();
+
+    const cockpit = h('div', {class: 'cockpit'}, topbar, bodyNode);
+    root.className = `page tier-${tier}` + (!state.paused && v.stale ? ' stale' : '');
+    root.replaceChildren(cockpit);
+    if(hydrateFn) hydrateFn();
+    hydratePlots();
+    crossfade(root, old);
+  }
+
+  function render(v){
+    cur = v;
+    if(state.paused && !state.forceOnce && frozen && frozen.F){
+      return;
+    }
+    state.forceOnce = false;
+    frozen = v;
+    paintView(v);
+  }
+
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if(!b) return;
+    const act = b.dataset.act;
+    if(act === 'retry'){
+      b.disabled = true;
+      poll.poll().then(() => { b.disabled = false; });
+    } else if(act === 'pause'){
+      state.paused = !state.paused;
+      lastKey = '';
+      if(!state.paused){
+        paintView(cur);
+        poll.poll();
+      } else {
+        frozen = cur;
+        paintView(frozen);
+      }
+    } else if(act === 'refresh'){
+      state.forceOnce = true;
+      lastKey = '';
+      poll.poll();
+    }
+  });
+
+  const poll = startPolling(render);
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => { lastKey = ''; paintView(state.paused && frozen ? frozen : cur); });
+  });
+})();
+</script>
+</body>
+</html>

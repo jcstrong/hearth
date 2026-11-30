@@ -1,0 +1,13 @@
+{
+  "title": "NAS 状态",
+  "states": [
+    {"label": "数据盘", "state": "warn", "value": 5.4, "max": 8, "unit": "TB"},
+    {"label": "照片备份盘", "state": "ok", "value": 3.4, "max": 4, "unit": "TB"},
+    {"label": "系统盘", "state": "ok", "value": 61, "max": 128, "unit": "GB"},
+    {"label": "camera", "state": "ok", "detail": "运行 36 天"},
+    {"label": "db", "state": "bad", "detail": "已退出 (137)"},
+    {"label": "home-hub", "state": "warn", "detail": "重启中"},
+    {"label": " 图库 <b>照片</b> ", "detail": "健康检查超时"}
+  ],
+  "note": "每分钟检查"
+}

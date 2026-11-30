@@ -1,0 +1,5 @@
+{
+  "snapshots.json": {"optional": [], "nullable": []},
+  "snapshot.json": {"optional": ["state.layouts[].items[].app_id", "state.layouts[].items[].x", "state.layouts[].items[].y", "state.theme.band_rows", "state.palettes[].accent", "state.apps[].icon.src", "state.apps[].icon.dark", "state.apps[].icon.mono", "state.apps[].icon.glyph"], "nullable": []},
+  "snapshot.restore.json": {"optional": [], "nullable": []}
+}

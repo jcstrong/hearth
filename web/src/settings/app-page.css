@@ -1,0 +1,65 @@
+/*
+ * What the app settings page adds to settings.css: the few rows that differ
+ * from the shared ones. Colours are semantic tokens only.
+ */
+
+/* The integration form: each field fills what is right of its label. */
+.ap-form>.st-detail-line>.st-inp{flex:1}
+
+/* The title of the delete row. */
+.st-tt.ap-bad{color:var(--bad)}
+
+/* ---- 预览 ---- */
+/* Under the row: why 打开预览 is unavailable. */
+.st-page-app .ap-why{color:var(--t2)}
+
+/* ---- 组件 ---- */
+/* What opens under a size row. On a phone the row is narrower, so its text starts at the row's own edge. */
+.st-widget-detail{padding:12px 14px 13px 63px;border-top:1px solid var(--line-2);background:color-mix(in srgb,var(--card-2) 35%,transparent)}
+.st-widget-detail .st-detail-line>span:not(.st-lb){min-width:0;overflow-wrap:anywhere}
+/* The refresh levels. */
+.st-page-app .st-widget-detail .st-sel{width:auto;min-width:132px;min-height:28px;height:28px;padding:0 8px;cursor:pointer}
+.st-widget-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+/* A mark whose data is not there yet. */
+.st-pill.ap-wait{color:var(--t3);border:1px dashed var(--line-2);background:transparent;cursor:help}
+/* A page the server saw refuse to be embedded. */
+.st-page-app .ap-refused{color:var(--bad)}
+.st-page-app .ap-shared{color:var(--t2)}
+.st-page-app .ap-note{margin-top:10px}
+/* Lint findings expanded under a free-form page widget row. */
+.ap-findings{list-style:none;margin:10px 0 0;padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:8px;font-size:12px}
+.ap-finding-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:var(--t1)}
+.ap-finding-hint{margin-top:3px;color:var(--t2);line-height:1.45}
+/* A size nothing serves: the two ways to give it one. */
+.st-source-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.st-source-option{padding:10px;border:1px solid var(--line-2);border-radius:9px;background:var(--card);text-align:left;color:var(--t1);min-width:0}
+.st-source-option:hover:not(:disabled){background:var(--card-2)}
+.st-source-option:disabled{cursor:default}
+.st-source-option:disabled b{color:var(--t2)}
+.st-source-option b{display:block;font-size:12.5px;font-weight:500}
+.st-source-option span{display:block;margin-top:3px;font-size:11px;line-height:1.45;color:var(--t2);overflow-wrap:anywhere}
+
+/* ---- phone, or a window too narrow: one column, text from the row's edge ---- */
+:root[data-device=phone] .st-widget-detail,:root[data-narrow] .st-widget-detail{padding:12px}
+:root[data-device=phone] .st-source-choice,:root[data-narrow] .st-source-choice{grid-template-columns:minmax(0,1fr)}
+
+.ap-int-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.ap-int-clear-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--t2);
+  cursor: pointer;
+}

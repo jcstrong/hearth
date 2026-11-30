@@ -1,0 +1,22 @@
+package widgetlint
+
+// The hints are the other half of a finding: what to do instead. They are
+// written for whoever made the page and are shown as they are, by the
+// settings page and in the warnings of widget_set.
+const (
+	// hintColour names the tokens of the kit by what they are for.
+	hintColour = "改用 kit 的 token：文字用 var(--t1) / var(--t2) / var(--t3)，强调色用 var(--accent)，" +
+		"状态用 var(--ok) / var(--warn) / var(--bad)，面与线用 var(--card-2) / var(--line-2) / var(--track)，" +
+		"压在图片上的遮罩与文字用 var(--scrim) / var(--plate)"
+	hintOversizeWidth  = "按逻辑画布排版（s 212×212、m 436×212、l 436×436、xl 884×436）：宽度让外层撑满（width: 100% 或 flex），不要写死超过画布的值"
+	hintOversizeHeight = "高度交给 flex（flex: 1; min-height: 0），或用不超过画布高度的值；内容放不下就精简内容"
+	hintScrollbar      = "卡片里不要滚动：去掉 auto / scroll（kit 已把 html、body 设为 overflow: hidden），内容放不下就精简内容"
+	hintFont           = "不要外链字体：页面默认用 kit 的字体栈（不写 font-family，或写 var(--font)）；" +
+		"确实要自己的字体，把字体文件放进同一个托管目录，用相对地址写 @font-face"
+	hintStylesheet = "去掉它：字体用 kit 的字体栈（不写 font-family，或写 var(--font)）；" +
+		"样式写进页面的 <style>，或放进同一个托管目录，用相对地址引用"
+	hintFile          = "把资源放进同一个托管目录，用相对地址 url() 引用；很小的图可以直接写成 data: 地址"
+	hintScript        = "把脚本写进页面的 <script>，或放进同一个托管目录，用相对地址引用"
+	hintIdleAnimation = "去掉 infinite：卡片常亮在主屏上，一直播放的动画费电也分散注意；" +
+		"需要动效就只在数据变化时播一次（有限次数）"
+)

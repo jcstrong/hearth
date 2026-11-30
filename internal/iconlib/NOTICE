@@ -1,0 +1,8 @@
+The application icons in svg/ (referenced by index.json) come from
+homarr-labs/dashboard-icons, Copyright 2024 Bjorn Lammers, Meier Lukas,
+Thomas Camlong and Homarr Labs, licensed under the Apache License 2.0
+(see LICENSE in this directory; https://www.apache.org/licenses/LICENSE-2.0).
+
+They are retrieved from https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/
+by scripts/iconlib-update.sh according to the curation in list.txt and
+embedded into the Hearth binary (internal/iconlib/lib.go).

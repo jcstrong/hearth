@@ -1,0 +1,128 @@
+/*
+ * The shortcut strip on the cut-out side of a phone held sideways (EdgeRail),
+ * split into top and bottom groups around the notch / Dynamic Island, and the
+ * search it opens (Search). Colours are semantic tokens only. Stacking: the
+ * rail 10, below the panels (15) and menus (20); the search 22, above a menu
+ * and below the settings window (24).
+ */
+
+/* ---- the rail ---- */
+
+/* The home screen yields only the cut-out band itself (or --rail-w when inset is 0). */
+html[data-rail=left] .home { padding-left: max(env(safe-area-inset-left, 0px), var(--rail-w)); }
+html[data-rail=right] .home { padding-right: max(env(safe-area-inset-right, 0px), var(--rail-w)); }
+/* While editing the rail is not shown (the edit strip and the panels take over), and the board keeps only the safe area. */
+html[data-rail] .app.editing .home {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.rail {
+  position: fixed;
+  z-index: 10;
+  /* Symmetric top/bottom margin inside the cut-out band, clear of rounded screen corners and middle notch. */
+  top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2dvh, 14px));
+  bottom: clamp(8px, 2.2dvh, 14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+html[data-rail=left] .rail { left: 0; width: max(env(safe-area-inset-left, 0px), var(--rail-w)); }
+html[data-rail=right] .rail { right: 0; width: max(env(safe-area-inset-right, 0px), var(--rail-w)); }
+.rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 1dvh, 6px);
+  pointer-events: auto;
+}
+.rail-brand {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  color: var(--t1);
+}
+.rail-brand svg,
+.rail-brand img {
+  width: 20px;
+  height: 20px;
+  display: block;
+  object-fit: contain;
+  border-radius: 5px;
+}
+.rail .ib {
+  width: clamp(32px, 8.5dvh, 36px);
+  height: clamp(32px, 8.5dvh, 36px);
+  border-radius: 10px;
+}
+.rail .ib[aria-expanded=true] { background: var(--card-2); }
+.rail .ib .n { top: 0; right: -1px; }
+.rail-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.rail .hp {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  border-radius: 8px;
+}
+.rail .hp:hover { background: var(--card-2); }
+.rail .hp .dot.warn { background: var(--warn-dot); }
+.rail .hp .dot.bad { background: var(--bad); }
+.rail-conn { display: inline-grid; place-items: center; width: 14px; height: 24px; }
+.rail-conn .dot.warn { background: var(--warn-dot); }
+
+/* ---- the search ---- */
+
+.srch-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  justify-content: center;
+  background: var(--scrim);
+  padding: calc(env(safe-area-inset-top, 0px) + 9vh) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  animation: srch-fade .14s ease-out;
+}
+@keyframes srch-fade { from { opacity: 0; } to { opacity: 1; } }
+.srch {
+  width: min(440px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--menu);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+  animation: srch-in .14s cubic-bezier(.2, .8, .2, 1);
+  transform-origin: top center;
+}
+@keyframes srch-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .srch, .srch-scrim { animation: none; } }
+.srch-field { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.srch-ic { display: grid; place-items: center; flex: none; color: var(--t3); }
+.srch-ic svg { width: 18px; height: 18px; }
+.srch-field .in { flex: 1; min-width: 0; height: 36px; padding: 0; background: transparent; border: 0; }
+.srch-field .in:focus { outline: none; }
+.srch-field .in::-webkit-search-cancel-button, .srch-field .in::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.srch-list { flex: 1; min-height: 0; margin: 0; padding: 4px; list-style: none; overflow-y: auto; }
+.srch-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.srch-hit.is-active { background: var(--card-2); }
+.srch-name { min-width: 0; font-size: 13px; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srch-empty { padding: 18px 12px; font-size: 12.5px; color: var(--t3); text-align: center; }

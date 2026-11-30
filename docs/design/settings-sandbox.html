@@ -1,0 +1,2287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth 设置样张</title>
+<!--
+  设置窗口样张（2026-11-24）· 单文件、无外部依赖
+  ①–⑥ 通知页：第一版原样保留（Web Push 是默认推送方式，Bark 为可选补充）。
+  ⑦ 通用 · ⑧ 网络与远程访问（B4 编码依据）· ⑨ 诊断 · ⑩ 应用详情（沿用 K3Pro 样张，接入 P6 的「预览与组件」）
+  ⑪ 「添加应用」面板 · ⑫ 主屏布局（iPhone 横屏 / iPad 竖屏）· ⑬ 口径说明（新增页面，AI 建议稿）
+  模式有亮 / 暗 / 夜间三种，夜间为纯黑（OLED 取向）的手动模式，token 取值见 ⑬。
+  顶部控制台切换页面 / 模式 / 配色 / 卡片形态 / 视口，以及 Web Push、Bark、免打扰、Tailscale 的各种状态；
+  也可用地址参数直接定位：?page=network&mode=night&vp=phone&view=list&wp=ios&ts=denied&hcols=8&pcols=12&win=lg&x=1
+-->
+<style>
+:root{
+  --nh:75; --nc:0.006;
+  --ah:75; --ac:0.006; --acd:0.006; --al:0.25; --ald:0.93;
+  --r:12px; --gap:12px;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:#e8e5e0;color:#222;-webkit-font-smoothing:antialiased;font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+textarea{font:inherit;color:inherit}
+button:disabled{cursor:not-allowed;opacity:.5}
+/* ============ Hearth OKLCH 语义 token（与 docs/design/sandbox.html 一致）============ */
+.stage[data-mode=light]{
+  --canvas:oklch(0.955 var(--nc) var(--nh));
+  --card:oklch(1 0 0);
+  --card-2:oklch(0.968 var(--nc) var(--nh));
+  --menu:oklch(1 0 0);
+  --line:oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.08);
+  --line-2:oklch(0.25 calc(var(--nc)*2) var(--nh) / 0.15);
+  --track:oklch(0.92 var(--nc) var(--nh));
+  --t1:oklch(0.24 calc(var(--nc)*1.2) var(--nh));
+  --t2:oklch(0.48 var(--nc) var(--nh));
+  --t3:oklch(0.60 var(--nc) var(--nh));
+  --shadow:0 1px 2px oklch(0.2 0.02 var(--nh) / 0.05),0 8px 24px -12px oklch(0.2 0.02 var(--nh) / 0.14);
+  --shadow-lift:0 2px 4px oklch(0.2 0.02 var(--nh) / 0.06),0 24px 48px -16px oklch(0.2 0.02 var(--nh) / 0.30);
+  --accent:oklch(var(--al) var(--ac) var(--ah));
+  --accent-soft:oklch(var(--al) var(--ac) var(--ah) / 0.12);
+  --on-accent:oklch(0.99 0 0);
+  --plate:oklch(0.955 var(--nc) var(--nh));
+  --ok:#21914E; --warn:#9D6300; --warn-dot:#E5A323; --bad:#D03833;
+  --scrim:rgba(0,0,0,0.45);
+  color-scheme:light;
+}
+.stage[data-mode=dark]{
+  --canvas:oklch(0.175 var(--nc) var(--nh));
+  --card:oklch(0.228 var(--nc) var(--nh));
+  --card-2:oklch(0.265 var(--nc) var(--nh));
+  --menu:oklch(0.275 var(--nc) var(--nh));
+  --line:oklch(1 0 0 / 0.07);
+  --line-2:oklch(1 0 0 / 0.13);
+  --track:var(--card-2);
+  --t1:oklch(0.95 var(--nc) var(--nh));
+  --t2:oklch(0.74 var(--nc) var(--nh));
+  --t3:oklch(0.60 var(--nc) var(--nh));
+  --shadow:none;
+  --shadow-lift:0 24px 48px -12px oklch(0 0 0 / 0.6);
+  --accent:oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft:oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent:oklch(0.18 var(--nc) var(--nh));
+  --plate:oklch(0.93 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F;
+  --scrim:rgba(0,0,0,0.58);
+  color-scheme:dark;
+}
+
+/* ---------- 夜间（B5 新增）：纯黑 OLED 取向，手动模式，不随系统切换；取值说明见 ⑬ ---------- */
+.stage[data-mode=night]{
+  --canvas: oklch(0 0 0);
+  --card:   oklch(0.16 var(--nc) var(--nh));
+  --card-2: oklch(0.21 var(--nc) var(--nh));
+  --menu:   oklch(0.22 var(--nc) var(--nh));
+  --line:   oklch(1 0 0 / 0.07);
+  --line-2: oklch(1 0 0 / 0.13);
+  --track:  var(--card-2);
+  --t1: oklch(0.92 var(--nc) var(--nh));
+  --t2: oklch(0.72 var(--nc) var(--nh));
+  --t3: oklch(0.60 var(--nc) var(--nh));
+  --shadow: none;
+  --shadow-lift: 0 24px 48px -12px oklch(0 0 0 / 0.8);
+  --accent: oklch(var(--ald) var(--acd) var(--ah));
+  --accent-soft: oklch(var(--ald) var(--acd) var(--ah) / 0.16);
+  --on-accent: oklch(0.18 var(--nc) var(--nh));
+  --plate: oklch(0.93 var(--nc) var(--nh));
+  --ok:#65C281; --warn:#EFB146; --warn-dot:#EFB146; --bad:#F26A5F;
+  --scrim:rgba(0,0,0,0.70);
+  color-scheme:dark;
+}
+.stage[data-card=outline][data-mode=night]{--card:oklch(0.16 var(--nc) var(--nh))}
+.stage[data-card=tonal][data-mode=night]{--card:oklch(0.17 var(--nc) var(--nh))}
+.stage[data-card=outline]{--shadow:none;--card:oklch(0.975 var(--nc) var(--nh));--line:var(--line-2)}
+.stage[data-card=outline][data-mode=dark]{--card:oklch(0.228 var(--nc) var(--nh))}
+.stage[data-card=tonal]{--shadow:none;--line:transparent}
+.stage[data-card=tonal][data-mode=light]{--canvas:oklch(0.935 var(--nc) var(--nh));--card:oklch(0.99 calc(var(--nc)*0.5) var(--nh))}
+.stage[data-card=tonal][data-mode=dark]{--card:oklch(0.24 var(--nc) var(--nh))}
+.stage :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* ============ 顶部控制台 ============ */
+.ctrl{position:sticky;top:0;z-index:40;background:#fbfaf9;border-bottom:1px solid #d9d5ce;padding:10px 24px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.ctrl h1{font-size:14px;font-weight:600;margin-right:8px}
+.ctrl .g{display:flex;align-items:center;gap:6px}
+.ctrl .g>span{font-size:12px;color:#666}
+.seg{display:inline-flex;background:#ece9e4;border-radius:8px;padding:2px;gap:2px}
+.seg button{padding:4px 10px;border-radius:6px;font-size:12px;color:#555;white-space:nowrap}
+.seg button.on{background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:500}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#555;cursor:pointer}
+.errbox{position:fixed;left:12px;bottom:12px;z-index:200;max-width:70vw;max-height:40vh;overflow:auto;background:#fff;border:1px solid #D03833;color:#D03833;border-radius:8px;padding:8px 10px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;display:none}
+
+.wrap{padding:24px;max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.pg{display:flex;flex-direction:column;gap:12px}
+.pg-hd h2{font-size:16px;font-weight:600;color:#222}
+.pg-hd p{font-size:12px;color:#666;max-width:1080px;line-height:1.6;margin-top:2px}
+.toc{display:flex;gap:8px;flex-wrap:wrap;font-size:12px}
+.toc a{color:#555;text-decoration:none;padding:4px 10px;border-radius:999px;background:#f1eee9}
+.toc a:hover{background:#e6e2db;color:#111}
+.grid{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.cell{display:flex;flex-direction:column;gap:8px}
+.cap{font-size:12px;color:#666}
+.notes{font-size:12px;line-height:1.7;color:#555;max-width:1080px;padding-left:16px}
+.notes b{color:#222;font-weight:600}
+
+/* ---------- B5 新增：页面定位与控制台的次要选项 ---------- */
+.ctrl .more{padding:4px 10px;border-radius:6px;font-size:12px;color:#555;background:#ece9e4;white-space:nowrap}
+.ctrl .more[aria-expanded=true]{background:#fff;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.ctrl .g.opt{display:none}
+.ctrl.more-open .g.opt,.ctrl .g.opt.show{display:flex}
+.toc-sep{width:1px;height:18px;background:#d9d5ce;margin:0 6px}
+.pg[hidden]{display:none}
+.pg{scroll-margin-top:132px}
+/* ============ 视口画框 ============ */
+.frame{position:relative;overflow:hidden;background:var(--canvas);color:var(--t1);border-radius:16px;outline:1px solid rgba(0,0,0,.12);font-size:13px;font-variant-numeric:tabular-nums}
+.frame.desk{width:100%;max-width:1440px;height:810px}
+.frame.ipad{width:1180px;height:820px;border-radius:28px}
+.device{display:inline-block;padding:10px;border-radius:54px;background:#111}
+.device .frame{border-radius:44px;outline:0}
+.frame.phone{width:390px;height:844px}
+.frame.land{width:844px;height:390px}
+.stage.pane{background:var(--canvas);color:var(--t1);border-radius:14px;outline:1px solid rgba(0,0,0,.08);font-size:13px;font-variant-numeric:tabular-nums}
+.pane{width:616px;padding:18px;overflow:hidden}
+.cell.third .pane{width:464px}
+.pane .body{padding:0;overflow:visible}
+
+/* 背后的主屏（只在桌面 / iPad 画框里出现，被遮罩压暗） */
+.board-wrap{position:absolute;inset:0;padding:20px 32px}
+.frame.ipad .board-wrap{padding:18px 24px}
+.b-top{display:flex;align-items:center;gap:12px;height:44px;margin-bottom:16px}
+.b-brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--t1)}
+.b-brand svg{width:22px;height:22px}
+.b-tb{margin-left:auto;display:flex;gap:8px}
+.b-ib{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--t2)}
+.b-ib svg{width:18px;height:18px}
+.b-n{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center}
+.board{display:grid;grid-template-columns:repeat(12,var(--cell));grid-auto-rows:var(--cell);gap:var(--gap);grid-auto-flow:dense}
+.slot{grid-column:span var(--w,1);grid-row:span var(--h,1)}
+.tile{height:100%;position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);color:var(--t1)}
+.w{display:flex;flex-direction:column;padding:16px;overflow:hidden}
+.wh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--t2);height:18px;flex:none;white-space:nowrap}
+.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);font-size:11px}
+.hero{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:auto}
+.hero small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:3px}
+.capn{font-size:12.5px;color:var(--t2);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bstats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px}
+.bstats div{display:flex;flex-direction:column;gap:3px}
+.bstats span{font-size:11px;color:var(--t3)}
+.bstats strong{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.bstats strong small{font-size:12px;font-weight:500;color:var(--t2);margin-left:1px}
+.blist{display:flex;flex-direction:column}
+.brow{display:flex;align-items:center;gap:9px;height:34px;font-size:13px}
+.brow+.brow{border-top:1px solid var(--line-2)}
+.brow .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .m{font-size:11px;color:var(--t3);white-space:nowrap}
+.bicon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.bicon .lbl{font-size:12px;color:var(--t2);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin-top:6px}
+.bar b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar b.warn{background:var(--warn-dot)}
+.spark{margin-top:auto;width:100%;height:34%}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.dot.warn{background:var(--warn-dot)}
+.dot.bad{background:var(--bad)}
+.gl{display:inline-grid;place-items:center;border-radius:24%;font-weight:600;line-height:1;flex:none}
+
+/* ---------- B5 新增：iPad 竖屏画框，以及主屏样张里组件随格子等比缩放（--k） ---------- */
+.frame.ipadp{width:820px;height:1180px;border-radius:28px}
+.frame.ipadp .board-wrap{padding:18px 24px}
+.frame.ipadp.x .layer{min-height:1180px}
+.frame.phone .board-wrap,.frame.land .board-wrap{padding:14px 16px}
+.hscroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.vscroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.vscroll::-webkit-scrollbar{display:none}
+.board.tk{grid-template-columns:repeat(var(--cols,12),var(--cell))}
+.board.tk.h{margin:0 auto}
+.frame.land.home .safe{position:absolute;top:0;bottom:0;width:47px;background:color-mix(in oklch,var(--t3) 8%,transparent);pointer-events:none}
+.frame.land.home .safe.l{left:0}
+.frame.land.home .safe.r{right:0}
+.notch{position:absolute;left:0;top:50%;transform:translateY(-50%);width:26px;height:150px;border-radius:0 16px 16px 0;background:#000;pointer-events:none;z-index:4}
+.tk .w{padding:calc(16px*var(--k,1))}
+.tk .wh{font-size:calc(12px*var(--k,1));height:calc(18px*var(--k,1));gap:calc(7px*var(--k,1))}
+.tk .wh .meta{font-size:calc(11px*var(--k,1))}
+.tk .hero{font-size:calc(34px*var(--k,1))}
+.tk .hero small{font-size:calc(13px*var(--k,1))}
+.tk .capn{font-size:calc(12.5px*var(--k,1));margin-top:calc(6px*var(--k,1))}
+.tk .bstats{margin-top:calc(12px*var(--k,1));gap:calc(3px*var(--k,1))}
+.tk .bstats span{font-size:calc(11px*var(--k,1))}
+.tk .bstats strong{font-size:calc(22px*var(--k,1))}
+.tk .bstats strong small{font-size:calc(12px*var(--k,1))}
+.tk .brow{height:calc(34px*var(--k,1));font-size:calc(13px*var(--k,1));gap:calc(9px*var(--k,1))}
+.tk .brow .m{font-size:calc(11px*var(--k,1))}
+.tk .bicon{gap:calc(7px*var(--k,1))}
+.tk .bicon .lbl{font-size:calc(var(--lf,12px)*var(--k,1))}
+.tk .bar{height:calc(5px*var(--k,1));margin-top:calc(6px*var(--k,1))}
+.tk .dot{width:calc(8px*var(--k,1));height:calc(8px*var(--k,1))}
+/* ============ 设置窗口外壳 ============ */
+.layer{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:24px}
+.win{width:min(880px,100%);height:640px;display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--menu);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);overflow:hidden;font-size:13px;line-height:1.4;animation:win-in .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes win-in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+.side{border-right:1px solid var(--line-2);overflow-y:auto;padding:0 8px 10px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.side-title{height:46px;display:flex;align-items:center;padding:0 10px;font-size:14px;font-weight:600;color:var(--t1)}
+.nav-grp{font-size:11px;font-weight:500;color:var(--t3);padding:12px 10px 4px}
+.nav{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border-radius:8px;color:var(--t2);font-size:13px;text-align:left}
+.nav:hover{background:var(--canvas)}
+.nav.on{background:var(--line-2);color:var(--t1);font-weight:600}
+.nav .ni{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--t3)}
+.nav .ni svg{width:16px;height:16px}
+.nav.on .ni{color:var(--t1)}
+.nav .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--canvas)}
+.head{flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 14px;background:var(--menu);border-bottom:1px solid var(--line-2)}
+.head h2{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--t2);flex:none}
+.hbtn:hover{background:var(--card-2);color:var(--t1)}
+.hbtn svg{width:18px;height:18px}
+.back{display:none}
+.body{flex:1;min-height:0;overflow-y:auto;padding:20px 22px 28px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.body>*:not(:empty)+*{margin-top:22px}
+
+/* 手机 / 横屏：整屏、列表与详情两级 */
+.frame.phone .layer,.frame.land .layer{padding:0;display:block}
+.frame.phone .win,.frame.land .win{width:100%;height:100%;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none;background:var(--canvas);animation:none}
+.frame.phone .side,.frame.land .side{display:none}
+.frame.phone .main,.frame.land .main{flex:1;min-height:0}
+.frame.phone .head,.frame.land .head{padding-left:6px}
+.frame.phone .back,.frame.land .back{display:grid}
+.frame.phone .body,.frame.land .body{padding:14px 16px 32px}
+.frame.land .win{padding:0 44px}
+.statusbar{display:none;flex:none;height:47px;align-items:center;justify-content:space-between;padding:0 28px 0 30px;font-size:15px;font-weight:600;color:var(--t1)}
+.frame.phone .statusbar{display:flex}
+.sb-r{display:flex;align-items:center;gap:6px}
+.sb-r svg{display:block}
+.batt{position:relative;width:25px;height:12px;border-radius:3.5px;border:1px solid var(--t2);opacity:.9}
+.batt::after{content:"";position:absolute;right:-3.5px;top:3.5px;width:2px;height:5px;border-radius:0 1px 1px 0;background:var(--t2)}
+.batt i{position:absolute;inset:1.5px;border-radius:1.5px;background:var(--t1)}
+.homebar{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;transform:translateX(-50%);background:rgba(0,0,0,.28);pointer-events:none;z-index:3}
+.stage[data-mode=dark] .homebar{background:rgba(255,255,255,.4)}
+
+/* 展开整页：窗口随内容长高，不再内滚 */
+.frame.x{height:auto}
+.frame.x .layer{position:relative;display:block}
+.frame.desk.x .layer{min-height:810px}
+.frame.ipad.x .layer{min-height:820px}
+.frame.x .win{height:auto;margin:0 auto}
+.frame.x .body{overflow:visible}
+.frame.phone.x .layer{min-height:844px}
+.frame.land.x .layer{min-height:390px}
+.frame.phone.x .win,.frame.land.x .win{height:auto;min-height:100%}
+
+/* ---------- B5 新增：窗口尺寸选项，手机两级视图的列表级 ---------- */
+.win.lg{width:min(920px,100%);height:680px}
+.frame.ipadp .win{width:min(820px,100%)}
+.frame.phone .win.list,.frame.land .win.list{display:flex;flex-direction:column}
+.frame.phone .win.list .side,.frame.land .win.list .side{display:block;flex:1;min-height:0;border-right:0;padding:0 8px 28px}
+.frame.phone .win.list .main,.frame.land .win.list .main{display:none}
+.side-title.has-x .hbtn{margin-left:auto}
+/* ============ 通知页组件 ============ */
+.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;margin-bottom:8px;padding:0 2px}
+.sec-hd h3{font-size:12px;font-weight:600;color:var(--t2)}
+.sec-hd .m{font-size:12px;color:var(--t3);white-space:nowrap}
+.sec [data-host]+[data-host]{margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.card>:not(:first-child){border-top:1px solid var(--line-2)}
+.fn{margin-top:8px;padding:0 2px;font-size:12px;line-height:1.5;color:var(--t2)}
+
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:8px 14px}
+.row.lead{grid-template-columns:28px minmax(0,1fr) auto}
+.row.lead.noact{grid-template-columns:28px minmax(0,1fr)}
+.row.tap{cursor:pointer}
+.row.tap:hover{background:var(--card-2)}
+.tx{min-width:0}
+.tt{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:500;line-height:1.35;color:var(--t1)}
+.tt .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds{margin-top:2px;font-size:12px;line-height:1.4;color:var(--t2);overflow-wrap:anywhere}
+.ic28{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--line-2);color:var(--t2);flex:none}
+.ic28 svg{width:17px;height:17px}
+.chev{width:16px;height:16px;color:var(--t3);flex:none;display:grid;place-items:center}
+.chev svg{width:16px;height:16px;transition:transform .15s}
+.row.open .chev svg{transform:rotate(90deg)}
+
+.pill{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--line-2);font-size:11px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none}
+.pill.acc{background:var(--accent-soft);color:var(--t1)}
+
+.tgl{position:relative;flex:none;width:38px;height:22px;border-radius:11px;background:var(--track);border:1px solid var(--line-2);transition:background .15s,border-color .15s}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--plate);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s,background .15s}
+.tgl[aria-checked=true]{background:var(--accent);border-color:transparent}
+.tgl[aria-checked=true]::after{left:18px;background:var(--on-accent);box-shadow:none}
+
+.dev{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:42px;padding:7px 14px 7px 52px}
+.dev-act{display:none;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px 10px 52px}
+.dev.open+.dev-act{display:flex}
+.rt{display:flex;align-items:center;gap:4px}
+.rt.gap8{gap:8px}
+.st{font-size:12px;color:var(--t3);white-space:nowrap}
+.st.bad{color:var(--bad)}
+.ibtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--t2);flex:none}
+.ibtn:hover,.ibtn[aria-expanded=true]{background:var(--card-2);color:var(--t1)}
+.ibtn svg{width:16px;height:16px}
+/* 问号：收起的引导的入口，比 ⋯ 再轻一档，悬停或展开后提亮 */
+.ibtn.help{color:var(--t3)}
+.ibtn.help:hover,.ibtn.help[aria-expanded=true]{background:var(--card-2);color:var(--t1)}
+.rn{width:180px;height:28px}
+
+.sub{padding:10px 14px 10px 52px}
+.times{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.now{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--t2)}
+.now svg{width:12px;height:12px;flex:none;color:var(--t3)}
+.ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.ctl+.ctl{margin-top:10px}
+.ctl .lb{font-size:12px;color:var(--t2);flex:none}
+
+.inp{width:100%;min-width:0;height:32px;padding:0 10px;border-radius:8px;background:var(--card-2);border:1px solid transparent;color:var(--t1);font:inherit;font-size:13px}
+.inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.inp::placeholder{color:var(--t3)}
+.inp[aria-invalid=true]{border-color:var(--bad)}
+.tin{width:92px;text-align:center;flex:none}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld>label{font-size:12px;color:var(--t2)}
+.fld.wide{grid-column:1 / -1}
+.fe{font-size:12px;line-height:1.4;color:var(--bad)}
+.hint{font-size:11px;line-height:1.4;color:var(--t3)}
+.bform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;padding:12px 14px 12px 52px}
+.bact{grid-column:1 / -1;display:flex;gap:8px}
+.frame.phone .bform{grid-template-columns:minmax(0,1fr)}
+
+.pn-seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.pn-seg button{height:28px;padding:0 12px;border-radius:7px;background:var(--card-2);font-size:12px;color:var(--t2)}
+.pn-seg button:hover{color:var(--t1)}
+.pn-seg button[aria-checked=true]{background:var(--accent);color:var(--on-accent)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 12px;border-radius:8px;font-size:12.5px;font-weight:500;border:1px solid var(--line-2);background:var(--card);color:var(--t1);white-space:nowrap;flex:none}
+.btn:hover{background:var(--card-2)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.btn.sm{height:26px;padding:0 10px;font-size:12px}
+.btn.danger{color:var(--bad)}
+.btn svg{width:14px;height:14px}
+
+.guide{padding:10px 14px 10px 52px}
+.g1{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:500;line-height:1.45;color:var(--t1)}
+.g1 svg{width:15px;height:15px;flex:none;color:var(--warn);margin-top:2px}
+.g2{margin-top:3px;font-size:12px;line-height:1.5;color:var(--t2)}
+.gact{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.guide ul{list-style:none;margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.guide li{display:flex;gap:8px;font-size:12px;line-height:1.45}
+.guide li b{font-weight:500;color:var(--t1);flex:none;min-width:78px}
+.guide li span{color:var(--t2);min-width:0;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.frame.phone .steps{grid-template-columns:minmax(0,1fr)}
+.step{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--card-2);font-size:12px;line-height:1.4;color:var(--t1)}
+.step .n{display:flex;align-items:center;justify-content:space-between}
+.step .n i{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600;display:grid;place-items:center}
+.step .n svg{width:18px;height:18px;color:var(--t2)}
+
+.banner{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.banner .dt{display:grid;place-items:center}
+
+.code{margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--card-2);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);white-space:pre;overflow-x:auto}
+.code i{font-style:normal;color:var(--t3)}
+.guide code,.sub code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1)}
+
+/* ============ 应用设置组件 ============ */
+.app-hero{display:flex;align-items:center;gap:12px;min-width:0}
+.app-hero .app-ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px var(--line)}
+.app-hero .app-ic .gl{width:38px!important;height:38px!important;font-size:18px!important}
+.app-id{flex:1;min-width:0}
+.app-id .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.app-id .nm b{font-size:17px;line-height:1.35;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-id .meta{margin-top:4px;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-act{display:flex;gap:8px;flex:none}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;margin-bottom:8px;padding:0 2px}
+.sec-hd h3{font-size:12px;font-weight:600;color:var(--t2)}
+.sec-hd .m{font-size:12px;color:var(--t3);white-space:nowrap}
+.stack>*:not(:first-child){margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.card>:not(:first-child){border-top:1px solid var(--line-2)}
+.fn{margin-top:8px;padding:0 2px;font-size:12px;line-height:1.5;color:var(--t2)}
+.pg-app .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:9px 14px}
+.row.lead{grid-template-columns:28px minmax(0,1fr) auto}
+.row.lead.noact{grid-template-columns:28px minmax(0,1fr)}
+.pg-app .row.tap{cursor:pointer;text-align:left;width:100%;color:inherit}
+.row.tap:hover{background:var(--card-2)}
+.tx{min-width:0}
+.tt{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:500;line-height:1.35;color:var(--t1)}
+.tt .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-app .ds{margin-top:2px;font-size:12px;line-height:1.45;color:var(--t2);overflow-wrap:anywhere}
+.ic28{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--line-2);color:var(--t2);flex:none}
+.ic28 svg{width:17px;height:17px}
+.chev{width:16px;height:16px;color:var(--t3);flex:none;display:grid;place-items:center}
+.chev svg{width:16px;height:16px;transition:transform .15s}
+.row.open .chev svg{transform:rotate(90deg)}
+.pill{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--line-2);font-size:11px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none}
+.pill.acc{background:var(--accent-soft);color:var(--t1)}
+.pill.ok{color:var(--ok)}
+.pill svg{width:12px;height:12px;flex:none}
+
+/* P6 的设置行、尺寸徽标与来源摘要，收进统一卡片 */
+.form{padding:4px 0}
+.frow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;min-height:44px;padding:8px 14px;font-size:12.5px}
+.frow+.frow{border-top:1px solid var(--line-2)}
+.frow>label,.frow>.lb{color:var(--t2)}
+.frow .field{min-width:0}
+.frow .subhint{margin-top:5px;font-size:11px;line-height:1.45;color:var(--t3)}
+.pg-app .inp{width:100%;min-width:0;min-height:32px;padding:6px 10px;border-radius:8px;background:var(--card-2);border:1px solid transparent;color:var(--t1);font:inherit;font-size:12.5px;resize:vertical}
+.inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.inp::placeholder{color:var(--t3)}
+.pg-app .inp[readonly]{color:var(--t2)}
+.pg-app textarea.inp{line-height:1.45;min-height:58px}
+.pg-app select.inp{width:auto;min-width:132px;cursor:pointer}
+.icon-edit{display:flex;align-items:center;gap:10px}
+.icon-edit .btn{margin-left:auto}
+.pn-seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.pg-app .pn-seg button{min-height:28px;padding:4px 12px;border-radius:7px;background:var(--card-2);font-size:12px;color:var(--t2)}
+.pn-seg button:hover{color:var(--t1)}
+.pn-seg button[aria-checked=true]{background:var(--accent);color:var(--on-accent)}
+.pg-app .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:5px 12px;border-radius:8px;font-size:12.5px;font-weight:500;border:1px solid var(--line-2);background:var(--card);color:var(--t1);white-space:nowrap;flex:none}
+.btn:hover{background:var(--card-2)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.pg-app .btn.sm{min-height:26px;padding:3px 10px;font-size:12px}
+.btn.danger{color:var(--bad)}
+.btn svg{width:14px;height:14px}
+.acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.acts.end{justify-content:flex-end}
+.pg-app .sub{padding:12px 14px;background:color-mix(in oklch,var(--card-2) 38%,transparent)}
+.pg-app .sub .acts+.acts{margin-top:10px}
+.kv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px 12px;font-size:12.5px}
+.kv dt{font-size:12px;color:var(--t3)}
+.kv dd{color:var(--t1);overflow-wrap:anywhere;min-width:0}
+.kv .vv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.key-new{margin-top:10px;padding:9px 10px;border-radius:8px;background:var(--card-2);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);overflow-wrap:anywhere}
+
+/* 尺寸组件 */
+.widget{padding:0}
+.widget-head{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:11px;padding:11px 14px;cursor:pointer;text-align:left;width:100%;color:inherit}
+.widget-head:hover{background:var(--card-2)}
+.sz-badge{width:34px;height:26px;border-radius:7px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:11.5px;display:grid;place-items:center;flex:none}
+.sz-badge.empty{background:var(--card);color:var(--t3);border:1px dashed var(--line-2)}
+.sz-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.sz-title{display:flex;align-items:center;gap:7px;min-width:0}
+.sz-title b{font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sz-title .grid-size{font-size:11px;color:var(--t3);flex:none}
+.sz-info>span{font-size:11.5px;line-height:1.4;color:var(--t2);overflow-wrap:anywhere}
+.widget.empty .sz-info b{color:var(--t2)}
+.widget-side{display:flex;align-items:center;gap:8px}
+.widget-side .chev svg{width:15px;height:15px}
+.widget-head[aria-expanded=true] .chev svg{transform:rotate(90deg)}
+.widget-detail{padding:12px 14px 13px 63px;border-top:1px solid var(--line-2);background:color-mix(in oklch,var(--card-2) 35%,transparent)}
+.detail-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--t2)}
+.detail-line+.detail-line{margin-top:9px}
+.detail-line .lb{min-width:54px;color:var(--t3)}
+.detail-line .val{color:var(--t1);min-width:0;overflow-wrap:anywhere}
+.detail-line select{min-height:28px}
+.source-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.source-option{padding:10px;border:1px solid var(--line-2);border-radius:9px;background:var(--card);text-align:left;color:var(--t1)}
+.source-option:hover{background:var(--card-2)}
+.source-option b{display:block;font-size:12.5px;font-weight:500}
+.source-option span{display:block;margin-top:3px;font-size:11px;line-height:1.45;color:var(--t2)}
+.int-name{display:flex;align-items:center;gap:8px;min-width:0}
+.int-name code{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t2);overflow-wrap:anywhere}
+.info-grid{padding:12px 14px}
+.danger-zone{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+.danger-zone .tx .ds{max-width:390px}
+/* 应用页里的行内代码是行内的，不带底色；通知页的 .code 是带底色的代码块，这里只在应用页内改回来 */
+.pg-app .code{margin:0;padding:0;border-radius:0;background:none;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+/* 确认框与反馈 */
+.modal-layer{position:fixed;inset:0;z-index:90;background:var(--scrim);display:grid;place-items:center;padding:20px}
+.modal{width:min(380px,100%);padding:18px;border-radius:14px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift);color:var(--t1)}
+.modal h3{font-size:15px;font-weight:600}
+.modal p{margin-top:8px;font-size:13px;line-height:1.55;color:var(--t2)}
+.modal .acts{justify-content:flex-end;margin-top:18px}
+.frame.phone .app-hero{align-items:flex-start;flex-wrap:wrap}
+.frame.phone .hero-act{width:100%;padding-left:58px}
+.frame.phone .frow{grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 14px}
+.frame.phone .frow .subhint{margin-top:2px}
+.frame.phone .widget-head{grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:11px 12px}
+.frame.phone .widget-side .src-label{display:none}
+.frame.phone .widget-detail{padding:12px}
+.frame.phone .source-choice{grid-template-columns:minmax(0,1fr)}
+.frame.phone .danger-zone{align-items:flex-start;flex-direction:column}
+.frame.phone .danger-zone .btn{align-self:flex-start}
+.frame.phone .kv{grid-template-columns:78px minmax(0,1fr)}
+.frame.land .widget-detail{padding-left:63px}
+/* ============ P6 框选器：结构、样式与实时裁剪预览直接沿用 ============ */
+.stage .seg{background:var(--card-2)}
+.stage .seg button{color:var(--t2)}
+.stage .seg button.on{background:var(--card);color:var(--t1)}
+.pill-tag{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--card-2);color:var(--t2);white-space:nowrap;display:inline-flex;align-items:center}
+.pill-ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.pill-warn{background:color-mix(in srgb,#9d6300 28%,transparent);color:#9d6300}
+.pill-bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.stage[data-mode=dark] .pill-warn{color:#efb146}
+.ui-btn{height:32px;padding:0 12px;border-radius:8px;font-size:12.5px;font-weight:500;border:1px solid var(--line-2);background:var(--card);color:var(--t1);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.ui-btn:hover{background:var(--card-2)}
+.ui-btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.ui-btn.sm{height:26px;font-size:11.5px;padding:0 10px}
+.ui-btn.xs{height:24px;font-size:11px;padding:0 8px;border-radius:6px}
+.hr-tile .hr-win{position:relative;width:100%;overflow:hidden;border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0}
+.hr-bands,.hr-bands i{position:absolute}
+.hr-bands{inset:0;pointer-events:none}
+.hr-clip{position:absolute;overflow:hidden}
+.hr-clip iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;display:block}
+.embed-cover{position:absolute;inset:0;z-index:2}
+.embed-foot{position:absolute;left:0;right:0;bottom:0;height:16px;display:flex;align-items:center;gap:5px;padding:0 10px;font-size:11px;line-height:1;color:var(--t3);background:var(--card);border-top:1px solid var(--line);white-space:nowrap}
+.embed-foot .mini{width:13px;height:13px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:600;background:var(--card-2);color:var(--t2);flex:none}
+.embed-foot .tm{margin-left:auto}
+.scrim{position:fixed;inset:0;z-index:80;background:var(--scrim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;opacity:0;pointer-events:none;transition:opacity 200ms ease}
+.scrim.open{opacity:1;pointer-events:auto}
+.picker-modal{background:var(--card);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);width:min(96vw,1280px);height:min(92vh,860px);display:flex;flex-direction:column;overflow:hidden;position:relative;color:var(--t1)}
+.picker-top{padding:10px 16px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--menu)}
+.picker-top b{font-size:13.5px}
+.picker-top .spacer{flex:1}
+.picker-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 380px}
+.picker-body{overflow:auto;background:var(--canvas);padding:40px 24px 24px;display:flex;justify-content:center;align-items:flex-start}
+.picker-side{border-left:1px solid var(--line-2);background:var(--menu);padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.picker-side h4{font-size:12.5px;font-weight:600;color:var(--t1)}
+.picker-side p{font-size:11.5px;color:var(--t2);line-height:1.55}
+.picker-canvas{position:relative;background:#fff;box-shadow:var(--shadow-lift);flex:none;user-select:none;touch-action:none;contain:layout}
+.picker-canvas iframe{width:100%;height:100%;border:0;display:block;pointer-events:none}
+.picker-overlay{position:absolute;inset:0;cursor:crosshair;touch-action:none;overflow:hidden}
+.pk-dim{position:absolute;background:rgba(0,0,0,.42);pointer-events:none}
+.picker-rect{position:absolute;border:2px solid var(--accent);cursor:move;touch-action:none;z-index:1}
+.picker-coords{position:absolute;left:0;top:-26px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:500;padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none}
+.picker-rect.low .picker-coords{top:auto;bottom:-26px}
+.handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.3);z-index:2}
+.handle::before{content:"";position:absolute;inset:-4px;border-radius:50%}
+.handle.nw{left:-9px;top:-9px;cursor:nwse-resize}.handle.ne{right:-9px;top:-9px;cursor:nesw-resize}
+.handle.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.handle.se{right:-9px;bottom:-9px;cursor:nwse-resize}
+.handle.n{left:50%;top:-7px;margin-left:-8px;width:16px;height:8px;border-radius:5px;cursor:ns-resize}
+.handle.s{left:50%;bottom:-7px;margin-left:-8px;width:16px;height:8px;border-radius:5px;cursor:ns-resize}
+.handle.w{left:-7px;top:50%;margin-top:-8px;width:8px;height:16px;border-radius:5px;cursor:ew-resize}
+.handle.e{right:-7px;top:50%;margin-top:-8px;width:8px;height:16px;border-radius:5px;cursor:ew-resize}
+.picker-rect.dragging .handle{background:var(--accent)}
+.picker-rect .guides{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .12s}
+.picker-rect.locked .guides{opacity:.5}
+.picker-rect .guides i{position:absolute;background:rgba(255,255,255,.55)}
+.picker-rect .guides i.v1{left:33.33%;top:0;bottom:0;width:1px}.picker-rect .guides i.v2{left:66.66%;top:0;bottom:0;width:1px}
+.picker-rect .guides i.h1{top:33.33%;left:0;right:0;height:1px}.picker-rect .guides i.h2{top:66.66%;left:0;right:0;height:1px}
+.mini-prev-shell{position:relative;overflow:hidden;border:1px solid var(--line-2);background:var(--card);box-shadow:var(--shadow);border-radius:var(--r);flex:none}
+#pk-mini{position:absolute;left:0;top:0;transform-origin:0 0}
+.pk-read{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.pk-read .ln{display:flex;align-items:center;gap:8px}
+.pk-read .ln>span:first-child{color:var(--t3);width:52px;flex:none}
+.pk-read b{font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
+#pk-fill-panel{display:none;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
+#pk-fill-panel.on{display:flex}
+.edge-rows{display:flex;flex-direction:column;gap:6px}
+.edge-row{display:grid;grid-template-columns:28px 34px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px;color:var(--t2)}
+.edge-row.has-sys{grid-template-columns:28px 34px minmax(0,1fr) auto auto}
+.swatch{width:34px;height:24px;border-radius:6px;border:1px solid var(--line-2);cursor:pointer;padding:0}
+.swatch.active{outline:2px solid var(--accent);outline-offset:2px}
+.ed-val{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--t1);background:var(--card-2);border:1px solid var(--line-2);border-radius:6px;padding:3px 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-hint{font-size:11px;color:var(--t3);line-height:1.5}
+.picker-canvas.eyedropping .picker-rect{pointer-events:none}
+.picker-canvas.eyedropping .pk-dim{display:none}
+.ed-catch{position:absolute;inset:0;z-index:30;display:none;cursor:crosshair;touch-action:none}
+.ed-catch.on{display:block}
+.ed-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:500;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap;box-shadow:var(--shadow-lift)}
+.loupe{position:fixed;z-index:85;pointer-events:none;display:none;visibility:hidden;align-items:center;gap:8px;padding:5px 11px 5px 5px;border-radius:10px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift);font-size:12px;font-weight:500;color:var(--t1);white-space:nowrap;font-variant-numeric:tabular-nums}
+.loupe.on{display:flex;visibility:visible}.loupe.off{color:var(--t3);font-weight:400;padding:6px 11px}
+.loupe[hidden]{display:none!important}
+.loupe i{display:none;width:30px;height:30px;border-radius:7px;border:1px solid var(--line-2)}
+.loupe:not(.off) i{display:block}
+.edge-row.flash .ed-val{outline:2px solid var(--accent);outline-offset:1px}
+.btn.icon-only{width:26px;padding:3px}
+
+/* ============ B5 新增：通用 / 网络与远程访问 / 诊断 ============ */
+.code.in{display:inline-block;max-width:100%;margin:0;padding:2px 7px;border-radius:6px;background:var(--card-2);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.dot.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--t3)}
+.pill.st{background:color-mix(in srgb,var(--t3) 16%,transparent);color:var(--t2)}
+.pill.st.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.pill.st.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.st.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.stage[data-mode=night] .pill-warn{color:var(--warn)}
+.sec-hd .rt{flex:none}
+.sub.pad{padding-left:14px}
+.kv .vv .btn.icon-only{margin:-2px 0}
+.fav{width:36px;height:36px;display:grid;place-items:center;flex:none}
+.fav svg{width:28px;height:28px}
+
+/* 诊断：状态点 + 标题 + 一句结论，有问题时给可复制的修复命令 */
+.row.chk{grid-template-columns:20px minmax(0,1fr);align-items:start}
+.row.chk>.dot{margin-top:6px}
+.chk-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;padding:0 2px}
+.chk-hd .m{font-size:12px;color:var(--t3)}
+.fix{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fix pre.code{flex:1 1 200px;min-width:0;margin:0}
+
+/* 网络与远程访问：应用行 = 应用 | 局域网 | 远程 */
+.nhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.15fr);gap:12px;padding:9px 14px 4px;font-size:11px;color:var(--t3)}
+.nhead span:last-child{text-align:right}
+.nrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.15fr);align-items:center;gap:12px;min-height:52px;padding:9px 14px}
+.nrow .who{display:flex;align-items:center;gap:9px;min-width:0}
+.nrow .cell{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.nrow .cell.end{justify-content:flex-end;text-align:right}
+.frame.phone .nhead{display:none}
+.frame.phone .nrow{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px 14px}
+.frame.phone .nrow .cell.end{justify-content:flex-start;text-align:left}
+
+/* 外观面板（「模式」一栏新增夜间） */
+.ap{display:flex;flex-direction:column;gap:14px}
+.ap-lb{margin-bottom:5px;font-size:11px;color:var(--t3)}
+.pn-sw{display:flex;flex-wrap:wrap;gap:4px}
+.pn-sw button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 6px;border-radius:8px;font-size:11px;color:var(--t2)}
+.pn-sw button:hover{background:var(--card-2)}
+.pn-sw button[aria-checked=true]{background:var(--card-2);color:var(--t1);outline:2px solid var(--accent);outline-offset:-2px}
+.pn-sw i{display:flex;width:30px;height:18px;border-radius:5px;overflow:hidden;outline:1px solid var(--line-2)}
+.pn-sw i b{flex:1}
+.pn-num{display:inline-flex;align-items:center;gap:8px}
+.pn-num input{width:56px;height:28px;padding:0 8px;border-radius:7px;background:var(--card-2);border:1px solid transparent;color:var(--t1);font:inherit;font-size:12.5px}
+.pn-num input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+
+/* ============ B5 新增：「添加应用」面板与右键菜单 ============ */
+.frame.editing .board{background-image:radial-gradient(circle,var(--line-2) 1.2px,transparent 1.4px);background-size:calc(var(--cell) + var(--gap)) calc(var(--cell) + var(--gap));background-position:calc(var(--cell)/2) calc(var(--cell)/2)}
+.del{display:none;position:absolute;top:-7px;left:-7px;width:18px;height:18px;border-radius:50%;background:var(--card-2);border:1px solid var(--line-2);color:var(--t2);place-items:center;font-size:13px;line-height:1;z-index:2}
+.frame.editing .tile .del{display:grid}
+.tile.sel{outline:2px solid var(--accent);outline-offset:2px}
+.tile.spacer-tile{background:transparent;border:1.5px dashed var(--line-2);box-shadow:none;color:var(--t3);display:grid;place-items:center;font-size:22px;line-height:1}
+.frame.editing .board-wrap{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.frame.editing .board-wrap::-webkit-scrollbar,.frame.editing .hscroll::-webkit-scrollbar,.frame.editing .vscroll::-webkit-scrollbar{display:none}
+.frame.with-drawer .board-wrap{padding-right:384px}
+.eb-tb{display:flex;align-items:center;gap:8px;margin-left:auto}
+.ebtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid var(--line-2);background:var(--card);color:var(--t1);white-space:nowrap}
+.ebtn:hover{background:var(--card-2)}
+.ebtn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.ebtn.on{background:var(--accent-soft);border-color:transparent}
+.drawer{position:absolute;top:72px;right:12px;bottom:12px;width:min(360px,calc(100% - 24px));display:flex;flex-direction:column;background:var(--menu);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);font-size:13px}
+.frame.phone .drawer,.frame.land .drawer{top:auto;left:12px;right:12px;bottom:12px;width:auto;max-height:84%}
+.frame.land .drawer{left:56px;right:56px}
+.dr-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 12px;border-bottom:1px solid var(--line)}
+.lib-title{font-size:13px;font-weight:600;padding-left:2px}
+.lib-where{font-size:12px;color:var(--t2);margin:0 2px 12px}
+.dr-body{flex:1;min-height:0;overflow-y:auto;padding:12px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.add-sec{margin-top:16px}
+.add-sec:first-child{margin-top:0}
+.add-h{display:flex;align-items:center;gap:6px;min-height:24px;margin:0 2px 6px;font-size:12px;font-weight:600;color:var(--t2)}
+.add-h .sp{flex:1}
+.add-h .cnt{font-weight:400;color:var(--t3)}
+.add-h button{padding:2px 6px;border-radius:6px;font-size:12px;font-weight:400;color:var(--t2)}
+.add-h button:hover{background:var(--card-2);color:var(--t1)}
+.add-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.add-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px 2px 7px;border-radius:10px}
+.add-it:hover,.add-it.on{background:var(--card-2)}
+.add-ic{display:grid;place-items:center;height:44px}
+.add-it .nm{max-width:100%;font-size:12px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.add-it .mt{display:flex;align-items:center;gap:3px;max-width:100%;margin-top:-2px;font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden}
+.tag{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--t1);font-size:9.5px;font-weight:500;line-height:1;flex:none}
+.tag.dk{background:var(--line-2);color:var(--t2)}
+.tag.new{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.add-sp{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line-2);color:var(--t3);font-size:18px;line-height:1}
+.add-empty{margin:0 2px;font-size:12px;color:var(--t3)}
+.menu{position:absolute;z-index:20;width:248px;background:var(--menu);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-lift);padding:6px;font-size:13px}
+.menu .hd{display:flex;gap:10px;align-items:center;padding:8px 8px 10px;min-width:0}
+.menu .hd>div{min-width:0}
+.menu .hd b{display:block;font-weight:600}
+.menu .hd span{display:block;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.mi{display:flex;align-items:center;width:100%;height:32px;padding:0 10px;border-radius:8px;color:var(--t1);text-align:left}
+.mi:hover,.mi.h{background:var(--card-2)}
+.mi .r{margin-left:auto;color:var(--t3);font-size:12px}
+.mi.danger{color:var(--bad)}
+.sz-label{font-size:11px;color:var(--t3);padding:6px 10px 2px}
+.sizes{display:flex;gap:4px;padding:4px 6px 6px}
+.sizes button{flex:1;height:28px;border-radius:7px;background:var(--card-2);font-size:12px;color:var(--t2)}
+.sizes button.on{background:var(--accent);color:var(--on-accent)}
+.menu-demo{position:relative;width:auto;min-width:300px;padding:22px 22px 22px 134px}
+.menu-demo .tile{position:absolute;left:18px;top:22px;width:96px;height:96px}
+.menu-demo .menu{position:relative}
+.menu-demo .hd:hover{background:var(--card-2);border-radius:8px}
+.ebtn svg{width:15px;height:15px}
+.add-sp{font-style:normal}
+.add-it .mt{min-height:15px}
+.stage[data-mode=night] .homebar{background:rgba(255,255,255,.4)}
+.modal p b{color:var(--t1);font-weight:600}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,8px);z-index:100;background:#1f1e1c;color:#fff;padding:8px 14px;border-radius:10px;font-size:12.5px;opacity:0;transition:.2s;pointer-events:none;max-width:80vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="ctrl">
+  <h1>Hearth 设置样张</h1>
+  <div class="g"><span>页面</span>
+    <div class="seg" id="ctl-page"><button data-v="all">全部</button><button data-v="notify">①–⑥ 通知</button><button data-v="general">⑦ 通用</button><button data-v="network">⑧ 网络与远程访问</button><button data-v="diag">⑨ 诊断</button><button data-v="app">⑩ 应用</button><button data-v="add">⑪ 添加应用</button><button data-v="home">⑫ 主屏布局</button><button data-v="notes">⑬ 口径说明</button></div>
+  </div>
+  <div class="g"><span>模式</span>
+    <div class="seg" id="ctl-mode"><button data-v="light">亮色</button><button data-v="dark">暗色</button><button data-v="night">夜间</button></div>
+  </div>
+  <div class="g"><span>配色</span>
+    <div class="seg" id="ctl-scheme"><button data-v="ink">纸墨</button><button data-v="celadon">青瓷</button><button data-v="ultramarine">群青</button><button data-v="dusk">暮紫</button></div>
+  </div>
+  <div class="g"><span>卡片</span>
+    <div class="seg" id="ctl-card"><button data-v="tonal">色阶</button><button data-v="raised">浮起</button><button data-v="outline">描边</button></div>
+  </div>
+  <div class="g"><span>视口</span>
+    <div class="seg" id="ctl-vp"><button data-v="desk">桌面 1440</button><button data-v="ipad">iPad 横屏 1180</button><button data-v="ipadp">iPad 竖屏 820</button><button data-v="phone">iPhone 竖屏 390</button><button data-v="land">iPhone 横屏 844</button></div>
+  </div>
+  <div class="g opt" id="g-view"><span>手机视图</span>
+    <div class="seg" id="ctl-view"><button data-v="list">列表</button><button data-v="detail">详情</button></div>
+  </div>
+  <div class="g opt" id="g-ts"><span>Tailscale</span>
+    <div class="seg" id="ctl-ts"><button data-v="unconfigured">未配置</button><button data-v="connected">已连接</button><button data-v="denied">无权限</button></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="ctl-x">展开整页</label>
+  <button type="button" class="more" id="ctl-more" aria-expanded="false">更多 ▾</button>
+  <div class="g opt notify-ctl"><span>Web Push</span>
+    <div class="seg" id="ctl-wp"><button data-v="on">已开启</button><button data-v="first">首次使用</button><button data-v="off">未开启</button><button data-v="denied">权限被拒</button><button data-v="ios">iPhone 未加主屏</button><button data-v="http">非 HTTPS</button><button data-v="unsupported">浏览器不支持</button></div>
+  </div>
+  <div class="g opt notify-ctl"><span>Bark</span>
+    <div class="seg" id="ctl-bark"><button data-v="none">未配置</button><button data-v="on">已配置</button><button data-v="fail">投递失败</button></div>
+  </div>
+  <div class="g opt notify-ctl"><span>免打扰</span>
+    <div class="seg" id="ctl-dnd"><button data-v="idle">已开启</button><button data-v="active">进行中</button><button data-v="off">已关闭</button></div>
+  </div>
+  <div class="g opt"><span>窗口</span>
+    <div class="seg" id="ctl-win"><button data-v="std">880×640</button><button data-v="lg">920×680</button></div>
+  </div>
+  <div class="g opt" id="g-hcols"><span>iPhone 横屏列数</span>
+    <div class="seg" id="ctl-hcols"><button data-v="8">8 列</button><button data-v="9">9 列（计划预设）</button></div>
+  </div>
+  <div class="g opt" id="g-pcols"><span>iPad 竖屏列数</span>
+    <div class="seg" id="ctl-pcols"><button data-v="12">12 列</button><button data-v="8">8 列</button></div>
+  </div>
+</div>
+<div class="errbox" id="errbox"></div>
+
+<div class="wrap">
+  <nav class="toc">
+    <a href="#s1">① 通知页整体</a>
+    <a href="#s2">② Web Push 的六种状态</a>
+    <a href="#s3">③ Bark（可选）</a>
+    <a href="#s4">④ 免打扰</a>
+    <a href="#s5">⑤ 应用 / 接入方式 / 顶部提醒</a>
+    <a href="#s6">⑥ 口径说明</a>
+    <span class="toc-sep" aria-hidden="true"></span>
+    <a href="#s7">⑦ 通用</a>
+    <a href="#s8">⑧ 网络与远程访问</a>
+    <a href="#s9">⑨ 诊断</a>
+    <a href="#s10">⑩ 应用详情</a>
+    <a href="#s11">⑪ 添加应用</a>
+    <a href="#s12">⑫ 主屏布局</a>
+    <a href="#s13">⑬ 口径说明</a>
+  </nav>
+
+  <section class="pg" id="s1">
+    <div class="pg-hd">
+      <h2>① 通知页整体</h2>
+      <p>设置窗口外壳 + 通知页。桌面与 iPad 是浮在主屏上的窗口（左栏 220，内容区用画布色、分区用卡片）；iPhone 竖屏与横屏是整屏的详情页。内容从上到下：顶部提醒（仅出问题时出现）→ 推送方式（Web Push 默认、Bark 可选）→ 免打扰 → 应用 → 接入方式。</p>
+    </div>
+    <div id="main"></div>
+  </section>
+
+  <section class="pg" id="s2">
+    <div class="pg-hd">
+      <h2>② Web Push 的六种状态</h2>
+      <p>「此设备」一行带开关：打开即向浏览器申请通知权限并订阅，已订阅后行内出现「发送测试」（只发本机，点过显示「刚刚送达」）。申请不了的情况（权限被拒、iPhone 还没添加到主屏幕、http 地址、浏览器不支持）在同一张卡片里给出对应的引导；其中「权限被拒」和「iPhone 还没添加到主屏幕」两种默认收起，点「此设备」行右侧的问号（或直接拨那个开关）才展开。「首次使用」是没有任何设备的空状态。</p>
+    </div>
+    <div class="grid" id="gal-wp"></div>
+  </section>
+
+  <section class="pg" id="s3">
+    <div class="pg-hd">
+      <h2>③ Bark（可选）</h2>
+      <p>不再是必填项：只有已经在用 Bark App 的人才需要加。没有全局开关，加了几台设备就推几台。表单校验沿用现有规则。</p>
+    </div>
+    <div class="grid" id="gal-bark"></div>
+  </section>
+
+  <section class="pg" id="s4">
+    <div class="pg-hd">
+      <h2>④ 免打扰</h2>
+      <p>关闭时只剩一行；开启后展开时段。处在时段内时多一行状态。</p>
+    </div>
+    <div class="grid" id="gal-dnd"></div>
+  </section>
+
+  <section class="pg" id="s5">
+    <div class="pg-hd">
+      <h2>⑤ 应用 / 接入方式 / 顶部提醒</h2>
+      <p>应用列表：列出所有能发通知的应用，点一行展开静音控件。接入方式默认收起。顶部提醒只在「还没有任何设备」或「最近一次推送失败」时出现。</p>
+    </div>
+    <div class="grid" id="gal-misc"></div>
+  </section>
+
+  <section class="pg" id="s6">
+    <div class="pg-hd"><h2>⑥ 口径说明</h2></div>
+    <ul class="notes">
+      <li><b>AI 建议稿，待目检拍板。</b>Web Push 为默认、Bark 为可选是本次给定的需求变更；页面怎么排是这一版的提议。</li>
+      <li><b>「发送测试」按设备发</b>：「此设备」行上有按钮，其他设备和 Bark 设备走各自行的「⋯」；没有一次发给全部设备的按钮。</li>
+      <li><b>应用行的「近 7 天 N 条 · 时间」</b>现有接口没有，实现时需要后端按应用补一个统计。</li>
+      <li><b>权限被拒、iPhone 未添加到主屏幕</b>两种引导默认收起，入口是「此设备」行右侧的问号；行里各留一句「需允许通知」「需添加到主屏幕」说明开关为什么拨不动，不需要可以去掉。</li>
+      <li><b>权限被拒</b>的引导这里把三种平台各写了一行，实现时只显示当前浏览器对应的那一行。</li>
+    </ul>
+  </section>
+
+  <section class="pg" id="s7">
+    <div class="pg-hd">
+      <h2>⑦ 设置 › 通用</h2>
+      <p>主屏名称、Favicon 和外观入口。窗口外壳、卡片与手机的两级视图都沿用通知页：桌面与 iPad 是浮在主屏上的窗口，iPhone 是整屏的「设置」列表 → 详情（控制台的「手机视图」切换两级）。外观是从顶栏打开的同一个面板，这里只放入口；下方是它的样张，「模式」一栏多了夜间。</p>
+    </div>
+    <div id="main-general"></div>
+    <div class="grid" id="gal-general"></div>
+  </section>
+
+  <section class="pg" id="s8">
+    <div class="pg-hd">
+      <h2>⑧ 设置 › 网络与远程访问</h2>
+      <p>两件互相独立的事：<b>局域网</b>（没配 Tailscale 也能用）和 <b>远程访问</b>（Tailscale，未配置不算错误）。从上到下：出了问题才出现的顶部提醒 → Tailscale 状态（三态）、HTTPS 证书、Hearth 的远程地址、serve 条目 → Hearth 的局域网地址 → 每个应用的局域网访问端口与暴露状态。控制台的「Tailscale」切换三态，下方是各种情况的固定样张。</p>
+    </div>
+    <div id="main-network"></div>
+    <div class="grid" id="gal-net"></div>
+  </section>
+
+  <section class="pg" id="s9">
+    <div class="pg-hd">
+      <h2>⑨ 设置 › 诊断</h2>
+      <p>只剩五项：Bark / Docker / 端口扫描 / 静态页面托管 / 应用健康，Tailscale 的四项已移到「网络与远程访问」。每一项是「状态点 + 标题 + 一句结论」，有问题时在下面给出可以直接复制的修复命令。</p>
+    </div>
+    <div id="main-diag"></div>
+    <div class="grid" id="gal-diag"></div>
+  </section>
+
+  <section class="pg" id="s10">
+    <div class="pg-hd">
+      <h2>⑩ 设置 › 应用 › 进京证管家</h2>
+      <p>应用详情页，沿用 K3Pro 样张的外壳与「预览与组件」。这次补了三处：来源直接显示在标题旁，地址按「局域网访问端口 + tailnet 端口」的模型，通知 key 的说明与重新生成的风险。</p>
+    </div>
+    <div id="main-app"></div>
+    <ul class="notes" style="margin-top:4px">
+      <li><b>范围：</b>本页是应用设置样张，侧栏其他入口与独立预览只演示入口；重新框选已接入 P6 框选器，支持拖拽、比例切换、实时预览与保存。</li>
+      <li><b>组件：</b>每个尺寸独立登记来源与刷新方式；页面区域可重新框选，模板与自由组件页由 agent 制作，Hearth 不在设置页提供代码编辑器。</li>
+      <li><b>边界：</b>集成区只展示声明，不保存外部密钥；通知 key 只显示指纹，重新生成后完整 key 仅出现一次。</li>
+    </ul>
+  </section>
+
+  <section class="pg" id="s11">
+    <div class="pg-hd">
+      <h2>⑪ 「添加应用」面板</h2>
+      <p>编辑主屏时从右上角打开。顺序：发现（置顶，端口与 Docker 两组，每个候选带来源标识）→ 官方 → 我的应用（刚采纳的排最前）→ 留白。面板打开时主屏让出宽度，不再被盖住（点「添加应用」或 × 可以收起对比）。在面板的任意一项上<b>点右键</b>看它的菜单；下方是主屏卡片右键菜单的地址行。</p>
+    </div>
+    <div id="main-add"></div>
+    <div class="grid" id="gal-menu"></div>
+  </section>
+
+  <section class="pg" id="s12">
+    <div class="pg-hd">
+      <h2>⑫ 主屏布局：iPhone 横屏与 iPad 竖屏</h2>
+      <p>两张主屏样张跟随控制台的亮 / 暗 / 夜间与配色，用来定 phone-horizontal 的列数和夜间 token。列数在控制台「更多」里切换对比（iPhone 横屏那张可以左右滑动）。组件里的字号与间距按格子等比缩放，百分比以各自的基准格子为准：手机 82.75px，桌面 100px。</p>
+    </div>
+    <div class="grid">
+      <div class="cell"><div class="cap" id="cap-land"></div><div id="home-land"></div></div>
+      <div class="cell"><div class="cap" id="cap-ipadp"></div><div id="home-ipadp"></div></div>
+    </div>
+  </section>
+
+  <section class="pg" id="s13">
+    <div class="pg-hd"><h2>⑬ 口径说明 · 新增页面（AI 建议稿，待目检拍板）</h2></div>
+    <ul class="notes">
+      <li><b>夜间 token：</b>画布纯黑 <code>oklch(0 0 0)</code>；卡片三档整体下移，card <code>.16</code>、card-2 <code>.21</code>、menu <code>.22</code>（暗色是 .228 / .265 / .275）；正文 t1 <code>.92</code>、次级 t2 <code>.72</code>（暗色是 .95 / .74），t3 仍是 <code>.60</code>；描边、强调色、状态色、阴影与暗色相同，遮罩从 .58 加深到 .70。色阶形态的卡片用 <code>.17</code>，描边形态用 <code>.16</code>。对比度：t1 16.6:1、t2 8.5:1、t3 5.3:1（画布上）。</li>
+      <li><b>夜间是手动模式：</b>外观面板「模式」增加「夜间」，选了才生效，不随系统切换；默认仍是跟随系统 → 亮 / 暗。</li>
+      <li><b>phone-horizontal 取 8 列 × 4 行</b>（计划预设 9 列）：① 组件宽度都是 2 或 4 格，8 能被整除而 9 不能，9 列会在每个 4 格宽的组件后面留 1 列的洞；② 4 行按高度定格子约 82px，与竖屏的 82.75 基本一致，8 列的整带宽 719px，放得进扣掉两侧安全区（各 47px）后的 750px；9 列要么超出安全区，要么格子缩到 72px；③ 布局沿用同一个装箱算法，带 = 8 列，横向连续滑动，不做分页吸附。</li>
+      <li><b>iPhone 横屏没有顶栏：</b>390px 的高度全给 4 行格子（与「不做常亮顶栏」一致）。代价是横屏下没有铃铛 / 设置 / 搜索的直接入口，长按卡片 →「应用设置」能进设置。<b>需要你决定</b>是否接受。</li>
+      <li><b>iPad 竖屏沿用 12 列时格子只有 52px：</b>组件缩到桌面的 52%，低于 P6 样张定的 65% 阈值，图标只有 22px。备选 8 列（格子 84px、组件 84%），但它和 <code>desktop-vertical</code> 的 12 列不是同一份网格。<b>需要你决定</b>。</li>
+      <li><b>窗口尺寸：</b>通知页与现有实现是 880×640，应用页样张原为 920×680；合并后统一 880×640，控制台「更多 › 窗口」可以切到 920×680 对比。</li>
+      <li><b>通用：</b>外观是从顶栏打开的同一个面板，这里只放入口和一行当前取值；「关于」（版本、主机名）从现有页面保留。</li>
+      <li><b>网络与远程访问 · Tailscale 三态：</b>未配置（不算错误，不带警告色）/ 已连接 / 无权限（已安装，但当前用户不是 operator）。已连接之下再看三件事：HTTPS 证书是否可用、Hearth 自己的条目是否还在且指向有效端口、serve 条目里有没有失效的。</li>
+      <li><b>网络与远程访问 · 局域网：</b>独立于 Tailscale，并显示 Hearth 自己的监听范围。只监听 127.0.0.1 时提示换启动参数（默认值仍是 127.0.0.1:7700，要不要改默认在路线图待决策池）。</li>
+      <li><b>网络与远程访问 · 应用行有六种状态：</b>已暴露 / 已移除（手动移除的不自动补回，给「重新暴露」）/ 未暴露（发现采纳的链接应用，要点「暴露」才暴露）/ 随 Hearth 地址（官方）/ 外部链接（不经 Hearth）/ 不暴露（发布时指定）。</li>
+      <li><b>网络与远程访问 · 页面需要的数据：</b>Tailscale 状态与节点域名、有没有 HTTPS 证书、Hearth 的远程地址及其是否有效、serve 条目的统计与失效名单、Hearth 的监听地址与局域网地址、每个应用的局域网访问端口、是否本机目标、暴露状态与远程端口。对应计划里的 <code>GET /api/network</code> 与 <code>POST /api/network/expose-self</code>。</li>
+      <li><b>没有做「取消暴露」：</b>B4 没有这个接口，要停用一个应用的远程访问目前只能取消发布。<b>需要你决定</b>是否补。</li>
+      <li><b>诊断：</b>Bark 变成可选之后，「还没配置 Bark」不应再是警告。建议改成：有 Web Push 订阅或 Bark 设备就算正常，两种都没有才提醒，最近一次投递失败仍然警告。</li>
+      <li><b>应用详情：</b>来源放在标题旁，不用展开「应用信息」才看到；通知 key 只显示前 4 位，完整值只在生成时显示一次；重新生成前弹确认，写明立即生效、旧 key 立即失效、还在用旧 key 的脚本 / 网页 / agent 会开始收到 401。</li>
+      <li><b>添加应用：</b>发现两组置顶，每个候选带「端口」或「Docker」标识；「应用」改名「我的应用」，刚采纳的排最前并标「新采纳」。右键菜单按项目类型给不同条目：候选是预览 / 采纳并添加到主屏 / 复制地址；已有应用与官方是添加到主屏 / 应用设置 / 复制 App ID。</li>
+      <li><b>主屏卡片右键菜单：</b>地址行显示实际会打开的地址——https 页面用 tailnet 地址，http 页面用局域网访问端口；不再显示「未暴露到 tailnet」。地址去掉协议头显示；tailnet 地址较长时这一行会省略，悬停看完整地址、点一下复制（沿用现有菜单的做法）。要不要为此加宽菜单或允许换行，<b>需要你决定</b>。</li>
+      <li><b>手机两级视图：</b>列表级就是设置侧栏（Hearth 四项 + 应用），点进详情后左上角返回。控制台选 iPhone 竖屏或横屏后出现「手机视图」切换。</li>
+    </ul>
+  </section>
+</div>
+<div id="modal-host"></div>
+<!-- P6 框选器：DOM 直接沿用 p6-sandbox.html -->
+<div class="scrim stage" data-mode="light" data-card="tonal" id="picker-scrim">
+  <div class="picker-modal" role="dialog" aria-modal="true" aria-label="重新框选组件区域">
+    <div class="picker-top">
+      <b id="pk-title">为主屏卡片选取区域</b>
+      <div class="seg" id="pk-mode"><button class="on" data-v="lock">M号卡片比例</button><button data-v="free">自由尺寸</button></div>
+      <span class="spacer"></span>
+      <button class="ui-btn" id="pk-fit" type="button">贴合页面宽度</button>
+      <button class="ui-btn" id="pk-cancel" type="button">取消</button>
+      <button class="ui-btn pri" id="pk-save" type="button">保存到卡片</button>
+    </div>
+    <div class="picker-main">
+      <div class="picker-body">
+        <div class="picker-canvas" id="pk-canvas">
+          <iframe id="pk-iframe" title="目标页面"></iframe>
+          <div class="picker-overlay" id="pk-overlay">
+            <i class="pk-dim" data-d="n"></i><i class="pk-dim" data-d="s"></i><i class="pk-dim" data-d="w"></i><i class="pk-dim" data-d="e"></i>
+            <div class="picker-rect" id="pk-rect">
+              <div class="picker-coords" id="pk-coords"></div>
+              <div class="guides"><i class="v1"></i><i class="v2"></i><i class="h1"></i><i class="h2"></i></div>
+              <span class="handle nw" data-h="nw"></span><span class="handle n" data-h="n"></span><span class="handle ne" data-h="ne"></span>
+              <span class="handle w" data-h="w"></span><span class="handle e" data-h="e"></span>
+              <span class="handle sw" data-h="sw"></span><span class="handle s" data-h="s"></span><span class="handle se" data-h="se"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="picker-side">
+        <h4>操作</h4>
+        <p>拖选框内<b>移动</b>；拖四角<b>等比缩放</b>；拖四边中点<b>单边调整</b>；空白处拖动<b>重新框选</b>。按住 <b>Shift</b> 临时切换比例锁定。</p>
+        <p id="pk-fit-note"></p>
+        <h4 id="pk-prev-title">实时效果（主屏上的真实大小）</h4>
+        <div class="mini-prev-shell" id="pk-mini-shell"><div id="pk-mini"></div></div>
+        <div class="pk-read" id="pk-read"></div>
+        <div id="pk-fill-panel">
+          <h4>留白填充</h4>
+          <div class="seg" id="pk-fill" style="width:100%"><button class="on" data-f="edge">边缘取色延展</button><button data-f="card">卡片底色</button></div>
+          <div class="edge-rows" id="pk-edges"></div>
+          <button class="ui-btn sm" id="pk-auto-edge" type="button">自动取色四边</button>
+          <p class="ed-hint" id="pk-ed-hint"></p>
+        </div>
+      </div>
+    </div>
+    <div class="ed-catch" id="pk-catch"><div class="ed-banner">吸管取色中 · 在左侧页面或右侧预览卡上点一下 · Esc 取消</div></div>
+  </div>
+  <div class="loupe" id="loupe" aria-hidden="true" hidden><i></i><span></span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ======================================================================
+ * 主题与状态
+ *   通知页的状态（wp / bark / dnd 与 UI 里通知相关的字段）沿用第一版；
+ *   page / view / ts / win / hcols / pcols / more 是 B5 为新页加的。
+ * ==================================================================== */
+const SCHEMES = {
+  ink:{nh:75,nc:0.006,ah:75,ac:0.006,acd:0.006,al:0.25,ald:0.93},
+  celadon:{nh:170,nc:0.005,ah:172,ac:0.075,acd:0.075,al:0.50,ald:0.82},
+  ultramarine:{nh:262,nc:0.006,ah:266,ac:0.19,acd:0.12,al:0.47,ald:0.75},
+  dusk:{nh:300,nc:0.004,ah:300,ac:0.12,acd:0.09,al:0.49,ald:0.77},
+};
+/* vp: desk | ipad | ipadp | phone | land   wp: on | first | off | denied | ios | http | unsupported
+   bark: none | on | fail            dnd: idle | active | off
+   B5 新增：page: all | notify | general | network | diag | app | add | home | notes
+            view: list | detail（手机两级视图）   ts: unconfigured | connected | denied（Tailscale 三态）
+            win: std | lg   hcols: 8 | 9（iPhone 横屏列数）   pcols: 12 | 8（iPad 竖屏列数） */
+const S = { mode:'light', scheme:'ink', card:'tonal', vp:'desk', wp:'on', bark:'on', dnd:'idle', x:false,
+  page:'all', view:'detail', ts:'connected', win:'std', hcols:8, pcols:12, more:false };
+const UI = {
+  openDev:null, renaming:null, openApp:null, howOpen:false, help:false, selfTested:false,
+  barkForm:false, barkVals:{ name:'', key:'', server:'' }, barkErrs:{},
+  dndStart:'00:30', dndEnd:'07:30',
+  // 应用页（K3Pro 样张）
+  openWidget:null, addSize:null, infoOpen:false, intForm:false, mute:'off', keyHint:'a3f2', newKey:null, modal:null,
+  // B5 新增
+  addOpen:true, addMenu:'p-ha',
+  ap:{ neutral:'auto', radius:12, gap:12, icons:'color', flow:'horizontal' },
+  gen:{ name:'home-server' },
+};
+const CLIENT = { desk:'Chrome · macOS', ipad:'Safari · iPadOS', ipadp:'Safari · iPadOS', phone:'Safari · iOS', land:'Safari · iOS' };
+let OTHERS = [
+  { id:'w-iphone', name:'My iPhone', meta:'iPhone · 添加到主屏幕', st:'2 分钟前送达' },
+  { id:'w-ipad', name:'iPad 客厅', meta:'iPad · 添加到主屏幕', st:'刚刚送达' },
+];
+let BARK = [{ id:'b-iphone', name:'iphone', server:'api.day.app', hint:'a3f2' }];
+const APPS = [
+  { id:'uptime-kuma', name:'Uptime Kuma', meta:'近 7 天 142 条 · 3 分钟前', mute:'8h' },
+  { id:'jjz', name:'进京证管家', meta:'近 7 天 7 条 · 今天 08:00', mute:null },
+  { id:'jellyfin', name:'Jellyfin', meta:'近 7 天 23 条 · 昨天 21:14', mute:null },
+  { id:'daily', name:'家庭日报', meta:'近 7 天 7 条 · 今天 08:00', mute:'forever' },
+  { id:'system', name:'机器状态', meta:'近 7 天 2 条 · 11 月 21 日', mute:null },
+  { id:'qbittorrent', name:'qBittorrent', meta:'近 7 天没有通知', mute:null },
+];
+const SIDE_APPS = ['Jellyfin','Uptime Kuma','进京证管家','记账本','机器状态','Immich','qBittorrent','家庭日报']
+  .slice().sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+const APP={name:'进京证管家',desc:'进京证办理状态、到期提醒与办理入口',preview:'https://ubuntu.tailb07d66.ts.net:5111/',orientation:'portrait'};
+const WIDGETS=[
+  {size:'s',grid:'2 × 2',kind:'template',source:'结构化模板',name:'数值卡 · 进京证状态',meta:'/api/state · 每 6 小时刷新',endpoint:'/api/state',refresh:'6h'},
+  {size:'m',grid:'4 × 2',kind:'crop',source:'页面区域',name:'进京证首页 · 办理状态区',meta:'每 6 小时刷新 · 1 天前更新',refresh:'6h'},
+  {size:'l',grid:'4 × 4',kind:'custom',source:'自由组件页',name:'overview · 总览',meta:'640 × 640 逻辑画布 · 无溢出',refresh:'live'},
+  {size:'xl',grid:'8 × 4',kind:null,source:'',name:'未配置',meta:'一般配置 1–3 个尺寸即可；手机上 XL 自动降为 L'},
+];
+let INTEGRATIONS=[
+  {name:'车辆与证件数据',url:'/api/state',note:'只读 · 每 6 小时刷新'},
+  {name:'进京证办理入口',url:'https://example.com/jjz',note:'外部跳转'},
+];
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const attr = o => esc(JSON.stringify(o));
+const fn = t => `<p class="fn">${t}</p>`;
+/* ======================================================================
+ * 图标与首字图标
+ * ==================================================================== */
+const svg = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const IC = {
+  logo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/></svg>',
+  bell:svg('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+  push:svg('<path d="M7 16.5V12a5 5 0 0 1 10 0v4.5l1.3 1.7H5.7z"/><path d="M10.3 20.2a1.8 1.8 0 0 0 3.4 0"/><path d="M4.9 6.8a9.4 9.4 0 0 1 2.2-2.5"/><path d="M19.1 6.8a9.4 9.4 0 0 0-2.2-2.5"/>'),
+  bark:svg('<path d="M4.5 4h15A2.5 2.5 0 0 1 22 6.5v9a2.5 2.5 0 0 1-2.5 2.5H11l-4.6 3.6A.7.7 0 0 1 5.3 21v-3h-.8A2.5 2.5 0 0 1 2 15.5v-9A2.5 2.5 0 0 1 4.5 4z"/>'),
+  moon:svg('<path d="M20 14.6A8.6 8.6 0 0 1 9.4 4a8.6 8.6 0 1 0 10.6 10.6z"/>'),
+  code:svg('<path d="m8.5 7.5-4.5 4.5 4.5 4.5"/><path d="m15.5 7.5 4.5 4.5-4.5 4.5"/>'),
+  gear:svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  globe:svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.4 3.8 5.2 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.2-3.8-8.5s1.3-6.1 3.8-8.5z"/>'),
+  pulse:svg('<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5H21"/>'),
+  edit:svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14.5l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z"/>'),
+  chev:svg('<path d="m9.5 6 6 6-6 6"/>'),
+  back:svg('<path d="m14.5 6-6 6 6 6"/>'),
+  close:svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  help:svg('<circle cx="12" cy="12" r="8.5"/><path d="M10.3 9.7a2.5 2.5 0 1 1 3.4 2.6c-.7.35-1.1.85-1.1 1.6v.3"/><path d="M12.6 16.6h.01"/>'),
+  warn:svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5"/><path d="M12 16.3h.01"/>'),
+  share:svg('<path d="M12 3.8v10.7"/><path d="m8.6 7.2 3.4-3.4 3.4 3.4"/><path d="M7 10.5H6a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-2-2h-1"/>'),
+  plus:svg('<path d="M12 5.5v13M5.5 12h13"/>'),
+  home:svg('<path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/>'),
+  more:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
+};
+/* 应用页（K3Pro 样张）用到的图标 */
+Object.assign(IC, {
+  logo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/></svg>',
+  eye:svg('<path d="M2.8 12s3.3-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.3 5.5-9.2 5.5S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.5"/>'),
+  crop:svg('<path d="M7 3v14h14M3 7h14v14"/>'),
+  template:svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>'),
+  link:svg('<path d="m9.5 14.5 5-5M7.2 17.8l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M16.8 6.2l1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(-.1)"/>'),
+  api:svg('<path d="M8 9a3 3 0 1 0 0 6h8a3 3 0 1 0 0-6M8 12h8M12 4v2M12 18v2M4 12H2M22 12h-2"/>'),
+  info:svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/>'),
+  key:svg('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v3M20 12v2"/>'),
+  copy:svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
+  external:svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>'),
+  refresh:svg('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.8-1L20 12M4 12l2.1 5a7 7 0 0 0 11.8-1"/>'),
+  /* B5 新增 */
+  lan:svg('<rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 16h.01M11 16h6"/><path d="M8.5 8.5a5 5 0 0 1 7 0M5.8 5.8a9 9 0 0 1 12.4 0"/>'),
+  net:svg('<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.3 10.9 16.7 6.1M7.3 13.1l9.4 4.8"/>'),
+  sliders:svg('<path d="M6 4v6.5M6 15.5V20M12 4v2.5M12 11.5V20M18 4v9.5M18 18.5V20"/><circle cx="6" cy="13" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="18" cy="16" r="2"/>'),
+  undo:svg('<path d="M8.5 7.5 4 12l4.5 4.5"/><path d="M4 12h9.5a5 5 0 0 1 0 10H12"/>'),
+  redo:svg('<path d="M15.5 7.5 20 12l-4.5 4.5"/><path d="M20 12h-9.5a5 5 0 0 0 0 10H12"/>'),
+});
+const SB_SIGNAL = '<svg viewBox="0 0 18 12" width="17" height="11" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg>';
+const SB_WIFI = '<svg viewBox="0 0 16 12" width="15" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.4a9.5 9.5 0 0 1 13 0"/><path d="M4 7.1a6 6 0 0 1 8 0"/><path d="M6.6 9.7a2.6 2.6 0 0 1 4.8 0"/></svg>';
+/* 首字图标：色相 = FNV-1a(名称) mod 360；底与字的颜色同 internal/uikit */
+function hue(name) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(name)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h % 360;
+}
+function oklch(L, C, H) {
+  const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180);
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+  const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
+  const R = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const G = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const B = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+  // sRGB 编码的指数是 1/2.4（与 internal/uikit 的 encode8 一致）。两份旧样张里写成了 2.4，首字图标因此偏暗。
+  const f = x => { x = Math.min(1, Math.max(0, x)); return Math.min(1, Math.max(0, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)); };
+  return '#' + [f(R), f(G), f(B)].map(v => Math.round(v * 255).toString(16).padStart(2, '0').toUpperCase()).join('');
+}
+function glyph(name, size) {
+  const h = hue(name), L = S.mode === 'light';
+  const bg = oklch(L ? 0.93 : 0.32, 0.045, h), fg = oklch(L ? 0.46 : 0.86, 0.11, h);
+  return `<span class="gl" style="width:${size}px;height:${size}px;font-size:${Math.max(9, Math.round(size * .45))}px;background:${bg};color:${fg}">${esc([...name][0])}</span>`;
+}
+function copyIcon(value,label='复制'){return `<button type="button" class="btn sm" data-act="copy" data-copy="${esc(value)}">${IC.copy}${label}</button>`}
+function leadA(icon,title,desc,right='',pill=''){
+  return `<div class="row lead${right?'':' noact'}"><span class="ic28">${icon}</span><div class="tx"><div class="tt"><span class="nm">${title}</span>${pill?`<span class="pill">${pill}</span>`:''}</div><div class="ds">${desc}</div></div>${right}</div>`;
+}
+/* ======================================================================
+ * 通知页组件（主画框与下方画廊共用；ctx 里钉住的值优先于控制台）
+ * ==================================================================== */
+function lead(icon, title, pill, desc, right = '') {
+  const p = pill ? `<span class="pill${pill[1] ? ' acc' : ''}">${pill[0]}</span>` : '';
+  return `<div class="row lead${right ? '' : ' noact'}"><span class="ic28">${icon}</span><div class="tx"><div class="tt"><span class="nm">${title}</span>${p}</div><div class="ds">${desc}</div></div>${right}</div>`;
+}
+function devRow(d, kind) {
+  const open = UI.openDev === d.id;
+  const acts = kind === 'wp'
+    ? `<button type="button" class="btn sm" data-act="rename" data-id="${d.id}">重命名</button><button type="button" class="btn sm" data-act="test1" data-id="${d.id}">发送测试</button><button type="button" class="btn sm danger" data-act="unsub" data-id="${d.id}">取消订阅</button>`
+    : `<button type="button" class="btn sm" data-act="test1" data-id="${d.id}">发送测试</button><button type="button" class="btn sm danger" data-act="barkrm" data-id="${d.id}">移除</button>`;
+  const inner = UI.renaming === d.id
+    ? `<input class="inp rn" value="${esc(d.name)}" aria-label="设备名称" data-ren="${d.id}"><button type="button" class="btn sm pri" data-act="rensave" data-id="${d.id}">保存</button><button type="button" class="btn sm" data-act="rencancel">取消</button>`
+    : acts;
+  return `<div class="dev${open ? ' open' : ''}"><div class="tx"><div class="tt"><span class="nm">${esc(d.name)}</span></div><div class="ds">${esc(d.meta)}</div></div><div class="rt"><span class="st${d.bad ? ' bad' : ''}">${d.st}</span><button type="button" class="ibtn" aria-label="更多操作" aria-expanded="${open}" data-act="dev" data-id="${d.id}">${IC.more}</button></div></div><div class="dev-act">${inner}</div>`;
+}
+
+const GUIDE = {
+  denied: `<div class="g1">${IC.warn}<span>通知权限已被拒绝，网页无法再次弹出询问</span></div>
+    <div class="g2">到浏览器设置里把 Hearth 的「通知」改为允许，再回到这个页面：</div>
+    <ul><li><b>Chrome</b><span>点地址栏左侧的锁图标 → 通知 → 允许</span></li>
+        <li><b>Safari</b><span>设置 › 网站 › 通知 › Hearth → 允许</span></li>
+        <li><b>iPhone / iPad</b><span>系统设置 › 通知 › Hearth</span></li></ul>`,
+  ios: `<div class="g1">${IC.warn}<span>iPhone 上要先「添加到主屏幕」，才能接收推送</span></div>
+    <div class="steps">
+      <div class="step"><div class="n"><i>1</i>${IC.share}</div>点底部的「分享」按钮</div>
+      <div class="step"><div class="n"><i>2</i>${IC.plus}</div>选「添加到主屏幕」</div>
+      <div class="step"><div class="n"><i>3</i>${IC.home}</div>从主屏幕打开 Hearth</div></div>
+    <div class="g2" style="margin-top:8px">然后回到这里，打开「此设备」。</div>`,
+  http: `<div class="g1">${IC.warn}<span>当前是 http:// 地址，浏览器不允许订阅推送</span></div>
+    <div class="g2 gact"><span>在「网络与远程访问」里开启 HTTPS，再用 https:// 地址打开 Hearth。</span><button type="button" class="btn sm" data-act="gonet">去设置</button></div>`,
+  unsupported: `<div class="g1">${IC.warn}<span>这个浏览器不支持 Web Push</span></div>
+    <div class="g2">常见于微信等 App 的内置浏览器。请改用 Safari、Chrome 或 Edge 打开 Hearth。</div>`,
+};
+
+/* 这些状态的引导默认收起：行里留一句说明（label），点「此设备」行的问号才展开；拨开关也会展开并提示 toast */
+const HIDDEN = {
+  ios: { label:'需添加到主屏幕', toast:'iPhone 上要先添加到主屏幕，才能开启' },
+  denied: { label:'需允许通知', toast:'要先在浏览器设置里允许通知，才能开启' },
+};
+
+function wpCard(ctx) {
+  const st = ctx.wp ?? S.wp, on = st === 'on', others = st === 'first' ? [] : OTHERS;
+  const hid = HIDDEN[st], help = !!hid && (ctx.help ?? UI.help);
+  const tgl = `<button type="button" class="tgl" role="switch" aria-checked="${on}" aria-label="此设备接收推送" data-act="wp"></button>`;
+  let h = '<div class="card">' + lead(IC.push, 'Web Push', ['默认', 1], '用浏览器或「添加到主屏幕」后的 PWA 接收，不用装其他 App');
+  if (GUIDE[st] && !hid) h += `<div class="guide">${GUIDE[st]}</div>`;
+  h += `<div class="dev"><div class="tx"><div class="tt"><span class="nm">此设备</span></div><div class="ds">${esc(ctx.client ?? CLIENT.desk)}</div></div>${hid
+    ? `<div class="rt gap8"><span class="st">${hid.label}</span><button type="button" class="ibtn help" aria-label="如何开启" aria-expanded="${help}" data-act="help">${IC.help}</button>${tgl}</div>`
+    : on
+      ? `<div class="rt gap8">${UI.selfTested ? '<span class="st">刚刚送达</span>' : ''}<button type="button" class="btn sm" data-act="selftest">发送测试</button>${tgl}</div>`
+      : tgl}</div>`;
+  if (help) h += `<div class="guide">${GUIDE[st]}</div>`;
+  h += others.map(d => devRow(d, 'wp')).join('') + '</div>';
+  return h + fn(on || GUIDE[st]
+    ? '每台设备各自开启：在那台设备上打开「设置 › 通知」，打开 Web Push。'
+    : '打开「此设备」后，浏览器会询问是否允许通知；允许后这台设备就能收到推送。');
+}
+
+const ERR = { name:'只能用小写字母、数字和 -', key:'只填 Bark App 里地址 api.day.app/ 后面的那一段', server:'填完整的 http(s) 地址' };
+function barkForm(uid, v, e) {
+  const fld = (k, label, input, extra = '') => `<div class="fld${k === 'server' ? ' wide' : ''}"><label for="bk-${uid}-${k}">${label}</label>${input}${e[k] ? `<div class="fe">${ERR[k]}</div>` : ''}${extra}</div>`;
+  return `<form class="bform" data-form="bark" novalidate>
+    ${fld('name', '名称', `<input id="bk-${uid}-name" class="inp" name="name" placeholder="iphone" autocomplete="off" value="${esc(v.name)}"${e.name ? ' aria-invalid="true"' : ''}>`, e.name ? '' : '<div class="hint">只用小写字母、数字和 -</div>')}
+    ${fld('key', '设备 key', `<input id="bk-${uid}-key" class="inp" name="key" type="password" autocomplete="off" value="${esc(v.key)}"${e.key ? ' aria-invalid="true"' : ''}>`)}
+    ${fld('server', '服务器（可选）', `<input id="bk-${uid}-server" class="inp" name="server" placeholder="https://api.day.app（自建服务器填它的地址）" autocomplete="off" value="${esc(v.server)}"${e.server ? ' aria-invalid="true"' : ''}>`)}
+    <div class="bact"><button type="submit" class="btn pri">添加设备</button><button type="button" class="btn" data-act="barkcancel">取消</button></div>
+  </form>`;
+}
+function barkCard(ctx) {
+  const st = ctx.bark ?? S.bark;
+  const devs = st === 'none' ? [] : BARK.map(b => ({ ...b, bad: st === 'fail', st: st === 'fail' ? '最近投递失败' : '刚刚送达', meta: `${b.server} · ${b.hint}…` }));
+  const form = ctx.barkForm ?? UI.barkForm;
+  const vals = ctx.demoErr ? { name:'iPhone 15', key:'', server:'' } : UI.barkVals;
+  const errs = ctx.demoErr ? { name:1, key:1 } : UI.barkErrs;
+  let h = '<div class="card">' + lead(IC.bark, 'Bark', ['可选', 0], '已经在用 Bark App？可以同时再推一份，与 Web Push 互不影响',
+    `<button type="button" class="btn sm" data-act="barkadd" aria-expanded="${form}">${form ? '收起' : '添加设备'}</button>`);
+  if (form) h += barkForm(ctx.uid ?? 'x', vals, errs);
+  h += devs.map(d => devRow(d, 'bark')).join('') + '</div>';
+  return h + fn('支持自建服务器。agent 和网页不直接调用 Bark，仍走 Hearth 的通知入口。');
+}
+
+function dndCard(ctx) {
+  const st = ctx.dnd ?? S.dnd, on = st !== 'off';
+  return `<div class="sec-hd"><h3>免打扰</h3>${st === 'active' ? '<span class="m">进行中</span>' : ''}</div>
+  <div class="card">${lead(IC.moon, '免打扰', null, '时段内收到的通知不提醒，结束后汇总推送一条', `<button type="button" class="tgl" role="switch" aria-checked="${on}" aria-label="免打扰" data-act="dnd"></button>`)}
+  ${on ? `<div class="sub"><div class="times"><span>从</span><input class="inp tin" value="${UI.dndStart}" aria-label="免打扰开始时间" data-dnd="start"><span>到</span><input class="inp tin" value="${UI.dndEnd}" aria-label="免打扰结束时间" data-dnd="end"></div>${st === 'active' ? `<div class="now">${IC.moon}<span>现在处于免打扰 · ${UI.dndEnd} 结束 · 已静默 2 条</span></div>` : ''}</div>` : ''}</div>`
+    + fn('对所有推送方式和应用生效。');
+}
+
+const MUTE_SEG = { off:'关闭', '1h':'1 小时', '8h':'8 小时', forever:'直到取消' };
+const MUTE_PILL = { '1h':'静音 1 小时', '8h':'静音 8 小时', forever:'一直静音' };
+function appRow(a, open) {
+  const cur = a.mute || 'off';
+  return `<div class="row lead tap${open ? ' open' : ''}" data-act="app" data-id="${a.id}" aria-expanded="${open}">
+    ${glyph(a.name, 28)}
+    <div class="tx"><div class="tt"><span class="nm">${esc(a.name)}</span>${a.mute ? `<span class="pill">${MUTE_PILL[a.mute]}</span>` : ''}</div><div class="ds">${a.meta}</div></div>
+    <span class="chev">${IC.chev}</span></div>
+  ${open ? `<div class="sub">
+    <div class="ctl"><span class="lb">静音</span><div class="pn-seg" role="radiogroup" aria-label="静音">${Object.keys(MUTE_SEG).map(k => `<button type="button" role="radio" aria-checked="${cur === k}" data-act="mute" data-id="${a.id}" data-v="${k}">${MUTE_SEG[k]}</button>`).join('')}</div></div>
+    <div class="ctl"><button type="button" class="btn sm" data-act="apptest" data-id="${a.id}">发送测试通知</button><button type="button" class="btn sm" data-act="gotoapp">打开应用设置 ${IC.chev}</button><span class="hint">测试通知不受静音与免打扰影响</span></div>
+  </div>` : ''}`;
+}
+function appsCard(ctx) {
+  const open = ctx.openApp !== undefined ? ctx.openApp : UI.openApp;
+  const muted = APPS.filter(a => a.mute).length;
+  return `<div class="sec-hd"><h3>应用</h3>${muted ? `<span class="m">${muted} 个已静音</span>` : ''}</div>
+  <div class="card">${APPS.map(a => appRow(a, open === a.id)).join('')}</div>`
+    + fn('列出所有能发通知的应用。静音的应用不再推送，通知仍会记入通知中心。');
+}
+
+const CMD = 'curl -X POST http://home-server:7700/api/notify \\\n  -H "Authorization: Bearer $HEARTH_NOTIFY_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"title":"备份完成","body":"耗时 3 分钟"}\'';
+function howCard(ctx) {
+  const open = ctx.howOpen ?? UI.howOpen;
+  return `<div class="sec-hd"><h3>接入方式</h3></div>
+  <div class="card"><div class="row lead tap${open ? ' open' : ''}" data-act="how" aria-expanded="${open}">
+    <span class="ic28">${IC.code}</span>
+    <div class="tx"><div class="tt"><span class="nm">接入方式</span></div><div class="ds">网页、脚本与 agent 都走 Hearth 的统一通知入口</div></div>
+    <span class="chev">${IC.chev}</span></div>
+  ${open ? `<div class="sub"><div class="ds" style="margin:0">每个应用有自己的「通知 key」，发布时只显示一次：</div><pre class="code">${esc(CMD)}</pre>
+    <div class="ctl" style="margin-top:10px"><button type="button" class="btn sm" data-act="copy">复制命令</button></div>
+    <div class="ds" style="margin-top:10px">已有的 Bark 脚本不用改：把服务器指向 <code>http://home-server:7700/bark</code>，设备 key 换成应用的通知 key。</div></div>` : ''}</div>`;
+}
+
+function bannerHTML(ctx) {
+  const wp = ctx.wp ?? S.wp, bark = ctx.bark ?? S.bark;
+  const box = (tone, title, desc, act = '') => `<div class="banner"><span class="dt"><span class="dot ${tone}"></span></span><div class="tx"><div class="tt"><span class="nm">${title}</span></div><div class="ds">${desc}</div></div>${act}</div>`;
+  if (bark === 'fail') return box('bad', '最近一次推送失败', 'Bark · iphone：服务器返回 400，请检查设备 key');
+  const any = wp === 'on' || (wp !== 'first' && OTHERS.length > 0) || bark !== 'none';
+  return any ? '' : box('warn', '还没有设备接收推送', '通知只会留在通知中心，不会推到手机或电脑');
+}
+
+const R = { banner: bannerHTML, wp: wpCard, bark: barkCard, dnd: dndCard, apps: appsCard, how: howCard };
+const ctxOf = el => { try { return JSON.parse(el.dataset.ctx || '{}'); } catch { return {}; } };
+/* 只重画指定种类的面板；下方画廊里钉住了状态的面板按各自钉住的值出同样的结果 */
+function refresh(...kinds) {
+  for (const k of kinds) for (const el of document.querySelectorAll(`[data-host="${k}"]`)) el.innerHTML = R[k](ctxOf(el));
+}
+function refreshAll() {
+  for (const k in R) for (const el of document.querySelectorAll(`[data-host="${k}"]`)) el.innerHTML = R[k](ctxOf(el));
+}
+
+/* ======================================================================
+ * B5 新增：通用 / 网络与远程访问 / 诊断
+ *   与通知页同一套做法：主画框与下方画廊共用这些函数，ctx 里钉住的值优先于控制台
+ * ==================================================================== */
+Object.assign(R, { gen: genBody, ap: apCard, nb: nbannerHTML, ts: tsCard, lan: lanCard, napps: netAppsCard, diag: diagCard });
+
+const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN');
+const SCHEME_NAME = { ink:'纸墨', celadon:'青瓷', ultramarine:'群青', dusk:'暮紫' };
+const CARD_TEXT = { tonal:'色阶', raised:'浮起', outline:'描边' };
+const MODE_TEXT = { light:'亮色', dark:'暗色', night:'夜间' };
+const copyBtn = (url, label) => `<button type="button" class="btn sm icon-only" data-act="copy" data-copy="${esc(url)}" aria-label="${esc(label)}" title="${esc(label)}">${IC.copy}</button>`;
+/* 标题后可以放任意徽标的行（通知页的 lead 只收 [文字, 是否强调色]） */
+function leadN(icon, title, pill, desc, right = '') {
+  return `<div class="row lead${right ? '' : ' noact'}"><span class="ic28">${icon}</span><div class="tx"><div class="tt"><span class="nm">${title}</span>${pill || ''}</div><div class="ds">${desc}</div></div>${right}</div>`;
+}
+
+/* ---- ⑦ 通用 ---- */
+function genBody() {
+  return `<section><div class="sec-hd"><h3>主屏</h3><span class="m">更改自动保存</span></div><div class="card form">
+    <div class="frow"><label for="g-name">主屏名称</label><div class="field"><input id="g-name" class="inp" maxlength="40" autocomplete="off" value="${esc(UI.gen.name)}" data-gen="name"><div class="subhint">显示在主屏左上角；留空则用主机名 home-server</div></div></div>
+    <div class="frow"><div class="lb">Favicon</div><div class="icon-edit"><span class="fav">${IC.logo}</span><div><div class="tt">Hearth 图标</div><div class="ds">浏览器标签页上显示的图标</div></div><button type="button" class="btn sm" data-act="favicon">更换</button></div></div>
+  </div></section>
+  <section><div class="sec-hd"><h3>外观</h3><span class="m">顶栏随时可开</span></div><div class="card"><div class="row lead tap" role="button" tabindex="0" data-act="appearance"><span class="ic28">${IC.sliders}</span><div class="tx"><div class="tt"><span class="nm">外观</span><span class="pill acc">${MODE_TEXT[S.mode]}</span></div><div class="ds">${SCHEME_NAME[S.scheme]} · ${CARD_TEXT[S.card]} · 圆角 ${UI.ap.radius} · 间距 ${UI.ap.gap}</div></div><span class="chev">${IC.chev}</span></div></div>${fn('配色、卡片形态、圆角与间距都在这里改。夜间是手动模式：选了才生效，不随系统切换。')}</section>
+  <section><div class="sec-hd"><h3>关于</h3></div><div class="card"><div class="info-grid"><dl class="kv"><dt>版本</dt><dd>v0.5.0</dd><dt>主机名</dt><dd>home-server</dd></dl></div></div></section>`;
+}
+/* 外观面板：结构与现有的相同，「模式」多了夜间 */
+function apCard() {
+  const seg = (label, k, opts, cur) => `<div><div class="ap-lb">${label}</div><div class="pn-seg" role="radiogroup" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" role="radio" aria-checked="${String(cur === v)}" data-act="ap" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`;
+  const sw = `<div><div class="ap-lb">配色</div><div class="pn-sw" role="radiogroup" aria-label="配色">${Object.entries(SCHEMES).map(([id, sc]) => `<button type="button" role="radio" aria-checked="${String(S.scheme === id)}" data-act="ap" data-k="scheme" data-v="${id}"><i><b style="background:oklch(${sc.al} ${sc.ac} ${sc.ah})"></b><b style="background:oklch(${sc.ald} ${sc.acd} ${sc.ah})"></b></i>${SCHEME_NAME[id]}</button>`).join('')}</div></div>`;
+  const num = (label, k, max) => `<div><div class="ap-lb">${label}</div><div class="pn-num"><input inputmode="numeric" aria-label="${label}（像素）" value="${UI.ap[k]}" data-apn="${k}" data-max="${max}"><span class="pn-range">8 – ${max}</span></div></div>`;
+  return `<div class="ap">
+    ${seg('模式', 'mode', [['system', '跟随系统'], ['light', '亮色'], ['dark', '暗色'], ['night', '夜间']], S.mode)}
+    <div class="hint" style="margin-top:-8px">夜间是纯黑画布，手动选择，不随系统切换。</div>
+    ${sw}
+    ${seg('中性色', 'neutral', [['auto', '随方案'], ['warm', '暖'], ['pure', '中'], ['cool', '冷']], UI.ap.neutral)}
+    ${seg('卡片', 'card', [['tonal', '色阶'], ['raised', '浮起'], ['outline', '描边']], S.card)}
+    ${num('圆角', 'radius', 32)}
+    ${num('间距', 'gap', 24)}
+    ${seg('图标', 'icons', [['color', '原色'], ['mono', '单色']], UI.ap.icons)}
+    ${seg('桌面流向', 'flow', [['horizontal', '横向滚动'], ['vertical', '纵向滚动']], UI.ap.flow)}
+  </div>`;
+}
+
+/* ---- ⑧ 网络与远程访问 ---- */
+const TS_TEXT = { unconfigured:'未配置', connected:'已连接', denied:'无权限' };
+const TS_FIX = 'sudo tailscale set --operator=$USER';
+const LAN_FIX = `hearth serve --listen 0.0.0.0:7700`;
+const NET = {
+  host:'home-server', port:7700, dns:'home-server.tailb07d66.ts.net',
+  https:true, remote:'ok', listen:'lan',
+  // exp: exposed 已暴露 | missing 条目被手动移除 | none 还没暴露（可显式暴露）| na 官方，随 Hearth | public 外部链接 | noexp 发布时指定不暴露
+  apps:[
+    { id:'jjz', name:'进京证管家', kind:'静态页面', lan:8501, exp:'exposed', rport:8443 },
+    { id:'ledger', name:'记账本', kind:'静态页面', lan:8502, exp:'exposed', rport:8444 },
+    { id:'daily', name:'家庭日报', kind:'静态页面', lan:8503, exp:'missing', rport:8445 },
+    { id:'xiaomusic', name:'xiaomusic', kind:'本机服务', lan:8504, exp:'exposed', rport:8446 },
+    { id:'md-drop', name:'md-drop', kind:'静态页面', lan:8507, exp:'noexp' },
+    { id:'immich', name:'Immich', kind:'链接 · 发现采纳', lan:8505, exp:'exposed', rport:8447 },
+    { id:'jellyfin', name:'Jellyfin', kind:'链接 · 发现采纳', lan:8506, exp:'none', rport:8448 },
+    { id:'github', name:'GitHub', kind:'链接 · 手动添加', exp:'public' },
+    { id:'system', name:'机器状态', kind:'官方', exp:'na' },
+  ],
+};
+const lanURL = () => `http://${NET.host}:${NET.port}/`;
+const remoteURL = () => `https://${NET.dns}/`;
+const netCtx = c => ({ ts: c.ts ?? S.ts, https: c.https ?? NET.https, remote: c.remote ?? NET.remote, listen: c.listen ?? NET.listen });
+function remoteCell(c) {
+  if (!c.https) return '<span class="st">开启 HTTPS 证书后生成</span>';
+  if (c.remote === 'missing' || c.remote === 'broken') return `<div class="vv"><span class="pill st warn">${c.remote === 'missing' ? '条目已被移除' : '指向的端口没有服务'}</span><button type="button" class="btn sm pri" data-act="reexpose">重新暴露</button></div><div class="ds">${c.remote === 'missing' ? '手动移除的条目不会自动补回。' : '确认 Hearth 正在运行后重新写入。'}</div>`;
+  return `<div class="vv"><code class="code in">${remoteURL()}</code>${copyBtn(remoteURL(), '复制远程地址')}</div>`;
+}
+function tsCard(c0) {
+  const c = netCtx(c0), st = c.ts, on = st === 'connected';
+  const pill = `<span class="pill st ${on ? 'ok' : st === 'denied' ? 'bad' : 'off'}">${TS_TEXT[st]}</span>`;
+  let h = `<div class="sec-hd"><h3>远程访问（Tailscale）</h3><div class="rt gap8"><span class="m">检查于 14:32</span><button type="button" class="btn sm" data-act="net-recheck">${IC.refresh}重新检查</button></div></div><div class="card">`;
+  h += leadN(IC.net, 'Tailscale', pill, on ? '已连接 · ' + NET.dns : st === 'denied' ? '已安装，但 Hearth 没有权限读写它的配置' : '这台机器上没有检测到 Tailscale');
+  if (on) {
+    h += `<div class="sub pad"><dl class="kv">
+      <dt>HTTPS 证书</dt><dd>${c.https ? '<span class="pill st ok">可用</span>' : '<span class="pill st warn">未开启</span><div class="ds">开启后才有 https:// 远程地址，Web Push 也依赖它。在 Tailscale 管理后台开启 MagicDNS 与 HTTPS 证书。</div>'}</dd>
+      <dt>远程地址</dt><dd>${remoteCell(c)}</dd>
+      <dt>serve 条目</dt><dd>Hearth 创建 5 条 · 其他 2 条</dd>
+    </dl></div>`;
+  } else if (st === 'denied') {
+    h += `<div class="guide"><div class="g1">${IC.warn}<span>Hearth 通过 Tailscale 的本地接口读写 serve 配置，当前用户需要是 operator</span></div>
+      <div class="g2">局域网访问不受影响；已经写入的条目继续有效，但 Hearth 不会再维护它们。</div>
+      <div class="fix"><pre class="code">${esc(TS_FIX)}</pre><button type="button" class="btn sm" data-act="copy" data-copy="${esc(TS_FIX)}">${IC.copy}复制</button></div></div>`;
+  } else {
+    h += `<div class="guide"><div class="g2">不配置也能在局域网里正常使用。配置后，Hearth 会把它自己和已发布的应用一并暴露到你的 tailnet。</div>
+      <div class="fix"><pre class="code">${esc(TS_FIX)}</pre><button type="button" class="btn sm" data-act="copy" data-copy="${esc(TS_FIX)}">${IC.copy}复制</button></div></div>`;
+  }
+  return h + '</div>' + fn(on ? '只改动 Hearth 自己创建的条目，你手动加的 serve 配置不会被碰。'
+    : st === 'denied' ? '把运行 Hearth 的用户设为 operator 后点「重新检查」。'
+    : '装好并登录 Tailscale 后，把运行 Hearth 的用户设为 operator，再回来重新检查。');
+}
+function lanCard(c0) {
+  const c = netCtx(c0), lan = c.listen === 'lan', url = lanURL();
+  let h = '<div class="sec-hd"><h3>局域网</h3></div><div class="card">';
+  h += leadN(IC.lan, 'Hearth 的局域网地址', '', lan ? `监听 0.0.0.0:${NET.port} · 同一网络里的手机和电脑直接打开` : `只监听 127.0.0.1:${NET.port} · 局域网里的设备访问不到`,
+    `<div class="vv"><code class="code in">${url}</code>${copyBtn(url, '复制局域网地址')}</div>`);
+  if (!lan) h += `<div class="guide"><div class="g1">${IC.warn}<span>换一个监听地址启动，局域网就能访问</span></div><div class="fix"><pre class="code">${esc(LAN_FIX)}</pre><button type="button" class="btn sm" data-act="copy" data-copy="${esc(LAN_FIX)}">${IC.copy}复制</button></div></div>`;
+  return h + '</div>' + fn('每个应用有自己的访问端口（8500–8599），由 Hearth 转发到应用；下面就是手机上要打开的地址。');
+}
+function expCell(a) {
+  const url = `https://${NET.dns}:${a.rport}/`;
+  switch (a.exp) {
+    case 'exposed': return `<span class="pill st ok">已暴露</span><code class="code in">:${a.rport}</code>${copyBtn(url, '复制远程地址')}`;
+    case 'missing': return `<span class="pill st warn" title="这条 serve 条目被手动移除，Hearth 不会自动补回">已移除</span><button type="button" class="btn sm" data-act="reexpose" data-id="${a.id}">重新暴露</button>`;
+    case 'none': return `<span class="pill st off">未暴露</span><button type="button" class="btn sm" data-act="expose" data-id="${a.id}">暴露</button>`;
+    case 'na': return '<span class="pill st off" title="官方应用由 Hearth 自己的地址提供">随 Hearth 地址</span>';
+    case 'public': return '<span class="pill st off" title="外部链接直接打开原地址">外部链接</span>';
+    case 'noexp': return '<span class="pill st off" title="发布时指定了不暴露">不暴露</span>';
+  }
+  return '';
+}
+function netAppsCard(c0) {
+  const c = netCtx(c0), on = c.ts === 'connected' && c.https;
+  const apps = NET.apps.slice().sort(byName);
+  const n = apps.filter(a => a.exp === 'exposed').length;
+  let h = `<div class="sec-hd"><h3>应用的访问端口</h3><span class="m">${apps.length} 个应用${on ? ` · ${n} 个已暴露到 tailnet` : ''}</span></div><div class="card">
+    <div class="nhead"><span>应用</span><span>局域网</span><span>远程（tailnet）</span></div>`;
+  h += apps.map(a => `<div class="nrow"><div class="who">${glyph(a.name, 28)}<div class="tx"><div class="tt"><span class="nm">${esc(a.name)}</span></div><div class="ds">${esc(a.kind)}</div></div></div>
+    <div class="cell">${a.lan ? `<code class="code in">${NET.host}:${a.lan}</code>${copyBtn(`http://${NET.host}:${a.lan}/`, '复制局域网地址')}` : `<span class="st">${a.exp === 'public' ? '不经 Hearth' : '同 Hearth'}</span>`}</div>
+    <div class="cell end">${on ? expCell(a) : '<span class="st">—</span>'}</div></div>`).join('');
+  return h + '</div>' + fn(on ? '局域网端口由 Hearth 分配并转发到应用。tailnet 一列只有 Hearth 自己创建的条目会被改动。'
+    : c.ts === 'connected' ? '局域网端口由 Hearth 分配并转发到应用。开启 HTTPS 证书后，已发布的应用才会暴露到 tailnet。'
+    : c.ts === 'denied' ? '局域网端口由 Hearth 分配并转发到应用。Hearth 现在读不到 Tailscale 的配置，远程一列暂时无法显示。'
+    : '局域网端口由 Hearth 分配并转发到应用。配置 Tailscale 后，这里会出现每个应用的远程地址。');
+}
+function nbannerHTML(c0) {
+  const c = netCtx(c0);
+  const box = (tone, title, desc, act = '') => `<div class="banner"><span class="dt"><span class="dot ${tone}"></span></div><div class="tx"><div class="tt"><span class="nm">${title}</span></div><div class="ds">${desc}</div></div>${act}</div>`;
+  if (c.ts === 'denied') return box('bad', 'Hearth 没有 Tailscale 权限', '远程地址和应用条目不会再自动维护', '<button type="button" class="btn sm" data-act="net-recheck">重新检查</button>');
+  if (c.listen !== 'lan') return box('warn', '局域网设备访问不到 Hearth', '现在只监听 127.0.0.1', `<button type="button" class="btn sm" data-act="copy" data-copy="${esc(LAN_FIX)}">复制启动命令</button>`);
+  if (c.ts === 'connected' && c.https && c.remote !== 'ok') return box('warn', c.remote === 'missing' ? 'Hearth 还没有远程地址' : 'Hearth 的远程地址打不开', c.remote === 'missing' ? '条目被手动移除后，Hearth 不会自动补回' : '条目指向的本机端口没有服务在监听', '<button type="button" class="btn sm pri" data-act="reexpose">重新暴露</button>');
+  return '';
+}
+
+/* ---- ⑨ 诊断 ---- */
+const DIAG = [
+  { id:'bark', title:'通知出口（Bark）', ok:'2 台设备 · 最近一次送达成功', warn:'还没有配置 Bark 设备', fail:'最近一次投递失败：服务器返回 400', fix:'到 设置 › 通知 检查设备，或发送一条测试通知' },
+  { id:'docker', title:'Docker', ok:'26 个运行中的容器', warn:'没有读取 docker.sock 的权限', off:'未发现 Docker', fix:'sudo usermod -aG docker $USER，重新登录后重启 hearth' },
+  { id:'ports', title:'端口扫描', ok:'上次扫描 11-24 12:00 · 31 个候选', off:'仅支持 Linux' },
+  { id:'static', title:'静态页面托管', ok:'4 个静态页面', bad:'1 个没有在托管：家庭日报', fix:'确认 hearth serve 正在运行，静态页面由它托管' },
+  { id:'apps', title:'应用健康', ok:'14 个应用', warn:'1 个已停止：md-drop' },
+];
+/* 每组样张给五项各定一个 [状态, 文案键]；文案键缺省同状态 */
+const DIAG_SETS = {
+  mixed:[['ok'], ['ok'], ['ok'], ['ok'], ['warn']],
+  ok:[['ok'], ['ok'], ['ok'], ['ok'], ['ok']],
+  off:[['ok'], ['off'], ['off'], ['ok'], ['ok']],
+  bad:[['warn', 'fail'], ['warn'], ['ok'], ['bad'], ['warn']],
+};
+function diagCard(c) {
+  const set = DIAG_SETS[c.diag ?? 'mixed'];
+  const word = { ok:'正常', warn:'注意', bad:'异常', off:'不适用' };
+  let h = `<div class="chk-hd"><span class="m">检查于 14:32:08</span><button type="button" class="btn sm" data-act="diag-recheck">${IC.refresh}重新检查</button></div><div class="card">`;
+  h += DIAG.map((d, i) => {
+    const [s, t = s] = set[i], fix = s === 'warn' || s === 'bad' ? d.fix : '';
+    return `<div class="row chk"><span class="dot ${s}"></span><div class="tx"><div class="tt"><span class="nm">${d.title}</span><span class="st" style="margin-left:auto">${word[s]}</span></div><div class="ds">${esc(d[t])}</div>${fix ? `<div class="fix"><pre class="code">${esc(fix)}</pre><button type="button" class="btn sm" data-act="copy" data-copy="${esc(fix)}">${IC.copy}复制</button></div>` : ''}</div></div>`;
+  }).join('');
+  return h + '</div>' + fn('Tailscale 的连接、HTTPS 证书、Hearth 远程地址与 serve 条目在「网络与远程访问」页。');
+}
+
+/* ---- 下方画廊：各种情况的固定样张 ---- */
+function tileMenu(variant) {
+  // 与现有右键菜单一致：去掉协议头与末尾斜杠（shortUrl），点标题行复制完整地址
+  const full = variant === 'https' ? `https://${NET.dns}:8447/` : `http://${NET.host}:8505/`, addr = full.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const mi = (name, right = '', extra = '') => `<div class="mi${extra}" role="menuitem" tabindex="0" data-act="demo" data-name="${name}">${name}${right ? `<span class="r">${right}</span>` : ''}</div>`;
+  return `<div class="stage pane menu-demo"><div class="tile bicon">${glyph('Immich', 40)}<div class="lbl">Immich</div></div>
+    <div class="menu" role="menu" aria-label="Immich"><div class="hd" role="button" tabindex="0" title="点击复制地址：${full}" data-act="copy" data-copy="${full}">${glyph('Immich', 32)}<div><b>Immich</b><span title="${addr}"><span class="dot" style="width:6px;height:6px;margin-right:5px;vertical-align:1px"></span>运行中 · ${addr}</span></div></div><hr>
+    ${mi('预览', '空格', ' h')}<div class="mi" role="menuitem" tabindex="0" data-act="copy" data-copy="immich">复制 App ID<span class="r">immich</span></div>${mi('复制给 agent 的提示词')}<hr>
+    <div class="sz-label">显示为</div><div class="sizes">${['图标', 'S', 'M', 'L', 'XL'].map(s => `<button type="button" role="menuitemradio" aria-checked="${String(s === 'L')}" class="${s === 'L' ? 'on' : ''}" data-act="demo-size">${s}</button>`).join('')}</div><hr>
+    ${mi('应用设置…')}<hr>${mi('从主屏移除', '', ' danger')}</div></div>`;
+}
+function buildNewGalleries() {
+  const pane = inner => `<div class="stage pane"><div class="body">${inner}</div></div>`;
+  const cell = (cap, inner, cls = '') => `<div class="cell ${cls}"><div class="cap">${cap}</div>${pane(inner)}</div>`;
+  const netBody = c => `<div data-host="nb" data-ctx='${attr(c)}'></div><section class="sec" data-host="ts" data-ctx='${attr(c)}'></section><section class="sec" data-host="lan" data-ctx='${attr(c)}'></section><section class="sec" data-host="napps" data-ctx='${attr(c)}'></section>`;
+  $('#gal-net').innerHTML =
+    cell('未配置 Tailscale：不算错误，只有局域网一列有内容', netBody({ ts:'unconfigured' })) +
+    cell('无权限：要把当前用户设为 operator', netBody({ ts:'denied' })) +
+    cell('已连接，但没开 HTTPS 证书', netBody({ ts:'connected', https:false })) +
+    cell('已连接，Hearth 自己的条目被手动移除', netBody({ ts:'connected', remote:'missing' })) +
+    cell('Hearth 只监听 127.0.0.1，局域网设备访问不到', netBody({ listen:'loopback' }));
+  $('#gal-diag').innerHTML = [['全部正常', 'ok'], ['不适用（比如开发机是 macOS，端口扫描与 Docker 都用不了）', 'off'], ['有问题：给出可以直接复制的修复命令', 'bad']]
+    .map(([cap, d]) => cell(cap, `<section class="sec" data-host="diag" data-ctx='${attr({ diag:d })}'></section>`, 'third')).join('');
+  $('#gal-general').innerHTML = cell('外观面板（从顶栏或「通用」里打开）·「模式」一栏新增夜间', `<div data-host="ap" data-ctx='${attr({ ap:1 })}'></div>`, 'third');
+  $('#gal-menu').innerHTML = cell('在 https 页面上（经 tailnet 打开 Hearth）', tileMenu('https')) + cell('在 http 页面上（在局域网里打开 Hearth）', tileMenu('http'));
+}
+const CPU = [18,22,19,25,31,28,24,21,35,42,38,30,26,23,27,33,29,24,22,20,26,24,21,23];
+function spark(vals) {
+  const w = 100, h = 40, max = Math.max(...vals), min = Math.min(...vals);
+  const pts = vals.map((v, i) => [i / (vals.length - 1) * w, h - 4 - (v - min) / (max - min || 1) * (h - 10)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d} L${w} ${h} L0 ${h}Z" fill="var(--accent-soft)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function board() {
+  const icon = n => `<div class="slot"><div class="tile bicon">${glyph(n, 44)}<div class="lbl">${esc(n)}</div></div></div>`;
+  const widget = (w, h, inner) => `<div class="slot" style="--w:${w};--h:${h}"><div class="tile w">${inner}</div></div>`;
+  const st = (l, v, u = '') => `<div><span>${l}</span><strong>${v}${u ? `<small>${u}</small>` : ''}</strong></div>`;
+  const row = (dot, x, m) => `<div class="brow">${dot ? `<span class="dot ${dot}"></span>` : ''}<span class="x">${x}</span><span class="m">${m}</span></div>`;
+  return `<div class="b-top"><div class="b-brand">${IC.logo}<span>home-server</span><span class="dot"></span></div><div class="b-tb"><span class="b-ib">${IC.bell}<span class="b-n">3</span></span><span class="b-ib">${IC.gear}</span><span class="b-ib">${IC.edit}</span></div></div>
+  <div class="board">
+    ${widget(4, 2, `<div class="wh"><span class="dot"></span>home-server<span class="meta">已运行 23 天</span></div><div class="bstats">${st('CPU', 23, '%')}${st('内存', '6.1', '/16G')}${st('温度', 48, '°C')}${st('负载', '0.82')}</div>${spark(CPU)}`)}
+    ${widget(4, 2, `<div class="wh">需要你关注<span class="meta">刚刚</span></div><div class="blist" style="margin-top:auto">${row('bad', 'md-drop 健康检查失败', '12 分钟前')}${row('warn', '/data 已用 88%', '预计 23 天后满')}${row('', '3 个镜像可更新', 'immich · jellyfin · …')}</div>`)}
+    ${widget(2, 2, `<div class="wh">${glyph('进京证管家', 18)}进京证</div><div class="hero">3<small>天</small></div><div class="capn">当前证件到期</div><div class="bar"><b style="width:33%"></b></div><div class="capn" style="font-size:11px;color:var(--t3)">今年已用 4 / 12 次</div>`)}
+    ${widget(2, 2, `<div class="wh">北京<span class="meta">晴 12°</span></div><div class="hero">14:32</div><div class="capn">11月24日 周二</div>`)}
+    ${['Jellyfin','Immich','qBittorrent','Home Assistant','Portainer','AdGuard','Syncthing','Vaultwarden'].map(icon).join('')}
+    ${widget(4, 2, `<div class="wh">${glyph('容器', 18)}Docker<span class="meta">23 / 26 运行中</span></div><div class="blist" style="margin-top:auto">${row('bad', 'jellyfin-transcode', '已退出 (137)')}${row('warn', 'nextcloud-cron', '重启中 · 第 3 次')}</div>`)}
+    ${['GitHub','Ollama','Navidrome','Uptime Kuma','Nextcloud','记账本','Tailscale','Gitea'].map(icon).join('')}
+    ${widget(4, 2, `<div class="wh">最近通知<span class="meta">免打扰 · 7:30 结束</span></div><div class="blist" style="margin-top:auto">${row('', '进京证明天到期，记得续办', '08:00')}${row('', '新入库：沙丘 2（2160p）', '昨天')}${row('', 'md-drop 无响应', '昨天')}</div>`)}
+    ${widget(2, 2, `<div class="wh">磁盘<span class="meta">3 块</span></div><div class="hero">88<small>%</small></div><div class="capn">/data · 3.5 / 4 TB</div><div class="bar"><b class="warn" style="width:88%"></b></div>`)}
+    ${['Proxmox','OpenWrt','AList','便签'].map(icon).join('')}
+  </div>`;
+}
+
+/* ======================================================================
+ * 设置窗口外壳与背后的主屏
+ *   通知页的画框与第一版一致；其余页面共用这一个壳，只换标题与正文
+ * ==================================================================== */
+const NAV_PAGE = { '通用':'general', '通知':'notify', '网络与远程访问':'network', '诊断':'diag' };
+const GROUPS = { notify:['s1','s2','s3','s4','s5','s6'], general:['s7'], network:['s8'], diag:['s9'], app:['s10'], add:['s11'], home:['s12'], notes:['s13'] };
+const phoneLike = () => S.vp === 'phone' || S.vp === 'land';
+/* 新画的 .stage 要带上模式与卡片形态；applyChrome 除此之外还改配色变量 */
+const stamp = () => document.querySelectorAll('.stage').forEach(s => { s.dataset.mode = S.mode; s.dataset.card = S.card; });
+const FRAME_FALLBACK = { desk: 1368, ipad: 1132 };
+function sideHTML(active) {
+  const nav = [['通用', IC.gear], ['通知', IC.bell], ['网络与远程访问', IC.globe], ['诊断', IC.pulse]]
+    .map(([t, ic]) => `<button type="button" class="nav${active === NAV_PAGE[t] ? ' on' : ''}"${active === NAV_PAGE[t] ? ' aria-current="page"' : ''} data-act="nav" data-id="${t}"><span class="ni">${ic}</span><span class="lb">${t}</span></button>`).join('');
+  const apps = SIDE_APPS.map(n => `<button type="button" class="nav${active === 'app:' + n ? ' on' : ''}" data-act="nav" data-id="${esc(n)}">${glyph(n, 20)}<span class="lb">${esc(n)}</span></button>`).join('');
+  const list = phoneLike() && S.view === 'list';
+  return `<nav class="side" aria-label="设置"><div class="side-title${list ? ' has-x' : ''}">设置${list ? `<button type="button" class="hbtn" aria-label="关闭" data-act="close">${IC.close}</button>` : ''}</div><div class="nav-grp">Hearth</div>${nav}<div class="nav-grp">应用</div>${apps}</nav>`;
+}
+const bTop = () => `<div class="b-top"><div class="b-brand">${IC.logo}<span>home-server</span><span class="dot"></span></div><div class="b-tb"><span class="b-ib">${IC.bell}<span class="b-n">3</span></span><span class="b-ib">${IC.gear}</span><span class="b-ib">${IC.edit}</span></div></div>`;
+
+function notifyBody() {
+  const ctx = attr({ client: CLIENT[S.vp], uid: 'm' });
+  const secHd = '<div class="sec-hd"><h3>推送方式</h3></div>';
+  return `
+          <div data-host="banner" data-ctx='${ctx}'></div>
+          <section class="sec">${secHd}<div data-host="wp" data-ctx='${ctx}'></div><div data-host="bark" data-ctx='${ctx}'></div></section>
+          <section class="sec" data-host="dnd" data-ctx='${ctx}'></section>
+          <section class="sec" data-host="apps" data-ctx='${ctx}'></section>
+          <section class="sec" data-host="how" data-ctx='${ctx}'></section>`;
+}
+const networkBody = () => `<div data-host="nb" data-ctx='${attr({})}'></div><section class="sec" data-host="ts" data-ctx='${attr({})}'></section><section class="sec" data-host="lan" data-ctx='${attr({})}'></section><section class="sec" data-host="napps" data-ctx='${attr({})}'></section>`;
+const diagBody = () => `<section class="sec" data-host="diag" data-ctx='${attr({})}'></section>`;
+const generalBody = () => `<div data-host="gen" data-ctx='${attr({})}'></div>`;
+function pageBody(id) {
+  switch (id) {
+    case 'notify': return notifyBody();
+    case 'general': return generalBody();
+    case 'network': return networkBody();
+    case 'diag': return diagBody();
+    default: return '';   // 应用页由 renderPage() 填
+  }
+}
+/* iPhone 竖屏 / 横屏是整屏详情；手机上切到「列表」时显示设置侧栏这一级 */
+function frameHTML(title, body, o = {}) {
+  const phone = phoneLike(), list = phone && S.view === 'list';
+  const back = phone || list ? '' : `<div class="board-wrap">${S.vp === 'ipadp' ? bTop() + tkBoard('ipadp').html : board()}</div>`;
+  return `<div class="stage frame ${S.vp}" data-xf>
+    ${back}
+    <div class="layer"><div class="win${list ? ' list' : ''}${S.win === 'lg' ? ' lg' : ''}" role="dialog" aria-label="设置">
+      ${phone ? `<div class="statusbar"><span>9:41</span><span class="sb-r">${SB_SIGNAL}${SB_WIFI}<span class="batt"><i></i></span></span></div>` : ''}
+      ${phone && !list ? '' : sideHTML(o.active)}
+      <div class="main">
+        <header class="head">${phone ? `<button type="button" class="hbtn back" aria-label="返回" data-act="back">${IC.back}</button>` : ''}<h2>${title}</h2><button type="button" class="hbtn" aria-label="关闭" data-act="close">${IC.close}</button></header>
+        <div class="body${o.cls ? ' ' + o.cls : ''}"${o.bodyId ? ` id="${o.bodyId}"` : ''}>${body}</div>
+      </div>
+    </div></div>${phone ? '<span class="homebar"></span>' : ''}</div>`;
+}
+const FRAME_HOSTS = [
+  ['#main', 'notify', '通知'],
+  ['#main-general', 'general', '通用'],
+  ['#main-network', 'network', '网络与远程访问'],
+  ['#main-diag', 'diag', '诊断'],
+  ['#main-app', 'app', () => APP.name],
+];
+function buildMain() {
+  // 重画前记下各窗口的滚动位置，换模式、换视口后还在原处
+  const keep = {};
+  document.querySelectorAll('[data-xf]').forEach(f => { const p = f.closest('[data-page]'); if (!p) return; const b = f.querySelector('.body'), s = f.querySelector('.side'); keep[p.dataset.page] = [b ? b.scrollTop : 0, s ? s.scrollTop : 0]; });
+  for (const [sel, id, title] of FRAME_HOSTS) {
+    const host = $(sel); if (!host) continue;
+    host.dataset.page = id;
+    const frame = frameHTML(typeof title === 'function' ? title() : title, pageBody(id), { active: id === 'app' ? 'app:' + APP.name : id, cls: id === 'app' ? 'pg-app' : '', bodyId: id === 'app' ? 'app-body' : '' });
+    host.innerHTML = phoneLike() ? `<div class="device">${frame}</div>` : frame;
+    const b = host.querySelector('.board-wrap > .board:not(.tk)');
+    if (b) b.style.setProperty('--cell', `${((b.clientWidth || FRAME_FALLBACK[S.vp]) - 11 * 12) / 12}px`);
+    const k = keep[id]; if (k) { const bd = host.querySelector('.body'), sd = host.querySelector('.side'); if (bd) bd.scrollTop = k[0]; if (sd) sd.scrollTop = k[1]; }
+  }
+  renderPage();   // 应用页的正文
+  stamp();
+}
+/* ======================================================================
+ * 画廊：各状态的固定样张
+ * ==================================================================== */
+const WP_CAP = { first:'首次使用（没有任何设备）', on:'已开启', off:'未开启（权限还没问过）', denied:'权限被拒', ios:'iPhone 还没添加到主屏幕', http:'非 HTTPS 地址', unsupported:'浏览器不支持' };
+function buildGallery() {
+  const pane = inner => `<div class="stage pane"><div class="body">${inner}</div></div>`;
+  const cell = (cap, inner, cls = '') => `<div class="cell ${cls}"><div class="cap">${cap}</div>${pane(inner)}</div>`;
+  const secHd = '<div class="sec-hd"><h3>推送方式</h3></div>';
+  // pin 钉住该格的状态（见下方各画廊）；不传则跟随控制台。wpBody 只出内容，外层的画框由调用处包
+  const wpBody = (st, pin) => `<div data-host="banner" data-ctx='${attr({ wp: st, bark: st === 'first' ? 'none' : S.bark })}'></div><section class="sec">${secHd}<div data-host="wp" data-ctx='${attr(pin || { wp: st })}'></div>${st === 'first' ? `<div data-host="bark" data-ctx='${attr({ bark: 'none' })}'></div>` : ''}</section>`;
+  // 第二项为 true 的状态是「默认收起 / 点问号展开」上下两格；两格都钉死，不跟着 ① 里的问号状态变
+  $('#gal-wp').innerHTML = [['first'], ['on'], ['off'], ['denied', true], ['ios', true], ['http'], ['unsupported']].map(([st, pair]) => pair
+    ? `<div class="cell"><div class="cap">${WP_CAP[st]} · 上：默认收起，下：点问号展开后</div>${pane(wpBody(st, { wp: st, help: false }))}${pane(wpBody(st, { wp: st, help: true }))}</div>`
+    : cell(WP_CAP[st], wpBody(st))).join('');
+  $('#gal-bark').innerHTML = [['未配置', { bark: 'none' }], ['已配置', { bark: 'on' }], ['添加设备（校验未通过时）', { bark: 'none', barkForm: true, demoErr: true, uid: 'g' }]]
+    .map(([cap, c]) => cell(cap, `<section class="sec">${secHd}<div data-host="bark" data-ctx='${attr(c)}'></div></section>`, 'third')).join('');
+  $('#gal-dnd').innerHTML = [['已关闭', { dnd: 'off' }], ['已开启（还没到时段）', { dnd: 'idle' }], ['处于时段内', { dnd: 'active' }]]
+    .map(([cap, c]) => cell(cap, `<section class="sec" data-host="dnd" data-ctx='${attr(c)}'></section>`, 'third')).join('');
+  $('#gal-misc').innerHTML =
+    cell('应用：点一行展开静音控件', `<section class="sec" data-host="apps" data-ctx='${attr({ openApp: 'uptime-kuma' })}'></section>`) +
+    cell('接入方式：展开后的样子', `<section class="sec" data-host="how" data-ctx='${attr({ howOpen: true })}'></section>`) +
+    cell('顶部提醒：只在出问题时出现', `<div data-host="banner" data-ctx='${attr({ wp: 'first', bark: 'none' })}'></div><div data-host="banner" data-ctx='${attr({ wp: 'on', bark: 'fail' })}'></div>`);
+}
+function basicSection(){
+  return `<section><div class="sec-hd"><h3>基本信息</h3><span class="m">更改自动保存</span></div><div class="card form">
+    <div class="frow"><label for="app-name">名称</label><div class="field"><input id="app-name" class="inp" maxlength="40" value="${esc(APP.name)}" data-field="name"></div></div>
+    <div class="frow"><div class="lb">图标</div><div class="icon-edit">${glyph(APP.name,36)}<div><div class="tt">应用图标</div><div class="ds">支持上传、图标库或首字图标</div></div><button type="button" class="btn sm" data-act="icon">更换</button></div></div>
+    <div class="frow"><label for="app-desc">说明</label><div class="field"><textarea id="app-desc" class="inp" data-field="desc">${esc(APP.desc)}</textarea></div></div>
+  </div></section>`;
+}
+function previewSection(){
+  return `<section><div class="sec-hd"><h3>预览</h3><span class="m">空格 / 右键触发</span></div><div class="stack"><div class="card">
+    ${leadA(IC.eye,'交互预览','触发时才加载，预览中可点击与滑动',`<button type="button" class="btn sm" data-act="preview">打开预览 ${IC.external}</button>`)}
+    <div class="form">
+      <div class="frow"><label for="preview-url">预览地址</label><div class="field"><input id="preview-url" class="inp" value="${esc(APP.preview)}" data-field="preview" inputmode="url"><div class="subhint">可与「打开应用」的地址不同；禁嵌或混合内容时保留打开应用兜底。</div></div></div>
+      <div class="frow"><div class="lb">画幅方向</div><div class="pn-seg" role="radiogroup" aria-label="画幅方向">${[['auto','自动'],['portrait','竖屏'],['landscape','横屏']].map(([v,t])=>`<button type="button" role="radio" aria-checked="${APP.orientation===v}" data-act="orientation" data-v="${v}">${t}</button>`).join('')}</div></div>
+    </div>
+  </div></div>${fn('主屏卡片仍是单击新标签页打开；预览不会抢占主屏交互。')}</section>`;
+}
+const REFRESH={live:'实时 / SSE','5m':'每 5 分钟','1h':'每 1 小时','6h':'每 6 小时','1d':'每天'};
+function widgetDetail(w){
+  const refresh=`<span class="lb">刷新</span><select class="inp" data-widget-refresh="${w.size}" aria-label="${w.size.toUpperCase()} 刷新周期">${Object.entries(REFRESH).map(([v,t])=>`<option value="${v}"${w.refresh===v?' selected':''}>${t}</option>`).join('')}</select>`;
+  if(w.kind==='crop')return `<div class="widget-detail">
+    <div class="detail-line"><span class="lb">来源</span><span class="val">已有页面区域裁剪 · 选区 ${esc(w.selection||'1280 × 420')}</span></div>
+    <div class="detail-line">${refresh}<span>上次更新：1 天前</span></div>
+    <div class="detail-line"><span class="lb">适用</span><span>低频或按天刷新的信息；主屏右下角显示更新时间</span></div>
+    <div class="detail-line acts"><button type="button" class="btn sm pri" data-act="crop" data-size="${w.size}">${IC.crop}重新框选</button><button type="button" class="btn sm" data-act="refresh" data-size="${w.size}">${IC.refresh}立即刷新</button><button type="button" class="btn sm danger" data-act="remove-widget" data-size="${w.size}">移除组件</button></div>
+  </div>`;
+  if(w.kind==='template')return `<div class="widget-detail">
+    <div class="detail-line"><span class="lb">模板</span><span class="val">数值卡 · 由 agent 按需求配置</span><span class="pill ok">已通过实测</span></div>
+    <div class="detail-line"><span class="lb">数据</span><code class="code">${esc(w.endpoint)}</code></div>
+    <div class="detail-line">${refresh}</div>
+    <div class="detail-line acts"><button type="button" class="btn sm" data-act="agent-widget" data-size="${w.size}">复制给 agent 的修改要求</button><button type="button" class="btn sm" data-act="refresh" data-size="${w.size}">${IC.refresh}立即刷新</button><button type="button" class="btn sm danger" data-act="remove-widget" data-size="${w.size}">移除组件</button></div>
+  </div>`;
+  return `<div class="widget-detail">
+    <div class="detail-line"><span class="lb">组件页</span><code class="code">/w/jjz/overview</code><span class="pill ok">无溢出</span></div>
+    <div class="detail-line"><span class="lb">画布</span><span>640 × 640 · 等比缩放到 L</span></div>
+    <div class="detail-line">${refresh}<span>静态 lint 与浏览器实测均通过</span></div>
+    <div class="detail-line acts"><button type="button" class="btn sm" data-act="agent-widget" data-size="${w.size}">复制给 agent 的修改要求</button><button type="button" class="btn sm" data-act="preview-widget" data-size="${w.size}">查看组件</button><button type="button" class="btn sm danger" data-act="remove-widget" data-size="${w.size}">移除组件</button></div>
+  </div>`;
+}
+function addWidgetDetail(w){
+  return `<div class="widget-detail"><div class="source-choice">
+    <button type="button" class="source-option" data-act="choose-crop" data-size="${w.size}"><b>框选已有页面区域</b><span>打开预览并框选；适合低频或按天刷新的信息</span></button>
+    <button type="button" class="source-option" data-act="agent-widget" data-size="${w.size}"><b>让 agent 制作组件</b><span>复制需求；由 agent 决定结构化模板或自由组件页</span></button>
+  </div><div class="ds" style="margin-top:8px">添加后只登记组件，不改变主屏已有位置；在卡片右键「显示为」切换尺寸。</div></div>`;
+}
+function widgetRow(w){
+  const empty=!w.kind,open=empty?UI.addSize===w.size:UI.openWidget===w.size;
+  const sourceIcon=w.kind==='crop'?IC.crop:w.kind==='template'?IC.template:IC.code;
+  return `<div class="widget${empty?' empty':''}">
+    <button type="button" class="widget-head" data-act="widget" data-size="${w.size}" aria-expanded="${open}">
+      <span class="sz-badge${empty?' empty':''}">${w.size.toUpperCase()}</span>
+      <span class="sz-info"><span class="sz-title"><b>${esc(w.name)}</b><span class="grid-size">${w.grid}</span></span><span>${esc(w.meta)}</span></span>
+      <span class="widget-side">${empty?'<span class="pill">添加</span>':`<span class="pill src-label">${sourceIcon}${w.source}</span>`}<span class="chev">${IC.chev}</span></span>
+    </button>${open?(empty?addWidgetDetail(w):widgetDetail(w)):''}
+  </div>`;
+}
+function widgetsSection(){
+  const configured=WIDGETS.filter(w=>w.kind).length;
+  return `<section><div class="sec-hd"><h3>组件</h3><span class="m">${configured} / 4 个尺寸已配置</span></div><div class="card">${WIDGETS.map(widgetRow).join('')}</div>${fn('组件与 App 类型解耦；每个尺寸独立配置。主屏可放同一 App 多份，尺寸仍在右键「显示为」切换。')}</section>`;
+}
+/* 地址：按「局域网访问端口 + tailnet 端口」的模型（B4）。静态页面不再有单独的 /a/<id>/ 路径 */
+function addressSection(){
+  return `<section><div class="sec-hd"><h3>地址</h3><span class="m">静态页面 · 由 Hearth 托管</span></div><div class="card"><div class="info-grid"><dl class="kv">
+    <dt>局域网地址</dt><dd><div class="vv"><span class="code">http://home-server:8501/</span>${copyIcon('http://home-server:8501/')}</div></dd>
+    <dt>远程地址</dt><dd><div class="vv"><span class="code">https://home-server.tailb07d66.ts.net:8443/</span>${copyIcon('https://home-server.tailb07d66.ts.net:8443/')}</div></dd>
+  </dl></div></div>${fn('预览地址只用于交互预览与区域框选，不会改写这里的打开地址。每个应用的访问端口与暴露状态在「网络与远程访问」里统一管理。')}</section>`;
+}
+function notifySection(){
+  return `<section><div class="sec-hd"><h3>通知</h3><span class="m">Web Push + Bark</span></div><div class="card">
+    ${leadA(IC.bell,'通知与静音','静音后不再推送，通知仍会记入通知中心','',UI.mute==='off'?'正常接收':UI.mute==='forever'?'一直静音':`静音 ${UI.mute==='1h'?'1 小时':'8 小时'}`)}
+    <div class="sub"><div class="detail-line"><span class="lb">通知 key</span><code class="code">${UI.keyHint}…</code><span>只显示前 4 位；完整值只在生成时显示一次，之后查不到</span></div>
+      <div class="detail-line"><span class="lb">静音</span><div class="pn-seg" role="radiogroup" aria-label="静音">${[['off','关闭'],['1h','1 小时'],['8h','8 小时'],['forever','直到取消']].map(([v,t])=>`<button type="button" role="radio" aria-checked="${UI.mute===v}" data-act="mute" data-v="${v}">${t}</button>`).join('')}</div></div>
+      <div class="detail-line acts"><button type="button" class="btn sm" data-act="test-notify">发送测试通知</button><button type="button" class="btn sm" data-act="rotate">重新生成 key</button></div>
+      ${UI.newKey?`<div class="key-new">${UI.newKey}</div><div class="detail-line acts">${copyIcon(UI.newKey,'复制新 key')}<span>只显示这一次，请交给对应网页或脚本</span></div>`:''}
+    </div>
+  </div>${fn('网页、脚本和 agent 用这个 key 调 Hearth 的通知入口。重新生成会让旧 key 立即失效，还在用它的地方会开始收到 401，所以会先确认一次。')}</section>`;
+}
+function integrationsSection(){
+  const rows=INTEGRATIONS.map((it,i)=>`<div class="row"><div class="tx"><div class="tt"><span class="nm">${esc(it.name)}</span></div><div class="ds int-name"><code>${esc(it.url)}</code><span>· ${esc(it.note)}</span></div></div><div class="acts"><button type="button" class="btn sm" data-act="edit-int" data-index="${i}">编辑</button><button type="button" class="btn sm danger" data-act="remove-int" data-index="${i}">删除</button></div></div>`).join('');
+  const form=UI.intForm?`<div class="sub"><div class="detail-line"><input class="inp" style="flex:1" placeholder="名称" data-int="name"><input class="inp" style="flex:2" placeholder="地址，例如 /api/state" data-int="url"></div><div class="detail-line"><input class="inp" style="flex:1" placeholder="说明（可选）" data-int="note"><button type="button" class="btn sm pri" data-act="save-int">保存</button><button type="button" class="btn sm" data-act="cancel-int">取消</button></div></div>`:'';
+  return `<section><div class="sec-hd"><h3>集成的 API</h3><button type="button" class="btn sm" data-act="add-int">${UI.intForm?'收起':'添加声明'}</button></div><div class="card">${rows||leadA(IC.api,'还没有登记','集成由 agent 写进网页，这里只记录用到了哪些 API','', '')}${form}</div>${fn('Hearth 只记录名称、地址与说明，不保存外部集成密钥。')}</section>`;
+}
+function infoSection(){
+  const body=UI.infoOpen?`<div class="info-grid"><dl class="kv">
+    <dt>App ID</dt><dd><div class="vv"><code class="code">jjz</code><button type="button" class="btn sm icon-only" data-act="copy" data-copy="jjz" aria-label="复制 App ID" title="复制 App ID">${IC.copy}</button></div></dd>
+    <dt>类型</dt><dd>静态页面</dd><dt>来源</dt><dd>agent 发布</dd><dt>归属</dt><dd>home-server</dd>
+    <dt>代码目录</dt><dd><code class="code">~/hearth/apps/jjz</code></dd><dt>创建时间</dt><dd>2026-11-12 20:18</dd><dt>版本</dt><dd>v3</dd>
+    <dt>健康</dt><dd><span class="pill ok">正常</span> <span style="color:var(--t3);font-size:11px">检查于 2 分钟前</span></dd>
+  </dl></div>`:'';
+  return `<section><div class="card"><button type="button" class="row lead tap${UI.infoOpen?' open':''}" data-act="info" aria-expanded="${UI.infoOpen}"><span class="ic28">${IC.info}</span><span class="tx"><span class="tt"><span class="nm">应用信息</span></span><span class="ds" style="display:block">App ID、来源、代码目录、版本与健康</span></span><span class="chev">${IC.chev}</span></button>${body}</div></section>`;
+}
+function actionsSection(){
+  return `<section><div class="card"><div class="danger-zone"><div class="tx"><div class="tt">继续制作或修改这个应用</div><div class="ds">复制完整应用上下文给 agent，包含组件、预览与集成约定</div></div><button type="button" class="btn pri" data-act="copy-prompt">复制给 agent 的提示词</button></div><div class="danger-zone"><div class="tx"><div class="tt" style="color:var(--bad)">删除应用</div><div class="ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件</div></div><button type="button" class="btn danger" data-act="delete">删除应用</button></div></div></section>`;
+}
+function appPage(){return `<div class="app-hero"><span class="app-ic">${glyph(APP.name,38)}</span><div class="app-id"><div class="nm"><b>${esc(APP.name)}</b><span class="pill">静态页面</span><span class="pill">agent 发布</span></div><div class="meta">${WIDGETS.filter(w=>w.kind).length} 个组件 · 正常接收通知 · v3</div></div><div class="hero-act"><button type="button" class="btn sm" data-act="open-app">打开应用 ${IC.external}</button></div></div>${basicSection()}${previewSection()}${widgetsSection()}${addressSection()}${integrationsSection()}${notifySection()}${infoSection()}${actionsSection()}`}
+function renderPage(){const b=$('#app-body');if(b)b.innerHTML=appPage()}
+/* ======================================================================
+ * P6 区域框选器：锁定 / 自由比例、拖拽、实时效果与四边取色
+ * DOM / CSS / 卡片映射沿用 p6-sandbox.html；页面使用同版进京证示例，避免真实页跨域。
+ * ==================================================================== */
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const h=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
+const PICKER_PAGE_CSS=`
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;background:#0b1220;color:#e2e8f0;min-height:100vh;display:flex;justify-content:center;padding:24px 14px}
+.card{width:100%;max-width:420px}h1{font-size:32px;margin-top:37px;margin-bottom:24px;display:flex;align-items:center;gap:10px}
+h1 .logo{width:38px;height:38px;flex:none;border-radius:9px;background:#1d2a40;display:grid;place-items:center;font-size:19px;font-weight:700;color:#93c5fd}
+.status{font-size:14px;font-weight:600;border-radius:999px;display:inline-block;padding:4px 12px;margin-bottom:10px;background:#3a2a05;color:#fbbf24}
+.date{font-size:34px;font-weight:700;letter-spacing:1px}.stats{display:flex;justify-content:space-between;gap:10px;margin:8px 0 2px}
+.label{font-size:12px;color:#7d8aa0;margin-bottom:4px}.sub{color:#7d8aa0;font-size:13px;margin-top:6px}
+.btn{border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;width:100%;margin-top:13px;background:#2563eb;color:#fff}
+.panel{background:#141e30;border:1px solid #26344b;border-radius:16px;padding:22px;margin-bottom:14px}
+.rules{color:#7d8aa0;font-size:12.5px;line-height:1.7}.applink{text-align:center;color:#7d8aa0;font-size:13px;margin-top:17px}
+details{color:#9fb0c8;font-size:13px}summary{margin:14px 0 8px}li{margin:4px 0;color:#8fa0b8}`;
+const PICKER_DOC='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+PICKER_PAGE_CSS+'</style></head><body><div class="card">'
+  +'<h1><span class="logo">京</span><span>冀G·D10691</span></h1>'
+  +'<div class="panel"><span class="status">● 有效 · 剩余 3 天</span><div class="stats"><div><div class="label">有效期至</div><div class="date" style="color:#fbbf24">11-27</div></div><div><div class="label">剩余次数</div><div class="date" style="color:#4ade80">8 次</div></div></div><div class="sub">今年已办 <b>4/12</b> · 续办自动扣 1 次</div><button class="btn">✅ 我已续办 · 到期日+7天</button></div>'
+  +'<div class="panel"><div class="rules">规则：每次有效 <b>7 天</b>，每年限 <b>12 次</b>，覆盖六环内（不含）+ 通州全域。<br>⏰ 自动提醒：到期日 <b>20:00</b>；过期次日 <b>08:10</b> 重要通知。<br>已过期后补办的新证 ≈ 办理日+6 天到期。<br>每次续办自动扣 1 次剩余额度；次数按自然年重置。</div></div>'
+  +'<div class="applink">🚦 打开北京交警APP</div><details><summary>📜 更新历史</summary><ul><li>11-20 · 我已续办 · 到期日 +7 天</li></ul></details></div></body></html>';
+const CANVAS_H=860,STRIP=16,MIN_W=60,MIN_H=40;
+const PK_VPS={desk:{phone:false,cell:100,gap:12},ipad:{phone:false,cell:320/3,gap:12},phone:{phone:true,cell:82.75,gap:9},land:{phone:true,cell:120,gap:9},ipadp:{phone:false,cell:52,gap:12}};
+const PK_DIMS={s:[2,2],m:[4,2],l:[4,4],xl:[8,4]};
+const PK={open:false,size:'m',mode:'lock',card:{w:0,h:0},rect:{x:0,y:0,w:0,h:0},ref:410,fill:'edge',edges:null,corners:null,manual:{},saved:{},shift:false,k:1,api:null,eyedrop:null,pickDoc:null};
+function pickerCard(size){const vp=PK_VPS[S.vp]||PK_VPS.desk,d=PK_DIMS[size]||PK_DIMS.m;if(size==='xl'&&vp.phone)d=PK_DIMS.l;return {w:d[0]*vp.cell+(d[0]-1)*vp.gap-2,h:d[1]*vp.cell+(d[1]-1)*vp.gap-2}}
+function loadPickerPage(f,ref){f.style.width=ref+'px';f.style.height=CANVAS_H+'px';f.removeAttribute('src');f.srcdoc=PICKER_DOC}
+function fitFree(rect,W,H){let k=Math.min(W/rect.w,H/rect.h);const fill=Math.abs((rect.w/rect.h)/(W/H)-1)<=.02;if(fill)k=Math.max(W/rect.w,H/rect.h);else k=Math.min(k,1.15);const cw=rect.w*k,ch=rect.h*k;return{k,cw,ch,L:(W-cw)/2,T:(H-ch)/2,fill}}
+function edgeCss(e,dir,c0,c1){if(!e)return'var(--card-2)';if(e.kind==='flat')return e.c;const st=[[0,c0||e.stops[0][1]]].concat(e.stops,[[1,c1||e.stops[e.stops.length-1][1]]]);return'linear-gradient(to '+(dir==='x'?'right':'bottom')+','+st.map(s=>s[1]+' '+(s[0]*100).toFixed(1)+'%').join(',')+')'}
+function drawBands(host,g,edges,corners,fill){
+  host.innerHTML='';if(!edges||fill!=='edge')return;
+  const px=v=>Math.round(v*100)/100,ov=.5,col=c=>c||'var(--card-2)';
+  const add=(x,y,w,hh,bg)=>{if(w<=.3||hh<=.3)return;const i=document.createElement('i');i.style.cssText='left:'+px(x)+'px;top:'+px(y)+'px;width:'+px(w)+'px;height:'+px(hh)+'px;background:'+bg;host.appendChild(i)};
+  const R=g.W-g.L-g.cw,B=g.H-g.T-g.ch;
+  add(0,0,g.L,g.T,col(corners&&corners.nw));add(g.L+g.cw,0,R,g.T,col(corners&&corners.ne));add(0,g.T+g.ch,g.L,B,col(corners&&corners.sw));add(g.L+g.cw,g.T+g.ch,R,B,col(corners&&corners.se));
+  add(g.L,0,g.cw,g.T+ov,edgeCss(edges.n,'x',corners&&corners.nw,corners&&corners.ne));add(g.L,g.T+g.ch-ov,g.cw,B+ov,edgeCss(edges.s,'x',corners&&corners.sw,corners&&corners.se));
+  add(0,g.T,g.L+ov,g.ch,edgeCss(edges.w,'y',corners&&corners.nw,corners&&corners.sw));add(g.L+g.cw-ov,g.T,R+ov,g.ch,edgeCss(edges.e,'y',corners&&corners.ne,corners&&corners.se));
+}
+function cropCard(card,ref){
+  const tile=h('div','tile hr-tile');tile.style.width=card.w+'px';tile.style.height=card.h+'px';
+  const win=h('div','hr-win');win.style.height=(card.h-STRIP)+'px';const bands=h('div','hr-bands'),clip=h('div','hr-clip'),f=document.createElement('iframe');
+  f.tabIndex=-1;f.title='进京证实时效果';loadPickerPage(f,ref);clip.appendChild(f);win.appendChild(bands);win.appendChild(clip);win.appendChild(h('div','embed-cover'));tile.appendChild(win);tile.appendChild(h('div','embed-foot','<span class="mini">京</span><span class="nm">进京证</span><span class="tm">1天前</span>'));
+  return{tile,layout(rect,mode,edges,corners,fill){
+    const W=card.w,H=card.h-STRIP;let g;if(mode==='lock')g={k:W/rect.w,cw:W,ch:H,L:0,T:0,fill:true};else g=fitFree(rect,W,H);
+    clip.style.left=g.L+'px';clip.style.top=g.T+'px';clip.style.width=g.cw+'px';clip.style.height=g.ch+'px';f.style.transform='translate('+(-rect.x*g.k).toFixed(2)+'px,'+(-rect.y*g.k).toFixed(2)+'px) scale('+g.k.toFixed(4)+')';
+    drawBands(bands,{W,H,L:g.L,T:g.T,cw:g.cw,ch:g.ch},mode==='free'&&!g.fill?edges:null,corners,fill);return g;
+  }};
+}
+function openPicker(mode,size){
+  UI.modal=null;renderModal();PK.mode=mode||'lock';PK.size=size||'m';PK.open=true;
+  const scrim=$('#picker-scrim');scrim.dataset.mode=S.mode;scrim.dataset.card=S.card;scrim.classList.add('open');layoutPicker();
+}
+function closePicker(){PK.open=false;PK.api=null;cancelEyedrop();$('#picker-scrim').classList.remove('open')}
+function layoutPicker(){
+  cancelEyedrop();const size=PK.size,mode=PK.mode,card=pickerCard(size),key=size+':'+mode;PK.card=card;PK.manual={};PK.api=null;
+  const saved=PK.saved[key];PK.ref=410;
+  if(saved){PK.rect={...saved.rect};PK.fill=saved.fill||'edge';PK.edges=saved.edges?JSON.parse(JSON.stringify(saved.edges)):null;PK.corners=saved.corners?JSON.parse(JSON.stringify(saved.corners)):null}
+  else{const w=370,ratio=(card.h-STRIP)/card.w,hh=mode==='lock'?w*ratio:230;PK.rect={x:20,y:118,w,h:Math.min(hh,CANVAS_H-118)};PK.fill='edge';PK.edges=mode==='free'?{n:{kind:'flat',c:'#141E30'},s:{kind:'flat',c:'#141E30'},w:{kind:'flat',c:'#141E30'},e:{kind:'flat',c:'#141E30'}}:null;PK.corners=mode==='free'?{nw:'#141E30',ne:'#141E30',sw:'#141E30',se:'#141E30'}:null}
+  $('#pk-title').textContent='框选 · 进京证 · '+size.toUpperCase();
+  document.querySelectorAll('#pk-mode button').forEach(x=>{x.classList.toggle('on',x.dataset.v===mode);if(x.dataset.v==='lock')x.textContent=size.toUpperCase()+'号卡片比例'});
+  const cv=$('#pk-canvas');cv.style.width=PK.ref+'px';cv.style.height=CANVAS_H+'px';loadPickerPage($('#pk-iframe'),PK.ref);
+  const sideW=clamp(Math.min(card.w,520)+38,340,620);PK.k=Math.min(1,(sideW-36)/card.w);$('.picker-main').style.gridTemplateColumns='1fr '+sideW+'px';
+  $('#pk-prev-title').textContent=PK.k<1?'实时效果（侧栏放不下，按 '+Math.round(PK.k*100)+'% 缩小；主屏上是真实大小）':'实时效果（主屏上的真实大小）';
+  const shell=$('#pk-mini-shell');shell.style.width=Math.round(card.w*PK.k)+'px';shell.style.height=Math.round(card.h*PK.k)+'px';shell.innerHTML='';PK.api=cropCard(card,PK.ref);const inner=h('div');inner.id='pk-mini';inner.style.transform='scale('+PK.k+')';inner.appendChild(PK.api.tile);shell.appendChild(inner);
+  $('#pk-ed-hint').textContent=mode==='free'?'每条边在选区外侧取色，纯色用于向外延展；点色块或吸管可单独修改。':'';syncPicker();
+}
+function lockRatio(){return(PK.mode==='lock')!==PK.shift?(PK.card.h-STRIP)/PK.card.w:0}
+function scalePill(k){return k<.65?'pill-bad':k<.8||k>1.3?'pill-warn':'pill-ok'}
+function scaleText(k){return k<.65?'内容过小':k<.8?'偏小':k>1.3?'放大过多会发虚':'清晰可读'}
+function syncPicker(){
+  const r=PK.rect,cvW=PK.ref,cvH=CANVAS_H,el=$('#pk-rect');if(!PK.card.w)return;
+  r.w=Math.max(MIN_W,Math.min(cvW,r.w));r.h=Math.max(MIN_H,Math.min(cvH,r.h));r.x=clamp(r.x,0,cvW-r.w);r.y=clamp(r.y,0,cvH-r.h);
+  el.style.left=r.x+'px';el.style.top=r.y+'px';el.style.width=r.w+'px';el.style.height=r.h+'px';el.classList.toggle('low',r.y<32);el.classList.toggle('locked',lockRatio()>0);
+  const dim={n:[0,0,cvW,r.y],s:[0,r.y+r.h,cvW,cvH-r.y-r.h],w:[0,r.y,r.x,r.h],e:[r.x+r.w,r.y,cvW-r.x-r.w,r.h]};document.querySelectorAll('#pk-overlay .pk-dim').forEach(d=>{const a=dim[d.dataset.d];d.style.cssText='left:'+a[0]+'px;top:'+a[1]+'px;width:'+a[2]+'px;height:'+a[3]+'px'});
+  $('#pk-coords').textContent=Math.round(r.x)+', '+Math.round(r.y)+' · '+Math.round(r.w)+'×'+Math.round(r.h)+(PK.mode==='lock'?'':' · 自由尺寸');
+  const g=PK.api?PK.api.layout(r,PK.mode,PK.edges,PK.corners,PK.fill):null;
+  if(g){const bands=PK.mode==='free'&&!g.fill?((g.T>.5?'上下各 '+Math.round(g.T)+'px':'')+(g.T>.5&&g.L>.5?' · ':'')+(g.L>.5?'左右各 '+Math.round(g.L)+'px':'')):'';$('#pk-read').innerHTML='<div class="ln"><span>卡片</span><b>'+Math.round(PK.card.w)+' × '+Math.round(PK.card.h)+'</b></div><div class="ln"><span>显示比例</span><b>'+Math.round(g.k*100)+'%</b><span class="pill-tag '+scalePill(g.k)+'">'+scaleText(g.k)+'</span></div>'+(bands?'<div class="ln"><span>留白</span><b>'+bands+'</b></div>':'')}
+  $('#pk-fit-note').textContent=PK.mode==='lock'?(scaleText(g?g.k:1)==='内容过小'?'文字会明显偏小。建议改用自由尺寸或由 agent 制作组件。':'选框与卡片同比例：框里的内容原样填满卡片。'):(g&&g.fill?'选区比例与卡片一致：等比完整填满，没有留白。':'选区等比完整显示；留白用「'+(PK.fill==='edge'?'边缘取色延展':'卡片底色')+'」填充。');
+  $('#pk-fill-panel').classList.toggle('on',PK.mode==='free');$('#pk-fit').textContent=PK.mode==='lock'?'贴合页面宽度':'选区贴满页面宽度';if(PK.mode==='free')renderEdgePanel();
+}
+function swatchBg(e){return e?(e.kind==='flat'?e.c:'linear-gradient(to right,'+e.stops.map(s=>s[1]).join(',')+')'):'var(--card-2)'}
+function colorInput(cb){const i=document.createElement('input');i.type='color';i.value='#141e30';i.style.cssText='position:fixed;left:-40px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(i);i.addEventListener('change',()=>{cb(i.value.toUpperCase());i.remove()});i.addEventListener('blur',()=>setTimeout(()=>i.remove(),800));i.click()}
+function setEdge(side,hex){PK.manual[side]=hex;PK.edges=PK.edges||{};PK.edges[side]={kind:'flat',c:hex};if(PK.corners){const ends={n:['nw','ne'],s:['sw','se'],w:['nw','sw'],e:['ne','se']}[side],adj={n:['w','e'],s:['w','e'],w:['n','s'],e:['n','s']}[side];ends.forEach((c,i)=>{if(!PK.manual[adj[i]])PK.corners[c]=hex})}syncPicker()}
+function renderEdgePanel(){
+  const host=$('#pk-edges');host.innerHTML='';[['n','上边'],['s','下边'],['w','左边'],['e','右边']].forEach(pair=>{
+    const e=PK.edges&&PK.edges[pair[0]],row=h('div','edge-row'+(window.EyeDropper?' has-sys':'')),sw=h('button','swatch'+(PK.eyedrop===pair[0]?' active':''));sw.type='button';sw.title='点开指定一个纯色';sw.style.background=swatchBg(e);sw.addEventListener('click',()=>colorInput(c=>setEdge(pair[0],c)));
+    const pick=h('button','ui-btn xs','吸管');pick.type='button';pick.addEventListener('click',()=>startEyedrop(pair[0]));row.appendChild(h('span','',pair[1]));row.appendChild(sw);row.appendChild(h('span','ed-val',e?(e.kind==='flat'?e.c:'渐变 · '+e.stops.length+' 色'):'未取色'));row.appendChild(pick);
+    if(window.EyeDropper){const sys=h('button','ui-btn xs','系统吸管');sys.type='button';sys.addEventListener('click',async()=>{try{const r=await new window.EyeDropper().open();setEdge(pair[0],r.sRGBHex.toUpperCase())}catch{}});row.appendChild(sys)}host.appendChild(row);
+  });document.querySelectorAll('#pk-fill button').forEach(b=>b.classList.toggle('on',b.dataset.f===PK.fill));
+}
+function sameOriginDoc(f){try{return f&&f.contentDocument&&f.contentDocument.body?f.contentDocument:null}catch{return null}}
+const _colorCanvas=document.createElement('canvas');_colorCanvas.width=_colorCanvas.height=1;const _colorCtx=_colorCanvas.getContext('2d',{willReadFrequently:true});
+function mockPixel(doc,x,y){if(!doc)return null;const el=doc.elementFromPoint(x,y);let n=el,bg='';while(n){bg=doc.defaultView.getComputedStyle(n).backgroundColor;if(bg&&bg!=='transparent'&&bg!=='rgba(0, 0, 0, 0)')break;n=n.parentElement}if(!bg)bg='#0b1220';_colorCtx.clearRect(0,0,1,1);_colorCtx.fillStyle=bg;_colorCtx.fillRect(0,0,1,1);const d=_colorCtx.getImageData(0,0,1,1).data;return'#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()}
+function autoEdgesNow(){
+  setTimeout(()=>{if(!PK.open||PK.mode!=='free')return;const doc=sameOriginDoc($('#pk-iframe'));if(!doc){$('#pk-ed-hint').textContent='页面仍在加载，请稍后重试或点色块指定。';return}const r=PK.rect,e={n:mockPixel(doc,r.x+r.w/2,Math.max(0,r.y-4)),s:mockPixel(doc,r.x+r.w/2,Math.min(CANVAS_H-1,r.y+r.h+4)),w:mockPixel(doc,Math.max(0,r.x-4),r.y+r.h/2),e:mockPixel(doc,Math.min(PK.ref-1,r.x+r.w+4),r.y+r.h/2)};
+    PK.edges=PK.edges||{};for(const s of ['n','s','w','e'])PK.edges[s]={kind:'flat',c:PK.manual[s]||e[s]||'#0B1220'};PK.corners={nw:mockPixel(doc,Math.max(0,r.x-2),Math.max(0,r.y-2))||'#0B1220',ne:mockPixel(doc,Math.min(PK.ref-1,r.x+r.w+2),Math.max(0,r.y-2))||'#0B1220',sw:mockPixel(doc,Math.max(0,r.x-2),Math.min(CANVAS_H-1,r.y+r.h+2))||'#0B1220',se:mockPixel(doc,Math.min(PK.ref-1,r.x+r.w+2),Math.min(CANVAS_H-1,r.y+r.h+2))||'#0B1220'};$('#pk-ed-hint').textContent='已自动取色四边与四角；手动修改过的边保持不变。';syncPicker();
+  },80);
+}
+function startEyedrop(side){PK.eyedrop=side;PK.pickDoc=sameOriginDoc($('#pk-iframe'));$('#pk-canvas').classList.add('eyedropping');$('#pk-catch').classList.add('on');$('#pk-ed-hint').textContent='吸管已就绪：在左侧页面或右侧预览卡上点一下取色（Esc 取消）。';renderEdgePanel()}
+function cancelEyedrop(){PK.eyedrop=null;PK.pickDoc=null;const c=$('#pk-canvas'),k=$('#pk-catch'),l=$('#loupe');if(c)c.classList.remove('eyedropping');if(k)k.classList.remove('on');if(l){l.className='loupe';l.hidden=true}}
+function pickTarget(cx,cy){const c=$('#pk-canvas').getBoundingClientRect();if(cx>=c.left&&cx<=c.right&&cy>=c.top&&cy<=c.bottom)return{x:cx-c.left,y:cy-c.top};const tile=PK.api&&PK.api.tile;if(tile){const clip=tile.querySelector('.hr-clip').getBoundingClientRect();if(clip.width>0&&cx>=clip.left&&cx<=clip.right&&cy>=clip.top&&cy<=clip.bottom)return{x:PK.rect.x+(cx-clip.left)/clip.width*PK.rect.w,y:PK.rect.y+(cy-clip.top)/clip.height*PK.rect.h}}return null}
+const catchEl=$('#pk-catch'),loupeEl=$('#loupe');
+catchEl.addEventListener('pointermove',e=>{if(!PK.eyedrop)return;loupeEl.hidden=false;const p=pickTarget(e.clientX,e.clientY),color=p?mockPixel(PK.pickDoc,p.x,p.y):null;loupeEl.className='loupe on'+(color?'':' off');loupeEl.querySelector('i').style.background=color||'transparent';loupeEl.querySelector('span').textContent=color?color+' · 点击取色':'移到页面或预览卡上';loupeEl.style.left=Math.min(e.clientX+16,innerWidth-loupeEl.offsetWidth-10)+'px';loupeEl.style.top=Math.min(e.clientY+20,innerHeight-loupeEl.offsetHeight-10)+'px'});
+catchEl.addEventListener('pointerleave',()=>{loupeEl.className='loupe';loupeEl.hidden=true});
+catchEl.addEventListener('pointerdown',e=>{if(!PK.eyedrop||e.button)return;e.preventDefault();const side=PK.eyedrop,p=pickTarget(e.clientX,e.clientY),hex=p&&mockPixel(PK.pickDoc,p.x,p.y);if(!hex){toast('请在左侧页面或右侧预览卡上点一下取色');return}setEdge(side,hex);cancelEyedrop();syncPicker();toast('取色 '+hex)});
+let drag=null;const ov=$('#pk-overlay'),cvEl=$('#pk-canvas'),rectEl=$('#pk-rect');
+function ptCanvas(e){const b=cvEl.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}}
+ov.addEventListener('pointerdown',e=>{if(e.button||PK.eyedrop)return;e.preventDefault();const p=ptCanvas(e),handle=e.target.closest('.handle'),inRect=e.target.closest('.picker-rect'),o={...PK.rect};if(handle){const hd=handle.dataset.h;drag={mode:'resize',dir:hd,anchor:{x:hd.includes('w')?o.x+o.w:o.x,y:hd.includes('n')?o.y+o.h:o.y},start:p,orig:o}}else if(inRect)drag={mode:'move',start:p,orig:o};else{drag={mode:'draw',start:p,anchor:{x:p.x,y:p.y},orig:o,moved:false};PK.rect={x:p.x,y:p.y,w:1,h:1}}rectEl.classList.add('dragging');ov.setPointerCapture(e.pointerId);syncPicker()});
+ov.addEventListener('pointermove',e=>{if(!drag)return;const p=ptCanvas(e),ratio=lockRatio(),r=PK.rect,W=PK.ref,H=CANVAS_H;if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>4)drag.moved=true;if(drag.mode==='move'){r.x=drag.orig.x+(p.x-drag.start.x);r.y=drag.orig.y+(p.y-drag.start.y)}else if(drag.mode==='draw'){let w=Math.abs(p.x-drag.anchor.x),hh=Math.abs(p.y-drag.anchor.y);if(ratio){w=Math.min(w,hh/ratio);hh=w*ratio}r.w=Math.max(1,w);r.h=Math.max(1,hh);r.x=drag.anchor.x+(p.x<drag.anchor.x?-r.w:0);r.y=drag.anchor.y+(p.y<drag.anchor.y?-r.h:0)}else{const a=drag.anchor;let w=drag.dir.includes('w')?a.x-p.x:drag.dir.includes('e')?p.x-a.x:drag.orig.w,hh=drag.dir.includes('n')?a.y-p.y:drag.dir.includes('s')?p.y-a.y:drag.orig.h;w=Math.max(MIN_W,w);hh=Math.max(MIN_H,hh);if(ratio){const onlyV=!drag.dir.includes('e')&&!drag.dir.includes('w');if(onlyV||(!(!drag.dir.includes('n')&&!drag.dir.includes('s'))&&Math.abs(hh-drag.orig.h)*ratio>=Math.abs(w-drag.orig.w)))w=hh/ratio;else hh=w*ratio}r.w=w;r.h=hh;r.x=drag.dir.includes('w')?a.x-w:a.x;r.y=drag.dir.includes('n')?a.y-hh:a.y}r.x=clamp(r.x,0,Math.max(0,W-r.w));r.y=clamp(r.y,0,Math.max(0,H-r.h));syncPicker()});
+function endDrag(){if(!drag)return;if(drag.mode==='draw'&&!drag.moved)PK.rect=drag.orig;drag=null;rectEl.classList.remove('dragging');syncPicker();if(PK.mode==='free')autoEdgesNow()}
+ov.addEventListener('pointerup',endDrag);ov.addEventListener('pointercancel',endDrag);
+window.addEventListener('keydown',e=>{if(e.key==='Shift'&&!PK.shift){PK.shift=true;if(PK.open)syncPicker()}});window.addEventListener('keyup',e=>{if(e.key==='Shift'){PK.shift=false;if(PK.open)syncPicker()}});
+function bindPickerSeg(id,cb){$('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#'+id).querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b)})}
+bindPickerSeg('pk-mode',b=>{PK.mode=b.dataset.v;layoutPicker()});bindPickerSeg('pk-fill',b=>{PK.fill=b.dataset.f;syncPicker()});
+$('#pk-fit').addEventListener('click',()=>{const r=PK.rect,W=PK.ref;if(PK.mode==='lock'){const hh=W/lockRatio();PK.rect={x:0,y:clamp(r.y+r.h/2-hh/2,0,CANVAS_H-hh),w:W,h:hh}}else PK.rect={x:0,y:r.y,w:W,h:r.h};syncPicker();if(PK.mode==='free')autoEdgesNow()});
+$('#pk-auto-edge').addEventListener('click',autoEdgesNow);$('#pk-cancel').addEventListener('click',closePicker);
+$('#pk-save').addEventListener('click',()=>{const r=PK.rect,key=PK.size+':'+PK.mode;PK.saved[key]={rect:{...r},fill:PK.fill,edges:PK.edges,corners:PK.corners};const w=WIDGETS.find(x=>x.size===PK.size);if(w){w.kind='crop';w.source='页面区域';w.name='进京证首页 · 自定义区域';w.selection=Math.round(r.w)+' × '+Math.round(r.h);w.meta=(REFRESH[w.refresh]||'每 6 小时')+' · 选区 '+w.selection}closePicker();renderPage();toast('已保存到 '+PK.size.toUpperCase()+' 卡（裁剪区与填充方式已记录，可还原）')});
+$('#picker-scrim').addEventListener('click',e=>{if(e.target.id==='picker-scrim')closePicker()});
+
+/* ======================================================================
+ * ⑪ 「添加应用」面板
+ * ==================================================================== */
+const CANDS = {
+  port: [
+    { id:'p-ha', name:'Home Assistant', port:8123, meta:'python3 :8123' },
+    { id:'p-gitea', name:'Gitea', port:3001, meta:'gitea :3001' },
+    { id:'p-navidrome', name:'Navidrome', port:4533, meta:'navidrome :4533' },
+  ],
+  docker: [
+    { id:'d-portainer', name:'Portainer', port:9000, meta:'portainer' },
+    { id:'d-syncthing', name:'Syncthing', port:8384, meta:'syncthing' },
+  ],
+};
+const OFFICIAL = [{ id:'system', name:'机器状态' }];
+const MINE_ID = { '进京证管家':'jjz', '记账本':'ledger', '家庭日报':'daily', 'Uptime Kuma':'uptime-kuma', 'qBittorrent':'qbittorrent' };
+/* 刚采纳的排最前（fresh），其余按名称 */
+const MINE = [{ id:'adguard-home', name:'AdGuard Home', fresh:true }]
+  .concat(SIDE_APPS.filter(n => n !== '机器状态').map(n => ({ id: MINE_ID[n] || n.toLowerCase(), name:n })))
+  .sort((a, b) => a.fresh ? -1 : b.fresh ? 1 : byName(a, b));
+const addEntry = id => [...CANDS.port, ...CANDS.docker, ...MINE, ...OFFICIAL].find(x => x.id === id);
+function addCell(o, tag = '') {
+  const meta = [tag ? `<span class="tag${tag === 'Docker' ? ' dk' : tag === '新采纳' ? ' new' : ''}">${tag}</span>` : '', o.meta ? `<span>${esc(o.meta)}</span>` : ''].join('');
+  return `<button type="button" class="add-it${UI.addMenu === o.id ? ' on' : ''}" data-add="${o.id}" data-act="add-item"><span class="add-ic">${glyph(o.name, 36)}</span><span class="nm">${esc(o.name)}</span><span class="mt">${meta || '&nbsp;'}</span></button>`;
+}
+function addMenuHTML() {
+  const o = addEntry(UI.addMenu); if (!o) return '';
+  const c = [...CANDS.port, ...CANDS.docker].find(x => x.id === o.id);
+  const hd = c
+    ? `<div class="hd">${glyph(c.name, 32)}<div><b>${esc(c.name)}</b><span>${CANDS.docker.includes(c) ? 'Docker · ' + esc(c.meta) : '端口 · 127.0.0.1:' + c.port}</span></div></div>`
+    : `<div class="hd">${glyph(o.name, 32)}<div><b>${esc(o.name)}</b><span>${OFFICIAL.includes(o) ? '官方应用' : '我的应用'}</span></div></div>`;
+  const items = c
+    ? `<div class="mi" role="menuitem" tabindex="0" data-act="add-preview" data-name="${esc(c.name)}">预览<span class="r">空格</span></div><div class="mi" role="menuitem" tabindex="0" data-act="add-item" data-add="${c.id}">采纳并添加到主屏</div><div class="mi" role="menuitem" tabindex="0" data-act="copy" data-copy="http://127.0.0.1:${c.port}/">复制地址<span class="r">:${c.port}</span></div>`
+    : `<div class="mi" role="menuitem" tabindex="0" data-act="add-item" data-add="${o.id}">添加到主屏</div><div class="mi" role="menuitem" tabindex="0" data-act="add-settings" data-name="${esc(o.name)}">应用设置…</div>${OFFICIAL.includes(o) ? '' : `<div class="mi" role="menuitem" tabindex="0" data-act="copy" data-copy="${esc(o.id)}">复制 App ID<span class="r">${esc(o.id)}</span></div>`}`;
+  return `<div class="menu" id="add-menu" role="menu" aria-label="${esc(o.name)}">${hd}<hr>${items}</div>`;
+}
+function addDrawerHTML() {
+  const sec = (title, right, inner) => `<section class="add-sec"><h3 class="add-h">${title}${right}</h3><div class="add-grid">${inner}</div></section>`;
+  const spacers = [['1×1 留白'], ['2×2 留白']].map(([t]) => `<button type="button" class="add-it" data-act="add-item" data-spacer="${t}"><span class="add-ic"><i class="add-sp">＋</i></span><span class="nm">${t}</span><span class="mt" aria-hidden="true">&nbsp;</span></button>`).join('');
+  return `<aside class="drawer" role="dialog" aria-label="添加应用">
+    <header class="dr-head"><h2 class="lib-title">添加应用</h2><button type="button" class="hbtn" aria-label="关闭" data-act="add-close">${IC.close}</button></header>
+    <div class="dr-body"><p class="lib-where">添加到「Immich」之后</p>
+    ${sec('发现 · 端口', `<span class="cnt">${CANDS.port.length}</span><span class="sp"></span><button type="button" data-act="rescan">重新扫描</button>`, CANDS.port.map(c => addCell(c, '端口')).join(''))}
+    ${sec('发现 · Docker', `<span class="cnt">${CANDS.docker.length}</span>`, CANDS.docker.map(c => addCell(c, 'Docker')).join(''))}
+    ${sec('官方', '', OFFICIAL.map(o => addCell(o)).join(''))}
+    ${sec('我的应用', '', MINE.map(o => addCell(o, o.fresh ? '新采纳' : '')).join(''))}
+    ${sec('留白', '', spacers)}
+    </div></aside>${addMenuHTML()}`;
+}
+/* 编辑态的右上角：添加应用 / 撤销 / 重做 / 完成 */
+const editTop = () => {
+  const tight = phoneLike() && S.vp !== 'land';
+  return `<div class="b-top"><div class="b-brand">${IC.logo}<span>home-server</span><span class="dot"></span></div><div class="eb-tb"><button type="button" class="ebtn${UI.addOpen ? ' on' : ''}" data-act="add-toggle" aria-expanded="${UI.addOpen}" aria-label="添加应用">${IC.plus}${tight ? '' : '添加应用'}</button><button type="button" class="ebtn" aria-label="撤销" data-act="demo" data-name="撤销">${IC.undo}</button><button type="button" class="ebtn" aria-label="重做" data-act="demo" data-name="重做">${IC.redo}</button><button type="button" class="ebtn pri" data-act="add-done">完成</button></div></div>`;
+};
+function buildAdd() {
+  const host = $('#main-add'); if (!host) return;
+  const phone = phoneLike(), desk = S.vp === 'desk' || S.vp === 'ipad' || S.vp === 'ipadp';
+  let back;
+  if (S.vp === 'desk' || S.vp === 'ipad') back = board();
+  else if (S.vp === 'ipadp') back = bTop() + tkBoard('ipadp').html;
+  else if (S.vp === 'phone') back = `<div class="vscroll" style="padding:14px 16px 32px">${bTop()}${tkBoard('phone').html}</div>`;
+  else { const L = tkBoard('land'); back = `<div class="hscroll" style="padding:14px ${L.padX}px 21px">${L.html}</div>`; }
+  host.innerHTML = (phone ? '<div class="device">' : '') + `<div class="stage frame ${S.vp} editing${UI.addOpen ? ' with-drawer' : ''}">${desk ? `<div class="board-wrap">${back}</div>` : back}${UI.addOpen ? addDrawerHTML() : ''}</div>` + (phone ? '</div>' : '');
+  const top = host.querySelector('.b-top'); if (top) top.outerHTML = editTop();
+  host.querySelectorAll('.board .tile').forEach(t => {
+    const lb = t.querySelector('.lbl'), name = lb ? lb.textContent : '';
+    t.insertAdjacentHTML('afterbegin', '<span class="del" aria-hidden="true">−</span>');
+    if (name === 'Immich') t.classList.add('sel');
+    if (name === '便签') { t.classList.remove('bicon'); t.classList.add('spacer-tile'); t.textContent = '＋'; t.insertAdjacentHTML('afterbegin', '<span class="del" aria-hidden="true">−</span>'); }
+  });
+  // 主屏让出抽屉的宽度后格子不变小，放不下的部分横向滚动
+  if (S.vp === 'desk' || S.vp === 'ipad') host.querySelector('.board').style.setProperty('--cell', `${(FRAME_FALLBACK[S.vp] - 11 * 12) / 12}px`);
+  placeAddMenu();
+  stamp();
+}
+function placeAddMenu() {
+  const host = $('#main-add'), menu = host && host.querySelector('#add-menu'), it = host && host.querySelector('.add-it.on'), frame = host && host.querySelector('.frame');
+  if (!menu || !it || !frame) return;
+  const f = frame.getBoundingClientRect(), r = it.getBoundingClientRect();
+  const left = Math.max(8, r.left - f.left - menu.offsetWidth - 10);
+  const top = Math.max(8, Math.min(r.top - f.top - 6, f.height - menu.offsetHeight - 8));
+  menu.style.left = left + 'px'; menu.style.top = top + 'px';
+}
+
+/* ======================================================================
+ * ⑫ 主屏布局：iPhone 横屏与 iPad 竖屏
+ *   用与 uikit.Pack 相同的首次适应装箱；组件内部的字号与间距随格子等比缩放（--k）
+ * ==================================================================== */
+const K_DIMS = { icon:[1,1], s:[2,2], m:[4,2], l:[4,4] };
+const K_ICONS = ['Jellyfin','Immich','qBittorrent','Home Assistant','Portainer','AdGuard','Syncthing','Vaultwarden','GitHub','Ollama','Navidrome','Uptime Kuma','Nextcloud','记账本','Tailscale','Gitea','Proxmox','OpenWrt','AList','md-drop'];
+const kics = (a, b) => K_ICONS.slice(a, b).map(n => [n, 'icon']);
+const TK_ITEMS = {
+  land: [['hb','m'], ['att','m'], ['jjz','s'], ['clock','s'], ...kics(0, 4), ['notify','m'], ['docker','m'], ...kics(4, 12)],
+  ipadp: [['hb','m'], ['att','m'], ['docker','m'], ['jjz','l'], ['notify','m'], ['clock','s'], ['disk','s'], ...kics(0, 20)],
+  phone: [['hb','m'], ['jjz','s'], ['clock','s'], ...kics(0, 2), ['att','m'], ...kics(2, 10), ['notify','m'], ...kics(10, 16)],
+};
+function packTk(items, cols, rows) {
+  // 与 uikit.Pack 相同的首次适应：每个块从最开头找第一个放得下的位置，后面的小块会回填前面的空洞。
+  // found 记下落点，找到后三层循环一起收手，再轮到下一个块。
+  const occ = new Set(), key = (b, x, y) => b + ':' + x + ':' + y, out = [];
+  for (const [t, s] of items) {
+    let [w, hh] = K_DIMS[s] || K_DIMS.icon; w = Math.min(w, cols); hh = rows ? Math.min(hh, rows) : hh;
+    let found = null;
+    for (let b = 0; found === null && b < 64; b++) {
+      for (let y = 0; found === null && (!rows || y + hh <= rows) && y < 256; y++) {
+        for (let x = 0; found === null && x + w <= cols; x++) {
+          let free = true;
+          for (let i = 0; i < w && free; i++) for (let j = 0; j < hh && free; j++) if (occ.has(key(b, x + i, y + j))) free = false;
+          if (free) {
+            for (let i = 0; i < w; i++) for (let j = 0; j < hh; j++) occ.add(key(b, x + i, y + j));
+            found = { t, s, X: b * cols + x, Y: y, w, h: hh };
+          }
+        }
+      }
+    }
+    if (found) out.push(found);
+  }
+  return out;
+}
+function kWidget(t, g) {
+  const st = (l, v, u = '') => `<div><span>${l}</span><strong>${v}${u ? `<small>${u}</small>` : ''}</strong></div>`;
+  const row = (dot, x, m) => `<div class="brow">${dot ? `<span class="dot ${dot}"></span>` : ''}<span class="x">${x}</span><span class="m">${m}</span></div>`;
+  const w = {
+    hb: `<div class="wh"><span class="dot"></span>home-server<span class="meta">已运行 23 天</span></div><div class="bstats">${st('CPU', 23, '%')}${st('内存', '6.1', '/16G')}${st('温度', 48, '°C')}${st('负载', '0.82')}</div>${spark(CPU)}`,
+    att: `<div class="wh">需要你关注<span class="meta">刚刚</span></div><div class="blist" style="margin-top:auto">${row('bad', 'md-drop 健康检查失败', '12 分钟前')}${row('warn', '/data 已用 88%', '预计 23 天后满')}${row('', '3 个镜像可更新', 'immich · jellyfin · …')}</div>`,
+    jjz: `<div class="wh">${glyph('进京证管家', g)}进京证</div><div class="hero">3<small>天</small></div><div class="capn">当前证件到期</div><div class="bar"><b style="width:33%"></b></div><div class="capn" style="font-size:calc(11px*var(--k,1));color:var(--t3)">今年已用 4 / 12 次</div>`,
+    clock: `<div class="wh">北京<span class="meta">晴 12°</span></div><div class="hero">14:32</div><div class="capn">11月24日 周二</div>`,
+    docker: `<div class="wh">${glyph('容器', g)}Docker<span class="meta">23 / 26 运行中</span></div><div class="blist" style="margin-top:auto">${row('bad', 'jellyfin-transcode', '已退出 (137)')}${row('warn', 'nextcloud-cron', '重启中 · 第 3 次')}</div>`,
+    notify: `<div class="wh">最近通知<span class="meta">免打扰 · 7:30 结束</span></div><div class="blist" style="margin-top:auto">${row('', '进京证明天到期，记得续办', '08:00')}${row('', '新入库：沙丘 2（2160p）', '昨天')}${row('', 'md-drop 无响应', '昨天')}</div>`,
+    disk: `<div class="wh">磁盘<span class="meta">3 块</span></div><div class="hero">88<small>%</small></div><div class="capn">/data · 3.5 / 4 TB</div><div class="bar"><b class="warn" style="width:88%"></b></div>`,
+  };
+  return w[t] || '';
+}
+/* 三种画面的格子：
+   iPhone 横屏 844×390：4 行按高度定（上 14、下 21 是 Home 指示条的安全区），再受宽度约束（两侧安全区各 47、边距 16）
+   iPad 竖屏 820×1180：desktop-vertical，格子按宽度定（边距 32）
+   iPhone 竖屏 390×844：phone-vertical，4 列 */
+function tkBoard(kind) {
+  const cols = kind === 'land' ? S.hcols : kind === 'ipadp' ? S.pcols : 4;
+  const gap = kind === 'ipadp' ? 12 : 9;
+  const cell = kind === 'land' ? Math.min((390 - 14 - 21 - 3 * gap) / 4, (844 - 94 - 32 - (cols - 1) * gap) / cols)
+    : kind === 'ipadp' ? (820 - 64 - (cols - 1) * gap) / cols
+    : (390 - 32 - 3 * gap) / 4;
+  const k = cell / (kind === 'ipadp' ? 100 : 82.75), lf = kind === 'ipadp' ? 12 : 11;
+  const ps = packTk(TK_ITEMS[kind], cols, kind === 'land' ? 4 : 0);
+  const colsN = Math.max(...ps.map(p => p.X + p.w));
+  const tiles = ps.map(p => `<div class="slot" style="grid-column:${p.X + 1} / span ${p.w};grid-row:${p.Y + 1} / span ${p.h}">${p.s === 'icon'
+    ? `<div class="tile bicon">${glyph(p.t, Math.max(14, Math.round(cell * .42)))}<div class="lbl">${esc(p.t)}</div></div>`
+    : `<div class="tile w">${kWidget(p.t, Math.max(10, Math.round(18 * k)))}</div>`}</div>`).join('');
+  const style = `--cell:${cell}px;--gap:${gap}px;--k:${k};--lf:${lf}px;--cols:${colsN}`;
+  // 横屏的滚动容器两侧各留 47px 安全区，再把第一个带在剩下的 750px 里居中
+  const band = cols * cell + (cols - 1) * gap, padX = kind === 'land' ? 47 + Math.round((750 - band) / 2) : 0;
+  return { html: `<div class="board tk${kind === 'land' ? ' h' : ''}" style="${style}">${tiles}</div>`, style, tiles, cell, k, cols, band, padX, width: colsN * cell + (colsN - 1) * gap };
+}
+function buildHome() {
+  const L = tkBoard('land'), P = tkBoard('ipadp');
+  const pill = k => ` <span class="pill-tag ${scalePill(k)}">${scaleText(k)}</span>`;
+  const hl = $('#home-land');
+  if (hl) hl.innerHTML = `<div class="device"><div class="stage frame land home"><div class="hscroll" style="padding:14px ${L.padX}px 21px"><div class="board tk h" style="${L.style};width:${Math.round(L.width)}px">${L.tiles}</div></div><span class="safe l" aria-hidden="true"></span><span class="safe r" aria-hidden="true"></span><span class="notch" aria-hidden="true"></span><span class="homebar"></span></div></div>`;
+  const hp = $('#home-ipadp');
+  if (hp) hp.innerHTML = `<div class="stage frame ipadp home"><div class="vscroll" style="padding:20px 32px 40px">${bTop()}<div class="board tk" style="${P.style}">${P.tiles}</div></div></div>`;
+  const cl = $('#cap-land'), cp = $('#cap-ipadp');
+  if (cl) cl.innerHTML = `iPhone 横屏 844×390 · phone-horizontal · <b>${L.cols} 列 × 4 行</b> · 格子 ${Math.round(L.cell)}px · 间距 9px · 两侧安全区各 47px · 组件 ${Math.round(L.k * 100)}%${pill(L.k)}`;
+  if (cp) cp.innerHTML = `iPad 竖屏 820×1180 · desktop-vertical · <b>${P.cols} 列</b> · 格子 ${Math.round(P.cell)}px · 间距 12px · 组件 ${Math.round(P.k * 100)}%${pill(P.k)}`;
+  stamp();
+}
+/* ======================================================================
+ * 控制台与交互
+ * ==================================================================== */
+function applyChrome() {
+  const st = document.documentElement.style, sc = SCHEMES[S.scheme];
+  for (const k in sc) st.setProperty('--' + k, sc[k]);
+  document.querySelectorAll('.stage').forEach(s => { s.dataset.mode = S.mode; s.dataset.card = S.card; });
+}
+/* 确认框：删除沿用原样；重新生成 key 写明影响与生效时机（M3.1 #4） */
+function renderModal(){
+  const host=$('#modal-host');
+  if(!UI.modal){host.innerHTML='';return}
+  const del=UI.modal==='delete';
+  const body=del
+    ?'<p>删除「进京证管家」？主屏上它的所有位置都会移除；Hearth 为它创建的远程访问配置也会删除，应用自己的程序和文件不受影响。</p>'
+    :'<p><b>立即生效。</b>旧 key 从这一刻起失效，不用重启 Hearth。</p><p><b>还在用旧 key 的地方会开始收到 401</b>：网页里的脚本、定时任务、agent，以及按 Bark 兼容路径填写的地方，直到换成新 key。</p><p><b>完整的新 key 只显示这一次。</b>请马上复制并交给它们。</p>';
+  host.innerHTML=`<div class="modal-layer stage" data-mode="${S.mode}" data-card="${S.card}"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-title"><h3 id="modal-title">${del?'删除应用':'重新生成通知 key？'}</h3>${body}<div class="acts"><button type="button" class="btn" data-act="modal-cancel">取消</button><button type="button" class="btn ${del?'danger':'pri'}" data-act="modal-ok">${del?'删除':'重新生成'}</button></div></div></div>`;
+  $('[data-act="modal-cancel"]')?.focus();
+}
+
+/* ======================================================================
+ * B5：页面定位与新页的交互
+ * ==================================================================== */
+function applyFocus() {
+  document.querySelectorAll('.wrap > .pg').forEach(s => { s.hidden = S.page !== 'all' && !(GROUPS[S.page] || []).includes(s.id); });
+}
+function scrollToSection(id) {
+  const sec = document.getElementById(id); if (!sec) return;
+  window.scrollTo({ top: Math.max(0, sec.getBoundingClientRect().top + window.scrollY - $('.ctrl').offsetHeight - 12) });
+}
+/* 控制台的「页面」与目录链接：全部模式下目录按锚点滚动，聚焦模式下切到那一页 */
+function go(page) {
+  S.page = GROUPS[page] ? page : 'all';
+  applyFocus(); syncConsole(); buildMain(); buildAdd(); refreshAll();
+  if (S.page === 'all') window.scrollTo({ top: 0 }); else scrollToSection(GROUPS[S.page][0]);
+}
+/* 窗口内侧栏、通知页里的「去设置」这类入口：跳到对应那一页的样张 */
+function jump(pg) {
+  if (S.page !== 'all' && S.page !== pg) { S.page = pg; applyFocus(); syncConsole(); buildMain(); buildAdd(); refreshAll(); }
+  scrollToSection(GROUPS[pg][0]);
+}
+/* 新页的画廊格子：ctx 里除了 client / uid 还有别的键，就是钉死了状态的固定样张 */
+const pinned = host => Object.keys(ctxOf(host)).some(k => k !== 'client' && k !== 'uid');
+const NEW_PIN = { 'net-recheck':1, reexpose:1, expose:1, 'diag-recheck':1 };
+function syncConsole() {
+  for (const k of ['mode', 'scheme', 'card', 'vp', 'wp', 'bark', 'dnd', 'page', 'view', 'ts', 'win', 'hcols', 'pcols']) {
+    document.querySelectorAll(`#ctl-${k} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(S[k])));
+  }
+  $('#ctl-x').checked = S.x;
+  $('.ctrl').classList.toggle('more-open', S.more);
+  $('#ctl-more').setAttribute('aria-expanded', String(S.more));
+  $('#g-view').classList.toggle('show', phoneLike());
+  $('#g-ts').classList.toggle('show', S.page === 'network');
+  $('#g-hcols').classList.toggle('show', S.page === 'home');
+  $('#g-pcols').classList.toggle('show', S.page === 'home');
+  // 通知页的三组状态只在不聚焦、或聚焦通知页时出现（「更多」展开时也出现）
+  document.querySelectorAll('.notify-ctl').forEach(g => g.classList.toggle('show', S.page === 'all' || S.page === 'notify'));
+}
+function syncFrame() { document.querySelectorAll('[data-xf]').forEach(f => f.classList.toggle('x', S.x)); }
+
+document.querySelector('.ctrl').addEventListener('click', e => {
+  if (e.target.closest('#ctl-more')) { S.more = !S.more; syncConsole(); return; }
+  const btn = e.target.closest('.seg button');
+  if (!btn) return;
+  const k = btn.parentElement.id.replace(/^ctl-/, '');
+  S[k] = (k === 'hcols' || k === 'pcols') ? Number(btn.dataset.v) : btn.dataset.v;
+  syncConsole();
+  if (k === 'mode') { applyChrome(); buildMain(); buildAdd(); buildHome(); refreshAll(); }
+  else if (k === 'scheme' || k === 'card') { applyChrome(); refreshAll(); }
+  else if (k === 'vp' || k === 'view' || k === 'win') { buildMain(); buildAdd(); applyChrome(); syncFrame(); refreshAll(); }
+  else if (k === 'page') go(btn.dataset.v);
+  else if (k === 'wp') { UI.help = false; refresh('wp', 'banner'); }
+  else if (k === 'bark') refresh('bark', 'banner');
+  else if (k === 'dnd') refresh('dnd');
+  else if (k === 'ts') refresh('nb', 'ts', 'lan', 'napps');
+  else if (k === 'hcols' || k === 'pcols') buildHome();
+});
+document.querySelector('.toc').addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#s"]'); if (!a) return;
+  if (S.page === 'all') return;
+  e.preventDefault();
+  const id = a.getAttribute('href').slice(1);
+  go(Object.keys(GROUPS).find(k => GROUPS[k].includes(id)) || 'all');
+});
+let toastTimer;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400); }
+function errbox(msg) { const b = $('#errbox'); b.style.display = 'block'; b.textContent += msg + '\n'; }
+addEventListener('error', e => errbox((e.message || 'error') + ' @' + (e.lineno || '?')));
+addEventListener('unhandledrejection', e => errbox('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+function doCopy(text,msg='已复制'){navigator.clipboard?.writeText(text).then(()=>toast(msg),()=>toast('复制失败，请手动复制'))||toast(msg)}
+$('#ctl-x').addEventListener('change', e => { S.x = e.target.checked; syncFrame(); });
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-form="bark"]');
+  if (!f) return;
+  e.preventDefault();
+  const vals = { name: f.elements.name.value, key: f.elements.key.value, server: f.elements.server.value };
+  let u;
+  try { u = new URL(vals.server.trim()); } catch { u = null; }
+  const errs = {
+    name: !/^[a-z0-9][a-z0-9-]{0,62}$/.test(vals.name),
+    key: !(vals.key.trim().length >= 6 && !/[\s/:]/.test(vals.key.trim())),
+    server: vals.server.trim() !== '' && !(u && (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== ''),
+  };
+  if (f.closest('[data-ctx]').dataset.ctx.includes('demoErr')) { toast(Object.keys(ERR).filter(k => errs[k]).map(k => ERR[k]).join('；')); return; }
+  if (errs.name || errs.key || errs.server) { UI.barkVals = vals; UI.barkErrs = errs; refresh('bark'); return; }
+  const dev = { id: 'b-' + vals.name, name: vals.name, server: vals.server.trim().replace(/\/+$/, '') || 'api.day.app', hint: vals.key.trim().slice(0, 4) };
+  BARK = BARK.filter(b => b.name !== dev.name); BARK.push(dev);
+  S.bark = 'on'; UI.barkForm = false; UI.barkVals = { name: '', key: '', server: '' }; UI.barkErrs = {};
+  syncConsole(); toast(`已添加 ${dev.name}`); refreshAll();
+});
+document.addEventListener('input', e => {
+  const f = e.target.dataset.field; if (f && f in APP) APP[f] = e.target.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.dnd === 'start') UI.dndStart = t.value;
+  if (t.dataset && t.dataset.dnd === 'end') UI.dndEnd = t.value;
+  if (t.dataset.field) toast('已保存');
+  if (t.dataset.widgetRefresh) {
+    const w = WIDGETS.find(x => x.size === t.dataset.widgetRefresh);
+    if (w) { w.refresh = t.value; w.meta = w.kind === 'crop' ? `${REFRESH[t.value].replace('每 ', '每 ')} · 1 天前更新` : w.kind === 'template' ? `${w.endpoint} · ${REFRESH[t.value]}` : w.meta; renderPage(); toast('刷新周期已保存'); }
+  }
+  if (t.dataset.gen === 'name') { UI.gen.name = t.value.trim() || 'home-server'; t.value = UI.gen.name; toast('已保存'); }
+  if (t.dataset.apn) {
+    const max = Number(t.dataset.max) || 32, n = Math.max(8, Math.min(max, Number(t.value) || 12));
+    UI.ap[t.dataset.apn] = n; t.value = n; refresh('gen'); toast('已保存');
+  }
+});
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const id = el.dataset.id, size = el.dataset.size, act = el.dataset.act;
+  // 下方画廊里钉死了状态的面板：开关、问号这类只提示，不悄悄改 ① 里的状态（格子自己又看不出变化）
+  const host = el.closest('[data-host]');
+  const pinKey = { wp:'wp', help:'help', selftest:'wp', dnd:'dnd', how:'howOpen', barkadd:'bark', barkcancel:'bark' }[act];
+  if (host && pinKey && new RegExp('"' + pinKey + '":').test(host.dataset.ctx || '')) {
+    toast('这一格是固定样张，到 ① 里切换状态后操作');
+    return;
+  }
+  if (host && NEW_PIN[act] && pinned(host)) {
+    toast('这一格是固定样张，到上方的窗口里切换状态后操作');
+    return;
+  }
+  switch (act) {
+    /* ---- 设置窗口外壳 ---- */
+    case 'nav': {
+      const pg = NAV_PAGE[el.dataset.id] || (el.dataset.id === APP.name ? 'app' : '');
+      if (!pg) { toast(`样张只做了「${APP.name}」的应用页`); break; }
+      S.view = 'detail'; buildMain(); syncConsole(); jump(pg);
+      break;
+    }
+    case 'back': S.view = 'list'; buildMain(); syncConsole(); break;
+    case 'close': toast('关闭设置窗口的交互不在样张里'); break;
+
+    /* ---- 应用页（K3Pro 样张） ---- */
+    case 'open-app':toast('将在新标签页打开应用（样张）');break;
+    case 'icon':toast('打开图标选择器（样张）');break;
+    case 'preview':toast('按需加载交互预览，可从这里进入区域框选');break;
+    case 'orientation':APP.orientation=el.dataset.v;renderPage();toast('画幅方向已保存');break;
+    case 'widget':{
+      const w=WIDGETS.find(x=>x.size===size);if(!w)break;
+      if(w.kind)UI.openWidget=UI.openWidget===size?null:size;else UI.addSize=UI.addSize===size?null:size;
+      renderPage();break;
+    }
+    case 'choose-crop':{
+      const w=WIDGETS.find(x=>x.size===size);if(w){w.kind='crop';w.source='页面区域';w.name='待框选的页面区域';w.meta='尚未选择区域';w.refresh='6h';UI.addSize=null;UI.openWidget=size;renderPage();openPicker('lock',size)}break;
+    }
+    case 'crop':openPicker('lock',size);break;
+    case 'refresh':toast(`已刷新 ${size.toUpperCase()} 组件（样张）`);break;
+    case 'remove-widget':{
+      const w=WIDGETS.find(x=>x.size===size);if(w){Object.assign(w,{kind:null,source:'',name:'未配置',meta:size==='xl'?'一般配置 1–3 个尺寸即可；手机上 XL 自动降为 L':'未配置 · 点击添加这个尺寸的组件',refresh:undefined});UI.openWidget=null;renderPage();toast(`已移除 ${size.toUpperCase()} 组件`)}break;
+    }
+    case 'agent-widget':doCopy(`请为 Hearth 应用 jjz 制作或修改 ${size.toUpperCase()} 尺寸组件，并按需求选择结构化模板或自由组件页。`,'已复制组件需求');break;
+    case 'preview-widget':toast('查看组件实测效果（样张）');break;
+    case 'copy':if(el.dataset.copy)doCopy(el.dataset.copy);else navigator.clipboard.writeText(CMD).then(()=>toast('已复制'),()=>toast('复制失败'));break;
+    case 'add-int':UI.intForm=!UI.intForm;renderPage();break;
+    case 'cancel-int':UI.intForm=false;renderPage();break;
+    case 'save-int':{
+      const name=$('[data-int="name"]')?.value.trim(),url=$('[data-int="url"]')?.value.trim(),note=$('[data-int="note"]')?.value.trim()||'未填写说明';
+      if(!name||!url){toast('请填写名称与地址');break}
+      INTEGRATIONS.push({name,url,note});UI.intForm=false;renderPage();toast('集成声明已保存');break;
+    }
+    case 'edit-int':toast('编辑声明（样张）');break;
+    case 'remove-int':INTEGRATIONS.splice(Number(el.dataset.index),1);renderPage();toast('已删除声明');break;
+    case 'test-notify':toast('已发送测试通知（样张）');break;
+    case 'rotate':UI.modal='rotate';renderModal();break;
+    case 'delete':UI.modal='delete';renderModal();break;
+    case 'modal-cancel':UI.modal=null;renderModal();break;
+    case 'modal-ok':
+      if(UI.modal==='rotate'){const bytes=new Uint8Array(12);crypto.getRandomValues(bytes);UI.newKey=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');UI.keyHint=UI.newKey.slice(0,4);UI.modal=null;renderModal();renderPage();toast('新 key 已生成，旧 key 已失效')}
+      else{UI.modal=null;renderModal();toast('删除已确认（样张，不会真实删除）')}break;
+    case 'info':UI.infoOpen=!UI.infoOpen;renderPage();break;
+    case 'copy-prompt':doCopy('Hearth App Context · jjz · 包含应用、组件、预览、集成与通知约定','已复制给 agent 的提示词');break;
+
+    /* ---- 通知页（第一版）；mute 在通知页按应用（data-id），在应用页按当前应用 ---- */
+    case 'wp':
+      if (S.wp === 'on') { S.wp = 'off'; UI.selfTested = false; toast('已关闭此设备的推送'); }
+      else if (S.wp === 'off' || S.wp === 'first') { S.wp = 'on'; toast('浏览器会弹窗询问是否允许通知，允许后即订阅'); }
+      else if (HIDDEN[S.wp]) { UI.help = true; toast(HIDDEN[S.wp].toast); }
+      else toast('按卡片里的说明处理后才能开启');
+      syncConsole(); refresh('wp', 'banner'); break;
+    case 'help':
+      UI.help = !UI.help; refresh('wp'); break;
+    case 'selftest':
+      UI.selfTested = true; toast('已向此设备发送测试通知（样张）'); refresh('wp'); break;
+    case 'dnd':
+      S.dnd = S.dnd === 'off' ? 'idle' : 'off'; syncConsole(); refresh('dnd'); break;
+    case 'dev':
+      UI.openDev = UI.openDev === id ? null : id; UI.renaming = null; refresh('wp', 'bark'); break;
+    case 'rename':
+      UI.renaming = id; refresh('wp', 'bark');
+      { const inp = document.querySelector(`[data-ren="${id}"]`); if (inp) { inp.focus(); inp.select(); } }
+      break;
+    case 'rencancel':
+      UI.renaming = null; refresh('wp', 'bark'); break;
+    case 'rensave': {
+      const inp = document.querySelector(`[data-ren="${id}"]`);
+      const v = inp ? inp.value.trim() : '';
+      if (v !== '') { const d = OTHERS.find(x => x.id === id); if (d) d.name = v; }
+      UI.renaming = null; refreshAll(); break;
+    }
+    case 'unsub': {
+      const d = OTHERS.find(x => x.id === id);
+      OTHERS = OTHERS.filter(x => x.id !== id); UI.openDev = null;
+      toast(`已取消 ${d ? d.name : '该设备'} 的推送`); refreshAll(); break;
+    }
+    case 'barkadd':
+      UI.barkForm = !UI.barkForm; UI.barkErrs = {}; refresh('bark'); break;
+    case 'barkcancel':
+      UI.barkForm = false; UI.barkErrs = {}; refresh('bark'); break;
+    case 'barkrm': {
+      const i = BARK.findIndex(b => b.id === id);
+      const name = BARK[i] ? BARK[i].name : '';
+      BARK = BARK.filter(b => b.id !== id); UI.openDev = null;
+      if (BARK.length === 0) S.bark = 'none';
+      syncConsole(); toast(`已移除 ${name}`); refreshAll(); break;
+    }
+    case 'app':
+      UI.openApp = UI.openApp === id ? null : id; refresh('apps'); break;
+    case 'mute':
+      if (id) { const a = APPS.find(x => x.id === id); if (a) a.mute = el.dataset.v === 'off' ? null : el.dataset.v; toast(a && a.mute ? `已静音「${a.name}」` : '已取消静音'); refresh('apps'); break; }
+      UI.mute = el.dataset.v; renderPage(); toast(UI.mute === 'off' ? '已取消静音' : '静音设置已保存'); break;
+    case 'how':
+      UI.howOpen = !UI.howOpen; refresh('how'); break;
+    case 'test1':
+      toast('已向这台设备发送测试通知（样张）'); break;
+    case 'apptest': {
+      const a = APPS.find(x => x.id === id);
+      toast(`已以「${a ? a.name : ''}」的名义发了一条测试通知（样张）`); break;
+    }
+    case 'gonet': jump('network'); break;
+    case 'gotoapp': if (id === 'jjz') jump('app'); else toast(`样张只做了「${APP.name}」的应用页`); break;
+
+    /* ---- ⑦ 通用 ---- */
+    case 'favicon': toast('打开图标选择器（样张）'); break;
+    case 'appearance': toast('从主屏右上角的「外观」打开同一个面板，下方有它的样张'); break;
+    case 'ap': {
+      const k = el.dataset.k, v = el.dataset.v;
+      if (v === 'system') { toast('样张不演示「跟随系统」，请用亮色 / 暗色 / 夜间'); break; }
+      if (k in S) { S[k] = v; applyChrome(); buildMain(); buildAdd(); buildHome(); refreshAll(); }
+      else { UI.ap[k] = v; refresh('gen', 'ap'); toast('已保存（样张不呈现这一项）'); }
+      syncConsole(); break;
+    }
+
+    /* ---- ⑧ 网络与远程访问 ---- */
+    case 'net-recheck': toast('已重新检查（样张）'); break;
+    case 'reexpose':
+      if (id) { const a = NET.apps.find(x => x.id === id); if (a) a.exp = 'exposed'; toast(`已重新写入「${a ? a.name : ''}」的 serve 条目（样张）`); }
+      else { NET.remote = 'ok'; NET.apps.forEach(a => { if (a.exp === 'missing') a.exp = 'exposed'; }); toast('已重新暴露 Hearth（样张）'); }
+      refresh('nb', 'ts', 'napps'); break;
+    case 'expose': {
+      const a = NET.apps.find(x => x.id === id);
+      if (a) { a.exp = 'exposed'; toast(`已暴露「${a.name}」：https://${NET.dns}:${a.rport}/（样张）`); }
+      refresh('nb', 'napps'); break;
+    }
+
+    /* ---- ⑨ 诊断 ---- */
+    case 'diag-recheck': toast('已重新检查（样张）'); break;
+
+    /* ---- ⑪ 添加应用 ---- */
+    case 'add-item': {
+      if (el.dataset.spacer) { toast(`已添加 ${el.dataset.spacer}（样张）`); break; }
+      const o = addEntry(el.dataset.add); if (!o) break;
+      const c = [...CANDS.port, ...CANDS.docker].find(x => x.id === o.id);
+      if (c) {
+        // 采纳后离开「发现」，带着「新采纳」排到「我的应用」最前
+        const list = CANDS.port.includes(c) ? CANDS.port : CANDS.docker;
+        list.splice(list.indexOf(c), 1); MINE.forEach(m => delete m.fresh); MINE.unshift({ id: c.id.replace(/^[pd]-/, 'app-'), name: c.name, fresh: true });
+        toast(`已采纳「${c.name}」并放到「Immich」之后（样张）`);
+      } else toast(`已把「${o.name}」放到「Immich」之后（样张）`);
+      UI.addMenu = null; buildAdd(); break;
+    }
+    case 'add-preview': toast(`按需加载「${el.dataset.name}」的预览（样张）`); break;
+    case 'add-settings': toast(`打开「${el.dataset.name}」的应用设置（样张）`); break;
+    case 'rescan': toast('扫描完成，没有发现新的应用（样张）'); break;
+    case 'add-toggle': UI.addOpen = !UI.addOpen; buildAdd(); break;
+    case 'add-close': UI.addOpen = false; buildAdd(); break;
+    case 'add-done': toast('完成编辑（样张）'); break;
+
+    /* ---- 只演示入口的按钮 ---- */
+    case 'demo': toast(`「${el.dataset.name}」在样张里不演示`); break;
+    case 'demo-size': {
+      const row = el.parentElement;
+      row.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', String(b === el)); });
+      toast(`显示为 ${el.textContent}（样张）`); break;
+    }
+  }
+});
+/* 「添加应用」面板里点右键：按项目类型弹出菜单 */
+document.addEventListener('contextmenu', e => {
+  const it = e.target.closest('#main-add .add-it'); if (!it || !it.dataset.add) return;
+  e.preventDefault();
+  UI.addMenu = UI.addMenu === it.dataset.add ? null : it.dataset.add;
+  buildAdd();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ren) {
+    e.preventDefault();
+    e.target.closest('.dev-act').querySelector('[data-act="rensave"]')?.click();
+    return;
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.mi[role="menuitem"], [role="button"]')) { e.preventDefault(); e.target.click(); return; }
+  if (e.key !== 'Escape') return;
+  if (PK.eyedrop) { cancelEyedrop(); $('#pk-ed-hint').textContent = '已取消取色'; if (PK.open) syncPicker(); return }
+  if (PK.open) { closePicker(); return }
+  if (UI.addMenu) { UI.addMenu = null; buildAdd(); return }
+  if (UI.modal) { UI.modal = null; renderModal() }
+});
+
+/* 支持 URL 参数直接定位：
+   ?page=network&mode=dark&scheme=celadon&card=outline&vp=phone&view=list&wp=ios&bark=fail&dnd=active&ts=denied&win=lg&hcols=8&pcols=12&x=1 */
+new URLSearchParams(location.search).forEach((v, k) => {
+  if (!(k in S)) return;
+  S[k] = k === 'x' ? v === '1' : k === 'hcols' || k === 'pcols' ? Number(v) : v;
+});
+if (!['light', 'dark', 'night'].includes(S.mode)) S.mode = 'light';
+if (!['desk', 'ipad', 'ipadp', 'phone', 'land'].includes(S.vp)) S.vp = 'desk';
+if (S.page !== 'all' && !GROUPS[S.page]) S.page = 'all';
+if (!['unconfigured', 'connected', 'denied'].includes(S.ts)) S.ts = 'connected';
+if (![8, 9].includes(S.hcols)) S.hcols = 8;
+if (![12, 8].includes(S.pcols)) S.pcols = 12;
+
+applyFocus();
+buildMain();
+buildGallery();
+buildNewGalleries();
+buildHome();
+buildAdd();
+syncFrame();
+applyChrome();
+syncConsole();
+refreshAll();
+</script>
+</body>
+</html>

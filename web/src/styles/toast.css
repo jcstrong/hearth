@@ -1,0 +1,12 @@
+/*
+ * Toast. Moved from docs/design/sandbox.html.
+ * Changes: position: fixed (the sandbox's frame is the page here), shown
+ * whenever mounted instead of only while editing, z-index above the menu, and
+ * the action is a <button> (reset to look like the sandbox's <u>).
+ */
+.toast{position:fixed;z-index:30;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));background:var(--t1);color:var(--canvas);border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow-lift)}
+.toast>span{min-width:0;line-height:1.45;overflow-wrap:anywhere}
+.toast-copy{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--canvas);opacity:.78;transition:opacity .15s,background .15s}
+.toast-copy:hover{opacity:1;background:color-mix(in srgb,var(--canvas) 14%,transparent)}
+.toast-copy svg{width:15px;height:15px}
+.toast u{text-decoration:none;color:var(--canvas);font-weight:600;opacity:.85}

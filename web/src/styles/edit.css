@@ -1,0 +1,21 @@
+/*
+ * Edit-mode rules. Moved from docs/design/sandbox.html (every `.frame.editing`
+ * rule, plus .del). `.app.editing` replaces `.frame.editing`; App.tsx sets the
+ * class while store.edit is not null.
+ *
+ * Notes for B7:
+ *  - `.slot.drag` is the placeholder look of the block being dragged (card-2).
+ *    The translate / rotate / scale in `.slot.drag .t` is the sandbox's frozen
+ *    demo pose; a live drag sets an inline transform on `.t`, which overrides it.
+ *  - The dot grid needs --cell and the gap (--g on a phone, otherwise --gap) as
+ *    on the sandbox frame, and moves with the board.
+ */
+.edit-only{display:none}
+.editing .edit-only{display:inline-flex}
+.editing .view-only{display:none}
+
+.editing .board{background-image:radial-gradient(circle,var(--line-2) 1.2px,transparent 1.4px);background-size:calc(var(--cell) + var(--g,var(--gap))) calc(var(--cell) + var(--g,var(--gap)));background-position:calc(var(--cell)/2 + 0px) calc(var(--cell)/2 + 0px)}
+.editing .slot.drag{background:var(--card-2)}
+.editing .slot.drag .t{transform:translate(46px,30px) rotate(-3deg) scale(1.04);box-shadow:var(--shadow-lift);z-index:5}
+.editing .t .del{display:grid}
+.del{display:none;position:absolute;top:-7px;left:-7px;width:18px;height:18px;border-radius:50%;background:var(--card-2);border:1px solid var(--line-2);color:var(--t2);place-items:center;font-size:13px;line-height:1;z-index:2}

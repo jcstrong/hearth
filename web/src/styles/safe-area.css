@@ -1,0 +1,18 @@
+/*
+ * Overlays keep clear of the cut-out and the home indicator. This file is
+ * loaded last (main.tsx), so its rules win over the ones they complete.
+ */
+
+/* The toast sits just above the home indicator. */
+.toast{bottom:calc(env(safe-area-inset-bottom,0px) + 22px);max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px)}
+
+/* Dialogs: the scrim keeps its margin inside the safe areas. */
+.ed-scrim{padding:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 16px)}
+.pv-scrim{padding:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 16px)}
+.pv-hint{bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+
+/* The change banner hangs from the top edge; under the status bar on a phone. */
+.bn{top:calc(env(safe-area-inset-top,0px) + 12px)}
+
+/* Dialog boxes never run under the cut-out when they are the only thing on screen. */
+.snv{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 32px)}

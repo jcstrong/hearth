@@ -1,0 +1,206 @@
+import { Component, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { placementRect } from '../grid/metrics'
+import { dims } from '../grid/sizes'
+import type { Candidate, HomeApp, Size } from '../lib/types'
+import { previewOf } from '../lib/widget'
+import { closePreview } from '../home/keyboard'
+import { showToast, useStore } from '../state/store'
+import { EmbedPreview } from '../widget/EmbedPreview'
+import { RegionFrame, useRegionParams } from '../widget/RegionFrame'
+import { AppCard } from './AppCard'
+import { useBoardGeometry, useViewportHeight, useViewportWidth } from './geometry'
+import { previewScale } from './nav'
+import './overlay.css'
+
+// Used when the board is not mounted (nothing to measure): a typical desktop cell.
+const FALLBACK_CELL = 100
+const FALLBACK_GAP = 12
+/** The fallback card is an m block: 4 x 2 cells. */
+const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
+
+/**
+ * The preview, opened by the space bar, the menu's 预览 and the app page
+ * (keyboard.ts / the menu, through `ui.preview`). Esc, Space, Enter and the
+ * arrow keys are handled there. What it shows is decided per app
+ * (lib/widget.ts previewOf):
+ *  - an app with a page region, or a preview address of its own: its whole
+ *    page, interactive (EmbedPreview);
+ *  - an app with pages of its own: the block of the largest declared one,
+ *    magnified — and interactive here, where on the board it only shows;
+ *  - an app without a widget: the M3 app card, magnified. A candidate of the
+ *    「添加应用」panel is shown the same way; it has no widgets yet.
+ * The focus stays inside while it is open and goes back to the block when it
+ * closes.
+ */
+export function Preview() {
+  const preview = useStore((s) => s.ui.preview)
+  const items = useStore((s) => s.edit?.draft.items ?? s.layout?.items)
+  const apps = useStore((s) => s.apps)
+  const candidates = useStore((s) => s.candidates)
+
+  // A block of the board, or a candidate the「添加应用」panel offers.
+  const key = preview && 'key' in preview ? preview.key : undefined
+  const candidate = preview && 'candidate' in preview ? candidates?.find((c) => c.id === preview.candidate) : undefined
+  const item = key ? items?.find((i) => i.key === key) : undefined
+  const id = item?.app_id
+  const app = id ? apps.find((a) => a.id === id) : candidate ? candidateAsApp(candidate) : undefined
+  const gone = preview !== null && !app
+  useEffect(() => {
+    if (gone) closePreview()
+  }, [gone])
+
+  if (!app) return null
+  // Keyed by the block/app: with the arrows from block to block, the next preview measures and animates afresh.
+  return (
+    <PreviewBoundary>
+      <PreviewBody key={key ?? app.id} app={app} size={item?.size} tileKey={key} />
+    </PreviewBoundary>
+  )
+}
+
+/**
+ * Keeps a preview that cannot be drawn from taking the home screen down
+ * with it: the data that broke a card can break its preview the same way,
+ * and the preview is opened over the board (the space bar on a block). It
+ * closes and says so; the board stays. Drawn anew for each preview, as the
+ * body inside is keyed by the block.
+ */
+class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: Error): void {
+    console.error('hearth: the preview could not be drawn', error)
+    closePreview()
+    showToast('预览没能显示，已关闭', { copyable: true, copyText: error.message })
+  }
+
+  componentDidUpdate(prev: { children: ReactNode }): void {
+    if (this.state.failed && prev.children !== this.props.children) this.setState({ failed: false })
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+/**
+ * A candidate as the app card shows it: name, icon and the address a click
+ * would open. It has no widgets and no health yet.
+ */
+function candidateAsApp(c: Candidate): HomeApp {
+  return {
+    id: c.app_id ?? c.id,
+    name: c.name,
+    icon: c.icon,
+    kind: 'link',
+    source: 'discovered',
+    widgets: [],
+    url: c.url ?? c.local_url,
+    local_url: c.local_url,
+    remote_url: c.remote_url,
+  }
+}
+
+function PreviewBody({ app, size, tileKey }: { app: HomeApp; size: Size | undefined; tileKey: string | undefined }) {
+  const phone = useStore((s) => s.device.cls === 'phone')
+  const of = previewOf(app, phone)
+  if (of.kind === 'embed') return <EmbedPreview app={app} size={size ?? 'icon'} tileKey={tileKey} />
+  return <Magnified app={app} hit={of.kind === 'widget' ? of : null} />
+}
+
+/**
+ * The block of the largest declared page, or the app card, at natural size and
+ * magnified with a transform: min(2, 0.8 viewport / card) on both axes.
+ */
+function Magnified({
+  app,
+  hit,
+}: {
+  app: HomeApp
+  hit: Extract<ReturnType<typeof previewOf>, { kind: 'widget' }> | null
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const geo = useBoardGeometry()
+  const vw = useViewportWidth()
+  const vh = useViewportHeight()
+  const region = useRegionParams()
+
+  // With a declared region page the card takes the hit size's cells; without
+  // one it stays the M3 app card in the m size (batch plan §3.10).
+  const phone = region.device === 'phone'
+  const [w, h] = hit ? dims(hit.size, phone) : [CARD_CELLS.w, CARD_CELLS.h]
+  const card = placementRect(
+    { key: 'preview', x: 0, y: 0, w, h },
+    { cell: geo.cell || FALLBACK_CELL, gap: geo.cell ? geo.gap : FALLBACK_GAP },
+  )
+  const scale = previewScale(card, { width: vw, height: vh })
+
+  useEffect(() => {
+    const el = ref.current
+    el?.focus({ preventScroll: true })
+    const keep = (e: FocusEvent) => {
+      if (el && e.target instanceof Node && !el.contains(e.target)) el.focus({ preventScroll: true })
+    }
+    document.addEventListener('focusin', keep)
+    return () => document.removeEventListener('focusin', keep)
+  }, [])
+
+  // The page of a widget is display-only on the board: the frame takes no
+  // pointer and cannot be tabbed into (RegionFrame sets tabIndex -1). Here it
+  // can: the cover is hidden by the styles, and the frame is made a stop for
+  // Tab — each time the frame is mounted, as it is again whenever it comes
+  // back into view.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || hit === null) return
+    const reach = (): void => el.querySelectorAll('iframe').forEach((f) => f.setAttribute('tabindex', '0'))
+    reach()
+    if (typeof MutationObserver === 'undefined') return
+    const observer = new MutationObserver(reach)
+    observer.observe(el, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [hit])
+
+  // The `.t.wgt` block carries the card chrome itself, so the `.pv` box steps
+  // back to being just the scaled, focusable frame.
+  const style = {
+    width: card.width,
+    height: card.height,
+    '--pv-k': scale,
+    ...(hit ? { background: 'transparent', border: 'none', boxShadow: 'none' } : null),
+  } as CSSProperties
+
+  return (
+    <div
+      className="pv-scrim"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closePreview()
+      }}
+    >
+      <div ref={ref} className="pv" role="dialog" aria-modal="true" aria-label={`预览 ${app.name}`} tabIndex={-1} style={style}>
+        {hit ? (
+          // The block as it looks on the board; `.t`'s hover lift and pointer
+          // cursor are tile behaviours the preview does not have.
+          <div className="t wgt" style={{ cursor: 'default', transform: 'none' }}>
+            <RegionFrame
+              appId={app.id}
+              appName={app.name}
+              decl={hit.decl}
+              size={hit.size}
+              device={region.device}
+              mode={region.mode}
+              themeVersion={region.themeVersion}
+            />
+          </div>
+        ) : (
+          <AppCard app={app} />
+        )}
+      </div>
+      <div className="pv-hint">Esc 关闭 · Enter 打开应用</div>
+    </div>
+  )
+}

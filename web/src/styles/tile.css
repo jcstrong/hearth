@@ -1,0 +1,49 @@
+/*
+ * Board, tiles and icon blocks. Moved from docs/design/sandbox.html (rules
+ * under "网格" and "图标块"). Do not edit in later batches; put new rules in
+ * your own css file.
+ *
+ * Changes from the sandbox:
+ *  - .board is no longer a CSS grid. Slots are absolutely positioned from the
+ *    packing result (batch plan §3.9); the grid-template, gap and grid-column /
+ *    grid-row rules are dropped. home.css (B5) makes .slot absolute.
+ *  - The board must define --cell (cell size) and, on a phone, --g (the sandbox
+ *    sets both on the frame). The Board component sets them as inline style.
+ *  - .frame[data-mode=dark] / .frame.mono become :root[data-mode=dark] /
+ *    :root[data-icons=mono].
+ *  - Glyph colours come from the server (IconMeta.glyph, light and dark pair);
+ *    AppIcon passes them as --mg-bg-l / --mg-fg-l / --mg-bg-d / --mg-fg-d.
+ *    The sandbox's per-hue colour formula is not repeated in the browser.
+ *    Mono glyphs use card-2 / t2 (batch plan §3.7).
+ *  - Night draws like dark (the glyph's dark pair, no plate rule here).
+ *  - The `.logo.darklogo` rules are dropped: nothing marks a logo that way any
+ *    more. A dark logo is recognised by measuring its pixels (icon/useIconMetrics)
+ *    and gets its plate from icon.css.
+ *  - The badge text colour keeps the sandbox value (marked allow-color).
+ *  - New: .emoji, the block for an emoji icon.
+ */
+.board{position:relative}
+.slot{position:relative;border-radius:var(--r)}
+.t{position:absolute;inset:0;background:var(--card);border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.t:hover{transform:translateY(-1px)}
+.t.sel{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 图标块 */
+.icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.icon .logo{width:calc(var(--cell)*0.42);height:calc(var(--cell)*0.42);flex:none;display:grid;place-items:center;border-radius:24%}
+/* The icon of an official app is the rounded square its sample draws, 56% of the cell (the drawing inside fills it). */
+.icon .logo:has(>.builtin-icon){width:calc(var(--cell)*0.56);height:calc(var(--cell)*0.56)}
+.icon .logo img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;display:block}
+:root[data-icons=mono] .icon .logo img{filter:grayscale(1) contrast(1.05);opacity:.82}
+.icon .lbl{font-size:12px;color:var(--t2);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-device=phone] .icon .lbl{font-size:11px}
+:root[data-device=phone] .icon{gap:5px}
+.mg{width:100%;height:100%;border-radius:24%;display:grid;place-items:center;font-weight:600;font-size:calc(var(--cell)*0.2);
+  background:var(--mg-bg-l);color:var(--mg-fg-l)}
+:root[data-mode=dark] .mg,:root[data-mode=night] .mg{background:var(--mg-bg-d);color:var(--mg-fg-d)}
+:root[data-icons=mono] .mg{background:var(--card-2);color:var(--t2)}
+.emoji{width:100%;height:100%;display:grid;place-items:center;font-size:calc(var(--cell)*0.3);line-height:1}
+.badge{position:absolute;top:7px;right:7px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 5px} /* allow-color: white text on the bad red, as in the sandbox */
+.sdot{position:absolute;top:9px;right:9px}
+.icon.off .logo{filter:grayscale(1);opacity:.45}
+.icon.off .lbl{color:var(--t3)}

@@ -1,0 +1,116 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { HomeApp } from '../lib/types'
+import { PREVIEW_ORIENTATIONS, agentPreviewRequest, orientationOf, previewAddress, previewPatch, previewUrlOf, previewUrlProblem, regionAddress, supportsPreview } from './preview'
+
+const REMOTE = 'https://box.tailnet-name.ts.net:8443/'
+const LAN = '192.168.1.20'
+const TAILNET = 'box.tailnet-name.ts.net'
+
+const service: HomeApp = {
+  id: 'weather',
+  name: '天气助手',
+  icon: { type: 'glyph', glyph: { char: '天', light: { bg: '', fg: '' }, dark: { bg: '', fg: '' } } },
+  kind: 'service',
+  source: 'mcp',
+  widgets: [],
+  local_url: 'http://127.0.0.1:5111',
+  remote_url: REMOTE,
+  lan_port: 8501,
+}
+
+test('the three orientations', () => {
+  assert.deepEqual(
+    PREVIEW_ORIENTATIONS.map((o) => o.value),
+    ['auto', 'portrait', 'landscape'],
+  )
+  assert.deepEqual(
+    PREVIEW_ORIENTATIONS.map((o) => o.label),
+    ['自动', '竖屏', '横屏'],
+  )
+})
+
+test('supportsPreview: the server says so by sending the orientation, always', () => {
+  assert.equal(supportsPreview(service), false, 'a server from before the settings sends neither field')
+  const onlyAddress: HomeApp = { ...service, preview_url: 'http://a/' }
+  assert.equal(supportsPreview(onlyAddress), false, 'an address alone does not count: it is left out while it is empty')
+  assert.equal(supportsPreview({ preview_orientation: 'auto' }), true, 'sent even while nothing is stored')
+  assert.equal(supportsPreview({ preview_orientation: 'landscape' }), true)
+})
+
+test('orientationOf: a missing field means auto; the server sends auto itself for nothing stored', () => {
+  assert.equal(orientationOf({}), 'auto')
+  assert.equal(orientationOf({ preview_orientation: 'auto' }), 'auto')
+  assert.equal(orientationOf({ preview_orientation: 'landscape' }), 'landscape')
+})
+
+test('the address field: trimmed, empty means the app own page, anything else has to be http(s)', () => {
+  assert.equal(previewUrlOf('  http://a/b  '), 'http://a/b')
+  assert.equal(previewUrlProblem(''), null)
+  assert.equal(previewUrlProblem('http://192.168.1.10:8096/'), null)
+  assert.equal(previewUrlProblem('https://a/b?c=d'), null)
+  for (const bad of ['a', '192.168.1.10:8096', 'ftp://a/', 'http://u:p@x/', 'javascript:alert(1)']) {
+    assert.equal(typeof previewUrlProblem(bad), 'string', bad)
+  }
+  assert.deepEqual(previewPatch('http://a/', 'portrait'), { preview_url: 'http://a/', preview_orientation: 'portrait' })
+})
+
+test('previewAddress: the app own address first, else the one a click opens', () => {
+  assert.equal(previewAddress({ ...service, preview_url: 'http://127.0.0.1:5111/player' }, LAN, false), 'http://127.0.0.1:5111/player')
+  assert.equal(previewAddress(service, LAN, false), `http://${LAN}:8501/`)
+  assert.equal(previewAddress(service, TAILNET, true), REMOTE)
+  assert.equal(previewAddress({ ...service, preview_url: '  ' }, LAN, false), `http://${LAN}:8501/`, 'blank counts as empty')
+  assert.equal(previewAddress({ ...service, lan_port: undefined, local_url: undefined, remote_url: undefined }, LAN, false), null)
+  const builtin: HomeApp = { ...service, id: 'system', kind: 'builtin', source: 'builtin', local_url: undefined, remote_url: undefined, lan_port: undefined }
+  assert.equal(previewAddress(builtin, LAN, false, `http://${LAN}:7700`), `http://${LAN}:7700/apps/system/`)
+})
+
+test('regionAddress: a region is declared on the address the app lives at on its machine', () => {
+  assert.equal(regionAddress({ ...service, preview_url: 'http://127.0.0.1:5111/player' }, TAILNET, true), 'http://127.0.0.1:5111/player', 'the preview address comes first')
+  assert.equal(regionAddress(service, LAN, false), 'http://127.0.0.1:5111', 'not the address of one network: every device recognises this one')
+  assert.equal(regionAddress(service, TAILNET, true), 'http://127.0.0.1:5111')
+  // An app known only by where a click opens it.
+  const link: HomeApp = { ...service, kind: 'link', source: 'manual', local_url: undefined, lan_port: undefined, remote_url: undefined, url: 'https://github.com/' }
+  assert.equal(regionAddress(link, LAN, false), 'https://github.com/')
+  const nowhere: HomeApp = { ...link, url: undefined }
+  assert.equal(regionAddress(nowhere, LAN, false), null, 'nothing to frame')
+})
+
+test('regionAddress: the machine address carries the path of the link own address', () => {
+  // A link the server recognised as this machine's address: it has an access port, and its
+  // machine address may be only an origin — the path lives in the link's own address.
+  const localLink: HomeApp = {
+    ...service,
+    kind: 'link',
+    source: 'manual',
+    local_url: 'http://127.0.0.1:7799/',
+    url: 'http://127.0.0.1:7799/plain/?tab=now#today',
+  }
+  assert.equal(regionAddress(localLink, LAN, false), 'http://127.0.0.1:7799/plain/?tab=now#today')
+  assert.equal(regionAddress(localLink, TAILNET, true), 'http://127.0.0.1:7799/plain/?tab=now#today', 'the same on every screen: it does not depend on how this page is reached')
+  // A link whose own address is the root: nothing to carry over.
+  assert.equal(regionAddress({ ...localLink, url: 'http://127.0.0.1:7799/' }, LAN, false), 'http://127.0.0.1:7799/')
+  // An address that names a page of its own is used as it is.
+  assert.equal(regionAddress({ ...service, local_url: 'http://127.0.0.1:5111/uptime/' }, LAN, false), 'http://127.0.0.1:5111/uptime/')
+  // A machine address that is not an address falls back to the open target, which still carries the link's path.
+  assert.equal(regionAddress({ ...localLink, local_url: 'not an address' }, LAN, false), `http://${LAN}:8501/plain/?tab=now#today`)
+})
+
+test('agentPreviewRequest: includes steps, completion criteria, and avoids duplicate integrations when appContextPrompt is passed', () => {
+  const plain = agentPreviewRequest(service, [
+    { name: 'weather-api', url: 'http://127.0.0.1:5111', auth_kind: 'bearer', key_hint: '****1234' },
+  ])
+  assert.ok(plain.includes('请为本机 Hearth 应用 weather（天气助手）制作或修改交互预览页面。'))
+  assert.ok(plain.includes('`hearth agent-docs`'))
+  assert.ok(plain.includes('请勿联网搜索'))
+  assert.ok(plain.includes('完成标准：'))
+  assert.ok(plain.includes('已配置集成 API'))
+
+  const withCtx = agentPreviewRequest(
+    service,
+    [{ name: 'weather-api', url: 'http://127.0.0.1:5111', auth_kind: 'bearer', key_hint: '****1234' }],
+    'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）\n- app_id: weather',
+  )
+  assert.ok(withCtx.includes('\n\n---\nHearth 应用上下文'))
+  assert.ok(!withCtx.includes('已配置集成 API'))
+})

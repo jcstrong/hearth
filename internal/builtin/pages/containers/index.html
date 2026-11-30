@@ -1,0 +1,1365 @@
+<!doctype html>
+<html lang="zh-CN" data-builtin="containers">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>容器 · Hearth</title>
+<script>
+/* 全页与主屏共用语义 token：先读主题缓存并同步加载 kit.css，再向 /api/theme 核对最新版本。 */
+(function(){
+  var d = document.documentElement, head = document.head, KEY = 'hearth.page.mode', TC = 'hearth.theme.cache.v1';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var fine = window.matchMedia ? window.matchMedia('(any-pointer: fine), (any-hover: hover)').matches : true;
+  var iPad = navigator.maxTouchPoints > 0 && /Mac/i.test(navigator.platform || '');
+  var device = (!fine || iPad) && Math.min(window.innerWidth, window.innerHeight) < 600 ? 'phone' : 'desktop';
+  var param = '', cur = null, curKey = '';
+  function fixed(p){ return p === 'light' || p === 'dark' || p === 'night'; }
+  function resolve(p){ return fixed(p) ? p : (mq && mq.matches ? 'dark' : 'light'); }
+  function applyTokens(tk){
+    if(!tk) return;
+    for(var k in tk) if(Object.prototype.hasOwnProperty.call(tk, k)) d.style.setProperty('--' + k, tk[k]);
+  }
+  try{
+    var saved = localStorage.getItem(KEY);
+    if(fixed(saved) || saved === 'system') param = saved;
+    var tc = JSON.parse(localStorage.getItem(TC) || 'null');
+    if(tc && tc.tokens){
+      var m0 = resolve(param || (tc.params && tc.params.mode) || '');
+      applyTokens(tc.tokens[m0] || tc.tokens.dark || {});
+    }
+  }catch(e){}
+  function paint(){
+    var c = getComputedStyle(d).getPropertyValue('--canvas').trim(); if(!c) return;
+    var m = document.querySelector('meta[name="theme-color"]');
+    if(!m){ m = document.createElement('meta'); m.name = 'theme-color'; head.appendChild(m); }
+    m.content = c;
+  }
+  function kit(version){
+    var mode = resolve(param), key = mode + '&' + version;
+    if(key === curKey) return;
+    curKey = key;
+    d.dataset.mode = mode; d.style.colorScheme = mode === 'light' ? 'light' : 'dark';
+    var l = document.createElement('link'), old = cur; cur = l;
+    l.rel = 'stylesheet';
+    l.href = '/w/_kit/kit.css?mode=' + mode + '&device=' + device + '&v=' + version;
+    l.onload = function(){ d.dataset.kit = '1'; if(old) old.remove(); paint(); };
+    l.onerror = function(){ l.remove(); if(cur === l) cur = old; if(!old) d.dataset.kit = 'fail'; };
+    head.insertBefore(l, document.getElementById('page-style'));
+  }
+  kit(0);
+  setTimeout(function(){ if(!d.dataset.kit) d.dataset.kit = 'fail'; }, 4000);
+  fetch('/api/theme', {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(t){
+    if(!t) return;
+    try{ localStorage.setItem(TC, JSON.stringify(t)); }catch(e){}
+    var p = t.params && typeof t.params.mode === 'string' ? t.params.mode : '';
+    if(fixed(p) || p === 'system'){ param = p; try{ localStorage.setItem(KEY, p); }catch(e){} }
+    if(t.tokens){
+      var m1 = resolve(param);
+      applyTokens(t.tokens[m1] || t.tokens.dark || {});
+    }
+    kit(typeof t.version === 'number' ? t.version : 0);
+  });
+  if(mq && mq.addEventListener) mq.addEventListener('change', function(){ if(!fixed(param)) kit(0); });
+})();
+</script>
+<style id="page-style">
+/* 容器 · 现代单屏只读工作台 /apps/containers/：
+   锁定 100dvh 零外层滚动条，可点击大数字状态筛选卡 + 运行内存平滑样条 +
+   卡片/列表双视图切换（自动翻页）+ 右侧滑出只读详情抽屉（含单容器实时内存曲线与属性复制）。 */
+*{box-sizing:border-box;margin:0;padding:0}
+html[data-builtin],html[data-builtin] body{height:100%;height:100dvh;overflow:hidden;background:var(--canvas,Canvas);color:var(--t1,CanvasText);-webkit-text-size-adjust:100%}
+html[data-builtin]:not([data-kit]) body{visibility:hidden}
+.page{height:100%;height:100dvh;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+.cockpit{
+  --cg:12px;
+  --cp:15px;
+  display:flex;flex-direction:column;height:100%;max-width:1540px;margin:0 auto;min-height:0;
+  padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  gap:var(--cg);
+}
+
+/* 顶栏 */
+.topbar{display:flex;align-items:center;gap:10px;min-height:38px;flex:none;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:8px;min-height:30px;color:var(--t1);text-decoration:none;font-size:15px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;flex:none;padding:4px 8px 4px 4px;border-radius:9px;cursor:pointer;transition:background .15s,transform .1s}
+.brand:hover{background:var(--card)}
+.brand:active{background:var(--card-2);transform:scale(.97)}
+.brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.brand svg{width:20px;height:20px;flex:none}
+.crumb-sep{color:var(--t3);opacity:.55;font-size:13px;flex:none}
+.host-badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--t1);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.ro-badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:var(--track);font-size:11px;font-weight:500;color:var(--t3);white-space:nowrap;flex:none}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;min-width:0}
+.warn-pill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;background:var(--track);font-size:11px;font-weight:500;color:var(--warn);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.switcher{display:inline-flex;align-items:center;padding:2px;border-radius:9px;background:var(--track);gap:2px;flex:none}
+.sw-btn{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:7px;font-size:12px;font-weight:500;color:var(--t2);text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
+.sw-btn:hover{color:var(--t1)}
+.sw-btn.on{background:var(--card);color:var(--t1);box-shadow:var(--shadow)}
+.sw-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--t2);font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap;flex:none;transition:border-color .15s,color .15s,background .15s}
+.ctl-btn:hover{color:var(--t1);border-color:var(--t3)}
+.ctl-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--t1)}
+.ctl-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ctl-btn svg{width:13px;height:13px;flex:none}
+.ctl-btn.icon-only{width:28px;padding:0}
+.meta-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--t2);white-space:nowrap;flex:none}
+
+/* 状态点与容器色阶 */
+.dotline{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.dotline.warn{background:var(--warn-dot)}
+.dotline.bad{background:var(--bad)}
+.dotline.off{background:var(--t3)}
+.sx{background:var(--ok);opacity:.82;flex:none}
+.sx.paused,.sx.created,.sx.removing,.sx.unknown{background:var(--t3);opacity:.6}
+.sx.exited{background:var(--exited);opacity:1}
+.sx.restarting{background:var(--warn-dot);opacity:1}
+.sx.dead{background:var(--bad);opacity:1}
+.sd{width:7px;height:7px;border-radius:50%;flex:none}
+.sl{font-size:11px;font-weight:500;color:var(--t2);white-space:nowrap;flex:none}
+.sl.running{color:var(--ok)}
+.sl.exited{color:var(--exited)}
+.sl.restarting{color:var(--warn)}
+.sl.dead{color:var(--bad)}
+.na{font-style:normal;color:var(--t3)}
+.warnt{color:var(--warn)}
+
+/* 顶部态势带：左侧 4 张可点击 KPI 筛选卡 + 构成条；右侧内存曲线 */
+.ribbon{display:grid;grid-template-columns:1.35fr 1fr;gap:var(--cg);flex:none;min-width:0}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:var(--r,14px);box-shadow:var(--shadow);padding:var(--cp);min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.rib-left{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1;min-width:0}
+.kpi-f{
+  display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:12px 13px;
+  border-radius:var(--r,14px);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);
+  text-align:left;cursor:pointer;font-family:inherit;color:inherit;min-width:0;
+  transition:border-color .15s,background .15s,transform .15s;
+}
+.kpi-f:hover{border-color:var(--t3)}
+.kpi-f.on{border-color:var(--accent);background:var(--accent-soft)}
+.kpi-f:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.kpi-f-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.kpi-f-lb{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
+.kpi-f-tag{font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap}
+.kpi-f-num{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1;color:var(--t1);white-space:nowrap}
+.kpi-f-num.ok{color:var(--ok)}
+.kpi-f-num.warn{color:var(--warn)}
+.kpi-f-num.muted{color:var(--t2)}
+.kpi-f-cap{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 构成细条 */
+.comp-bar{display:flex;height:5px;border-radius:999px;background:var(--track);overflow:hidden;gap:2px;flex:none}
+.comp-bar b{display:block;height:100%;border-radius:999px;min-width:4px;transition:width .25s ease-out}
+
+/* 右侧内存态势 + 顶置读数平滑曲线 */
+.rib-right{flex-direction:row;align-items:stretch;gap:14px;padding:13px 15px}
+.mem-stat{display:flex;flex-direction:column;justify-content:space-between;min-width:130px;flex:none}
+.mem-lb{font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
+.mem-val{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.05;color:var(--t1);white-space:nowrap;margin:2px 0}
+.mem-sub{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mem-chart-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mem-ch-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--t3);white-space:nowrap;min-height:16px}
+.mem-ch-head strong{color:var(--t1);font-weight:600}
+.mem-plot{flex:1;min-height:52px;position:relative;cursor:crosshair;touch-action:none}
+.mem-plot svg{display:block;width:100%;height:100%;overflow:visible}
+.probe-line{position:absolute;top:0;bottom:0;width:1px;background:var(--t3);pointer-events:none;opacity:0}
+.probe-dot{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;background:var(--accent);border:2px solid var(--card)}
+.mem-plot.probing .probe-line{opacity:.45}
+.mem-plot.probing .probe-dot{opacity:1}
+
+/* 主舞台：工具栏 + 卡片/列表双视图 */
+.stage{flex:1;min-height:0;gap:10px}
+.stage-head{display:flex;align-items:center;gap:10px;flex:none;min-height:30px;min-width:0;flex-wrap:wrap}
+.stage-title-g{display:flex;align-items:baseline;gap:8px;min-width:0}
+.stage-title{font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap}
+.stage-sub{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-wrap{position:relative;flex:1 1 200px;max-width:300px;min-width:140px;margin-left:auto}
+.search-ico{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--t3);pointer-events:none}
+.search-in{width:100%;height:28px;padding:0 26px 0 28px;border-radius:8px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t1);font-size:12px;font-family:inherit;outline:none;transition:border-color .15s}
+.search-in::placeholder{color:var(--t3)}
+.search-in:focus{border-color:var(--accent)}
+.search-clr{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:0;border-radius:5px;background:transparent;color:var(--t3);cursor:pointer;display:none;place-items:center;font-size:12px;line-height:1}
+.search-clr.show{display:grid}
+.search-clr:hover{color:var(--t1);background:var(--track)}
+.reset-btn{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t2);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap;flex:none;display:none}
+.reset-btn.show{display:inline-flex;align-items:center}
+.reset-btn:hover{color:var(--t1);border-color:var(--t3)}
+.view-seg{display:inline-flex;align-items:center;padding:2px;border-radius:8px;background:var(--track);gap:2px;flex:none}
+.v-btn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:6px;border:0;background:transparent;color:var(--t2);font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.v-btn:hover{color:var(--t1)}
+.v-btn.on{background:var(--card);color:var(--t1);box-shadow:var(--shadow)}
+.v-btn svg{width:13px;height:13px;flex:none}
+.stage-r{display:flex;align-items:center;gap:8px;flex:none}
+.pager{display:inline-flex;align-items:center;gap:4px}
+.pg-btn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t2);font-size:12px;line-height:1;cursor:pointer;font-family:inherit}
+.pg-btn:hover:not(:disabled){color:var(--t1);border-color:var(--t3)}
+.pg-btn:disabled{opacity:.35;cursor:default}
+.pg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pg-num{font-size:11px;color:var(--t3);min-width:34px;text-align:center}
+
+/* 卡片矩阵视图 */
+.matrix{flex:1;min-height:0;display:grid;gap:9px;align-content:start;overflow:hidden}
+.tile{
+  display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:12px 14px;border-radius:11px;
+  background:var(--card-2);border:1px solid var(--line-2);min-width:0;min-height:0;overflow:hidden;
+  text-align:left;cursor:pointer;font-family:inherit;color:inherit;transition:border-color .15s,background .15s;
+}
+.tile:hover{border-color:var(--t3)}
+.tile.sel{border-color:var(--accent);background:var(--accent-soft)}
+.tile:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.tile .t-top{display:flex;align-items:center;gap:7px;min-width:0}
+.tile .t-name{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .t-mem{font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap;flex:none}
+.tile .t-mid{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);min-width:0}
+.tile .t-img{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .t-stat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%}
+.tile .t-bar-row{display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line-2)}
+.tile .t-bar{flex:1;height:4px;border-radius:999px;background:var(--track);overflow:hidden}
+.tile .t-bar b{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s ease-out}
+.tile .t-bar b.share{background:var(--t3);opacity:.65}
+.tile .t-bar b.warn{background:var(--warn-dot)}
+.tile .t-lim{font-size:10px;color:var(--t3);white-space:nowrap;flex:none}
+
+.matrix.mode-compact .tile{padding:8px 11px;gap:4px}
+.matrix.mode-compact .t-bar-row{padding-top:4px}
+.matrix.mode-compact .t-name,.matrix.mode-compact .t-mem{font-size:12px}
+
+.matrix.mode-dense .tile{padding:0 11px;gap:0;justify-content:center}
+.matrix.mode-dense .t-mid,.matrix.mode-dense .t-lim{display:none}
+.matrix.mode-dense .t-bar-row{margin-top:4px;padding-top:0;border-top:0}
+.matrix.mode-dense .t-bar{height:3px}
+.matrix.mode-dense .t-name,.matrix.mode-dense .t-mem{font-size:12px}
+
+/* 高密度列表表格视图 */
+.matrix.mode-table{display:flex;flex-direction:column;gap:0}
+.ctbl-head{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.25fr) 56px;align-items:center;gap:12px;padding:0 12px 8px;border-bottom:1px solid var(--line-2);font-size:11px;font-weight:500;color:var(--t3);flex:none}
+.ctbl-head .r{text-align:right}
+.ctbl-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.ctbl-row{
+  display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.25fr) 56px;
+  align-items:center;gap:12px;padding:0 12px;height:var(--trh,44px);border-bottom:1px solid var(--line-2);
+  border-left:0;border-right:0;border-top:0;background:transparent;color:inherit;font-family:inherit;text-align:left;cursor:pointer;flex:none;
+  transition:background .12s;
+}
+.ctbl-row:last-child{border-bottom:0}
+.ctbl-row:hover{background:var(--card-2)}
+.ctbl-row.sel{background:var(--accent-soft)}
+.ctbl-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ct-main{min-width:0;display:flex;flex-direction:column;gap:1px}
+.ct-name{font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-img{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-state{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.ct-status{font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-mem-cell{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.ct-mem-top{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.ct-mem-val{font-size:12px;font-weight:600;color:var(--t1)}
+.ct-mem-sub{font-size:10px;color:var(--t3)}
+.ct-mem-bar{width:100%;max-width:110px;height:3px;border-radius:999px;background:var(--track);overflow:hidden}
+.ct-mem-bar b{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.ct-mem-bar b.share{background:var(--t3);opacity:.65}
+.ct-mem-bar b.warn{background:var(--warn-dot)}
+.ct-go{font-size:12px;font-weight:500;color:var(--accent);text-align:right;white-space:nowrap}
+
+.empty-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:10px;background:var(--track);font-size:12px;color:var(--t2);padding:16px;text-align:center}
+.empty-act{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--t1);font-size:12px;font-weight:500;font-family:inherit;cursor:pointer}
+.empty-act:hover{border-color:var(--accent)}
+
+/* 底部安静提示条 */
+.footbar{display:flex;align-items:center;gap:8px;min-height:22px;padding:0 4px;font-size:11px;color:var(--t3);flex:none;min-width:0}
+.footbar .fb-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 右侧滑出只读详情抽屉（无毛玻璃，纯语义 token） */
+.drawer-root{position:fixed;inset:0;z-index:50;display:flex;justify-content:flex-end;pointer-events:none;visibility:hidden}
+.drawer-root.open{pointer-events:auto;visibility:visible}
+.drawer-scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--canvas) 62%,transparent);opacity:0;transition:opacity .18s ease-out}
+.drawer-root.open .drawer-scrim{opacity:1}
+.drawer-panel{
+  position:relative;z-index:2;width:100%;max-width:500px;height:100%;
+  background:var(--card);border-left:1px solid var(--line);box-shadow:var(--shadow);
+  display:flex;flex-direction:column;transform:translateX(100%);
+  transition:transform .2s cubic-bezier(.16,1,.3,1);
+}
+.drawer-root.open .drawer-panel{transform:translateX(0)}
+@media (prefers-reduced-motion: reduce){.drawer-scrim,.drawer-panel{transition:none}}
+.dr-head{padding:18px 20px 14px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex:none}
+.dr-title-wrap{min-width:0;flex:1}
+.dr-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dr-name{font-size:17px;font-weight:600;color:var(--t1);word-break:break-all}
+.dr-img{margin-top:4px;font-size:12px;color:var(--t3);word-break:break-all}
+.dr-close{width:28px;height:28px;border-radius:8px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t2);display:grid;place-items:center;cursor:pointer;flex:none;font-size:15px;line-height:1}
+.dr-close:hover{color:var(--t1);border-color:var(--t3)}
+.dr-body{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:18px}
+.dr-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dr-kpi{padding:12px 14px;border-radius:11px;background:var(--card-2);border:1px solid var(--line-2);display:flex;flex-direction:column;gap:4px}
+.dr-kpi-lb{font-size:11px;color:var(--t3)}
+.dr-kpi-val{font-size:20px;font-weight:600;color:var(--t1);letter-spacing:-.02em}
+.dr-kpi-sub{font-size:11px;color:var(--t3)}
+.dr-chart-card{padding:14px;border-radius:12px;background:var(--card-2);border:1px solid var(--line-2);display:flex;flex-direction:column;gap:8px}
+.dr-chart-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--t2);font-weight:500}
+.dr-chart-h span:last-child{font-size:11px;color:var(--t3);font-weight:400}
+.dr-plot{height:110px;position:relative;cursor:crosshair;touch-action:none}
+.dr-plot svg{display:block;width:100%;height:100%;overflow:visible}
+.dr-plot.probing .probe-line{opacity:.45}
+.dr-plot.probing .probe-dot{opacity:1}
+.dr-sec-t{font-size:12px;font-weight:600;color:var(--t2);margin-bottom:8px}
+.dr-dl{border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.dr-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line-2);font-size:12px}
+.dr-row:first-child{border-top:0}
+.dr-row dt{color:var(--t3);flex:none;width:96px}
+.dr-row dd{color:var(--t1);flex:1;min-width:0;word-break:break-all;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.cp-btn{flex:none;height:22px;padding:0 7px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);color:var(--t2);font-size:11px;font-family:inherit;cursor:pointer}
+.cp-btn:hover{color:var(--t1);border-color:var(--t3)}
+.dr-note{padding:10px 12px;border-radius:10px;background:var(--track);font-size:11px;color:var(--t2);line-height:1.5}
+
+/* 错误 / 骨架 */
+.pg-center{flex:1;display:grid;place-items:center;min-height:0}
+.pg-msg{max-width:480px;width:100%;padding:24px 26px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.pg-msg h1{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;margin:0}
+.pg-msg p{font-size:13px;color:var(--t2);margin:8px 0 0}
+.pg-msg p.why{font-size:11px;color:var(--t3);margin-top:6px;word-break:break-all}
+.pg-msg .retry{display:inline-flex;align-items:center;height:30px;margin-top:14px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid var(--line-2);color:var(--t1);background:var(--card-2)}
+.skel{display:flex;flex-direction:column;gap:7px;min-width:0}
+.skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
+.skel .b{height:28px}
+.skel-big{flex:1;min-height:60px;border-radius:8px;background:var(--track)}
+
+/* 平板 / 窄屏 / 手机横屏 */
+.page.tier-tablet .ribbon{grid-template-columns:1fr;gap:10px}
+.page.tier-tablet .rib-right{min-height:88px}
+.page.tier-tablet .ctl-btn span{display:none}
+.page.tier-tablet .ctl-btn{width:28px;padding:0}
+.page.tier-tablet .ctbl-head,.page.tier-tablet .ctbl-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) 48px}
+.page.tier-tablet .ct-status-col{display:none}
+
+.page.tier-land .cockpit{
+  --cg:8px;--cp:10px;
+  padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.page.tier-land .topbar{min-height:28px;gap:7px}
+.page.tier-land .brand{font-size:14px}
+.page.tier-land .ro-badge,.page.tier-land .comp-bar,.page.tier-land .footbar,.page.tier-land .kpi-f-cap,.page.tier-land .ctl-btn span,.page.tier-land .v-btn span{display:none}
+.page.tier-land .ctl-btn{width:26px;height:26px;padding:0}
+.page.tier-land .ribbon{grid-template-columns:1.3fr 1fr;gap:8px}
+.page.tier-land .kpi-strip{gap:6px}
+.page.tier-land .kpi-f{padding:8px 10px;gap:2px}
+.page.tier-land .kpi-f-num{font-size:20px}
+.page.tier-land .mem-val{font-size:20px}
+.page.tier-land .mem-stat{min-width:104px}
+.page.tier-land .mem-plot{min-height:36px}
+
+.page.tier-phone .cockpit{
+  --cg:8px;--cp:10px;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+}
+.page.tier-phone .topbar{min-height:32px;gap:6px}
+.page.tier-phone .brand{min-width:32px;min-height:32px;padding:4px;justify-content:center}
+.page.tier-phone .brand span,.page.tier-phone .crumb-sep,.page.tier-phone .host-badge,.page.tier-phone .ro-badge,.page.tier-phone .ctl-btn span,.page.tier-phone .v-btn span,.page.tier-phone .stage-sub{display:none}
+.page.tier-phone .ctl-btn{width:26px;height:26px;padding:0}
+.page.tier-phone .sw-btn{padding:0 8px;height:22px;font-size:11px}
+.page.tier-phone .meta-pill{padding:0 8px;height:26px;font-size:10px}
+.page.tier-phone .ribbon{grid-template-columns:1fr;gap:8px}
+.page.tier-phone .kpi-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.page.tier-phone .kpi-f{padding:8px 8px;gap:3px}
+.page.tier-phone .kpi-f-num{font-size:20px}
+.page.tier-phone .kpi-f-cap,.page.tier-phone .kpi-f-tag,.page.tier-phone .comp-bar{display:none}
+.page.tier-phone .search-wrap{max-width:none;min-width:120px}
+.page.tier-phone .rib-right{gap:10px;padding:10px 12px}
+.page.tier-phone .mem-stat{min-width:96px}
+.page.tier-phone .mem-val{font-size:22px}
+.page.tier-phone .mem-plot{min-height:44px}
+.page.tier-phone .ctbl-head,.page.tier-phone .ctbl-row{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) 44px}
+.page.tier-phone .ct-status-col,.page.tier-phone .ct-state-col{display:none}
+
+/* 过期降色与交叉淡入 */
+.stale .mem-val,.stale .t-mem,.stale .sl,.stale .kpi-f-num{color:var(--t3)}
+.stale .t-bar b,.stale .comp-bar b,.stale .ct-mem-bar b{background:var(--t3)}
+.n{position:relative}
+.xf-new{display:block;animation:xfIn .12s ease-out both}
+.xf-old{position:absolute;inset:0;display:block;pointer-events:none;animation:xfOut .12s ease-out both}
+@keyframes xfIn{from{opacity:0}to{opacity:1}}
+@keyframes xfOut{from{opacity:1}to{opacity:0}}
+@media (prefers-reduced-motion: reduce){.xf-new,.xf-old{animation:none}.xf-old{display:none}}
+</style>
+</head>
+<body>
+<main class="page" id="page"></main>
+<script>
+(() => {
+  'use strict';
+
+  const METRICS = '/apps/containers/api/metrics';
+  const INTERVAL = 5000;
+  const STALE_AFTER = 15000;
+  const GIVE_UP = 8000;
+  const LIMIT_WARN = 0.85;
+  const KiB = 1024, MiB = 1048576, GiB = 1073741824, TiB = 1099511627776;
+
+  const page = document.getElementById('page');
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const trim1 = v => String(+(+v).toFixed(1));
+  function fmtBytes(b) {
+    if (b == null || !isFinite(b)) return null;
+    if (b >= TiB) return trim1(b / TiB) + ' TB';
+    if (b >= GiB) return (b / GiB >= 100 ? String(Math.round(b / GiB)) : trim1(b / GiB)) + ' GB';
+    if (b >= MiB) return trim1(b / MiB) + ' MB';
+    return Math.round(b / KiB) + ' KB';
+  }
+  const clock = at => (/\dT(\d\d:\d\d:\d\d)/.exec(String(at || '')) || [])[1] || '';
+
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) {
+      for (const k of Object.keys(props)) {
+        const v = props[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') e.className = v;
+        else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+        else if (k === 'disabled') e.disabled = !!v;
+        else if (k === 'title') e.title = String(v);
+        else e.setAttribute(k, String(v));
+      }
+    }
+    for (const c of kids) addKid(e, c);
+    return e;
+  }
+  function addKid(e, c) {
+    if (c == null || c === false || c === '') return;
+    if (Array.isArray(c)) { for (const x of c) addKid(e, x); return; }
+    e.appendChild(typeof c === 'object' && c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function svgEl(tag, attrs, ...kids) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const k of Object.keys(attrs)) if (attrs[k] != null && attrs[k] !== false) e.setAttribute(k, String(attrs[k]));
+    for (const c of kids) if (c) e.appendChild(c);
+    return e;
+  }
+  const makeLogo = () => svgEl('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'},
+    svgEl('path', {d: 'M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linejoin': 'round'}),
+    svgEl('path', {d: 'M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z', fill: 'var(--accent)'}),
+  );
+  function ico(paths, cls) {
+    return svgEl('svg', {class: cls || null, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.85', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'},
+      ...paths.map(d => svgEl('path', {d})),
+    );
+  }
+  const icoSearch = () => ico(['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-4.2-4.2'], 'search-ico');
+  const icoGrid = () => ico(['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z']);
+  const icoList = () => ico(['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01']);
+  const icoPause = () => ico(['M9 6v12', 'M15 6v12']);
+  const icoPlay = () => ico(['M8 6l10 6-10 6z']);
+  const icoRefresh = () => ico(['M20 11a8 8 0 1 0 2 5.3', 'M20 4v7h-7']);
+
+  /* 单调三次 Hermite 样条（Fritsch–Carlson）：平滑穿过每个采样点且绝不越界过冲 */
+  function monoPath(pts) {
+    const n = pts.length;
+    if (!n) return '';
+    if (n === 1) return `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+    if (n === 2) return `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
+    const dx = new Array(n - 1), d = new Array(n - 1), m = new Array(n);
+    for (let i = 0; i < n - 1; i++) {
+      dx[i] = Math.max(1e-6, pts[i + 1].x - pts[i].x);
+      d[i] = (pts[i + 1].y - pts[i].y) / dx[i];
+    }
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (let i = 1; i < n - 1; i++) {
+      if (d[i - 1] * d[i] <= 0) m[i] = 0;
+      else {
+        const w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
+        m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+      }
+    }
+    for (let i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+      if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    let out = `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const h3 = dx[i] / 3;
+      out += ` C${(pts[i].x + h3).toFixed(2)} ${(pts[i].y + m[i] * h3).toFixed(2)},${(pts[i + 1].x - h3).toFixed(2)} ${(pts[i + 1].y - m[i + 1] * h3).toFixed(2)},${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
+    }
+    return out;
+  }
+
+  /* ---------- 数据解析与状态 ---------- */
+  const NODOCKER = ['missing', 'denied', 'down'];
+  const WHY = {
+    missing: {s: '装好 Docker 之后会自动列出容器。'},
+    denied: {s: '要把 Hearth 的用户加进 docker 组。'},
+    down: {s: 'Docker 启动之后会自动列出容器。'},
+    any: {s: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。'},
+  };
+  const SL = {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'};
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const stateLabel = s => has(SL, s) ? SL[s] : '未知';
+  const tone = c => has(SL, c.state) ? c.state : 'unknown';
+
+  function countsFrom(raw, cons) {
+    let run = 0, stopped = 0, rs = 0, ps = 0;
+    for (const x of cons) {
+      if (x.state === 'running') run++;
+      else if (x.state === 'paused') { ps++; stopped++; }
+      else if (x.state === 'exited' || x.state === 'created' || x.state === 'dead') stopped++;
+      else rs++;
+    }
+    const n = (v, fb) => (typeof v === 'number' && isFinite(v) ? v : fb);
+    return {
+      total: n(raw && raw.total, cons.length),
+      run: n(raw && raw.running, run),
+      stopped: n(raw && raw.stopped, stopped),
+      rs: n(raw && raw.restarting, rs),
+      ps,
+    };
+  }
+
+  function viewOf(body) {
+    if (!body || typeof body !== 'object') throw new Error('malformed');
+    const at = String(body.at || ''), host = typeof body.hostname === 'string' ? body.hostname : '';
+    const raw = body.docker && typeof body.docker.detail === 'string' ? body.docker.detail : '';
+    if (body.containers && Array.isArray(body.containers.list)) {
+      const box = body.containers;
+      const list = box.list.filter(c => c && typeof c === 'object').map(c => ({
+        id: String(c.id == null ? '' : c.id),
+        name: String(c.name == null ? '' : c.name),
+        state: String(c.state == null ? '' : c.state),
+        image: String(c.image == null ? '' : c.image),
+        status: String(c.status == null ? '' : c.status),
+        mem: typeof c.memory_bytes === 'number' && isFinite(c.memory_bytes) ? Math.max(0, c.memory_bytes) : null,
+        limit: typeof c.memory_limit_bytes === 'number' && isFinite(c.memory_limit_bytes) && c.memory_limit_bytes > 0 ? c.memory_limit_bytes : 0,
+        why: typeof c.memory_unavailable === 'string' ? c.memory_unavailable : '',
+      }));
+      return {kind: 'list', at, host, list, counts: countsFrom(box, list)};
+    }
+    const st = body.docker && body.docker.state;
+    if (typeof st !== 'string') throw new Error('malformed');
+    return st === 'error' ? {kind: 'fail', at, raw} : {kind: 'nodocker', why: NODOCKER.includes(st) ? st : 'any', at, raw};
+  }
+
+  async function ask() {
+    const ctl = new AbortController(), giveUp = setTimeout(() => ctl.abort(), GIVE_UP);
+    let body = null;
+    try {
+      const r = await fetch(METRICS, {cache: 'no-store', signal: ctl.signal});
+      body = await r.json();
+      if (r.ok) return viewOf(body);
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(giveUp);
+    }
+    return body && body.error && body.error.code === 'metrics_unsupported'
+      ? {kind: 'linux', raw: typeof body.error.message === 'string' ? body.error.message : ''} : null;
+  }
+
+  const state = {
+    view: null, asked: false, born: 0, paused: false,
+    filter: 'all', query: '', viewMode: 'grid', page: 0, selected: '',
+    memHistory: [], perMem: Object.create(null), lastSampleAt: '', gid: 1,
+  };
+  let timer = 0, ticker = 0, arm = 0, busy = false;
+
+  const stale = () => !state.paused && state.born > 0 && performance.now() - state.born >= STALE_AFTER;
+  function ago() {
+    const s = Math.max(0, Math.floor((performance.now() - state.born) / 1000));
+    return s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : `${Math.floor(s / 3600)} 小时前`;
+  }
+  function syncTicker() {
+    clearTimeout(arm); arm = 0;
+    if (ticker) { clearInterval(ticker); ticker = 0; }
+    if (document.hidden || state.paused) return;
+    if (stale()) ticker = setInterval(() => render(), 1000);
+    else if (state.born) arm = setTimeout(() => render(), STALE_AFTER - (performance.now() - state.born) + 50);
+  }
+
+  async function poll(manual) {
+    if (!manual) timer = 0;
+    if (busy || document.hidden || (state.paused && !manual)) return;
+    busy = true;
+    let v = null;
+    try { v = await ask(); } finally { busy = false; }
+    state.asked = true;
+    if (v) {
+      state.born = v.at && (!state.view || v.at !== state.view.at) ? performance.now() : v.at ? state.born : 0;
+      state.view = v;
+      if (v.kind === 'list' && v.at && v.at !== state.lastSampleAt) {
+        state.lastSampleAt = v.at;
+        const lbl = clock(v.at) || '当前';
+        const runMem = v.list.filter(x => x.state === 'running' && x.mem != null);
+        if (runMem.length) {
+          const sum = runMem.reduce((a, x) => a + x.mem, 0);
+          state.memHistory.push({at: v.at, val: sum, label: lbl});
+          if (state.memHistory.length > 60) state.memHistory.shift();
+        }
+        /* 按容器缓存最近 60 帧内存，用于右侧详情抽屉实时趋势图 */
+        const alive = Object.create(null);
+        for (const c of v.list) {
+          const key = c.id || c.name;
+          alive[key] = true;
+          if (c.mem != null) {
+            if (!state.perMem[key]) state.perMem[key] = [];
+            state.perMem[key].push({at: v.at, val: c.mem, label: lbl});
+            if (state.perMem[key].length > 60) state.perMem[key].shift();
+          }
+        }
+        for (const k of Object.keys(state.perMem)) {
+          if (!alive[k]) delete state.perMem[k];
+        }
+      }
+    }
+    render();
+    if (!document.hidden && !state.paused && !timer) timer = setTimeout(() => poll(false), INTERVAL);
+  }
+
+  /* 异常优先排序：重启中 → 已失效 → 已退出 → 其它非运行 → 运行中按内存降序 */
+  const rank = c => c.state === 'restarting' ? 0 : c.state === 'dead' ? 1 : c.state === 'exited' ? 2 : c.state === 'running' ? 4 : 3;
+  function sortCons(cons) {
+    const hi = x => (x.mem == null ? -1 : x.mem);
+    return cons.slice().sort((x, y) => rank(x) - rank(y) || (x.state === 'running' ? hi(y) - hi(x) : 0) || x.name.localeCompare(y.name));
+  }
+  function detectTier() {
+    const w = window.innerWidth, h0 = window.innerHeight;
+    if (h0 <= 540 && w >= 540) return 'land';
+    if (w < 620) return 'phone';
+    if (w < 980) return 'tablet';
+    return 'wide';
+  }
+
+  /* ---------- 持久化单屏工作台骨架（保持搜索输入与抽屉不打断交互） ---------- */
+  const shell = {
+    mounted: false,
+    cockpit: null, topSep: null, topHost: null, topWarn: null, topDot: null, topMeta: null,
+    pauseBtn: null, refreshBtn: null,
+    rib: null, kpiStrip: null, compBar: null,
+    memVal: null, memSub: null, memHeadL: null, memHeadR: null, memPlot: null,
+    stage: null, stageTitle: null, stageSub: null, searchIn: null, searchClr: null, resetBtn: null,
+    btnGrid: null, btnList: null, stageR: null, matrix: null,
+    footbar: null, mainSlot: null,
+    drawerRoot: null, drawerPanel: null,
+  };
+
+  function syncPauseBtn() {
+    if (!shell.pauseBtn) return;
+    shell.pauseBtn.className = 'ctl-btn' + (state.paused ? ' on' : '');
+    shell.pauseBtn.title = state.paused ? '恢复实时采样' : '暂停实时采样';
+    shell.pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
+    shell.pauseBtn.replaceChildren(state.paused ? icoPlay() : icoPause(), h('span', null, state.paused ? '恢复' : '暂停'));
+  }
+
+  function syncViewBtns() {
+    if (!shell.btnGrid || !shell.btnList) return;
+    shell.btnGrid.className = 'v-btn' + (state.viewMode === 'grid' ? ' on' : '');
+    shell.btnGrid.setAttribute('aria-pressed', state.viewMode === 'grid' ? 'true' : 'false');
+    shell.btnList.className = 'v-btn' + (state.viewMode === 'list' ? ' on' : '');
+    shell.btnList.setAttribute('aria-pressed', state.viewMode === 'list' ? 'true' : 'false');
+  }
+
+  function ensureShell() {
+    if (shell.mounted) return;
+    shell.mounted = true;
+    const brand = h('a', {class: 'brand', href: '/', title: '返回 Hearth 主屏', 'aria-label': '返回 Hearth 主屏'}, makeLogo(), h('span', null, '容器'));
+    brand.onclick = (e) => {
+      if (window.self !== window.top) {
+        e.preventDefault();
+        try { window.parent.postMessage({type: 'hearth:close-preview'}, '*'); } catch (_) {}
+      }
+    };
+    shell.topSep = h('span', {class: 'crumb-sep', 'aria-hidden': 'true'}, '/');
+    shell.topSep.style.display = 'none';
+    shell.topHost = h('span', {class: 'host-badge mono'});
+    shell.topHost.style.display = 'none';
+    const ro = h('span', {class: 'ro-badge'}, '只读');
+    shell.topWarn = h('span', {class: 'warn-pill'});
+    shell.topWarn.style.display = 'none';
+    const switcher = h('nav', {class: 'switcher', 'aria-label': '官方应用切换'},
+      h('a', {class: 'sw-btn', href: '/apps/system/'}, '机器状态'),
+      h('span', {class: 'sw-btn on'}, '容器'),
+    );
+    shell.pauseBtn = h('button', {type: 'button', class: 'ctl-btn'});
+    shell.pauseBtn.onclick = () => {
+      state.paused = !state.paused;
+      syncPauseBtn();
+      if (state.paused) { clearTimeout(timer); timer = 0; render(); }
+      else { render(); poll(false); }
+    };
+    syncPauseBtn();
+
+    shell.refreshBtn = h('button', {type: 'button', class: 'ctl-btn icon-only', title: '立即刷新快照', 'aria-label': '立即刷新快照'}, icoRefresh());
+    shell.refreshBtn.onclick = () => poll(true);
+
+    shell.topDot = h('span', {class: 'dotline'});
+    shell.topMeta = h('span', {class: 'n'}, '加载中…');
+    shell.topMeta.dataset.k = 'meta';
+    const metaPill = h('div', {class: 'meta-pill mono'}, shell.topDot, shell.topMeta);
+    const topbar = h('header', {class: 'topbar'},
+      brand, shell.topSep, shell.topHost, ro,
+      h('div', {class: 'top-r'}, shell.topWarn, switcher, shell.pauseBtn, shell.refreshBtn, metaPill),
+    );
+
+    shell.kpiStrip = h('div', {class: 'kpi-strip', role: 'group', 'aria-label': '容器状态筛选'});
+    shell.compBar = h('div', {class: 'comp-bar', 'aria-hidden': 'true'});
+    const ribLeft = h('div', {class: 'rib-left'}, shell.kpiStrip, shell.compBar);
+
+    shell.memVal = h('div', {class: 'mem-val mono n'}, '—');
+    shell.memVal.dataset.k = 'mem-sum';
+    shell.memSub = h('div', {class: 'mem-sub'}, 'docker stats 口径');
+    shell.memHeadL = h('span', null, '运行内存趋势');
+    shell.memHeadR = h('span', {class: 'mono'}, '采样中');
+    shell.memPlot = h('div', {class: 'mem-plot'});
+    const ribRight = h('section', {class: 'pc rib-right'},
+      h('div', {class: 'mem-stat'}, h('div', {class: 'mem-lb'}, '运行内存合计'), shell.memVal, shell.memSub),
+      h('div', {class: 'mem-chart-col'},
+        h('div', {class: 'mem-ch-head'}, shell.memHeadL, shell.memHeadR),
+        shell.memPlot,
+      ),
+    );
+    shell.rib = h('div', {class: 'ribbon'}, ribLeft, ribRight);
+
+    shell.stageTitle = h('span', {class: 'stage-title'}, '全部容器');
+    shell.stageSub = h('span', {class: 'stage-sub'}, '异常优先 · 点击查看右侧详情');
+    shell.searchIn = h('input', {type: 'text', class: 'search-in', placeholder: '筛选容器名或镜像…', 'aria-label': '筛选容器'});
+    shell.searchClr = h('button', {type: 'button', class: 'search-clr', title: '清除搜索', 'aria-label': '清除搜索'}, '×');
+    shell.resetBtn = h('button', {type: 'button', class: 'reset-btn'}, '重置筛选');
+
+    shell.searchIn.addEventListener('input', () => {
+      state.query = shell.searchIn.value.trim().toLowerCase();
+      state.page = 0;
+      renderListOnly();
+    });
+    shell.searchClr.onclick = () => {
+      shell.searchIn.value = '';
+      state.query = '';
+      state.page = 0;
+      renderListOnly();
+      shell.searchIn.focus();
+    };
+    shell.resetBtn.onclick = () => {
+      state.filter = 'all';
+      state.query = '';
+      shell.searchIn.value = '';
+      state.page = 0;
+      render();
+    };
+
+    shell.btnGrid = h('button', {type: 'button', class: 'v-btn'}, icoGrid(), h('span', null, '卡片'));
+    shell.btnList = h('button', {type: 'button', class: 'v-btn'}, icoList(), h('span', null, '列表'));
+    shell.btnGrid.onclick = () => { if (state.viewMode !== 'grid') { state.viewMode = 'grid'; state.page = 0; syncViewBtns(); renderListOnly(); } };
+    shell.btnList.onclick = () => { if (state.viewMode !== 'list') { state.viewMode = 'list'; state.page = 0; syncViewBtns(); renderListOnly(); } };
+    syncViewBtns();
+
+    const viewSeg = h('div', {class: 'view-seg', role: 'group', 'aria-label': '视图切换'}, shell.btnGrid, shell.btnList);
+    shell.stageR = h('div', {class: 'stage-r'});
+    shell.matrix = h('div', {class: 'matrix'});
+    shell.stage = h('section', {class: 'pc stage'},
+      h('div', {class: 'stage-head'},
+        h('div', {class: 'stage-title-g'}, shell.stageTitle, shell.stageSub),
+        h('div', {class: 'search-wrap'}, icoSearch(), shell.searchIn, shell.searchClr),
+        shell.resetBtn,
+        viewSeg,
+        shell.stageR,
+      ),
+      shell.matrix,
+    );
+
+    shell.footbar = h('footer', {class: 'footbar'});
+    shell.mainSlot = h('div', {class: 'pg-center'});
+    shell.mainSlot.style.display = 'none';
+
+    const scrim = h('div', {class: 'drawer-scrim'});
+    scrim.onclick = () => closeDrawer();
+    shell.drawerPanel = h('aside', {class: 'drawer-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': '容器详情'});
+    shell.drawerRoot = h('div', {class: 'drawer-root'}, scrim, shell.drawerPanel);
+
+    shell.cockpit = h('div', {class: 'cockpit'}, topbar, shell.rib, shell.stage, shell.footbar, shell.mainSlot);
+    page.replaceChildren(shell.cockpit, shell.drawerRoot);
+  }
+
+  function closeDrawer() {
+    if (!state.selected) return;
+    state.selected = '';
+    shell.drawerRoot.classList.remove('open');
+    renderListOnly();
+  }
+
+  /* 通用像素精确单调样条渲染（带顶置固定读数回调） */
+  function drawSplinePlot(plotEl, ptsData, isStale, onHover, onLeave) {
+    if (!plotEl || plotEl.clientWidth < 40 || plotEl.clientHeight < 20) return;
+    const W = Math.round(plotEl.clientWidth), H = Math.round(plotEl.clientHeight);
+    const n = ptsData.length;
+    const vals = ptsData.map(p => p.val);
+    const maxV = Math.max(...vals, 1), minV = Math.min(...vals, 0);
+    const lo = n >= 2 && minV > 0 ? Math.max(0, minV * 0.85) : 0;
+    const hi = maxV * 1.12 || 1;
+    const padT = 6, padB = 5, innerH = Math.max(12, H - padT - padB);
+    const xAt = i => n === 1 ? W - 4 : (i / (n - 1)) * (W - 8) + 4;
+    const yAt = v => padT + innerH - clamp((v - lo) / ((hi - lo) || 1), 0, 1) * innerH;
+    const coords = ptsData.map((p, i) => ({x: xAt(i), y: yAt(p.val)}));
+    const pathD = monoPath(coords);
+    const stroke = isStale ? 'var(--t3)' : 'var(--accent)';
+    const gid = 'c-mem-' + state.gid++;
+    const last = coords[n - 1];
+    const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true'},
+      svgEl('defs', null,
+        svgEl('linearGradient', {id: gid, x1: '0', y1: '0', x2: '0', y2: '1'},
+          svgEl('stop', {offset: '0%', 'stop-color': stroke, 'stop-opacity': isStale ? '0.10' : '0.26'}),
+          svgEl('stop', {offset: '100%', 'stop-color': stroke, 'stop-opacity': '0.0'}),
+        ),
+      ),
+      svgEl('line', {x1: 0, x2: W, y1: (H * 0.5).toFixed(1), y2: (H * 0.5).toFixed(1), stroke: 'var(--line-2)', 'stroke-width': 1, 'stroke-dasharray': '3 3'}),
+      svgEl('path', {d: `${pathD} L${last.x.toFixed(2)} ${H} L${coords[0].x.toFixed(2)} ${H}Z`, fill: `url(#${gid})`}),
+      svgEl('path', {d: pathD, fill: 'none', stroke, 'stroke-width': 2.1, 'stroke-linecap': 'round'}),
+      svgEl('circle', {cx: last.x.toFixed(1), cy: last.y.toFixed(1), r: 5.5, fill: stroke, 'fill-opacity': isStale ? '0.12' : '0.22'}),
+      svgEl('circle', {cx: last.x.toFixed(1), cy: last.y.toFixed(1), r: 3.0, fill: stroke, stroke: 'var(--card)', 'stroke-width': 1.4}),
+    );
+    const line = h('div', {class: 'probe-line'}), dot = h('div', {class: 'probe-dot'});
+    plotEl.replaceChildren(svg, line, dot);
+
+    function showAt(clientX) {
+      const rect = plotEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const rx = clamp(clientX - rect.left, 0, rect.width);
+      let best = 0, dist = Infinity;
+      for (let i = 0; i < n; i++) {
+        const px = coords[i].x / W * rect.width;
+        const d0 = Math.abs(px - rx);
+        if (d0 < dist) { dist = d0; best = i; }
+      }
+      const px = coords[best].x / W * rect.width, py = coords[best].y / H * rect.height;
+      line.style.left = px.toFixed(1) + 'px';
+      dot.style.left = px.toFixed(1) + 'px'; dot.style.top = py.toFixed(1) + 'px';
+      plotEl.classList.add('probing');
+      if (onHover) onHover(ptsData[best]);
+    }
+    function clear() {
+      plotEl.classList.remove('probing');
+      if (onLeave) onLeave();
+    }
+    plotEl.onpointerdown = e => showAt(e.clientX);
+    plotEl.onpointermove = e => { if (e.pointerType !== 'touch' || e.buttons) showAt(e.clientX); };
+    plotEl.onpointerleave = clear;
+    plotEl.onpointercancel = clear;
+  }
+
+  /* 顶部总内存平滑曲线 */
+  function drawMemSpline(cons, isStale) {
+    const plot = shell.memPlot;
+    if (!plot || plot.clientWidth < 40 || plot.clientHeight < 20) return;
+    let ptsData = [], idleL = '运行内存趋势', idleR = '';
+    if (state.memHistory.length >= 2) {
+      ptsData = state.memHistory.map(p => ({label: p.label, val: p.val}));
+      idleR = `最近 ${ptsData.length} 帧 · 5s`;
+    } else {
+      const runMem = cons.filter(x => x.state === 'running' && x.mem != null).sort((a, b) => b.mem - a.mem);
+      if (runMem.length >= 2) {
+        ptsData = runMem.slice(0, 12).map(x => ({label: x.name, val: x.mem}));
+        idleL = '内存分布';
+        idleR = `Top ${ptsData.length}`;
+      } else {
+        shell.memHeadL.textContent = '运行内存趋势';
+        shell.memHeadR.textContent = runMem.length ? '等待下一帧' : '暂无数据';
+        plot.replaceChildren(h('div', {class: 'empty-stage', style: {height: '100%', padding: '4px'}}, runMem.length ? '曲线从第二帧开始' : '暂无内存数据'));
+        return;
+      }
+    }
+    const setIdle = () => { shell.memHeadL.textContent = idleL; shell.memHeadR.textContent = idleR; };
+    setIdle();
+    drawSplinePlot(plot, ptsData, isStale,
+      pt => {
+        shell.memHeadL.replaceChildren(h('strong', {class: 'mono'}, fmtBytes(pt.val) || '—'));
+        shell.memHeadR.textContent = pt.label;
+      },
+      setIdle,
+    );
+  }
+
+  function filterList(cons) {
+    return cons.filter(c => {
+      if (state.filter === 'running' && c.state !== 'running') return false;
+      if (state.filter === 'restarting' && c.state !== 'restarting') return false;
+      if (state.filter === 'stopped' && (c.state === 'running' || c.state === 'restarting')) return false;
+      if (state.query) {
+        const q = state.query;
+        if (!c.name.toLowerCase().includes(q) && !c.image.toLowerCase().includes(q) && !c.status.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function makeCopyBtn(text) {
+    const btn = h('button', {type: 'button', class: 'cp-btn'}, '复制');
+    btn.onclick = () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      btn.textContent = '已复制';
+      setTimeout(() => { btn.textContent = '复制'; }, 1400);
+    };
+    return btn;
+  }
+
+  /* 右侧滑出只读详情抽屉 */
+  function renderDrawer() {
+    const v = state.view;
+    const sel = state.selected && v && v.kind === 'list' ? v.list.find(c => (c.id || c.name) === state.selected || c.name === state.selected) : null;
+    if (!sel) {
+      shell.drawerRoot.classList.remove('open');
+      return;
+    }
+    const isStale = stale();
+    const runMem = v.list.filter(x => x.state === 'running' && x.mem != null);
+    const sum = runMem.reduce((a, x) => a + x.mem, 0);
+    const hasLim = sel.limit > 0 && sel.mem != null;
+    const pct = hasLim ? clamp(sel.mem / sel.limit * 100, 0, 100) : (sel.mem != null && sum > 0 ? clamp(sel.mem / sum * 100, 0, 100) : 0);
+    const isWarn = hasLim && sel.mem / sel.limit >= LIMIT_WARN;
+
+    const closeBtn = h('button', {type: 'button', class: 'dr-close', 'aria-label': '关闭详情面板'}, '×');
+    closeBtn.onclick = () => closeDrawer();
+
+    const head = h('div', {class: 'dr-head'},
+      h('div', {class: 'dr-title-wrap'},
+        h('div', {class: 'dr-title-row'},
+          h('span', {class: `sd sx ${tone(sel)}`}),
+          h('h2', {class: 'dr-name mono'}, sel.name),
+          h('span', {class: `sl ${tone(sel)}`}, stateLabel(sel.state)),
+        ),
+        h('div', {class: 'dr-img mono'}, `${sel.image || '—'}${sel.id ? ' · ' + sel.id.slice(0, 12) : ''}`),
+      ),
+      closeBtn,
+    );
+
+    const kpis = h('div', {class: 'dr-kpis'},
+      h('div', {class: 'dr-kpi'},
+        h('span', {class: 'dr-kpi-lb'}, '当前内存'),
+        h('strong', {class: 'dr-kpi-val mono'}, fmtBytes(sel.mem) ?? '—'),
+        h('span', {class: 'dr-kpi-sub'}, sel.mem != null ? 'docker stats 口径' : (sel.why || '无内存读数')),
+      ),
+      h('div', {class: 'dr-kpi'},
+        h('span', {class: 'dr-kpi-lb'}, hasLim ? '内存上限' : '占运行总内存'),
+        h('strong', {class: 'dr-kpi-val mono'}, hasLim ? fmtBytes(sel.limit) : (sel.mem != null && sum > 0 ? `${Math.max(1, Math.round(pct))}%` : '—')),
+        h('span', {class: 'dr-kpi-sub mono'}, hasLim ? `已用 ${Math.round(pct)}%` : (sel.limit > 0 ? `上限 ${fmtBytes(sel.limit)}` : '未设置内存上限')),
+      ),
+    );
+
+    /* 单容器内存曲线 */
+    const histKey = sel.id || sel.name;
+    const series = state.perMem[histKey] || [];
+    const chMeta = h('span', {class: 'mono'}, series.length >= 2 ? `最近 ${series.length} 帧 · 5s` : '采样中');
+    const drPlot = h('div', {class: 'dr-plot'});
+    const chartCard = h('div', {class: 'dr-chart-card'},
+      h('div', {class: 'dr-chart-h'}, h('span', null, '容器内存趋势'), chMeta),
+      drPlot,
+    );
+
+    const rows = [
+      ['容器名称', sel.name, true, false],
+      ['容器 ID', sel.id ? sel.id.slice(0, 12) : '—', true, sel.id || ''],
+      ['镜像与标签', sel.image || '—', true, sel.image || ''],
+      ['运行状态', stateLabel(sel.state), false, false],
+      ['Docker 状态', sel.status || '—', true, false],
+      ['内存上限', sel.limit > 0 ? fmtBytes(sel.limit) : '未限制', true, false],
+    ];
+    const dl = h('dl', {class: 'dr-dl'},
+      rows.map(([k, val, mono, copyVal]) => h('div', {class: 'dr-row'},
+        h('dt', null, k),
+        h('dd', {class: mono ? 'mono' : null}, h('span', null, val), copyVal ? makeCopyBtn(copyVal) : null),
+      )),
+    );
+
+    const bodyKids = [
+      kpis,
+      hasLim ? h('div', {class: 't-bar', style: {height: '5px'}}, h('b', {class: isWarn ? 'warn' : '', style: {width: pct.toFixed(1) + '%'}})) : null,
+      chartCard,
+      h('div', null, h('div', {class: 'dr-sec-t'}, '基础属性（只读）'), dl),
+      sel.why ? h('div', {class: 'dr-note'}, `内存读取说明：${sel.why}`) : null,
+      h('div', {class: 'dr-note'}, 'Hearth 容器视图保持纯只读，不包含启停、重启或配置变更操作；按 Esc 键可关闭本面板。'),
+    ];
+    shell.drawerPanel.replaceChildren(head, h('div', {class: 'dr-body'}, ...bodyKids));
+    shell.drawerRoot.classList.add('open');
+
+    requestAnimationFrame(() => {
+      if (series.length >= 2) {
+        const idleTxt = `最近 ${series.length} 帧 · 5s`;
+        drawSplinePlot(drPlot, series, isStale,
+          pt => { chMeta.textContent = `${pt.label} · ${fmtBytes(pt.val) || '—'}`; },
+          () => { chMeta.textContent = idleTxt; },
+        );
+      } else {
+        drPlot.replaceChildren(h('div', {class: 'empty-stage', style: {height: '100%'}},
+          sel.state !== 'running' ? '容器未运行，无实时内存曲线' : '采满 2 帧（约 5 秒）后绘制该容器内存趋势',
+        ));
+      }
+    });
+  }
+
+  function renderMatrixAndFooter() {
+    const v = state.view;
+    if (!v || v.kind !== 'list') return;
+    const sorted = sortCons(v.list);
+    const filtered = filterList(sorted);
+    const runMem = v.list.filter(x => x.state === 'running' && x.mem != null);
+    const maxRunMem = runMem.length ? Math.max(...runMem.map(x => x.mem), 1) : 1;
+    const sum = runMem.reduce((a, x) => a + x.mem, 0);
+    const miss = v.list.filter(x => x.state === 'running' && x.mem == null);
+
+    shell.searchClr.classList.toggle('show', Boolean(state.query));
+    shell.resetBtn.classList.toggle('show', state.filter !== 'all' || Boolean(state.query));
+
+    shell.stageTitle.textContent = filtered.length === v.list.length
+      ? `全部容器 · ${v.list.length}`
+      : `筛选结果 · ${filtered.length} / ${v.list.length}`;
+    shell.stageSub.textContent = v.list.length ? '异常优先 · 点击任意实例展开右侧详情' : '';
+
+    if (!v.list.length) {
+      shell.stageR.replaceChildren();
+      shell.matrix.className = 'matrix';
+      shell.matrix.style.gridTemplateColumns = '1fr';
+      shell.matrix.style.gridAutoRows = '';
+      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, 'Docker 在运行，里面还没有任何容器。')));
+      renderFootbar(miss);
+      return;
+    }
+    if (!filtered.length) {
+      shell.stageR.replaceChildren();
+      shell.matrix.className = 'matrix';
+      shell.matrix.style.gridTemplateColumns = '1fr';
+      shell.matrix.style.gridAutoRows = '';
+      const rst = h('button', {type: 'button', class: 'empty-act'}, '显示全部容器');
+      rst.onclick = () => { state.filter = 'all'; state.query = ''; shell.searchIn.value = ''; state.page = 0; render(); };
+      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, '没有匹配当前筛选条件的容器。'), rst));
+      renderFootbar(miss);
+      return;
+    }
+
+    const matW = Math.max(200, shell.matrix.clientWidth || (window.innerWidth - 48));
+    const matH = Math.max(80, shell.matrix.clientHeight || 280);
+
+    if (state.viewMode === 'list') {
+      const headH = 28;
+      const availH = Math.max(44, matH - headH);
+      const rowH = 44;
+      const perPage = Math.max(1, Math.floor(availH / rowH));
+      const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      state.page = clamp(state.page, 0, totalPages - 1);
+      const slice = filtered.slice(state.page * perPage, (state.page + 1) * perPage);
+      const stretchedRow = totalPages === 1 && slice.length > 0 ? clamp(Math.floor(availH / slice.length), 40, 56) : rowH;
+
+      shell.matrix.className = 'matrix mode-table';
+      shell.matrix.style.gridTemplateColumns = '';
+      shell.matrix.style.gridAutoRows = '';
+      shell.matrix.style.setProperty('--trh', stretchedRow + 'px');
+
+      const thead = h('div', {class: 'ctbl-head'},
+        h('span', null, '容器名称与镜像'),
+        h('span', {class: 'ct-state-col'}, '状态'),
+        h('span', {class: 'ct-status-col'}, 'Docker 状态'),
+        h('span', {class: 'r'}, '内存占用'),
+        h('span', {class: 'r'}, '检视'),
+      );
+      const rows = slice.map(x => {
+        const key = x.id || x.name;
+        const hasLim = x.limit > 0 && x.mem != null;
+        const pct = hasLim ? clamp(x.mem / x.limit * 100, 0, 100) : (x.mem != null ? clamp(x.mem / maxRunMem * 100, 2, 100) : 0);
+        const isWarn = hasLim && x.mem / x.limit >= LIMIT_WARN;
+        const subStr = hasLim ? `/ ${fmtBytes(x.limit)}` : (x.mem != null && sum > 0 ? `${Math.max(1, Math.round(x.mem / sum * 100))}%` : '');
+        const memNode = h('span', {class: 'ct-mem-val mono n'}, fmtBytes(x.mem) ?? h('i', {class: 'na'}, '—'));
+        memNode.dataset.k = `m:${x.name}`;
+        const row = h('button', {type: 'button', class: 'ctbl-row' + (state.selected === key ? ' sel' : '')},
+          h('div', {class: 'ct-main'},
+            h('span', {class: 'ct-name mono'}, x.name),
+            h('span', {class: 'ct-img mono'}, `${x.image || '—'}${x.id ? ' · ' + x.id.slice(0, 8) : ''}`),
+          ),
+          h('div', {class: 'ct-state ct-state-col'}, h('span', {class: `sd sx ${tone(x)}`}), h('span', {class: `sl ${tone(x)}`}, stateLabel(x.state))),
+          h('div', {class: 'ct-status mono ct-status-col', title: x.status}, x.status || '—'),
+          h('div', {class: 'ct-mem-cell'},
+            h('div', {class: 'ct-mem-top'}, memNode, subStr ? h('span', {class: 'ct-mem-sub mono'}, subStr) : null),
+            h('div', {class: 'ct-mem-bar'}, x.mem != null ? h('b', {class: (hasLim ? '' : 'share ') + (isWarn ? 'warn' : ''), style: {width: pct.toFixed(1) + '%'}}) : null),
+          ),
+          h('span', {class: 'ct-go'}, '详情 ›'),
+        );
+        row.onclick = () => {
+          state.selected = state.selected === key ? '' : key;
+          renderMatrixAndFooter();
+          renderDrawer();
+        };
+        return row;
+      });
+      shell.matrix.replaceChildren(thead, h('div', {class: 'ctbl-body'}, ...rows));
+      renderPager(totalPages);
+      renderFootbar(miss);
+      return;
+    }
+
+    /* 卡片视图：自适应列数与密度 */
+    const cols = matW >= 1120 ? Math.min(4, Math.max(2, filtered.length)) : matW >= 740 ? Math.min(3, Math.max(2, filtered.length)) : matW >= 480 ? 2 : 1;
+    const gap = 9;
+    let mode = 'rich', cardH = 104;
+    const rowsNeeded = Math.ceil(filtered.length / cols);
+    if (rowsNeeded * (104 + gap) - gap <= matH) { mode = 'rich'; cardH = 104; }
+    else if (rowsNeeded * (68 + gap) - gap <= matH) { mode = 'compact'; cardH = 68; }
+    else { mode = 'dense'; cardH = 44; }
+
+    const maxRows = Math.max(1, Math.floor((matH + gap) / (cardH + gap)));
+    const perPage = Math.max(1, cols * maxRows);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    state.page = clamp(state.page, 0, totalPages - 1);
+    const slice = filtered.slice(state.page * perPage, (state.page + 1) * perPage);
+    const actualRows = Math.ceil(slice.length / cols);
+    const stretchedH = totalPages === 1 && actualRows > 0
+      ? clamp(Math.floor((matH - (actualRows - 1) * gap) / actualRows), cardH, mode === 'rich' ? 132 : mode === 'compact' ? 84 : 54)
+      : cardH;
+
+    shell.matrix.className = `matrix mode-${mode}`;
+    shell.matrix.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    shell.matrix.style.gridAutoRows = `${stretchedH}px`;
+
+    const tiles = slice.map(x => {
+      const key = x.id || x.name;
+      const hasLim = x.limit > 0 && x.mem != null;
+      const pct = hasLim ? clamp(x.mem / x.limit * 100, 0, 100) : (x.mem != null ? clamp(x.mem / maxRunMem * 100, 2, 100) : 0);
+      const isWarn = hasLim && x.mem / x.limit >= LIMIT_WARN;
+      const shareStr = hasLim
+        ? `上限 ${fmtBytes(x.limit)}`
+        : x.mem != null && sum > 0
+          ? `占 ${Math.max(1, Math.round(x.mem / sum * 100))}%`
+          : (x.why || stateLabel(x.state));
+
+      const memNode = h('span', {class: 't-mem mono n'}, fmtBytes(x.mem) ?? h('i', {class: 'na'}, '—'));
+      memNode.dataset.k = `m:${x.name}`;
+
+      const tile = h('button', {
+        type: 'button',
+        class: 'tile' + (state.selected === key ? ' sel' : ''),
+        title: `${x.name} · ${x.image} · ${x.status}`,
+      },
+        h('div', {class: 't-top'},
+          h('span', {class: `sd sx ${tone(x)}`}),
+          h('span', {class: 't-name mono'}, x.name),
+          x.state !== 'running' ? h('span', {class: `sl ${tone(x)}`}, stateLabel(x.state)) : null,
+          memNode,
+        ),
+        h('div', {class: 't-mid mono'},
+          h('span', {class: 't-img'}, x.image || '—'),
+          h('span', {class: 't-stat'}, x.status || stateLabel(x.state)),
+        ),
+        h('div', {class: 't-bar-row'},
+          h('div', {class: 't-bar'}, x.mem != null ? h('b', {class: (hasLim ? '' : 'share ') + (isWarn ? 'warn' : ''), style: {width: pct.toFixed(1) + '%'}}) : null),
+          h('span', {class: 't-lim mono'}, shareStr),
+        ),
+      );
+      tile.onclick = () => {
+        state.selected = state.selected === key ? '' : key;
+        renderMatrixAndFooter();
+        renderDrawer();
+      };
+      return tile;
+    });
+    shell.matrix.replaceChildren(...tiles);
+    renderPager(totalPages);
+    renderFootbar(miss);
+  }
+
+  function renderPager(totalPages) {
+    if (totalPages > 1) {
+      const pager = h('div', {class: 'pager'},
+        h('button', {type: 'button', class: 'pg-btn', disabled: state.page <= 0, 'aria-label': '上一页'}, '‹'),
+        h('span', {class: 'pg-num mono'}, `${state.page + 1} / ${totalPages}`),
+        h('button', {type: 'button', class: 'pg-btn', disabled: state.page >= totalPages - 1, 'aria-label': '下一页'}, '›'),
+      );
+      pager.firstChild.onclick = () => { state.page--; renderMatrixAndFooter(); };
+      pager.lastChild.onclick = () => { state.page++; renderMatrixAndFooter(); };
+      shell.stageR.replaceChildren(pager);
+    } else {
+      shell.stageR.replaceChildren();
+    }
+  }
+
+  function renderFootbar(miss) {
+    const hint = miss.length
+      ? `${miss.length} 个运行容器读不到内存${miss[0].why ? '：' + miss[0].why : ''} · 只读模式，每 5 秒刷新`
+      : '只读模式：无启停或重启操作 · 点击任意容器可检视详情与内存曲线 · 每 5 秒刷新';
+    shell.footbar.replaceChildren(h('span', {class: 'dotline' + (miss.length ? ' warn' : '')}), h('div', {class: 'fb-txt'}, hint));
+  }
+
+  function renderListOnly() {
+    renderMatrixAndFooter();
+  }
+
+  /* ---------- 交叉淡入 ---------- */
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function snapshot() {
+    const o = Object.create(null);
+    page.querySelectorAll('.n').forEach(node => {
+      if (node.dataset.k) o[node.dataset.k] = {text: node.textContent, nodes: [...node.childNodes].map(n => n.cloneNode(true))};
+    });
+    return o;
+  }
+  function settle() {
+    page.querySelectorAll('.xf-old').forEach(n => n.remove());
+    page.querySelectorAll('.xf-new').forEach(n => n.replaceWith(...n.childNodes));
+  }
+  let settleTimer = 0;
+  function fade(old) {
+    if (still) return;
+    page.querySelectorAll('.n').forEach(node => {
+      const was = old[node.dataset.k];
+      if (!was || was.text === node.textContent) return;
+      const fresh = h('span', {class: 'xf-new'});
+      while (node.firstChild) fresh.appendChild(node.firstChild);
+      const ghost = h('span', {class: 'xf-old', 'aria-hidden': 'true'}, ...was.nodes);
+      node.append(fresh, ghost);
+    });
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 220);
+  }
+
+  function buildMsgNode(v) {
+    const map = {
+      linux: ['bad', '读不到容器列表', 'Hearth 需要在 Linux 主机上运行；容器列表与内存从 Docker 与 cgroup v2 读取。', v.raw, '每 5 秒自动重试'],
+      retry: ['bad', '暂时读不到容器列表', '还没有拿到过数据。通常是服务刚启动或网络不通。', '', '每 5 秒自动重试'],
+      fail: ['bad', '暂时读不到容器列表', 'Docker 没有给出容器清单。', v.raw, '每 5 秒自动重试'],
+      nodocker: ['off', '未配置 Docker', WHY[v.why].s, v.raw, '每 5 秒自动检查'],
+    };
+    const m = map[v.kind];
+    if (!m) return null;
+    return h('div', {class: 'pg-msg'},
+      h('h1', null, h('span', {class: `dotline ${m[0]}`}), m[1]),
+      h('p', null, m[2]),
+      m[3] ? h('p', {class: 'why'}, m[3]) : null,
+      h('span', {class: 'retry'}, m[4]),
+    );
+  }
+
+  function render() {
+    const tier = detectTier();
+    ensureShell();
+    const v = state.view || {kind: state.asked ? 'retry' : ''};
+    const isStale = stale(), agoText = isStale ? ago() : '';
+    page.className = `page tier-${tier}` + (isStale ? ' stale' : '');
+    if (v.kind === 'list' && v.host) document.title = `容器 · ${v.host}`;
+
+    settle();
+    const old = snapshot();
+
+    /* 顶栏状态同步 */
+    if (v.host) {
+      shell.topSep.style.display = '';
+      shell.topHost.replaceChildren(h('span', {class: 'dotline' + (v.kind === 'list' ? (isStale || v.counts.rs > 0 ? ' warn' : '') : ' off')}), v.host);
+      shell.topHost.style.display = '';
+    } else {
+      shell.topSep.style.display = 'none';
+      shell.topHost.style.display = 'none';
+    }
+
+    if (isStale) { shell.topWarn.textContent = `已过期 ${agoText} · 重试中`; shell.topWarn.style.display = ''; }
+    else { shell.topWarn.style.display = 'none'; }
+
+    if (!v.kind) {
+      shell.topDot.className = 'dotline off';
+      shell.topMeta.textContent = '加载中…';
+      shell.rib.style.display = 'none';
+      shell.stage.style.display = 'none';
+      shell.footbar.style.display = 'none';
+      shell.mainSlot.style.display = 'grid';
+      shell.mainSlot.replaceChildren(h('div', {class: 'pg-msg'},
+        h('div', {class: 'skel'}, h('i', {style: {width: '35%'}}), h('i', {class: 'b', style: {width: '55%'}}), h('div', {class: 'skel-big'})),
+      ));
+      syncTicker();
+      return;
+    }
+
+    if (v.kind !== 'list') {
+      shell.topDot.className = 'dotline ' + (v.kind === 'nodocker' ? 'off' : 'bad');
+      shell.topMeta.textContent = v.kind === 'nodocker' ? '未配置' : '读取失败';
+      shell.rib.style.display = 'none';
+      shell.stage.style.display = 'none';
+      shell.footbar.style.display = 'none';
+      shell.mainSlot.style.display = 'grid';
+      shell.mainSlot.replaceChildren(buildMsgNode(v));
+      shell.drawerRoot.classList.remove('open');
+      syncTicker();
+      return;
+    }
+
+    shell.mainSlot.style.display = 'none';
+    shell.rib.style.display = '';
+    shell.stage.style.display = '';
+    shell.footbar.style.display = '';
+
+    const c = v.counts, cons = v.list;
+    const hasRs = c.rs > 0;
+    shell.topDot.className = 'dotline' + (state.paused ? ' off' : (isStale || hasRs) ? ' warn' : '');
+    shell.topMeta.textContent = state.paused ? `已暂停 · ${clock(v.at)}` : isStale ? `上次 ${clock(v.at)}` : (tier === 'phone' || tier === 'land' ? clock(v.at) : `${clock(v.at)} · 5s`);
+
+    /* 4 张可点击状态统计筛选卡 */
+    const runRatio = c.total ? Math.round(c.run / c.total * 100) : 0;
+    const kpiDefs = [
+      {k: 'all', lb: '全部容器', cnt: c.total, cap: '当前托管实例', dot: '', tone: ''},
+      {k: 'running', lb: '运行中', cnt: c.run, cap: `在线占比 ${runRatio}%`, dot: 'running', tone: 'ok'},
+      {k: 'restarting', lb: '重启中', cnt: c.rs, cap: c.rs > 0 ? '需关注状态波动' : '当前无重启实例', dot: 'restarting', tone: c.rs > 0 ? 'warn' : 'muted'},
+      {k: 'stopped', lb: '已停止', cnt: c.stopped, cap: '退出或已暂停', dot: 'exited', tone: 'muted'},
+    ];
+    shell.kpiStrip.replaceChildren(...kpiDefs.map(d => {
+      const on = state.filter === d.k;
+      const numEl = h('div', {class: `kpi-f-num mono n ${d.tone}`}, String(d.cnt));
+      numEl.dataset.k = `k:${d.k}`;
+      const btn = h('button', {type: 'button', class: 'kpi-f' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false'},
+        h('div', {class: 'kpi-f-top'},
+          h('span', {class: 'kpi-f-lb'}, d.dot ? h('span', {class: `sd sx ${d.dot}`}) : null, d.lb),
+          on ? h('span', {class: 'kpi-f-tag'}, '已筛选') : null,
+        ),
+        numEl,
+        h('div', {class: 'kpi-f-cap'}, d.cap),
+      );
+      btn.onclick = () => {
+        state.filter = (state.filter === d.k && d.k !== 'all') ? 'all' : d.k;
+        state.page = 0;
+        render();
+      };
+      return btn;
+    }));
+
+    /* 状态构成细条 */
+    const exitedCnt = cons.filter(x => x.state === 'exited').length;
+    const otherCnt = Math.max(0, c.stopped - exitedCnt);
+    const total = Math.max(1, c.total);
+    shell.compBar.replaceChildren(
+      c.run ? h('b', {style: {width: (c.run / total * 100).toFixed(2) + '%', background: 'var(--ok)'}}) : null,
+      c.rs ? h('b', {style: {width: (c.rs / total * 100).toFixed(2) + '%', background: 'var(--warn-dot)'}}) : null,
+      exitedCnt ? h('b', {style: {width: (exitedCnt / total * 100).toFixed(2) + '%', background: 'var(--exited)'}}) : null,
+      otherCnt ? h('b', {style: {width: (otherCnt / total * 100).toFixed(2) + '%', background: 'var(--t3)'}}) : null,
+    );
+
+    /* 内存总量 + 平滑曲线 */
+    const runMem = cons.filter(x => x.state === 'running' && x.mem != null);
+    const sum = runMem.reduce((a, x) => a + x.mem, 0);
+    const miss = cons.filter(x => x.state === 'running' && x.mem == null);
+    shell.memVal.replaceChildren(runMem.length ? (fmtBytes(sum) || '—') : h('i', {class: 'na'}, '—'));
+    shell.memSub.textContent = miss.length && !runMem.length ? '运行容器均读不到内存' : `docker stats · ${runMem.length} 个有读数`;
+
+    renderMatrixAndFooter();
+    drawMemSpline(cons, isStale);
+    if (state.selected) renderDrawer();
+    fade(old);
+    syncTicker();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { clearTimeout(timer); timer = 0; syncTicker(); }
+    else if (!state.paused) poll(false);
+  });
+  let raf = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.selected) { closeDrawer(); return; }
+    if (document.activeElement === shell.searchIn) return;
+    if (e.key === 'ArrowLeft' && state.page > 0) { state.page--; renderMatrixAndFooter(); }
+    else if (e.key === 'ArrowRight') { state.page++; renderMatrixAndFooter(); }
+  });
+
+  render();
+  poll(false);
+})();
+</script>
+</body>
+</html>

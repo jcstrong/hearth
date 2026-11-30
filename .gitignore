@@ -1,0 +1,22 @@
+.DS_Store
+/bin/
+/dist/
+/web/dist/app/
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+coverage.out
+
+# Obsidian 工作区配置（docs/ 作为 vault 打开时生成）
+docs/.obsidian/
+
+# 私有项目指引，不入库（tracked 状态下需先 git rm --cached CLAUDE.md 才生效）
+CLAUDE.md
+
+# IDE 与本地配置
+.idea/
+.vscode/
+.claude/

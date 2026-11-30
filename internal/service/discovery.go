@@ -1,0 +1,826 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jcstrong/hearth/internal/discover"
+	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/tailscale"
+)
+
+// Candidate is one discovered service as the front end sees it.
+type Candidate struct {
+	ID        string   `json:"id"`
+	Source    string   `json:"source"`
+	Port      int      `json:"port"`
+	AltPorts  []int    `json:"alt_ports,omitempty"` // other ports merged into this candidate
+	Bind      string   `json:"bind"`
+	Name      string   `json:"name"`
+	Title     string   `json:"title,omitempty"`
+	Process   string   `json:"process,omitempty"`
+	Container string   `json:"container,omitempty"`
+	Image     string   `json:"image,omitempty"`
+	URL       string   `json:"url,omitempty"`
+	LocalURL  string   `json:"local_url"`
+	RemoteURL string   `json:"remote_url,omitempty"`
+	Icon      IconMeta `json:"icon"`
+	AppID     string   `json:"app_id,omitempty"`
+	FirstSeen int64    `json:"first_seen"`
+	LastSeen  int64    `json:"last_seen"`
+}
+
+// DiscoveryScanResult is one discovery scan. The Go name differs from the
+// wire ScanResult because NotifyService already owns that name in this package.
+type DiscoveryScanResult struct {
+	ScannedAt  int64       `json:"scanned_at"`
+	Candidates []Candidate `json:"candidates"`
+}
+
+// DiscoveryService scans the machine for web services and manages candidates.
+// One scan runs per process: concurrent callers wait for it and
+// share its result.
+type DiscoveryService struct {
+	d Deps
+
+	mu       sync.Mutex
+	inflight *scanCall
+
+	// sig is the listening-port set the last scan saw and scannedAt when it
+	// ran (ms); the scheduler compares a cheap fresh read against them.
+	// Both are only touched under mu.
+	sig       string
+	scannedAt int64
+}
+
+// scanCall carries one running scan's outcome to the callers that joined it.
+type scanCall struct {
+	done chan struct{}
+	res  DiscoveryScanResult
+	err  error
+}
+
+func newDiscoveryService(d Deps) *DiscoveryService { return &DiscoveryService{d: d} }
+
+// Scan probes the machine and returns the candidate list (POST /api/discovery/scan).
+// The whole scan is capped at 20 seconds.
+func (s *DiscoveryService) Scan(ctx context.Context) (DiscoveryScanResult, error) {
+	s.mu.Lock()
+	if s.inflight != nil {
+		c := s.inflight
+		s.mu.Unlock()
+		select {
+		case <-c.done:
+			return c.res, c.err
+		case <-ctx.Done():
+			return DiscoveryScanResult{}, ctx.Err()
+		}
+	}
+	c := &scanCall{done: make(chan struct{})}
+	s.inflight = c
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.inflight = nil
+		s.mu.Unlock()
+		close(c.done)
+	}()
+	c.res, c.err = s.scanOnce(ctx)
+	return c.res, c.err
+}
+
+// scanOnce runs one full discovery scan across listeners, Docker, Tailscale and HTTP probes.
+func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, error) {
+	sctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	src := s.d.Discover
+
+	listeners, err := src.Listeners(sctx)
+	if err != nil {
+		if errors.Is(err, discover.ErrNoProc) {
+			// Not a Linux box, or /proc unreadable: leave the table alone and
+			// return the current list (待确认 #5).
+			now := s.d.Now().UnixMilli()
+			cands, err := s.Candidates(ctx)
+			if err != nil {
+				return DiscoveryScanResult{}, err
+			}
+			return DiscoveryScanResult{ScannedAt: now, Candidates: cands}, nil
+		}
+		return DiscoveryScanResult{}, herr.Wrap(err, "scan_failed", "could not read the listening ports", "")
+	}
+	procs := map[uint64]discover.Proc{}
+	if m, err := src.Processes(sctx); err == nil {
+		procs = m
+	}
+	containers := []discover.Container{}
+	if cs, err := src.Containers(sctx); err == nil {
+		containers = cs
+	}
+
+	// Tailnet, best effort: the DNS name for url, the serve entries for
+	// remote_url.
+	dnsName := ""
+	if st, err := s.d.Tailnet.Status(sctx); err == nil && st.Self.DNSName != "" {
+		dnsName = st.Self.DNSName
+	}
+	remote := map[int]string{}
+	if raw, _, err := s.d.Tailnet.GetServeConfig(sctx); err == nil {
+		remote = remoteFromServe(raw)
+	}
+	lanIPv4 := ""
+	if dnsName == "" {
+		lanIPv4 = src.LANIPv4()
+	}
+
+	selfPorts := selfPortSet(s.d.SelfListen, discover.SelfPorts(listeners, procs, s.d.SelfExe))
+
+	// Probe every port that survives the exclusions, 8 at a time.
+	targets := map[int]probeTarget{}
+	for _, l := range listeners {
+		if portExcluded(selfPorts, s.d.StaticPorts, s.d.proxyPorts(), l.Port) {
+			continue
+		}
+		targets[l.Port] = probeTarget{bind: l.Bind, ip: l.IP, loopback: l.OnLoopback()}
+	}
+	for _, c := range containers {
+		for _, p := range c.Ports {
+			if _, ok := targets[p.Public]; ok {
+				continue
+			}
+			if portExcluded(selfPorts, s.d.StaticPorts, s.d.proxyPorts(), p.Public) {
+				continue
+			}
+			targets[p.Public] = probeTarget{bind: p.Bind, ip: p.IP}
+		}
+	}
+	probes := map[int]discover.Probe{}
+	viaLoop := map[int]bool{}
+	probeAll(sctx, src, targets, probes, viaLoop)
+
+	apps, err := s.d.Store.ListApps(sctx)
+	if err != nil {
+		return DiscoveryScanResult{}, storeErr(err, "failed to list apps")
+	}
+	now := s.d.Now().UnixMilli()
+	rows := buildCandidates(scanInput{
+		listeners: listeners, processes: procs, containers: containers,
+		probes: probes, viaLoop: viaLoop, remote: remote, dnsName: dnsName, lanIPv4: lanIPv4,
+		apps: apps, scanAt: now, selfPorts: selfPorts, staticPorts: s.d.StaticPorts, proxyPorts: s.d.proxyPorts(),
+	})
+	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
+		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
+	}
+	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
+		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
+	}); err != nil {
+		return DiscoveryScanResult{}, storeErr(err, "failed to record the scan time")
+	}
+	s.mu.Lock()
+	s.sig, s.scannedAt = portSignature(listeners, selfPorts, s.d.StaticPorts, s.d.proxyPorts()), now
+	s.mu.Unlock()
+	s.purgeStale(ctx, now)
+	cands, err := s.Candidates(ctx)
+	if err != nil {
+		return DiscoveryScanResult{}, err
+	}
+	return DiscoveryScanResult{ScannedAt: now, Candidates: cands}, nil
+}
+
+// purgeStale deletes the candidates that went away more than a day ago and
+// were never adopted. A failure only reaches the log: the next sweep retries.
+func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
+	n, err := s.d.Store.DeleteStaleCandidates(ctx, now-staleAge.Milliseconds())
+	if err != nil {
+		slog.Warn("discovery: stale candidates not purged", "err", err.Error())
+	} else if n > 0 {
+		slog.Info("discovery: stale candidates purged", "count", n)
+	}
+}
+
+// portSignature sums up the listening ports discovery reports on, so a cheap
+// read of the tables can tell whether anything moved since the last scan.
+func portSignature(ls []discover.Listen, selfPorts map[int]bool, static, proxy [2]int) string {
+	parts := make([]string, 0, len(ls))
+	for _, l := range ls {
+		if portExcluded(selfPorts, static, proxy, l.Port) {
+			continue
+		}
+		parts = append(parts, strconv.Itoa(l.Port)+":"+string(l.Bind))
+	}
+	return strings.Join(parts, " ")
+}
+
+// probeTarget is the address class a port is probed at.
+type probeTarget struct {
+	bind     discover.Bind
+	ip       string
+	loopback bool // a socket also listens on 127.0.0.1 / ::1 for this port
+}
+
+// loopbackHost is where the fallback probe of a port goes.
+const loopbackHost = "127.0.0.1"
+
+// probeAll probes every target with 8 concurrent requests. A port is probed
+// at the address it is bound to; when that does not answer with a web page
+// and the port also has a loopback socket, it is probed again on 127.0.0.1
+// (tailscale serve holds the same port on the tailnet address in front of a
+// loopback service). Only ports that answered with a page land in out, and
+// viaLoop marks those that did so through the fallback.
+func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, out map[int]discover.Probe, viaLoop map[int]bool) {
+	var (
+		mu  sync.Mutex
+		wg  sync.WaitGroup
+		sem = make(chan struct{}, 8)
+	)
+	for port, tg := range targets {
+		wg.Add(1)
+		go func(port int, tg probeTarget) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			host := loopbackHost
+			if tg.bind == discover.BindIP && tg.ip != "" {
+				host = tg.ip
+			}
+			p, err := src.Probe(ctx, "http://"+hostPort(host, port)+"/")
+			fellBack := false
+			if !answersAsPage(p, err) && tg.loopback && host != loopbackHost {
+				p, err = src.Probe(ctx, "http://"+hostPort(loopbackHost, port)+"/")
+				fellBack = true
+			}
+			if !answersAsPage(p, err) {
+				return
+			}
+			mu.Lock()
+			out[port] = p
+			if fellBack {
+				viaLoop[port] = true
+			}
+			mu.Unlock()
+		}(port, tg)
+	}
+	wg.Wait()
+}
+
+// answersAsPage reports whether a probe result can become a candidate: a web
+// page answered with a 2xx, 3xx or 4xx status.
+func answersAsPage(p discover.Probe, err error) bool {
+	return err == nil && p.HTML && p.Status >= 200 && p.Status <= 499
+}
+
+// remoteFromServe maps local port → public address using the tailscale serve
+// config: a Web entry whose "/" handler proxies to http://127.0.0.1:<port> or
+// http://localhost:<port> (trailing slash optional) gives that port the entry's
+// own address. Read-only.
+func remoteFromServe(raw []byte) map[int]string {
+	out := map[int]string{}
+	sc, err := tailscale.ParseServeConfig(raw)
+	if err != nil {
+		return out
+	}
+	for key, wh := range sc.Web {
+		host, portStr, err := net.SplitHostPort(key)
+		if err != nil {
+			continue
+		}
+		rport, err := strconv.Atoi(portStr)
+		if err != nil {
+			continue
+		}
+		proxy := strings.TrimSuffix(wh.Handlers["/"].Proxy, "/")
+		for _, prefix := range []string{"http://127.0.0.1:", "http://localhost:"} {
+			if rest, ok := strings.CutPrefix(proxy, prefix); ok {
+				if lp, err := strconv.Atoi(rest); err == nil && lp > 0 {
+					out[lp] = tailscale.URL(host, rport)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// skipPorts are the well-known non-web ports discovery never reports.
+var skipPorts = map[int]bool{
+	22: true, 25: true, 53: true, 111: true, 139: true, 445: true, 631: true,
+	2049: true, 3306: true, 5432: true, 6379: true, 11211: true, 27017: true,
+}
+
+func selfPortOf(listen string) int {
+	_, p, err := net.SplitHostPort(listen)
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// selfPortSet adds the configured SelfListen port to the ports the running
+// binary listens on. Both mark "Hearth itself" for scans that run in another
+// process than serve (M4 TS2 FAIL1): the config is the doctor/scan process's
+// own, the exe match finds the serve instance wherever it listens.
+func selfPortSet(listen string, ports map[int]bool) map[int]bool {
+	if p := selfPortOf(listen); p > 0 {
+		if ports == nil {
+			ports = map[int]bool{}
+		}
+		ports[p] = true
+	}
+	return ports
+}
+
+// portExcluded reports whether discovery leaves a port alone: Hearth's own,
+// a static hosting port, a LAN access port (the last two are Hearth
+// listening too), or one of the well-known non-web ports. Leaving the access
+// ports out also keeps them from looking like a change in the listening
+// ports: each one that came up would otherwise set off another scan.
+func portExcluded(selfPorts map[int]bool, static, proxy [2]int, p int) bool {
+	if selfPorts[p] {
+		return true
+	}
+	if inRange(p, static) || inRange(p, proxy) {
+		return true
+	}
+	return skipPorts[p]
+}
+
+// hostPort formats host:port with brackets for IPv6 literals.
+func hostPort(host string, port int) string {
+	if strings.Contains(host, ":") {
+		return "[" + host + "]:" + strconv.Itoa(port)
+	}
+	return host + ":" + strconv.Itoa(port)
+}
+
+// scanInput is everything one scan observed; buildCandidates turns it into
+// candidate rows so the assembly rules stay testable without a machine.
+type scanInput struct {
+	listeners   []discover.Listen        // merged v4/v6
+	processes   map[uint64]discover.Proc // inode → process
+	containers  []discover.Container
+	probes      map[int]discover.Probe // raw probe results
+	viaLoop     map[int]bool           // ports that answered on 127.0.0.1, not on the bound address
+	remote      map[int]string         // local port → tailnet URL
+	dnsName     string                 // "" when Tailscale is unreachable
+	lanIPv4     string                 // used when dnsName is empty
+	apps        []App                  // non-deleted apps
+	scanAt      int64                  // ms
+	selfPorts   map[int]bool           // config port ∪ exe-matched ports
+	staticPorts [2]int
+	proxyPorts  [2]int // LAN access ports; zero means none (tests that predate them)
+}
+
+// draft is the candidate of one answering port, before ports of the same
+// service are folded together.
+type draft struct {
+	row  store.CandidateRow
+	proc discover.Proc // the process holding the port; empty behind a container
+	slug string        // fingerprint icon slug; "" when the service is not one of the known ones
+}
+
+// buildCandidates assembles the candidate rows of one scan.
+func buildCandidates(in scanInput) []store.CandidateRow {
+	type portInfo struct {
+		bind   discover.Bind
+		ip     string
+		inodes []uint64
+		cont   *discover.Container
+	}
+	ports := map[int]*portInfo{}
+	order := []int{}
+	get := func(p int) *portInfo {
+		if pi, ok := ports[p]; ok {
+			return pi
+		}
+		pi := &portInfo{}
+		ports[p] = pi
+		order = append(order, p)
+		return pi
+	}
+	for i := range in.listeners {
+		l := in.listeners[i]
+		if portExcluded(in.selfPorts, in.staticPorts, in.proxyPorts, l.Port) {
+			continue
+		}
+		pi := get(l.Port)
+		pi.bind, pi.ip, pi.inodes = l.Bind, l.IP, l.Inodes
+	}
+	for ci := range in.containers {
+		c := in.containers[ci]
+		for _, p := range c.Ports {
+			if portExcluded(in.selfPorts, in.staticPorts, in.proxyPorts, p.Public) {
+				continue
+			}
+			pi := get(p.Public)
+			if len(pi.inodes) == 0 && pi.cont == nil && pi.bind == "" {
+				// no /proc listener (userland-proxy off): the container's
+				// published address decides (待确认 #6)
+				pi.bind, pi.ip = p.Bind, p.IP
+			}
+			pi.cont = &c
+		}
+	}
+	sort.Ints(order) // Docker lists a container's ports in no particular order
+
+	drafts := []draft{}
+	for _, p := range order {
+		pi := ports[p]
+		pr, ok := in.probes[p]
+		if !ok || !answersAsPage(pr, nil) {
+			continue // only answering web pages become candidates
+		}
+		// A page that answered through the loopback fallback belongs to the
+		// service behind 127.0.0.1, whatever else holds the bound address.
+		bind, ip := pi.bind, pi.ip
+		if in.viaLoop[p] {
+			bind, ip = discover.BindLoopback, ""
+		}
+		d := draft{row: store.CandidateRow{
+			Port: p, Bind: string(bind), BindIP: ip,
+			Title: pr.Title, FirstSeen: in.scanAt, LastSeen: in.scanAt,
+		}}
+		row := &d.row
+		if pi.cont != nil {
+			row.Source = "docker"
+			row.Container = pi.cont.Name
+			row.Image = pi.cont.Image
+		} else {
+			row.Source = "port"
+			for _, ino := range pi.inodes {
+				if name := in.processes[ino].Name; name != "" {
+					d.proc = in.processes[ino]
+					row.Process = name
+					break
+				}
+			}
+		}
+		fpName := ""
+		if m, hit := discover.Fingerprint(row.Image, row.Container, pr.Title); hit {
+			fpName, d.slug = m.Name, m.Slug
+		} else if pr.Hint != "" {
+			if m, hit := discover.Fingerprint("", "", pr.Hint); hit {
+				fpName, d.slug = m.Name, m.Slug
+			}
+		}
+		switch {
+		case fpName != "":
+			row.Name = fpName
+		case row.Container != "":
+			row.Name = row.Container
+		case pr.Status >= 200 && pr.Status < 400 && discover.IsUsableTitle(pr.Title):
+			row.Name = pr.Title
+		case row.Process != "":
+			row.Name = row.Process
+		default:
+			row.Name = fmt.Sprintf("端口 %d", p)
+		}
+		row.IconSlug = d.slug
+
+		localHost := loopbackHost
+		if bind == discover.BindIP && ip != "" {
+			localHost = ip
+		}
+		row.LocalURL = "http://" + hostPort(localHost, p) + "/"
+		row.RemoteURL = in.remote[p]
+		switch {
+		case row.RemoteURL != "":
+			row.URL = row.RemoteURL
+		case bind == discover.BindAll:
+			host := strings.TrimSuffix(in.dnsName, ".")
+			if host == "" {
+				host = in.lanIPv4
+			}
+			if host != "" {
+				row.URL = "http://" + hostPort(host, p) + "/"
+			}
+		case bind == discover.BindIP:
+			row.URL = row.LocalURL
+		}
+		// loopback-only services keep url empty: they are not reachable from
+		// outside the machine.
+		row.AppID = matchApp(in.apps, p)
+		drafts = append(drafts, d)
+	}
+	return mergeCandidates(drafts)
+}
+
+// mergeCandidates folds the ports of one service into a single candidate:
+// every port a container publishes belongs to that container, and ports held
+// by the same process running a fingerprinted service belong to that service.
+// drafts arrive by ascending port; the lowest port is the candidate's own and
+// the others are listed in alt_ports. Nothing merges on a bare process name:
+// two "python3" processes are not one service.
+func mergeCandidates(ds []draft) []store.CandidateRow {
+	type group struct {
+		primary int   // index in ds of the candidate that stands for the service
+		alts    []int // ports folded into it so far, ascending
+	}
+	candidateID := func(row *store.CandidateRow) string {
+		if row.Source == "docker" {
+			return "docker:" + row.Container + ":" + strconv.Itoa(row.Port)
+		}
+		return "port:" + strconv.Itoa(row.Port)
+	}
+	groups := map[string]*group{}
+	folded := make([]bool, len(ds)) // folded into an earlier candidate
+	for i := range ds {
+		d := &ds[i]
+		d.row.ID = candidateID(&d.row)
+		key := ""
+		switch {
+		case d.row.Source == "docker" && d.row.Container != "":
+			key = "docker:" + d.row.Container
+		case d.slug != "" && d.proc.Name != "":
+			key = "proc:" + d.slug + "\x00" + d.proc.Name + "\x00" + d.proc.Exe
+		case d.row.Source == "port" && d.slug != "" && d.proc.Name == "":
+			// When /proc/<pid>/fd is unreadable (e.g. service runs as root/plex),
+			// fold multiple ports of the same fingerprinted service (such as Plex 32400/32401).
+			key = "slug:" + d.slug
+		}
+		if key == "" {
+			continue
+		}
+		g, ok := groups[key]
+		if !ok {
+			groups[key] = &group{primary: i}
+			continue
+		}
+		folded[i] = true
+		head := &ds[g.primary].row
+		g.alts = append(g.alts, d.row.Port)
+		head.AltPorts = append([]int(nil), g.alts...)
+		if head.AppID == "" {
+			head.AppID = d.row.AppID
+		}
+	}
+	out := make([]store.CandidateRow, 0, len(ds))
+	for i := range ds {
+		if !folded[i] {
+			out = append(out, ds[i].row)
+		}
+	}
+	return out
+}
+
+// matchApp links a candidate to an existing app: a service app on the same
+// port, or any app whose local_url is http://127.0.0.1:<port>.
+func matchApp(apps []App, port int) string {
+	for _, a := range apps {
+		if appKind(a) == "service" && a.Port == port {
+			return a.ID
+		}
+		if u, err := url.Parse(a.LocalURL); err == nil && u.Hostname() == "127.0.0.1" {
+			if p, err := strconv.Atoi(u.Port()); err == nil && p == port {
+				return a.ID
+			}
+		}
+	}
+	return ""
+}
+
+// candidateApp is the pseudo app the icon resolver resolves candidates against:
+// a stable cache id, the candidate's name and local url,
+// and lib:<slug> as the icon for fingerprinted services.
+func candidateApp(r store.CandidateRow) App {
+	var b strings.Builder
+	for _, c := range r.ID {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' {
+			b.WriteRune(c)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	a := App{ID: "cand-" + b.String(), Name: r.Name, LocalURL: r.LocalURL, Port: r.Port}
+	if r.IconSlug != "" {
+		a.Icon = "lib:" + r.IconSlug
+	}
+	return a
+}
+
+// candidateIconPath encodes a candidate id for its icon URL path. Everything
+// outside the unreserved set is percent-encoded (url.PathEscape keeps ":",
+// the fixture expects "docker%3Ajellyfin%3A8096").
+func candidateIconPath(id string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
+			c == '-', c == '_', c == '.', c == '~':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&0xF])
+		}
+	}
+	return b.String()
+}
+
+// Candidates lists the live candidates, ordered by name (GET /api/candidates).
+func (s *DiscoveryService) Candidates(ctx context.Context) ([]Candidate, error) {
+	rows, err := s.d.Store.Reads().ListCandidates(ctx)
+	if err != nil {
+		return nil, storeErr(err, "failed to list candidates")
+	}
+	out := make([]Candidate, 0, len(rows))
+	for _, r := range rows {
+		c := Candidate{
+			ID: r.ID, Source: r.Source, Port: r.Port, AltPorts: r.AltPorts, Bind: r.Bind, Name: r.Name,
+			Title: r.Title, Process: r.Process, Container: r.Container, Image: r.Image,
+			URL: r.URL, LocalURL: r.LocalURL, RemoteURL: r.RemoteURL, AppID: r.AppID,
+			FirstSeen: r.FirstSeen, LastSeen: r.LastSeen,
+		}
+		meta, err := s.d.Icons.Meta(ctx, candidateApp(r))
+		if err != nil {
+			return nil, herr.Wrap(err, "icon_error", "failed to resolve the icon of candidate "+r.ID, "")
+		}
+		// Images the pipeline resolved through /api/apps/... are served from
+		// the candidate's own endpoint instead.
+		if strings.HasPrefix(meta.Src, "/api/apps/") {
+			meta.Src = "/api/candidates/" + candidateIconPath(r.ID) + "/icon"
+		}
+		c.Icon = meta
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// Adopt turns a candidate into a link app, with an access port. The app is
+// managed=0 and never touches tailscale serve: a tailnet address comes only
+// from an explicit Expose, or from an entry the user made before.
+func (s *DiscoveryService) Adopt(ctx context.Context, a Actor, id string) (App, error) {
+	if err := a.validate(); err != nil {
+		return App{}, err
+	}
+	row, err := s.d.Store.Reads().GetCandidate(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return App{}, candidateNotFound(id)
+	}
+	if err != nil {
+		return App{}, storeErr(err, "failed to read the candidate")
+	}
+	if row.Gone {
+		return App{}, candidateNotFound(id)
+	}
+	if row.AppID != "" {
+		if _, err := s.d.Store.GetApp(ctx, row.AppID); err == nil {
+			return App{}, herr.New("candidate_adopted", "candidate "+id+" is already an app",
+				`already added as app "`+row.AppID+`"`)
+		}
+	}
+	now := s.d.Now().Unix()
+	app := App{
+		HostID: "local", Name: row.Name, Kind: "link",
+		URL: row.URL, LocalURL: row.LocalURL, RemoteURL: row.RemoteURL, Port: row.Port,
+		Owner: string(a), Source: "discovered", Status: "active",
+		// The candidate row outlives the service only for a day; the app
+		// keeps what the service was so the source can still be shown.
+		Container: row.Container, Image: row.Image, Process: row.Process, IconSlug: row.IconSlug,
+		CreatedAt: now, UpdatedAt: now,
+	}
+	err = s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
+		aid, err := newAppID(ctx, tx.Reads, row.Name, "app-"+strconv.Itoa(row.Port))
+		if err != nil {
+			return err
+		}
+		app.ID = aid
+		if err := tx.InsertApp(ctx, app); err != nil {
+			return storeErr(err, "failed to save the app")
+		}
+		if row.IconSlug != "" {
+			raw, _ := json.Marshal(IconDef{Src: "lib:" + row.IconSlug})
+			if err := tx.SetAppAppearance(ctx, aid, app.Name, string(raw), now); err != nil {
+				return storeErr(err, "failed to save the icon")
+			}
+		}
+		if err := tx.SetCandidateApp(ctx, id, aid); err != nil {
+			return storeErr(err, "failed to link the candidate")
+		}
+		// Its access port, so that phones reach the service through Hearth
+		// like any other app of this machine.
+		if target := s.d.lanTarget(app); target != "" {
+			rows, err := tx.Reads.LiveLanProxies(ctx)
+			if err != nil {
+				return storeErr(err, "failed to read the access ports")
+			}
+			exp, err := s.d.newLanExposure(ctx, aid, target, now, rows)
+			if err != nil {
+				return err
+			}
+			if err := tx.InsertExposure(ctx, *exp); err != nil {
+				return storeErr(err, "failed to save the access port")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return App{}, err
+	}
+	return app, nil
+}
+
+func candidateNotFound(id string) error {
+	return herr.New("candidate_not_found", "no candidate with id "+id,
+		"call candidates_list (or hearth discover list)")
+}
+
+// Icon returns the icon image of a candidate (GET /api/candidates/{id}/icon).
+func (s *DiscoveryService) Icon(ctx context.Context, id string) (IconFile, error) {
+	row, err := s.d.Store.Reads().GetCandidate(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return IconFile{}, candidateNotFound(id)
+	}
+	if err != nil {
+		return IconFile{}, storeErr(err, "failed to read the candidate")
+	}
+	return s.d.Icons.File(ctx, candidateApp(row), "")
+}
+
+// Scheduler cadence. A full scan probes every port, so between the scheduled
+// ones the listening ports are only compared; a scan it triggers may not
+// repeat more often than rescanMinGap, however much the ports flap.
+const (
+	rescanMinGap = time.Minute
+	staleAge     = 24 * time.Hour
+)
+
+// RunScheduler scans once after first and then every. Between those it reads
+// the listening ports every check and scans again when they changed since
+// the last scan, at most once per rescanMinGap; each pass also purges the
+// candidates that went away more than a day ago. check <= 0 turns the
+// periodic read off. Errors only reach the log.
+func (s *DiscoveryService) RunScheduler(ctx context.Context, first, every, check time.Duration) {
+	t := time.NewTimer(first)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return
+	case <-t.C:
+	}
+	s.scanQuietly(ctx)
+
+	periodic := time.NewTimer(every)
+	defer periodic.Stop()
+	var ticks <-chan time.Time
+	if check > 0 {
+		tk := time.NewTicker(check)
+		defer tk.Stop()
+		ticks = tk.C
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks:
+			s.sweep(ctx)
+		case <-periodic.C:
+			s.scanQuietly(ctx)
+			periodic.Reset(every)
+		}
+	}
+}
+
+func (s *DiscoveryService) scanQuietly(ctx context.Context) {
+	if _, err := s.Scan(ctx); err != nil && ctx.Err() == nil {
+		slog.Warn("discovery: scan failed", "err", err.Error())
+	}
+}
+
+// sweep compares the listening ports with what the last scan saw and scans
+// again when they differ; it then purges the stale candidates. It reads the
+// proc tables only, so it is cheap enough to run every minute.
+func (s *DiscoveryService) sweep(ctx context.Context) {
+	listeners, err := s.d.Discover.Listeners(ctx)
+	if err != nil {
+		return // no proc tables here, or they cannot be read right now
+	}
+	sig := portSignature(listeners, selfPortSet(s.d.SelfListen, nil), s.d.StaticPorts, s.d.proxyPorts())
+	now := s.d.Now().UnixMilli()
+	s.mu.Lock()
+	moved := sig != s.sig && now-s.scannedAt >= rescanMinGap.Milliseconds()
+	s.mu.Unlock()
+	if moved {
+		s.scanQuietly(ctx)
+	}
+	s.purgeStale(ctx, now)
+}

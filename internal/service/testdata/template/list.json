@@ -1,0 +1,11 @@
+{
+  "items": [
+    {"title": "明日降温 6℃，注意添衣", "meta": "08:00", "tag": "天气", "state": "ok"},
+    {"title": "水电账单本周五截止", "meta": "待核对", "tag": "账单", "state": "warn"},
+    {"title": "快递已到驿站", "meta": "14:22"},
+    {"title": "NAS 快照已完成", "meta": "03:00", "tag": "备份", "image": "https://example.com/photos/snapshot.jpg"},
+    {"title": "新照片已备份", "meta": "昨天", "image": "https://example.com/photos/album.jpg"},
+    {"title": "电影库新增 3 部", "meta": "昨天", "image": "https://example.com/photos/cinema.jpg"}
+  ],
+  "note": "每天 08:00 更新"
+}

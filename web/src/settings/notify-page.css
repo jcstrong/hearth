@@ -1,0 +1,22 @@
+/* 设置 › 通知: what the notification page needs beyond the pieces every
+   settings page shares (settings.css). Its own classes are nv-. Where a rule
+   changes how a shared class is laid out on this page, both classes are
+   named, so it stands over the shared rule whatever order the files load in.
+   Semantic tokens only. */
+
+/* 免打扰 with several windows: one window a line. A line wraps where its two
+   times and its delete button do not fit. The button that adds one stands in
+   the title row, before the switch. */
+.st-times.nv-times{flex-direction:column;align-items:flex-start;gap:0}
+.st-times.nv-times>.st-win{flex-wrap:wrap}
+.nv-fe{margin-top:8px}
+/* 「添加时段」 is not offered while the windows are hidden; it keeps its
+   place there, so that turning 免打扰 on does not move the switch to another
+   line. */
+.nv-add[aria-hidden=true]{visibility:hidden}
+
+/* 接入方式, opened under its title row: a sentence, the command, the button,
+   the note for Bark scripts already in use. */
+.nv-how>.st-ds{margin-top:10px}
+.nv-how>.st-ds:first-child{margin-top:0}
+.nv-how>.st-ctl{margin-top:10px}

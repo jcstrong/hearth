@@ -1,0 +1,240 @@
+/*
+ * Home screen: page frame, safe areas, scroller, slots, fallback tiles, empty state.
+ * Loaded after styles/*.css (HomeScreen imports it), and the slot rules are
+ * scoped under .board so they win over styles/tile.css.
+ * Colours are semantic tokens only; `black` below is a mask alpha, not a colour.
+ */
+:root { --rail-w: 44px; }
+.home {
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* The cut-out and the home indicator stay clear of everything (0 on a desktop browser). */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+/* Horizontal flow: the page does not scroll, the scroller does. */
+.home[data-flow=horizontal] {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.home-head { flex: none; }
+.top .tb { margin-left: auto; }
+.brand { min-width: 0; }
+.brand .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* A phone held sideways has no top bar while browsing; while editing a thin strip
+   with the edit buttons sits above the board. */
+.home-head.is-strip .top { height: 32px; margin-bottom: 8px; }
+.home-head.is-strip .ed-tb .btn { height: 32px; }
+
+/* The live connection is down: a quiet word next to the name (a dot alone on a phone). */
+.brand .conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--card-2);
+  color: var(--t2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.brand .conn .dot.warn { background: var(--warn-dot); }
+:root[data-device=phone] .brand .conn { width: 22px; padding: 0; justify-content: center; }
+:root[data-device=phone] .brand .conn-t { display: none; }
+
+/* A classic scrollbar must not change the width the vertical flow is measured against. */
+html:has(.home[data-flow=vertical]) { scrollbar-gutter: stable; }
+/* Horizontal flow never bounces vertically at the document level. */
+html:has(.home[data-flow=horizontal]) { overscroll-behavior-y: none; }
+
+/* The scroller starts TOP_BLEED above the board (the canvas has the same padding on top), so
+   outlines and the hover lift of the first row are not clipped while the board stays put. */
+.scroll-wrap {
+  position: relative;
+  margin-top: calc(-1 * var(--bleed));
+}
+.home[data-flow=horizontal] .scroll-wrap { flex: 1; min-height: 0; }
+.canvas { position: relative; }
+
+.scroller { height: 100%; }
+.home[data-flow=horizontal] .scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* `none`, not `contain`: contain only stops scroll chaining; an overscrolling
+     horizontal swipe at an edge would still leave the page as history back /
+     forward. `none` keeps that gesture inside the board. */
+  overscroll-behavior-x: none;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  --fl: 0px;
+  --fr: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black var(--fl), black calc(100% - var(--fr)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black var(--fl), black calc(100% - var(--fr)), transparent 100%);
+}
+.home[data-flow=horizontal] .scroller::-webkit-scrollbar { display: none; }
+/* A long press on an empty spot opens the board's menu: no text selection or callout under the finger. */
+.scroller { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* A panel is docked beside the home screen (App.tsx sets data-panel="side" and
+   data-side). The board keeps the size it had, so nothing is repacked smaller;
+   the area that shows it gets narrower and scrolls sideways for what no longer
+   fits. The yield is the panel (360px, 300px on a phone) and the 12px on each side of it. */
+.app[data-panel=side] { --panel-yield: 384px; }
+:root[data-device=phone] .app[data-panel=side] { --panel-yield: 324px; }
+.app[data-panel=side][data-side=right] .scroll-wrap { margin-right: var(--panel-yield); }
+.app[data-panel=side][data-side=left] .scroll-wrap { margin-left: var(--panel-yield); }
+.app[data-panel=side] .scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.app[data-panel=side] .scroller::-webkit-scrollbar { display: none; }
+
+/* Edge fades. These must keep the full `.home[data-flow=horizontal]` scope: as
+   bare `.scroller[data-fade-left]` they lose to the `--fl: 0px` default above
+   on specificity, and the fades never show. */
+.home[data-flow=horizontal] .scroller[data-fade-left] { --fl: 40px; }
+.home[data-flow=horizontal] .scroller[data-fade-right] { --fr: 40px; }
+/* Snapping fights small wheel steps and edge auto-scroll while dragging.
+   Keep the full `.home[data-flow=horizontal]` scope so it beats the
+   `scroll-snap-type: x proximity` rule above on specificity. */
+.home[data-flow=horizontal] .scroller[data-wheeling],
+.app.editing .home[data-flow=horizontal] .scroller { scroll-snap-type: none; }
+
+/* One anchor per column; scroll-padding-left (inline) puts the snapped column at the margin. */
+.snap { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+
+/* Position bar: a 160 x 4 track with a 16px tall hit area. */
+.pos {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 160px;
+  height: 16px;
+  margin-left: -80px;
+  cursor: pointer;
+  touch-action: none;
+}
+.pos[hidden] { display: none; }
+.pos::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+.pos .thumb {
+  position: absolute;
+  left: 0; top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--t3);
+}
+.pos:hover .thumb { background: var(--t2); }
+
+/* In phone-horizontal, symmetric padBottom clears the thin home indicator without leaving a blank band below .pos. */
+.home[data-layout=phone-horizontal] { padding-bottom: 0; }
+.home[data-layout=phone-horizontal] .pos { bottom: 2px; }
+
+/* Slots: absolute, placed with transform, resized with width / height. */
+.board .slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform .2s var(--ease), width .26s var(--ease), height .26s var(--ease);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board .slot { transition: none; }
+}
+.board .slot.is-previewing .t {
+  opacity: 0;
+  transform: scale(.96);
+  pointer-events: none;
+  transition: opacity .18s var(--ease), transform .18s var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .board .slot.is-previewing .t { transition: none; }
+}
+.t { cursor: pointer; }
+
+/* Hover and the selected block: an outline in the accent colour, so both
+   states are plain to see. The selected block (`.sel`: the one a menu is open
+   on, or the last one hovered, focused or dropped) gets the full accent. */
+.board .t:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lift);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+.board .t.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Enlarged-logo placeholder for sizes without a widget (M3). Same look as .icon, sized to the block. */
+.fb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.fb .logo { flex: none; display: grid; place-items: center; border-radius: 24%; }
+.fb .logo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; display: block; }
+.fb .logo .mg { font-size: calc(var(--fb-logo) * .476); }
+.fb .logo .emoji { font-size: calc(var(--fb-logo) * .714); }
+:root[data-icons=mono] .fb .logo img { filter: grayscale(1) contrast(1.05); opacity: .82; }
+.fb .lbl { font-size: 13px; font-weight: 500; color: var(--t1); max-width: 84%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The placeholder of a block whose card could not be drawn (home/TileBoundary.tsx): the same, with the way back under the name. */
+.fb.broken .fb-fix { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 500; color: var(--t2); background: var(--card); border: 1px solid var(--line-2); cursor: pointer; }
+.fb.broken .fb-fix:hover { color: var(--t1); border-color: var(--t3); }
+.fb.broken .fb-fix:disabled { cursor: default; opacity: .6; }
+
+/* Spacer: invisible while browsing, a dashed frame with a way to add something while editing. */
+.t.spacer-box {
+  background: transparent;
+  border: 1.5px dashed var(--line-2);
+  box-shadow: none;
+  cursor: default;
+}
+.t.spacer-box:hover { transform: none; box-shadow: none; outline: none; }
+.sp-add {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  color: var(--t3);
+  font-size: 22px;
+  line-height: 1;
+}
+.sp-add:hover, .sp-add:focus-visible { color: var(--t1); background: var(--card-2); }
+.sp-add:focus-visible { outline: none; }
+
+/* Empty state card (m size). */
+.empty .t { cursor: default; align-items: flex-start; }
+.empty .t:hover { transform: none; box-shadow: none; outline: none; }
+.empty h2 { font-size: 15px; font-weight: 600; color: var(--t1); }
+.empty p { font-size: 13px; color: var(--t2); margin-top: 6px; line-height: 1.5; }
+.empty .btn { margin-top: auto; }
+
+.layout-error { margin-top: 8vh; }
+
+/* ---- health dot ---- */
+.brand .hp{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;margin-left:-2px}
+.brand .hp:hover{background:var(--card-2)}
+.brand .hp .dot.warn{background:var(--warn-dot)}
+.brand .hp .dot.bad{background:var(--bad)}
+.home-head .tb .ib[aria-expanded=true]{background:var(--card-2)}
+.empty .acts{display:flex;gap:8px;margin-top:auto}
+.empty .acts .btn{margin-top:0}
