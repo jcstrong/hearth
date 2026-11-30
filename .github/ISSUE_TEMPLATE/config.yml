@@ -1,0 +1,8 @@
+# Shown on the "New issue" page, under the templates. Blank issues stay
+# allowed: a question, or a report that fits neither template, should not have
+# to be squeezed into the wrong one.
+blank_issues_enabled: true
+contact_links:
+  - name: 安全漏洞请私下报告
+    url: https://github.com/jcstrong/hearth/security/advisories/new
+    about: 安全问题不要公开提 Issue，请按 SECURITY.md 通过 GitHub Security Advisory 报告。
