@@ -436,14 +436,16 @@ export async function switchLayoutWhileEditing(getWanted: () => LayoutId): Promi
   }
 }
 
-/** Puts the open session onto `next`: the board shows it and the draft starts
- * over from its content, with the undo history and the stale flag of the old
- * layout dropped. The edit session is replaced in place, so edit mode, the
- * toolbar and the drawer stay on screen. */
-function applySwitch(next: Layout): void {
+/**
+ * Replaces the open edit session's draft with `next` (e.g. after restoring a
+ * snapshot while editing): the board shows `next` at once, baseVersion moves
+ * to `next.version`, and the previous draft's undo history and stale state
+ * are dropped. No-op when not editing.
+ */
+export function rebaseEdit(next: Layout): void {
+  if (!getState().edit) return
   const resume = suspendHistory()
   try {
-    setLayout(next)
     setState((s) =>
       s.edit
         ? { edit: { draft: { items: [...next.items], hidden: [...next.hidden] }, baseVersion: next.version, stale: false } }
@@ -456,6 +458,15 @@ function applySwitch(next: Layout): void {
   origin = getState().edit?.draft ?? null
   generation++
   setSession(INITIAL)
+}
+
+/** Puts the open session onto `next`: the board shows it and the draft starts
+ * over from its content, with the undo history and the stale flag of the old
+ * layout dropped. The edit session is replaced in place, so edit mode, the
+ * toolbar and the drawer stay on screen. */
+function applySwitch(next: Layout): void {
+  setLayout(next)
+  rebaseEdit(next)
 }
 
 // ---- draft edits from the board, the library and the keyboard ----

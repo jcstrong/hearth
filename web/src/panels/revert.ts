@@ -1,3 +1,4 @@
+import { rebaseEdit } from '../edit/session'
 import { api } from '../lib/api'
 import type { Change, SnapshotRestore, WriteResult } from '../lib/types'
 import {
@@ -39,6 +40,11 @@ export async function revertAndRefresh(id: string, cascade: boolean): Promise<Wr
 export async function restoreSnapshotAndRefresh(id: string): Promise<WriteResult<SnapshotRestore>> {
   const res = await api.restoreSnapshot(id)
   const layout = getState().layout
+  if (layout) {
+    await loadLayout(layout.id)
+    const { layout: fresh, layoutError } = getState()
+    if (fresh && fresh.id === layout.id && layoutError === null) rebaseEdit(fresh)
+  }
   await Promise.all([
     refreshChanges(),
     refreshTheme(),
@@ -46,7 +52,6 @@ export async function restoreSnapshotAndRefresh(id: string): Promise<WriteResult
     refreshSettings(),
     refreshSystem(),
     refreshSnapshots(),
-    layout ? loadLayout(layout.id) : Promise.resolve(),
   ])
   return res
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appKey, removeFromDraft, resize } from '../grid/order'
 import type { Layout, LayoutDraft, LayoutId, LayoutItem, Size } from '../lib/types'
+import { restoreSnapshotAndRefresh } from '../panels/revert'
 import { enterEdit, getState, handleServerEvent, resetState, setState, updateDraft } from '../state/store'
 import {
   EMPTY_HISTORY,
@@ -10,11 +11,13 @@ import {
   commitEdit,
   conflictActor,
   confirmDiscard,
+  editGeneration,
   getSession,
   insertionIndexAfter,
   installSession,
   isDirty,
   keepMine,
+  rebaseEdit,
   record,
   recordStep,
   redo,
@@ -442,5 +445,111 @@ describe('edit session runtime', () => {
     confirmDiscard()
     assert.equal(getState().edit, null)
     assert.equal(getSession().dialog, null)
+  })
+
+  test('rebaseEdit: updates draft, baseVersion (including version 0), clears history and stale, and increments generation', () => {
+    enterEdit()
+    updateDraft((d) => removeFromDraft(d, appKey('a')))
+    updateDraft((d) => removeFromDraft(d, appKey('b')))
+    undo()
+    handleServerEvent({ type: 'layout.changed', data: { layout_id: 'desktop-horizontal', version: 4, actor: 'cli' } })
+    assert.equal(getSession().canUndo, true)
+    assert.equal(getSession().canRedo, true)
+    assert.equal(getSession().staleActor, 'cli')
+    assert.equal(getState().edit?.stale, true)
+    assert.equal(isDirty(), true)
+    const genBefore = editGeneration()
+
+    const restored = { ...layout(0, ['c', 'a']), hidden: ['b'] }
+    rebaseEdit(restored)
+
+    const edit = getState().edit
+    assert.ok(edit, 'edit mode stays open')
+    assert.deepEqual(keys(edit.draft), ['c', 'a'])
+    assert.deepEqual(edit.draft.hidden, ['b'])
+    assert.equal(edit.baseVersion, 0)
+    assert.equal(edit.stale, false)
+    assert.equal(isDirty(), false)
+    assert.equal(getSession().canUndo, false)
+    assert.equal(getSession().canRedo, false)
+    assert.equal(getSession().staleActor, null)
+    assert.equal(editGeneration(), genBefore + 1)
+  })
+
+  test('rebaseEdit: no-op when not editing', () => {
+    assert.equal(getState().edit, null)
+    const genBefore = editGeneration()
+    rebaseEdit(layout(5, ['a']))
+    assert.equal(getState().edit, null)
+    assert.equal(editGeneration(), genBefore)
+  })
+
+  test('restoreSnapshotAndRefresh: while editing, rebases draft immediately without leaving edit mode', async () => {
+    enterEdit()
+    updateDraft((d) => removeFromDraft(d, appKey('a')))
+    handleServerEvent({ type: 'layout.changed', data: { layout_id: 'desktop-horizontal', version: 4, actor: 'cli' } })
+    assert.equal(isDirty(), true)
+    assert.equal(getSession().canUndo, true)
+
+    const restoredLayout = { ...layout(2, ['c', 'b']), hidden: ['a'] }
+    routes = (c) => {
+      if (c.method === 'POST' && c.url === '/api/snapshots/snp_1/restore')
+        return {
+          status: 200,
+          body: {
+            status: 'applied',
+            change_id: 'ch_1',
+            result: { snapshot: { id: 'snp_1' }, pre_restore: { id: 'snp_pre' }, changes: [{ id: 'ch_1' }] },
+          },
+        }
+      if (c.method === 'GET' && c.url === '/api/layouts/desktop-horizontal') return { status: 200, body: restoredLayout }
+      if (c.method === 'GET' && c.url.startsWith('/api/changes')) return { status: 200, body: [] }
+      if (c.method === 'GET' && c.url === '/api/theme') return { status: 200, body: { version: 1, preset: 'default', palette: 'warm', params: { flow: 'horizontal', gap: 12, band_rows: 0 } } }
+      if (c.method === 'GET' && c.url === '/api/apps') return { status: 200, body: [] }
+      if (c.method === 'GET' && c.url === '/api/settings') return { status: 200, body: { display_name: '' } }
+      if (c.method === 'GET' && c.url === '/api/system/info') return { status: 200, body: { version: '1', display_name: 'Hearth' } }
+      if (c.method === 'GET' && c.url === '/api/snapshots') return { status: 200, body: [] }
+      return { status: 404, body: { code: 'x', message: 'x' } }
+    }
+
+    await restoreSnapshotAndRefresh('snp_1')
+
+    assert.deepEqual(keys({ items: getState().layout!.items, hidden: getState().layout!.hidden }), ['c', 'b'])
+    const edit = getState().edit
+    assert.ok(edit, 'edit mode remains open')
+    assert.deepEqual(keys(edit.draft), ['c', 'b'])
+    assert.deepEqual(edit.draft.hidden, ['a'])
+    assert.equal(edit.baseVersion, 2)
+    assert.equal(edit.stale, false)
+    assert.equal(isDirty(), false)
+    assert.equal(getSession().canUndo, false)
+    assert.equal(getSession().staleActor, null)
+  })
+
+  test('restoreSnapshotAndRefresh: when not editing, refreshes layout and stays out of edit mode', async () => {
+    const restoredLayout = layout(1, ['b', 'a'])
+    routes = (c) => {
+      if (c.method === 'POST' && c.url === '/api/snapshots/snp_1/restore')
+        return {
+          status: 200,
+          body: {
+            status: 'applied',
+            change_id: 'ch_1',
+            result: { snapshot: { id: 'snp_1' }, pre_restore: { id: 'snp_pre' }, changes: [{ id: 'ch_1' }] },
+          },
+        }
+      if (c.method === 'GET' && c.url === '/api/layouts/desktop-horizontal') return { status: 200, body: restoredLayout }
+      if (c.method === 'GET' && c.url.startsWith('/api/changes')) return { status: 200, body: [] }
+      if (c.method === 'GET' && c.url === '/api/theme') return { status: 200, body: { version: 1, preset: 'default', palette: 'warm', params: { flow: 'horizontal', gap: 12, band_rows: 0 } } }
+      if (c.method === 'GET' && c.url === '/api/apps') return { status: 200, body: [] }
+      if (c.method === 'GET' && c.url === '/api/settings') return { status: 200, body: { display_name: '' } }
+      if (c.method === 'GET' && c.url === '/api/system/info') return { status: 200, body: { version: '1', display_name: 'Hearth' } }
+      if (c.method === 'GET' && c.url === '/api/snapshots') return { status: 200, body: [] }
+      return { status: 404, body: { code: 'x', message: 'x' } }
+    }
+
+    await restoreSnapshotAndRefresh('snp_1')
+    assert.equal(getState().edit, null)
+    assert.deepEqual(keys({ items: getState().layout!.items, hidden: getState().layout!.hidden }), ['b', 'a'])
   })
 })
