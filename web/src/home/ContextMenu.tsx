@@ -20,6 +20,9 @@ const UNDO_MS = 10_000
 
 const SIZE_LABEL: Record<Size, string> = { icon: '图标', s: 'S', m: 'M', l: 'L', xl: 'XL' }
 
+/** How long after the menu opened (and after the last scroll seen meanwhile) a scroll counts as one that closes the menu. */
+const SCROLL_SETTLE_MS = 100
+
 /**
  * Right-click / long-press menu (visual direction §10.1, batch plan §3.8):
  * for an app block preview, copy App ID, copy the agent prompt, "显示为"
@@ -93,24 +96,40 @@ export function MenuShell({ x, y, label, close = closeMenuFromShell, children }:
   const closeRef = useRef(close)
   closeRef.current = close
 
-  // Click outside, scrolling and resizing close the menu.
+  // Clicking outside and resizing close the menu at once. So does a scroll, but not one that was
+  // already under way when the menu opened: a right-click often follows the scroll that brought
+  // its entry into view, or a flick on a trackpad whose glide is still going, and neither may
+  // close the menu the moment it appears. Nothing counts as a scroll until everything has been
+  // still for a moment; from then on any scroll closes the menu.
   useEffect(() => {
     const shut = () => closeRef.current(false, opener.current)
     const outside = (e: Event) => {
       if (e.target instanceof Node && ref.current?.contains(e.target)) return
       shut()
     }
+    let still: ReturnType<typeof setTimeout> | undefined
+    let settled = false
+    const settle = () => {
+      settled = true
+    }
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && ref.current?.contains(e.target)) return
-      shut()
+      if (settled) {
+        shut()
+        return
+      }
+      clearTimeout(still)
+      still = setTimeout(settle, SCROLL_SETTLE_MS)
     }
     const onResize = shut
     document.addEventListener('pointerdown', outside, true)
+    still = setTimeout(settle, SCROLL_SETTLE_MS)
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', onResize)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('scroll', onScroll, true)
+      clearTimeout(still)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onResize)
     }
   }, [])
