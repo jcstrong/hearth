@@ -17,6 +17,12 @@ on:
   push:
     tags: ["v*.*.*"]
 
+# A tag pushed again replaces the run still going for it: only the newest push
+# of a tag can end in a release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
