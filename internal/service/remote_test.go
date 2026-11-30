@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jcstrong/hearth/internal/discover"
+	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
@@ -20,9 +22,13 @@ const emptyServe = `{}`
 type remoteTailnet struct {
 	fakeTailnet
 	certs []string
-	// writeDenied makes every write answer 403, as tailscaled does for a
-	// user who is not the operator while still answering reads.
+	// writeDenied makes every write answer 403 with tailscaled's own words,
+	// as it does for a user who is not the operator while still answering
+	// reads.
 	writeDenied bool
+	// reject makes every write answer with it, as tailscaled does with a
+	// config it will not take.
+	reject *tailscale.StatusError
 }
 
 func (f *remoteTailnet) Status(ctx context.Context) (tailscale.Status, error) {
@@ -34,8 +40,11 @@ func (f *remoteTailnet) Status(ctx context.Context) (tailscale.Status, error) {
 }
 
 func (f *remoteTailnet) SetServeConfig(ctx context.Context, raw []byte, etag string) error {
-	if f.writeDenied {
-		return fmt.Errorf("%w: access denied: tester is not the operator", tailscale.ErrDenied)
+	switch {
+	case f.writeDenied:
+		return &tailscale.StatusError{Code: http.StatusForbidden, Body: "serve config denied"}
+	case f.reject != nil:
+		return f.reject
 	}
 	return f.fakeTailnet.SetServeConfig(ctx, raw, etag)
 }
@@ -648,6 +657,11 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	if code(err) != "serve_write_failed" || !errors.Is(err, tailscale.ErrDenied) {
 		t.Fatalf("first pass: %v", err)
 	}
+	// What tailscaled said is in the error for REST and MCP too, and the
+	// operator hint goes with a 403.
+	if he := herr.From(err); !strings.Contains(he.Message, "HTTP 403 Forbidden: serve config denied") || !strings.Contains(he.FixHint, "operator") {
+		t.Fatalf("first pass, as the wire carries it: %+v", he)
+	}
 	if ns := e.state(t); ns.Tailscale.State != TailnetDenied || ns.Serve != nil || len(ns.Warnings) != 0 {
 		t.Fatalf("tailscale = %+v serve = %+v", ns.Tailscale, ns.Serve)
 	}
@@ -664,6 +678,60 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	res, err := e.svc.Apps.Publish(bg, PublishRequest{Name: "d", ID: "d", Port: 5199})
 	if err != nil || res.Exposure != nil || !containsNote(res.Notes, "did not let Hearth change its serve config") || res.LanPort != 8500 {
 		t.Fatalf("publish = %+v, %v", res, err)
+	}
+}
+
+func TestServeWriteFailureSaysWhatTailscaledSaid(t *testing.T) {
+	message, hint := serveWriteFailure(&tailscale.StatusError{Code: http.StatusForbidden, Body: "serve config denied"})
+	if !strings.Contains(message, "refused") || !strings.Contains(message, "HTTP 403 Forbidden: serve config denied") || !strings.Contains(hint, "operator") {
+		t.Fatalf("403: %q / %q", message, hint)
+	}
+	// A refused write remembered without the answer still gets the hint.
+	if _, hint := serveWriteFailure(fmt.Errorf("%w: the last write was refused", tailscale.ErrDenied)); !strings.Contains(hint, "operator") {
+		t.Fatalf("denied, no answer on record: %q", hint)
+	}
+	// A config tailscaled will not take is not a permission problem.
+	message, hint = serveWriteFailure(&tailscale.StatusError{Code: http.StatusBadRequest, Body: "serve web handler path /x conflicts"})
+	if !strings.Contains(message, "rejected") || !strings.Contains(message, "HTTP 400 Bad Request: serve web handler path /x conflicts") ||
+		strings.Contains(hint, "operator") || !strings.Contains(hint, "did not accept") || !strings.Contains(hint, "nothing was changed") {
+		t.Fatalf("400: %q / %q", message, hint)
+	}
+	// A daemon that failed says so in one line.
+	message, hint = serveWriteFailure(&tailscale.StatusError{Code: http.StatusBadGateway, Body: "  bad\n\tgateway  "})
+	if !strings.Contains(message, "failed to apply") || !strings.Contains(message, "HTTP 502 Bad Gateway: bad gateway") ||
+		!strings.Contains(hint, "retry") || strings.Contains(hint, "operator") {
+		t.Fatalf("502: %q / %q", message, hint)
+	}
+	// No answer came back: nobody knows whether it was applied.
+	message, hint = serveWriteFailure(errors.New("localapi POST /localapi/v0/serve-config: context deadline exceeded"))
+	if !strings.Contains(message, "no answer") || !strings.Contains(message, "context deadline exceeded") || !strings.Contains(hint, "may or may not") {
+		t.Fatalf("unanswered: %q / %q", message, hint)
+	}
+	message, hint = serveWriteFailure(fmt.Errorf("%w: dial unix /var/run/tailscale/tailscaled.sock: connect: no such file or directory", tailscale.ErrNotInstalled))
+	if !strings.Contains(message, "could not reach tailscaled") || !strings.Contains(hint, "installed and running") || !strings.Contains(hint, "nothing was changed") {
+		t.Fatalf("not installed: %q / %q", message, hint)
+	}
+	// A long answer is one line, cut short.
+	message, _ = serveWriteFailure(&tailscale.StatusError{Code: http.StatusBadRequest, Body: strings.Repeat("x\n", 300)})
+	if strings.Contains(message, "\n") || !strings.Contains(message, "…") || len([]rune(message)) > 270 {
+		t.Fatalf("long body: %d runes, %q", len([]rune(message)), message)
+	}
+}
+
+func TestARejectedServeWriteSaysWhy(t *testing.T) {
+	// tailscaled takes the read and answers the write with 400: the error
+	// carries what it said, not the operator hint.
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.reject = &tailscale.StatusError{Code: http.StatusBadRequest, Body: "serve web handler path /x conflicts"}
+	err := e.svc.NewReconciler(time.Hour, time.Hour).Reconcile(bg)
+	he := herr.From(err)
+	if he.Code != "serve_write_failed" || !strings.Contains(he.Message, "HTTP 400 Bad Request: serve web handler path /x conflicts") ||
+		strings.Contains(he.FixHint, "operator") || e.tn.writes != 0 {
+		t.Fatalf("as the wire carries it: %+v (writes %d)", he, e.tn.writes)
+	}
+	// The cause itself stays on the error, for the log and the CLI.
+	if !strings.Contains(err.Error(), "localapi: HTTP 400: serve web handler path /x conflicts") {
+		t.Fatalf("cause: %v", err)
 	}
 }
 

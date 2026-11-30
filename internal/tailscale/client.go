@@ -30,19 +30,39 @@ var (
 	// ErrNotInstalled is returned when the socket is missing or nobody
 	// accepts connections on it: Tailscale is not installed, or not running.
 	ErrNotInstalled = errors.New("tailscale is not installed or not running")
-	// ErrDenied is returned when tailscaled answers 403: the user running
-	// Hearth is not allowed to change the serve configuration (not operator).
+	// ErrDenied matches the error tailscaled answers 403 with: the user
+	// running Hearth may not do what was asked (only the operator may change
+	// the serve configuration).
 	ErrDenied = errors.New("tailscale refused: this user is not the operator")
 )
 
-// StatusError is returned when LocalAPI answers with a non-200 status.
+// StatusError is returned when LocalAPI answers with a non-200 status, the
+// status and the body in its own words.
 type StatusError struct {
 	Code int
 	Body string
 }
 
 func (e *StatusError) Error() string {
+	if e.Body == "" {
+		return fmt.Sprintf("localapi: HTTP %d", e.Code)
+	}
 	return fmt.Sprintf("localapi: HTTP %d: %s", e.Code, e.Body)
+}
+
+// Is makes a 403 answer match ErrDenied as well.
+func (e *StatusError) Is(target error) bool {
+	return target == ErrDenied && e.Code == http.StatusForbidden
+}
+
+// StatusOf gives the status and the body LocalAPI answered err with; ok is
+// false when it did not answer at all (the socket was unreachable, a timeout).
+func StatusOf(err error) (code int, body string, ok bool) {
+	var se *StatusError
+	if errors.As(err, &se) {
+		return se.Code, se.Body, true
+	}
+	return 0, "", false
 }
 
 // Client is a LocalAPI client bound to one unix socket.
@@ -88,9 +108,7 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, hdr m
 	if err != nil {
 		return nil, nil, fmt.Errorf("localapi %s %s: read body: %w", method, path, err)
 	}
-	if resp.StatusCode == http.StatusForbidden {
-		return nil, resp.Header, fmt.Errorf("%w: %s", ErrDenied, bytes.TrimSpace(out))
-	}
+	// A 403 is a StatusError like any other refusal, and matches ErrDenied.
 	if resp.StatusCode != http.StatusOK {
 		return nil, resp.Header, &StatusError{Code: resp.StatusCode, Body: string(bytes.TrimSpace(out))}
 	}

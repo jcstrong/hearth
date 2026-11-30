@@ -41,6 +41,10 @@ func (n *netTailnet) Status(ctx context.Context) (tailscale.Status, error) {
 
 func (n *netTailnet) SetServeConfig(ctx context.Context, raw []byte, etag string) error {
 	n.writes++
+	if n.state == "read-only" {
+		// Reads are answered, writes are not: a user who is not the operator.
+		return &tailscale.StatusError{Code: http.StatusForbidden, Body: "serve config denied"}
+	}
 	return n.memTailnet.SetServeConfig(ctx, raw, etag)
 }
 
@@ -246,6 +250,33 @@ func TestNetworkPageWithoutTailscale(t *testing.T) {
 				t.Errorf("writes = %d", tn.writes)
 			}
 		})
+	}
+}
+
+func TestExposeSaysWhatTailscaledAnswered(t *testing.T) {
+	// The button on a machine where the user running Hearth is not the
+	// Tailscale operator: tailscaled's own words are in the body, with the
+	// one hint that fits, and nothing was written.
+	srv, st, _, tn, dial := newNetworkEnv(t, "read-only", "127.0.0.1:7700")
+	dial["127.0.0.1:2283"] = true
+	code, body := post(t, srv.URL+"/api/apps/immich/expose")
+	var flat struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		FixHint string `json:"fix_hint"`
+	}
+	if err := json.Unmarshal(body, &flat); err != nil {
+		t.Fatalf("status = %d body = %s", code, body)
+	}
+	if code < 400 || flat.Code != "serve_write_failed" || !strings.Contains(flat.Message, "HTTP 403 Forbidden: serve config denied") ||
+		!strings.Contains(flat.FixHint, "operator") || !strings.Contains(flat.FixHint, "nothing was changed") {
+		t.Fatalf("status = %d body = %s", code, body)
+	}
+	if a, err := st.GetApp(context.Background(), "immich"); err != nil || a.RemoteURL != "" {
+		t.Fatalf("the app changed: %+v %v", a, err)
+	}
+	if tn.writes != 1 {
+		t.Fatalf("writes = %d, want the one that was refused", tn.writes)
 	}
 }
 

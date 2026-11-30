@@ -124,6 +124,18 @@ func TestForbiddenIsDenied(t *testing.T) {
 	if !errors.Is(err, ErrDenied) {
 		t.Fatalf("SetServeConfig err = %v, want ErrDenied", err)
 	}
+	// What tailscaled said is kept, for whoever has to tell the two apart.
+	code, body, ok := StatusOf(err)
+	if !ok || code != http.StatusForbidden || body != "access denied: alice is not the operator" {
+		t.Fatalf("StatusOf = %d %q %v", code, body, ok)
+	}
+}
+
+func TestStatusOfAnUnansweredRequest(t *testing.T) {
+	err := NewClient(filepath.Join(t.TempDir(), "missing.sock")).SetServeConfig(context.Background(), []byte(`{}`), "e")
+	if code, body, ok := StatusOf(err); ok || code != 0 || body != "" {
+		t.Fatalf("StatusOf = %d %q %v, want no answer", code, body, ok)
+	}
 }
 
 func TestOtherStatusesStayStatusErrors(t *testing.T) {

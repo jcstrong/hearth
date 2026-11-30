@@ -237,12 +237,67 @@ func (s *AppService) writeServe(ctx context.Context, mutate func(*tailscale.Serv
 			continue // someone else changed it; re-read and retry once
 		}
 		if err != nil {
-			return herr.Wrap(err, "serve_write_failed", "tailscaled rejected the new serve config",
-				"make sure this user is the Tailscale operator (sudo tailscale set --operator=$USER); nothing was changed")
+			message, hint := serveWriteFailure(err)
+			return herr.Wrap(err, "serve_write_failed", message, hint)
 		}
 		return nil
 	}
 	return herr.New("serve_conflict", "tailscale serve config kept changing underneath us", "retry in a moment")
+}
+
+// serveWriteFailure says why tailscaled did not take the serve config Hearth
+// sent, in the words of its answer, and what to do about it. The cause itself
+// stays in the log (herr keeps it off the wire), so what tailscaled said goes
+// into the message. Only a 403 is about the operator: before, every refusal
+// came with the operator hint, and a config tailscaled would not validate
+// read like a missing permission.
+func serveWriteFailure(err error) (message, hint string) {
+	const unchanged = "nothing was changed"
+	code, body, answered := tailscale.StatusOf(err)
+	switch {
+	case errors.Is(err, tailscale.ErrDenied):
+		// tailscaled lets anyone read, and only the operator write.
+		message = "tailscaled refused the new serve config"
+		if answered {
+			message += " (" + answerText(code, body) + ")"
+		}
+		return message, "make sure this user is the Tailscale operator (sudo tailscale set --operator=$USER); " + unchanged
+	case errors.Is(err, tailscale.ErrNotInstalled):
+		return "could not reach tailscaled (" + oneLine(err.Error()) + ")", "is Tailscale installed and running? " + unchanged
+	case answered && code >= http.StatusInternalServerError:
+		return "tailscaled failed to apply the new serve config (" + answerText(code, body) + ")",
+			"retry in a moment; if it stays, look at what tailscaled logged"
+	case answered:
+		return "tailscaled rejected the new serve config (" + answerText(code, body) + ")",
+			"tailscaled did not accept the config as Hearth wrote it; " + unchanged +
+				". Report this with the text above and your tailscale version (tailscale version)"
+	default:
+		// Cut off before an answer came back: it may or may not have been applied.
+		return "tailscaled gave no answer to the new serve config (" + oneLine(err.Error()) + ")",
+			"it may or may not have been applied: look at `tailscale serve status`, then retry"
+	}
+}
+
+// answerText is LocalAPI's answer in one line: the status, its usual name
+// and the body, cut to a length a message can hold.
+func answerText(code int, body string) string {
+	s := "HTTP " + strconv.Itoa(code)
+	if name := http.StatusText(code); name != "" {
+		s += " " + name
+	}
+	if body = oneLine(body); body != "" {
+		s += ": " + body
+	}
+	return s
+}
+
+// oneLine folds the whitespace of s and cuts it at 200 runes.
+func oneLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		return string(r[:200]) + "…"
+	}
+	return s
 }
 
 // tailnetNote is the line a publish result gets when the app's tailnet entry
