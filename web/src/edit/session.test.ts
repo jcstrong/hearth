@@ -226,6 +226,11 @@ test('firstFreeAfter: reads on from the cell given, down the vertical flow and s
   assert.deepEqual(firstFreeAfter(block, BANDS, 8, 4, 2, 2), { x: 11, y: 4 }, 'straddling into the next band')
   assert.deepEqual(firstFreeAfter(block, BANDS, 8, 5, 2, 2), { x: 12, y: 0 }, 'rows above the cell given are left out')
   assert.deepEqual(firstFreeAfter([], BANDS, 11, 5, 2, 2), { x: 12, y: 0 })
+
+  // A block wide enough (w >= 3) that its right-edge strip starts before x0 must not read before x0 on the starting row.
+  assert.deepEqual(firstFreeAfter([], BANDS, 11, 4, 4, 2), { x: 11, y: 4 }, 'starts at x0=11, not edgeStart=9')
+  const blockedAt11 = [{ key: 'b', x: 11, y: 4, w: 1, h: 2 }]
+  assert.deepEqual(firstFreeAfter(blockedAt11, BANDS, 11, 4, 4, 2), { x: 12, y: 0 }, 'does not fall back to x=9 or x=10 on row 4')
 })
 
 test('reinsert puts a removed block back with its size', () => {

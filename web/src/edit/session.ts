@@ -160,8 +160,9 @@ export function firstFreeAfter(
     for (let y = fromY; y + height <= rows; y++) {
       for (let x = band === band0 && y === fromY ? x0 : base; x + width <= base + cols; x++) if (fits(x, y)) return { x, y }
     }
+    const edgeStart = base + cols - width + 1
     for (let y = fromY; y + height <= rows; y++) {
-      for (let x = base + cols - width + 1; x < base + cols; x++) if (fits(x, y)) return { x, y }
+      for (let x = band === band0 && y === fromY ? Math.max(x0, edgeStart) : edgeStart; x < base + cols; x++) if (fits(x, y)) return { x, y }
     }
   }
   return null
