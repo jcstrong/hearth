@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,5 +89,54 @@ func TestContractHomeApps(t *testing.T) {
 	fixtures := []string{"home_app.service.json", "home_app.link.json", "home_app.static.json"}
 	for i, fx := range fixtures {
 		checkShape(t, fx, apps[i])
+	}
+}
+
+// TestContractAgentPrompt checks GET /api/apps/jjz/agent-prompt against the
+// fixture word for word: the text is the whole hand-off to the agent, and
+// the mock's copy of the template is compared with the same fixture on the
+// web side.
+func TestContractAgentPrompt(t *testing.T) {
+	_, svc, srv := newContractServer(t)
+	ctx := context.Background()
+	if _, err := svc.Apps.Publish(ctx, service.PublishRequest{Name: "进京证管家", ID: "jjz", Port: 5111}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := contractFS.ReadFile("testdata/contract/agent_prompt.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	var want struct {
+		WidgetM string `json:"widget_m"`
+		Adapt   string `json:"adapt"`
+	}
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ query, wantText string }{
+		{"?task=widget&size=m", want.WidgetM},
+		{"?task=widget", want.WidgetM}, // the size defaults to m
+		{"?task=adapt", want.Adapt},
+		{"", want.Adapt}, // no task is the adapt one
+	} {
+		code, body := get(t, srv.URL+"/api/apps/jjz/agent-prompt"+tc.query)
+		if code != 200 || string(body) != tc.wantText {
+			t.Errorf("%s: status %d, body %q", tc.query, code, body)
+		}
+	}
+
+	// An unknown task, an unknown size and an unknown app are flat errors.
+	for _, tc := range []struct{ query, code string }{
+		{"?task=other", "invalid_argument"},
+		{"?task=widget&size=xxl", "invalid_size"},
+	} {
+		code, body := get(t, srv.URL+"/api/apps/jjz/agent-prompt"+tc.query)
+		if code == 200 || !strings.Contains(string(body), tc.code) {
+			t.Errorf("%s: status %d, body %s", tc.query, code, body)
+		}
+	}
+	code, body := get(t, srv.URL+"/api/apps/nope/agent-prompt")
+	if code == 200 || !strings.Contains(string(body), "app_not_found") {
+		t.Errorf("unknown app: status %d, body %s", code, body)
 	}
 }

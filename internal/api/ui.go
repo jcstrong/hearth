@@ -20,6 +20,7 @@ func (h *handler) registerUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/ui/spec", h.uiSpec)
 	mux.HandleFunc("GET /api/ui/apps", h.uiApps)
 	mux.HandleFunc("GET /api/apps/{id}/context", h.appContext)
+	mux.HandleFunc("GET /api/apps/{id}/agent-prompt", h.agentPrompt)
 	mux.HandleFunc("PUT /api/apps/{id}/appearance", h.putAppearance)
 	mux.HandleFunc("GET /api/apps/{id}/icon", h.appIcon)
 	mux.HandleFunc("GET /api/layouts/{layout_id}", h.getLayout)
@@ -97,6 +98,23 @@ func (h *handler) appContext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// agentPrompt answers with the text one entry point copies, as plain text
+// the same way context?format=prompt is: task defaults to adapt, size only
+// matters to the widget task. The client copies it; it never builds one.
+func (h *handler) agentPrompt(w http.ResponseWriter, r *http.Request) {
+	var size uikit.Size
+	if v := r.URL.Query().Get("size"); v != "" {
+		size = uikit.Size(v)
+	}
+	out, err := h.svc.UI.AgentPrompt(r.Context(), r.PathValue("id"), r.URL.Query().Get("task"), size)
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, out)
 }
 
 func (h *handler) putAppearance(w http.ResponseWriter, r *http.Request) {
