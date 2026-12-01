@@ -184,8 +184,30 @@ func TestCLIWidgetClearCrop(t *testing.T) {
 		t.Fatalf("change = %+v", c)
 	}
 	// The app's context now names l alone as framed.
-	if out, err = run(t, "app", "context", "weather", "--prompt", "--data-dir", dir); err != nil || !strings.Contains(out, "region（m、l；已框选 l）") {
-		t.Fatalf("prompt = %s, err = %v", out, err)
+	if out, err = run(t, "app", "context", "weather", "--json", "--data-dir", dir); err != nil {
+		t.Fatalf("context --json: %v\n%s", err, out)
+	}
+	var cx struct {
+		App struct {
+			Widgets []struct {
+				Name  string `json:"name"`
+				Embed *struct {
+					Crops map[string]json.RawMessage `json:"crops"`
+				} `json:"embed"`
+			} `json:"widgets"`
+		} `json:"app"`
+	}
+	if err := json.Unmarshal([]byte(out), &cx); err != nil {
+		t.Fatalf("context = %s (%v)", out, err)
+	}
+	var crops map[string]json.RawMessage
+	for _, w := range cx.App.Widgets {
+		if w.Name == "region" && w.Embed != nil {
+			crops = w.Embed.Crops
+		}
+	}
+	if len(crops) != 1 || crops["l"] == nil || crops["m"] != nil {
+		t.Fatalf("crops = %v", crops)
 	}
 
 	// A size that has no region: nothing changes, and the line says so.

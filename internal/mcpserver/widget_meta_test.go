@@ -238,10 +238,19 @@ func TestMCPWidgetClearCrop(t *testing.T) {
 		changes[0].Summary != "清除 Weather 的组件 player 在 M 上的框选" || changes[0].Actor != "agent:helper" {
 		t.Fatalf("changes = %+v, err = %v", changes, err)
 	}
-	// The prompt now names l alone as framed.
+	// The app now names l alone as framed.
 	c, err := svc.UI.AppContext(ctx, "weather")
-	if err != nil || !strings.Contains(c.Prompt, "player（m、l；已框选 l）") {
-		t.Fatalf("prompt = %s, err = %v", c.Prompt, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var player *service.WidgetDecl
+	for i := range c.App.Widgets {
+		if c.App.Widgets[i].Name == "player" {
+			player = &c.App.Widgets[i]
+		}
+	}
+	if player == nil || player.Embed == nil || player.Embed.CropFor("l") == nil || player.Embed.CropFor("m") != nil {
+		t.Fatalf("player embed = %+v", player.Embed)
 	}
 
 	// Clearing a size that has no region changes nothing, and says so.

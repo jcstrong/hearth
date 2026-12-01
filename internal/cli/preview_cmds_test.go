@@ -35,21 +35,19 @@ func TestCLIPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Nothing set: the prompt says so, and the check looks at the app's own page.
-	out, err := run(t, "app", "context", "plex", "--prompt", "--data-dir", dir)
-	if err != nil || !strings.Contains(out, "- 预览: 未设置预览地址，空格预览显示应用卡片，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；画幅 自动。") ||
-		!strings.Contains(out, "hearth app preview-check plex") || !strings.Contains(out, "hearth app meta plex --preview-url") {
-		t.Fatalf("prompt = %q, err = %v", out, err)
-	}
+	// Nothing set: the context carries the default preview state, and the
+	// check looks at the app's own page.
 	var c struct {
 		Preview struct {
 			Source      string   `json:"source"`
+			URL         string   `json:"url"`
 			Orientation string   `json:"orientation"`
 			Shows       string   `json:"shows"`
 			HostedPages []string `json:"hosted_pages"`
 		} `json:"preview"`
 	}
-	if out, err = run(t, "app", "context", "plex", "--json", "--data-dir", dir); err != nil || json.Unmarshal([]byte(out), &c) != nil {
+	out, err := run(t, "app", "context", "plex", "--json", "--data-dir", dir)
+	if err != nil || json.Unmarshal([]byte(out), &c) != nil {
 		t.Fatalf("context --json = %q, err = %v", out, err)
 	}
 	if c.Preview.Source != "default" || c.Preview.Orientation != "auto" || c.Preview.Shows != "card" || c.Preview.HostedPages == nil {
@@ -91,9 +89,9 @@ func TestCLIPreview(t *testing.T) {
 	if out, err = run(t, "app", "meta", "plex", "--preview-url", open.URL+"/tv/", "--preview-orientation", "landscape", "--agent", "helper", "--data-dir", dir); err != nil || !strings.HasPrefix(out, "applied chg_") {
 		t.Fatalf("set: %q, %v", out, err)
 	}
-	if out, err = run(t, "app", "context", "plex", "--prompt", "--data-dir", dir); err != nil ||
-		!strings.Contains(out, "- 预览: 外部地址 "+open.URL+"/tv/，能否被嵌入未检查") || !strings.Contains(out, "画幅 横屏。") {
-		t.Fatalf("prompt after the set = %q, err = %v", out, err)
+	if out, err = run(t, "app", "context", "plex", "--json", "--data-dir", dir); err != nil || json.Unmarshal([]byte(out), &c) != nil ||
+		c.Preview.Source != "external" || c.Preview.URL != open.URL+"/tv/" || c.Preview.Orientation != "landscape" {
+		t.Fatalf("context after the set = %q, err = %v", out, err)
 	}
 	if out, err = run(t, "app", "preview-check", "plex", "--data-dir", dir); err != nil || out != "plex: external "+open.URL+"/tv/ — can be embedded\n" {
 		t.Fatalf("preview-check of the set page = %q, err = %v", out, err)
@@ -145,8 +143,8 @@ func TestCLIPreview(t *testing.T) {
 	if out, err = run(t, "app", "meta", "plex", "--preview-url", "", "--agent", "helper", "--data-dir", dir); err != nil || !strings.HasPrefix(out, "applied chg_") {
 		t.Fatalf("clear: %q, %v", out, err)
 	}
-	if out, err = run(t, "app", "context", "plex", "--prompt", "--data-dir", dir); err != nil || !strings.Contains(out, "- 预览: 未设置预览地址，") {
-		t.Fatalf("prompt after the clear = %q, err = %v", out, err)
+	if out, err = run(t, "app", "context", "plex", "--json", "--data-dir", dir); err != nil || json.Unmarshal([]byte(out), &c) != nil || c.Preview.Source != "default" {
+		t.Fatalf("context after the clear = %q, err = %v", out, err)
 	}
 }
 

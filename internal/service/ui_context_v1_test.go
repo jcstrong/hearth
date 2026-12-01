@@ -113,6 +113,7 @@ func TestAppContextFields(t *testing.T) {
 
 func TestPromptGolden(t *testing.T) {
 	svc, st := newUITest(t)
+	svc.d.SelfExe = "/usr/local/bin/hearth"
 	seedV1App(t, st, store.App{
 		ID: "jjz", HostID: "local", Name: "进京证管家", Description: "证件到期提醒", Kind: "service",
 		Owner: "openclaw", Source: "mcp", Status: "active", LocalURL: "http://127.0.0.1:5111",
@@ -131,28 +132,16 @@ func TestPromptGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）\n" +
-		"- app_id: jjz\n" +
-		"- 名称: 进京证管家\n" +
-		"- 类型: 本机服务\n" +
-		"- 说明: 证件到期提醒\n" +
-		"- 打开地址: 无\n" +
-		"- 本地地址: http://127.0.0.1:5111\n" +
-		"- 远程地址: https://box.tailnet-name.ts.net:5111/\n" +
-		"- 代码目录: /home/user/apps/jjz\n" +
-		"- 归属: openclaw\n" +
-		"- 主屏位置: 桌面横向第 1 个（m 4×2）、第 3 个（icon 1×1）；手机第 1 个（icon）；手机横屏第 1 个（m）、第 3 个（icon）\n" +
-		"- 显示尺寸: status（s、m）\n" +
-		"- 预览: 未设置预览地址，空格预览显示组件 status 的页面，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；画幅 自动。" +
-		"查看能否嵌入：hearth app preview-check jjz（MCP app_preview_check）；" +
-		"改地址或画幅：hearth app meta jjz --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。\n" +
-		"- 实测反馈: 暂无。实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有\n" +
-		"- 集成的 API:\n" +
-		"  - 高德地图 API：https://restapi.amap.com/v3 — 查路线\n" +
-		"- 健康: 运行中\n" +
-		`- 发通知: POST http://127.0.0.1:7700/api/notify，Header "Authorization: Bearer $HEARTH_NOTIFY_KEY" 与 "Content-Type: application/json"，` +
-		`正文如 {"title":"标题","body":"内容","level":"active"}；不要自己实现静音或免打扰` + "\n" +
-		"先运行 `hearth agent-docs` 阅读约定；修改外观或位置前调用 MCP 工具 `ui_spec`。给本应用登记或更新组件请直接调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set jjz ...`），严禁为挂组件新建假 App；接入外部数据后用 `app_set_meta` 登记集成的 API。写入会直接生效并留下记录，请确保 lint 警告清零且预览地址返回 HTTP 200，完成后把 change_id 和预览地址告诉用户。"
+	// The prompt is the adapt task's short text: everything else an agent
+	// needs arrives when it runs the command on step 1.
+	want := "【Hearth 任务】给应用 进京证管家（jjz）继续制作或适配这个应用。\n" +
+		"这是本机 Hearth（个人主屏与应用底座）交给你的任务。\n" +
+		"\n" +
+		"第 1 步：运行 /usr/local/bin/hearth task open jjz --task adapt\n" +
+		"第 2 步：严格按它返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。\n" +
+		"不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。\n" +
+		"\n" +
+		"我的需求："
 	if ctx.Prompt != want {
 		t.Fatalf("prompt mismatch:\n%q\nwant:\n%q", ctx.Prompt, want)
 	}
@@ -185,11 +174,10 @@ func TestAppContextNotifyBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ctx.Notify.Endpoint != "http://127.0.0.1:7799/api/notify" ||
-		!strings.Contains(ctx.Notify.Example, "POST http://127.0.0.1:7799/api/notify") ||
-		!strings.Contains(ctx.Prompt, "POST http://127.0.0.1:7799/api/notify") {
-		t.Fatalf("notify = %+v\nprompt:\n%s", ctx.Notify, ctx.Prompt)
+		!strings.Contains(ctx.Notify.Example, "POST http://127.0.0.1:7799/api/notify") {
+		t.Fatalf("notify = %+v", ctx.Notify)
 	}
-	if strings.Contains(ctx.Notify.Example, ctx.Notify.KeyHint+"example") || strings.Contains(ctx.Prompt, "k7f2example") {
+	if strings.Contains(ctx.Notify.Example, ctx.Notify.KeyHint+"example") {
 		t.Fatal("the notify example must name the key through a variable only")
 	}
 
@@ -199,8 +187,8 @@ func TestAppContextNotifyBase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ctx.Notify != (AppContextNotify{}) || strings.Contains(ctx.Prompt, "发通知") {
-		t.Fatalf("an app without a notify key must not be told how to use one: %+v\n%s", ctx.Notify, ctx.Prompt)
+	if ctx.Notify != (AppContextNotify{}) {
+		t.Fatalf("an app without a notify key must not be told how to use one: %+v", ctx.Notify)
 	}
 }
 
@@ -241,9 +229,8 @@ func TestAdoptKeepsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cx.App.Container != "immich_server" ||
-		!strings.Contains(cx.Prompt, "- 来源: Docker 容器 immich_server（镜像 ghcr.io/immich-app/immich-server:release）") {
-		t.Fatalf("AppContext = %+v\nprompt:\n%s", cx.App, cx.Prompt)
+	if cx.App.Container != "immich_server" || cx.App.Image != "ghcr.io/immich-app/immich-server:release" {
+		t.Fatalf("AppContext = %+v", cx.App)
 	}
 
 	// A port candidate keeps its process.
@@ -255,9 +242,8 @@ func TestAdoptKeepsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cx.App.Process != "node" || cx.App.Container != "" ||
-		!strings.Contains(cx.Prompt, "- 来源: 本机端口 18789，进程 node") {
-		t.Fatalf("AppContext = %+v\nprompt:\n%s", cx.App, cx.Prompt)
+	if cx.App.Process != "node" || cx.App.Container != "" {
+		t.Fatalf("AppContext = %+v", cx.App)
 	}
 
 	// The source outlives the candidate: purge it, the app still knows.
@@ -279,7 +265,9 @@ func TestAdoptKeepsSource(t *testing.T) {
 	}
 }
 
-func TestPromptLink(t *testing.T) {
+// TestAppContextLinkFacts: a link app's facts ride the context's fields; the
+// prompt it copies is the same short adapt text as every app's.
+func TestAppContextLinkFacts(t *testing.T) {
 	svc, st := newUITest(t)
 	seedV1App(t, st, store.App{
 		ID: "immich", HostID: "local", Name: "Immich", Kind: "link", Source: "manual", Owner: "user",
@@ -289,32 +277,29 @@ func TestPromptLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{
-		"- 类型: 链接",
-		"- 打开地址: http://192.168.1.10:8096/",
-		"- 远程地址: 未暴露",
-		"- 代码目录: 未登记",
-		"- 显示尺寸: 只有图标",
-		"- 集成的 API: 无",
-		"- 健康: 未知",
-		"主屏位置: 桌面横向第 1 个（icon 1×1）；手机第 1 个（icon）",
-	} {
-		if !strings.Contains(ctx.Prompt, want) {
-			t.Fatalf("prompt lacks %q:\n%s", want, ctx.Prompt)
-		}
+	if ctx.App.Kind != "link" || ctx.App.URL != "http://192.168.1.10:8096/" ||
+		ctx.Workdir != "" || len(ctx.Widgets) != 0 || len(ctx.Integrations) != 0 {
+		t.Fatalf("context = %+v", ctx)
+	}
+	if !strings.HasPrefix(ctx.Prompt, "【Hearth 任务】给应用 Immich（immich）继续制作或适配这个应用。") ||
+		strings.Contains(ctx.Prompt, "--task widget") {
+		t.Fatalf("prompt = %q", ctx.Prompt)
 	}
 }
 
-func TestPromptIntegrationLines(t *testing.T) {
+// TestAppContextIntegrationFields: the three shapes of a registered API come
+// back on the context's integrations; how a briefing spells them out is
+// pinned by the task-open goldens.
+func TestAppContextIntegrationFields(t *testing.T) {
 	svc, st := newUITest(t)
 	tests := []struct {
 		id           string
 		integrations string
-		want         string
+		want         Integration
 	}{
-		{"appurl", `[{"name":"A","url":"http://h/"}]`, "  - A：http://h/"},
-		{"appnote", `[{"name":"A","note":"查路线"}]`, "  - A — 查路线"},
-		{"appname", `[{"name":"A"}]`, "  - A"},
+		{"appurl", `[{"name":"A","url":"http://h/"}]`, Integration{Name: "A", URL: "http://h/"}},
+		{"appnote", `[{"name":"A","note":"查路线"}]`, Integration{Name: "A", Note: "查路线"}},
+		{"appname", `[{"name":"A"}]`, Integration{Name: "A"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.id, func(t *testing.T) {
@@ -326,8 +311,8 @@ func TestPromptIntegrationLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(ctx.Prompt, tc.want) {
-				t.Fatalf("prompt lacks %q:\n%s", tc.want, ctx.Prompt)
+			if len(ctx.Integrations) != 1 || ctx.Integrations[0] != tc.want {
+				t.Fatalf("integrations = %+v, want %+v", ctx.Integrations, tc.want)
 			}
 		})
 	}

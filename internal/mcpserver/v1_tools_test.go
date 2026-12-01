@@ -212,8 +212,8 @@ func TestMCPPublishStatic(t *testing.T) {
 	if len(c.Widgets) != 1 || c.Widgets[0] != "today" {
 		t.Fatalf("widgets = %v", c.Widgets)
 	}
-	if !strings.Contains(c.Prompt, "  - 天气 API：https://api.example.com/v1 — 读今日天气") {
-		t.Fatalf("prompt lacks the integration: %s", c.Prompt)
+	if len(c.Integrations) != 1 || c.Integrations[0].Name != "天气 API" || c.Integrations[0].URL != "https://api.example.com/v1" || c.Integrations[0].Note != "读今日天气" {
+		t.Fatalf("integrations = %+v", c.Integrations)
 	}
 }
 
@@ -305,14 +305,16 @@ func TestMCPXiaomusicWidgetNoFakeApp(t *testing.T) {
 	}
 	defer cs.Close()
 
-	// Call 1: read app_context and verify prompt forbids fake apps & points to widget_set.
+	// Call 1: app_context copies out the short adapt prompt, so the agent is
+	// sent to task open; the anti-fake-app rule itself lives in the server
+	// instructions (TestServerInstructions) and the duplicate checks below.
 	ctxRes, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "app_context", Arguments: map[string]any{"app_id": "app-58090"}})
 	if err != nil || ctxRes.IsError {
 		t.Fatalf("app_context: err=%v res=%s", err, text(t, ctxRes))
 	}
 	ctxText := text(t, ctxRes)
-	if !strings.Contains(ctxText, "严禁为挂组件新建假 App") || !strings.Contains(ctxText, "widget_set") {
-		t.Fatalf("app_context prompt missing anti-fake-app guidance: %s", ctxText)
+	if !strings.Contains(ctxText, "task open app-58090 --task adapt") {
+		t.Fatalf("app_context prompt is not the task hand-off: %s", ctxText)
 	}
 
 	// Deterministic interception: trying to add a duplicate link or publish on 58090 fails with app-58090 hint.

@@ -52,12 +52,8 @@ func TestCLIWidgetSetLintWarnings(t *testing.T) {
 	}
 
 	// The app's context has the list of what browsers measured, empty until
-	// one reports, and the prompt says so.
+	// one reports.
 	if out, err = run(t, "app", "context", "weather", "--json", "--data-dir", dir); err != nil || !strings.Contains(out, `"widget_reports": []`) {
 		t.Errorf("app context --json: %v\n%s", err, out)
-	}
-	note := "- 实测反馈: 暂无。实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有"
-	if out, err = run(t, "app", "context", "weather", "--prompt", "--data-dir", dir); err != nil || !strings.Contains(out, note) {
-		t.Errorf("app context --prompt: %v\n%s", err, out)
 	}
 }

@@ -2,13 +2,10 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"net"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -233,10 +230,6 @@ func (s *UIService) AppContext(ctx context.Context, appID string) (AppContext, e
 		}
 		positions = append(positions, rows...)
 	}
-	params, err := s.themeParams(ctx, r)
-	if err != nil {
-		return AppContext{}, err
-	}
 	widgetNames := make([]string, 0, len(home.Widgets))
 	for _, w := range home.Widgets {
 		widgetNames = append(widgetNames, w.Name)
@@ -284,7 +277,10 @@ func (s *UIService) AppContext(ctx context.Context, appID string) (AppContext, e
 	}
 	return AppContext{
 		App: home, Workdir: app.Workdir, Owner: app.Owner, Layouts: positions,
-		Widgets: widgetNames, Prompt: appPromptWith(app, positions, params.Flow, notify, s.lanAddress(ctx, home.LanPort), reports, integrations, s.d.Now()),
+		Widgets: widgetNames,
+		// The prompt an entry point copies is the adapt task's short text;
+		// the facts stay in the fields above, the briefing carries the rest.
+		Prompt:        agentPromptText(app.ID, app.Name, TaskAdapt, "", s.d.SelfExe),
 		WidgetReports: reports,
 		CreatedAt:     app.CreatedAt * 1000, Integrations: integrations,
 		Notify: notify, Exposure: exposure,
@@ -308,234 +304,11 @@ func (s *UIService) lanAddress(ctx context.Context, port int) string {
 	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
-// sourceLine says where a discovered app came from; "" for every other app.
-func sourceLine(app store.App) string {
-	switch {
-	case app.Container != "":
-		return "- 来源: Docker 容器 " + app.Container + "（镜像 " + orFallback(app.Image, "未知") + "）"
-	case app.Process != "":
-		return "- 来源: 本机端口 " + strconv.Itoa(app.Port) + "，进程 " + app.Process
-	}
-	return ""
-}
-
-// remoteFallback is what the prompt says about the tailnet when an app has
-// no tailnet address.
-func remoteFallback(app store.App) string {
-	if app.NoExpose {
-		return "不暴露（发布时指定）"
-	}
-	return "未暴露"
-}
-
 func orFallback(v, fallback string) string {
 	if v == "" {
 		return fallback
 	}
 	return v
-}
-
-// appPrompt renders the agent context prompt. It is shared by app_context
-// and the context-menu "copy prompt" action, and never contains a key. lan is
-// the app's address from the LAN (host:port), "" when it has none. reports
-// are what browsers measured for the app's widgets, now the moment they are
-// described at.
-func appPrompt(app store.App, positions []AppPosition, flow string, notify AppContextNotify, lan string, reports []WidgetReport, now time.Time) string {
-	return appPromptWith(app, positions, flow, notify, lan, reports, parseIntegrations(app.Integrations), now)
-}
-
-func appPromptWith(app store.App, positions []AppPosition, flow string, notify AppContextNotify, lan string, reports []WidgetReport, integrations []Integration, now time.Time) string {
-	health := "未知"
-	switch app.Health {
-	case "up":
-		health = "运行中"
-	case "down":
-		health = "已停止"
-	}
-	widgets := parseWidgets(app.Widgets)
-	widgetLines := make([]string, 0, len(widgets))
-	// served says that Hearth serves a page for one of the widgets, which a
-	// browser can measure. An embed widget frames a page of the app's own,
-	// which nothing measures: for an app with nothing else there is no line.
-	served := false
-	for _, w := range widgets {
-		served = served || w.EffectiveSource() != WidgetSourceEmbed
-		sizes := make([]string, 0, len(w.Sizes))
-		for _, sz := range w.Sizes {
-			sizes = append(sizes, string(sz))
-		}
-		line := w.Name + "（" + strings.Join(sizes, "、")
-		// An embed widget the user has framed says which sizes show a region.
-		if cropped := croppedSizes(w); len(cropped) > 0 {
-			names := make([]string, 0, len(cropped))
-			for _, sz := range cropped {
-				names = append(names, string(sz))
-			}
-			line += "；已框选 " + strings.Join(names, "、")
-		}
-		widgetLines = append(widgetLines, line+"）")
-	}
-	sizeLine := "只有图标"
-	if len(widgetLines) > 0 {
-		sizeLine = strings.Join(widgetLines, "；")
-	}
-	integrationSection := "- 集成的 API: 无"
-	if len(integrations) > 0 {
-		lines := make([]string, 0, len(integrations))
-		for _, x := range integrations {
-			var line string
-			switch {
-			case x.URL == "" && x.Note == "":
-				line = "  - " + x.Name
-			case x.URL == "":
-				line = "  - " + x.Name + " — " + x.Note
-			case x.Note == "":
-				line = "  - " + x.Name + "：" + x.URL
-			default:
-				line = "  - " + x.Name + "：" + x.URL + " — " + x.Note
-			}
-			if x.URL != "" && (x.AuthKind != "" || x.KeyHint != "") {
-				proxyPrefix := "/api/apps/" + url.PathEscape(app.ID) + "/integrations/" + url.PathEscape(x.Name) + "/proxy/"
-				custody := "由 Hearth 代理转发"
-				if x.KeyHint != "" {
-					custody = "密钥已由 Hearth 代持（" + x.KeyHint + "）"
-				}
-				line += "（" + custody + "；组件/预览页免密调用 GET " + proxyPrefix + "<path>，探查接口用 app_api_get）"
-			}
-			lines = append(lines, line)
-		}
-		integrationSection = "- 集成的 API:\n" + strings.Join(lines, "\n")
-	}
-	desktop, desktopLabel := LayoutDesktopHorizontal, "桌面横向"
-	if flow == "vertical" {
-		desktop, desktopLabel = LayoutDesktopVertical, "桌面纵向"
-	}
-	// where describes every instance of one layout: the first
-	// carries the layout name, hidden apps are one word, phones name only sizes.
-	where := func(id LayoutID, label string, phone bool) string {
-		var ps []AppPosition
-		for _, p := range positions {
-			if p.Layout == id {
-				ps = append(ps, p)
-			}
-		}
-		if len(ps) == 1 && ps[0].Hidden {
-			return label + "已隐藏"
-		}
-		parts := make([]string, 0, len(ps))
-		for i, p := range ps {
-			var s string
-			if phone {
-				s = fmt.Sprintf("第 %d 个（%s）", p.Index+1, p.Size)
-			} else {
-				w, h := uikit.Dims(uikit.Size(p.Size), false)
-				s = fmt.Sprintf("第 %d 个（%s %d×%d）", p.Index+1, p.Size, w, h)
-			}
-			if i == 0 {
-				s = label + s
-			}
-			parts = append(parts, s)
-		}
-		return strings.Join(parts, "、")
-	}
-	kind := appKind(app)
-	guidance := "先运行 `hearth agent-docs` 阅读约定；修改外观或位置前调用 MCP 工具 `ui_spec`。给本应用登记或更新组件请直接调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set " + app.ID + " ...`），严禁为挂组件新建假 App；接入外部数据后用 `app_set_meta` 登记集成的 API。写入会直接生效并留下记录，请确保 lint 警告清零且预览地址返回 HTTP 200，完成后把 change_id 和预览地址告诉用户。"
-	if kind == "link" || app.Source == "discovered" {
-		guidance = "这是一个已有/第三方应用，不会自行提供 `/hearth/widget/<name>`，严禁为挂组件新建假 App！先运行 `hearth agent-docs` 阅读约定；给本应用做组件请直接调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set " + app.ID + " ...`）：展示已有网页区域用 `source=embed`，结构化模板用 `source=template`，自定义组件页用 `source=page`（由 Hearth 托管，无需新建 App）。模板或自由页由你根据用户需求决定。写入会直接生效并留下记录，请确保 lint 警告清零且预览地址返回 HTTP 200，完成后把 change_id 和预览地址告诉用户。"
-	}
-	if kind == "builtin" {
-		guidance = "这是 Hearth 的官方应用，只读：不能删除、不暴露、没有访问端口，卡片和页面里不能有启动、停止一类的操作。它自带的组件由 Hearth 自己提供，不能替换或删除；要另挂组件请用另一个名字，放在空着的尺寸上（MCP 工具 `widget_set`）。数据只从 GET /apps/" + app.ID + "/api/metrics 读，页面上只当文字显示。"
-	}
-	lines := []string{
-		"Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）",
-		"- app_id: " + app.ID,
-		"- 名称: " + app.Name,
-		"- 类型: " + kindLabel(kind),
-		"- 说明: " + orFallback(app.Description, "无"),
-		"- 打开地址: " + orFallback(app.URL, "无"),
-		"- 本地地址: " + orFallback(app.LocalURL, "无"),
-	}
-	if lan != "" {
-		// The address to give the user for their phone: the app's own
-		// address only answers on this machine.
-		lines = append(lines, "- 局域网访问: http://"+lan+"/（手机和同一网络里的设备打开这个；应用自己的地址只在本机可用）")
-	}
-	lines = append(lines,
-		"- 远程地址: "+orFallback(app.RemoteURL, remoteFallback(app)),
-		"- 代码目录: "+orFallback(app.Workdir, "未登记"),
-		"- 归属: "+app.Owner,
-		"- 主屏位置: "+where(desktop, desktopLabel, false)+"；"+where(LayoutPhoneVertical, "手机", true)+"；"+where(LayoutPhoneHorizontal, "手机横屏", true),
-		"- 显示尺寸: "+sizeLine,
-		previewLine(previewStateOf(app), app.ID),
-	)
-	if served {
-		lines = append(lines, reportsLine(reports, now))
-	}
-	lines = append(lines, integrationSection, "- 健康: "+health)
-	if src := sourceLine(app); src != "" {
-		lines = append(lines, src)
-	}
-	if kind == "builtin" {
-		lines = append(lines, "- 官方应用: 只读，不能删除、不暴露、没有访问端口；数据端点 GET /apps/"+app.ID+"/api/metrics（只读，不需要 key），全页 /apps/"+app.ID+"/")
-	}
-	if notify.Endpoint != "" {
-		lines = append(lines, `- 发通知: POST `+notify.Endpoint+
-			`，Header "Authorization: Bearer $HEARTH_NOTIFY_KEY" 与 "Content-Type: application/json"，`+
-			`正文如 {"title":"标题","body":"内容","level":"active"}；不要自己实现静音或免打扰`)
-	}
-	lines = append(lines, guidance)
-	return strings.Join(lines, "\n")
-}
-
-// reportsNote is the one thing to know about what browsers measured: an agent
-// cannot measure a page itself, and nothing is measured until somebody looks
-// at the widget.
-const reportsNote = "实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有"
-
-// reportsMost is how many reports the prompt spells out; the rest is where
-// the reports always are, in widget_reports.
-const reportsMost = 20
-
-// reportsLine is what the prompt says about what browsers measured, report
-// by report.
-func reportsLine(reports []WidgetReport, now time.Time) string {
-	if len(reports) == 0 {
-		return "- 实测反馈: 暂无。" + reportsNote
-	}
-	shown := reports[:min(len(reports), reportsMost)]
-	parts := make([]string, 0, len(shown))
-	for _, rep := range shown {
-		parts = append(parts, reportText(rep, now))
-	}
-	line := "- 实测反馈: " + strings.Join(parts, "；")
-	if rest := len(reports) - len(shown); rest > 0 {
-		line += fmt.Sprintf("；另有 %d 条，见 widget_reports", rest)
-	}
-	return line + "。" + reportsNote
-}
-
-// reportText is one report in a few words: the widget, its size and the
-// device, how the page stands, and how long ago that was.
-func reportText(rep WidgetReport, now time.Time) string {
-	var over []string
-	if rep.OverflowX > 0 {
-		over = append(over, fmt.Sprintf("横向溢出 %dpx", rep.OverflowX))
-	}
-	if rep.OverflowY > 0 {
-		over = append(over, fmt.Sprintf("纵向溢出 %dpx", rep.OverflowY))
-	}
-	state := "无溢出"
-	switch {
-	case rep.Empty:
-		state = "页面空白"
-	case len(over) > 0:
-		state = strings.Join(over, "、")
-	}
-	text := rep.Widget + "（" + rep.Size + " · " + deviceNameOf(rep.Device) + "）" + state + "，" + relativeTime(now, time.UnixMilli(rep.ReportedAt))
-	if rep.Stale {
-		text += "（早于当前版本，要重新打开主屏才有新的）"
-	}
-	return text
 }
 
 // deviceNameOf is a class of device as the prompt writes it; one it does not

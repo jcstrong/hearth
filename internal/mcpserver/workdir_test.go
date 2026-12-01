@@ -71,8 +71,8 @@ func TestMCPSetMetaWorkdir(t *testing.T) {
 		structured(t, call(t, cs, "app_context", map[string]any{"app_id": "jjz"}), &c)
 		return c
 	}
-	if c := readContext(); c.Workdir != dir || !strings.Contains(c.Prompt, "- 代码目录: "+dir+"\n") {
-		t.Errorf("app_context: workdir %q\n%s", c.Workdir, c.Prompt)
+	if c := readContext(); c.Workdir != dir {
+		t.Errorf("app_context: workdir %q", c.Workdir)
 	}
 
 	// A dry run plans it and writes nothing.
@@ -102,7 +102,7 @@ func TestMCPSetMetaWorkdir(t *testing.T) {
 	if out.ChangeID == "" {
 		t.Fatalf("clearing: %s %q", out.Status, out.ChangeID)
 	}
-	if c := readContext(); c.Workdir != "" || !strings.Contains(c.Prompt, "- 代码目录: 未登记\n") {
-		t.Errorf("after clearing: workdir %q\n%s", c.Workdir, c.Prompt)
+	if c := readContext(); c.Workdir != "" {
+		t.Errorf("after clearing: workdir %q", c.Workdir)
 	}
 }

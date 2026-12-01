@@ -445,13 +445,8 @@ func TestBuiltinAppContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Owner != "hearth" || c.CanExpose || c.Notify.Endpoint != "" || c.Exposure != nil {
-		t.Errorf("context: owner %q, can expose %v, notify %+v, exposure %+v", c.Owner, c.CanExpose, c.Notify, c.Exposure)
-	}
-	for _, want := range []string{"- 类型: 官方", "官方应用: 只读", "/apps/system/api/metrics", "/apps/system/", "不能替换或删除"} {
-		if !strings.Contains(c.Prompt, want) {
-			t.Errorf("the prompt lacks %q:\n%s", want, c.Prompt)
-		}
+	if c.Owner != "hearth" || c.CanExpose || c.Notify.Endpoint != "" || c.Exposure != nil || c.App.Kind != "builtin" {
+		t.Errorf("context: owner %q, can expose %v, notify %+v, exposure %+v, kind %q", c.Owner, c.CanExpose, c.Notify, c.Exposure, c.App.Kind)
 	}
 }
 

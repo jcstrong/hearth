@@ -249,16 +249,8 @@ func TestWidgetReportsRoute(t *testing.T) {
 	if len(cx.WidgetReports) != 3 || cx.WidgetReports[1].Device != "phone" || cx.WidgetReports[2].Size != "l" {
 		t.Fatalf("widget_reports = %+v", cx.WidgetReports)
 	}
-	for _, want := range []string{
-		"- 实测反馈: overview（m · 桌面）纵向溢出 12px，刚刚；overview（m · 手机）无溢出，刚刚；overview（l · 平板）无溢出，刚刚。",
-		"实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有",
-	} {
-		if !strings.Contains(cx.Prompt, want) {
-			t.Errorf("prompt lacks %q:\n%s", want, cx.Prompt)
-		}
-	}
 	code, body = get(t, base+"/api/apps/"+id+"/context?format=prompt")
-	if code != http.StatusOK || !strings.HasPrefix(string(body), "Hearth 应用上下文") || !strings.Contains(string(body), "- 实测反馈: overview（") {
+	if code != http.StatusOK || !strings.HasPrefix(string(body), "【Hearth 任务】") {
 		t.Fatalf("prompt only: %d %s", code, body)
 	}
 

@@ -241,33 +241,32 @@ func TestAppContext(t *testing.T) {
 	if pos[LayoutPhoneVertical].Index != 0 {
 		t.Fatalf("phone = %+v", pos[LayoutPhoneVertical])
 	}
-	for _, want := range []string{
-		"Hearth 应用上下文", "- app_id: b", "- 名称: Bravo", "- 说明: 无", "- 本地地址: http://127.0.0.1:8000",
-		"- 远程地址: 未暴露", "- 代码目录: 未登记", "- 归属: tester",
-		"主屏位置: 桌面横向第 2 个（m 4×2）；手机第 1 个（m）；手机横屏第 2 个（m）", "hearth agent-docs", "`ui_spec`",
-	} {
-		if !strings.Contains(ctx.Prompt, want) {
-			t.Fatalf("prompt lacks %q:\n%s", want, ctx.Prompt)
-		}
-	}
 	raw, _ := json.Marshal(ctx)
 	if strings.Contains(string(raw), "SECRETKEYVALUE") || strings.Contains(ctx.Prompt, "SECRETKEYVALUE") {
 		t.Fatal("the notify key must not appear in the context")
 	}
-	// The prompt shows how to notify but names the key only as a variable.
-	if strings.Contains(ctx.Prompt, "$HEARTH_NOTIFY_KEY") != (ctx.Notify.Endpoint != "") {
-		t.Fatalf("the notify example and notify.endpoint must come together:\n%s\n%+v", ctx.Prompt, ctx.Notify)
-	}
 
-	// A hidden app says so; the flow decides which desktop layout is named.
+	// A hidden app has one keyless row; the flow does not change where the
+	// positions say the app sits.
 	hidden, err := svc.AppContext(bg, "c")
-	if err != nil || !strings.Contains(hidden.Prompt, "桌面横向已隐藏") {
-		t.Fatalf("hidden prompt = %q, %v", hidden.Prompt, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hp := map[LayoutID]AppPosition{}
+	for _, p := range hidden.Layouts {
+		hp[p.Layout] = p
+	}
+	if !hp[h].Hidden || hp[h].Index != -1 {
+		t.Fatalf("hidden horizontal = %+v", hp[h])
 	}
 	mustTheme(t, svc, ThemePatch{Flow: strp("vertical")})
 	ctx, _ = svc.AppContext(bg, "b")
-	if !strings.Contains(ctx.Prompt, "桌面纵向第 2 个（m 4×2）") {
-		t.Fatalf("vertical-flow prompt = %q", ctx.Prompt)
+	pos2 := map[LayoutID]AppPosition{}
+	for _, p := range ctx.Layouts {
+		pos2[p.Layout] = p
+	}
+	if pos2[LayoutDesktopVertical].Index != 1 || pos2[LayoutDesktopVertical].Size != "m" {
+		t.Fatalf("vertical-flow position = %+v", pos2[LayoutDesktopVertical])
 	}
 	if _, err := svc.AppContext(bg, "zzz"); errCode(err) != "app_not_found" {
 		t.Fatalf("unknown app: %v", err)
@@ -287,10 +286,8 @@ func TestAppContextWithRemoteURLAndWorkdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"- 说明: 证件到期提醒", "- 远程地址: https://box.tail8e2c.ts.net:8443/", "- 代码目录: /home/jun/apps/jjz", "- 归属: openclaw"} {
-		if !strings.Contains(ctx.Prompt, want) {
-			t.Fatalf("prompt lacks %q:\n%s", want, ctx.Prompt)
-		}
+	if ctx.App.Description != "证件到期提醒" || ctx.App.RemoteURL != "https://box.tail8e2c.ts.net:8443/" || ctx.Owner != "openclaw" {
+		t.Fatalf("context = %+v", ctx.App)
 	}
 	if ctx.Workdir != "/home/jun/apps/jjz" {
 		t.Fatalf("workdir = %q", ctx.Workdir)

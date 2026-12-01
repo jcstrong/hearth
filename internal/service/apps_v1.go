@@ -125,17 +125,6 @@ func (e *WidgetEmbed) hasCrops() bool {
 	return e != nil && (e.Crop != nil || len(e.Crops) > 0)
 }
 
-// croppedSizes lists, in declaration order, the sizes of w that show a crop.
-func croppedSizes(w WidgetDecl) []uikit.Size {
-	var out []uikit.Size
-	for _, sz := range w.Sizes {
-		if w.Embed.CropFor(sz) != nil {
-			out = append(out, sz)
-		}
-	}
-	return out
-}
-
 // cropSizes is the order the per-size crops are checked and listed in.
 var cropSizes = []uikit.Size{uikit.SizeS, uikit.SizeM, uikit.SizeL, uikit.SizeXL}
 

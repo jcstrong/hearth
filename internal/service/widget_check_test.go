@@ -216,27 +216,24 @@ func TestAppContextWidgetReports(t *testing.T) {
 		return cx
 	}
 
-	// An app without a widget has the list, empty, and the prompt says
-	// nothing about measurements.
+	// An app without a widget has the list, empty.
 	cx := context("weather")
-	if cx.WidgetReports == nil || len(cx.WidgetReports) != 0 || strings.Contains(cx.Prompt, "实测反馈") {
-		t.Fatalf("no widget: %v\n%s", cx.WidgetReports, cx.Prompt)
+	if cx.WidgetReports == nil || len(cx.WidgetReports) != 0 {
+		t.Fatalf("no widget: %v", cx.WidgetReports)
 	}
 	raw, _ := json.Marshal(cx)
 	if !strings.Contains(string(raw), `"widget_reports":[]`) || strings.Contains(string(raw), `"widget_reports":null`) {
 		t.Fatalf("widget_reports on the wire: %s", raw)
 	}
 
-	// A widget Hearth serves: nothing is measured until somebody looks at
-	// it, and the prompt says so.
+	// A widget Hearth serves: nothing is measured until somebody looks at it.
 	upsertPage(t, svc, "weather", "overview", []uikit.Size{uikit.SizeM, uikit.SizeL}, lintPageClean, false)
 	cx = context("weather")
-	note := "- 实测反馈: 暂无。" + reportsNote
-	if !strings.Contains("\n"+cx.Prompt+"\n", "\n"+note+"\n") {
-		t.Fatalf("prompt lacks %q:\n%s", note, cx.Prompt)
+	if len(cx.WidgetReports) != 0 {
+		t.Fatalf("no browser has looked: %v", cx.WidgetReports)
 	}
 
-	// Measured: the prompt lists the reports after the sizes they are of.
+	// Measured: the reports come back in the context, per size and device.
 	if _, err := svc.UI.SaveWidgetReports(bg, "weather", "overview", []WidgetReportIn{
 		{Size: "m", Device: "desktop", Viewport: "1440x900", OverflowX: intp(0), OverflowY: intp(12), Empty: boolp(false)},
 		{Size: "l", Device: "tablet", Viewport: "820x1180", OverflowX: intp(4), OverflowY: intp(0), Empty: boolp(false)},
@@ -246,14 +243,6 @@ func TestAppContextWidgetReports(t *testing.T) {
 	}
 	*now = now.Add(3 * time.Minute)
 	cx = context("weather")
-	line := "- 实测反馈: overview（m · 桌面）纵向溢出 12px，3分钟前；overview（m · 手机）无溢出，3分钟前；" +
-		"overview（l · 平板）横向溢出 4px，3分钟前。" + reportsNote
-	if !strings.Contains("\n"+cx.Prompt+"\n", "\n"+line+"\n") {
-		t.Fatalf("prompt lacks %q:\n%s", line, cx.Prompt)
-	}
-	if i, j := strings.Index(cx.Prompt, "- 显示尺寸:"), strings.Index(cx.Prompt, "- 实测反馈:"); i < 0 || j < i {
-		t.Fatalf("the reports should follow the sizes:\n%s", cx.Prompt)
-	}
 	if len(cx.WidgetReports) != 3 {
 		t.Fatalf("widget_reports = %+v", cx.WidgetReports)
 	}
@@ -275,7 +264,7 @@ func TestAppContextWidgetReports(t *testing.T) {
 	}
 
 	// An embed widget frames a page of the app's own, which nothing
-	// measures: an app with nothing else gets no line.
+	// measures: an app with nothing else has an empty list.
 	seedLink(t, st, "nas", "NAS", "https://box.tailnet-name.ts.net:8081/")
 	if _, err := svc.UI.UpsertWidget(bg, ActorUser, "nas", WidgetUpsertRequest{
 		Name: "region", Source: WidgetSourceEmbed, Sizes: []uikit.Size{uikit.SizeS},
@@ -284,7 +273,7 @@ func TestAppContextWidgetReports(t *testing.T) {
 		t.Fatal(err)
 	}
 	cx = context("nas")
-	if cx.WidgetReports == nil || len(cx.WidgetReports) != 0 || strings.Contains(cx.Prompt, "实测反馈") {
-		t.Fatalf("only an embed widget: %v\n%s", cx.WidgetReports, cx.Prompt)
+	if cx.WidgetReports == nil || len(cx.WidgetReports) != 0 {
+		t.Fatalf("only an embed widget: %v", cx.WidgetReports)
 	}
 }

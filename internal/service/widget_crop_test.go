@@ -717,28 +717,3 @@ func TestSetMetaPreviewFields(t *testing.T) {
 
 // AgentUser2 is a second user spelling, to show both actor kinds write.
 func AgentUser2() Actor { return Actor("agent:helper") }
-
-// The prompt line of an embed widget names the sizes the user has framed.
-func TestAppPromptNamesCroppedSizes(t *testing.T) {
-	cases := []struct {
-		name     string
-		widgets  string
-		wantLine string
-	}{
-		{"no widget", `[]`, "- 显示尺寸: 只有图标"},
-		{"a widget without crops", `[{"name":"now","source":"embed","sizes":["m","l"],"refresh":0,"embed":{"url":"https://a.test/"}}]`, "- 显示尺寸: now（m、l）"},
-		{"one size framed", `[{"name":"now","source":"embed","sizes":["m","l"],"refresh":0,"embed":{"url":"https://a.test/","crops":{"m":{"ref_width":390,"ref_height":844,"x":0,"y":0,"w":390,"h":189}}}}]`,
-			"- 显示尺寸: now（m、l；已框选 m）"},
-		{"the default crop serves every size", `[{"name":"now","source":"embed","sizes":["m","l"],"refresh":0,"embed":{"url":"https://a.test/","crop":{"ref_width":390,"ref_height":844,"x":0,"y":0,"w":390,"h":189}}}]`,
-			"- 显示尺寸: now（m、l；已框选 m、l）"},
-		{"listed in declaration order", `[{"name":"now","source":"embed","sizes":["l","m"],"refresh":0,"embed":{"url":"https://a.test/","crops":{"m":{"ref_width":390,"ref_height":844,"x":0,"y":0,"w":390,"h":189},"l":{"ref_width":390,"ref_height":844,"x":0,"y":0,"w":390,"h":390}}}}]`,
-			"- 显示尺寸: now（l、m；已框选 l、m）"},
-		{"a page widget is left alone", `[{"name":"panel","sizes":["s"],"refresh":0,"page":{"hosting":"hearth","version":1}}]`, "- 显示尺寸: panel（s）"},
-	}
-	for _, tc := range cases {
-		p := appPrompt(store.App{ID: "x", Name: "X", Kind: "link", Widgets: tc.widgets}, nil, "horizontal", AppContextNotify{}, "", nil, time.Time{})
-		if !strings.Contains("\n"+p+"\n", "\n"+tc.wantLine+"\n") {
-			t.Errorf("%s: prompt lacks %q:\n%s", tc.name, tc.wantLine, p)
-		}
-	}
-}

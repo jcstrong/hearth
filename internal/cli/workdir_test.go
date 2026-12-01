@@ -43,8 +43,8 @@ func TestCLIAppMetaWorkdir(t *testing.T) {
 	if stored() != gone {
 		t.Fatalf("stored %q, want %q", stored(), gone)
 	}
-	if out, err = run(t, "app", "context", "demo", "--prompt", "--data-dir", dir); err != nil || !strings.Contains(out, "- 代码目录: "+gone+"\n") {
-		t.Fatalf("context --prompt: %v\n%s", err, out)
+	if out, err = run(t, "app", "context", "demo", "--json", "--data-dir", dir); err != nil || !strings.Contains(out, `"workdir": "`+gone+`"`) {
+		t.Fatalf("context --json: %v\n%s", err, out)
 	}
 
 	// The dry-run line is the change the service would record, --json carries

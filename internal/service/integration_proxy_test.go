@@ -72,13 +72,15 @@ func TestIntegrationSecretCustodyAndProxy(t *testing.T) {
 		t.Fatalf("raw secret leaked into changes: %s", b)
 	}
 
-	// AppContext exposes key_hint + proxy guidance, never the raw secret.
+	// AppContext exposes key_hint on the integrations, never the raw secret,
+	// and its prompt (which carries neither) is no exception.
 	ac, err := svc.UI.AppContext(ctx, "plex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(ac.Prompt, rawSecret) || !strings.Contains(ac.Prompt, "plex…") || !strings.Contains(ac.Prompt, "/api/apps/plex/integrations/plex-api/proxy/") {
-		t.Fatalf("unexpected prompt: %s", ac.Prompt)
+	raw, _ := json.Marshal(ac)
+	if strings.Contains(string(raw), rawSecret) || strings.Contains(ac.Prompt, rawSecret) {
+		t.Fatalf("the raw secret leaked into the context: %s", raw)
 	}
 	if len(ac.Integrations) != 3 || ac.Integrations[0].KeyHint != "plex…" {
 		t.Fatalf("ac integrations = %+v", ac.Integrations)

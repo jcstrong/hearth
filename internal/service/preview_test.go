@@ -95,67 +95,35 @@ func TestAppPageAddress(t *testing.T) {
 	}
 }
 
-// previewLineOf is the prompt's preview line of an app, and the state the
-// context carries next to it.
-func previewLineOf(t *testing.T, svc *Services, id string) (string, PreviewState) {
+// appPreviewOf is the preview state the context carries.
+func appPreviewOf(t *testing.T, svc *Services, id string) PreviewState {
 	t.Helper()
 	c, err := svc.UI.AppContext(bg, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(c.Prompt, "\n") {
-		if strings.HasPrefix(line, "- 预览: ") {
-			return line, c.Preview
-		}
-	}
-	t.Fatalf("the prompt has no preview line:\n%s", c.Prompt)
-	return "", PreviewState{}
+	return c.Preview
 }
 
-// app_context carries the preview state, and the prompt says it in one line
-// that also tells how to look at the page and to change it.
-func TestAppContextPreviewLine(t *testing.T) {
+// app_context carries the preview state the pages and the task briefing read.
+func TestAppContextPreviewState(t *testing.T) {
 	svc, st := newEmbedTestSvc(t)
-	howTo := func(id string) string {
-		return "查看能否嵌入：hearth app preview-check " + id + "（MCP app_preview_check）；" +
-			"改地址或画幅：hearth app meta " + id + " --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。"
-	}
-	for _, tc := range []struct{ id, widgets, url, orientation, text, aspect string }{
-		{"bare", "", "", "", "未设置预览地址，空格预览显示应用卡片，不加载应用自己的页面；应用自己的页面能否被嵌入未检查", "自动"},
-		{"card-page", `[` + declAlone + `]`, "", "", "未设置预览地址，空格预览显示应用卡片，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；已有托管预览页 preview，未设为预览地址", "自动"},
-		{"widget", `[` + declNow + `,` + declAlone + `]`, "", "", "未设置预览地址，空格预览显示组件 now 的页面，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；已有托管预览页 preview，未设为预览地址", "自动"},
-		{"hosted", `[` + declAlone + `]`, "/w/hosted/preview", "portrait", "Hearth 托管的预览页 /w/hosted/preview（widget_set as_preview 登记的 preview），可以嵌入", "竖屏"},
-		{"gone", `[]`, "/w/gone/preview", "", "Hearth 托管的预览页 /w/gone/preview 已被移除，预览会打不开", "自动"},
-		{"foreign", `[` + declAlone + `]`, "/w/other/preview", "", "Hearth 托管的预览页 /w/other/preview 指向的托管页不存在，预览会打不开", "自动"},
-		{"external", "", "https://example.com/tv/", "landscape", "外部地址 https://example.com/tv/，能否被嵌入未检查（主屏经 HTTPS 打开时只有 HTTPS 地址能显示）", "横屏"},
+	for _, tc := range []struct{ id, widgets, url, orientation string }{
+		{"bare", "", "", ""},
+		{"card-page", `[` + declAlone + `]`, "", ""},
+		{"widget", `[` + declNow + `,` + declAlone + `]`, "", ""},
+		{"hosted", `[` + declAlone + `]`, "/w/hosted/preview", "portrait"},
+		{"gone", `[]`, "/w/gone/preview", ""},
+		{"foreign", `[` + declAlone + `]`, "/w/other/preview", ""},
+		{"external", "", "https://example.com/tv/", "landscape"},
 	} {
 		seedV1App(t, st, store.App{ID: tc.id, HostID: "local", Name: tc.id, Kind: "link", Source: "manual", Owner: "user", Status: "active",
 			URL: "http://192.168.1.10:32400/web/", Widgets: tc.widgets, PreviewURL: tc.url, PreviewOrientation: tc.orientation, CreatedAt: 1, UpdatedAt: 1})
-		line, state := previewLineOf(t, svc, tc.id)
-		if want := "- 预览: " + tc.text + "；画幅 " + tc.aspect + "。" + howTo(tc.id); line != want {
-			t.Errorf("%s:\n got %s\nwant %s", tc.id, line, want)
-		}
+		state := appPreviewOf(t, svc, tc.id)
 		app, err := st.GetApp(bg, tc.id)
 		if err != nil || !reflect.DeepEqual(state, previewStateOf(app)) {
 			t.Errorf("%s: context preview = %+v, want %+v (err %v)", tc.id, state, previewStateOf(app), err)
 		}
-	}
-	// The line sits after the app's sizes, before what browsers measured.
-	seedV1App(t, st, store.App{ID: "sized", HostID: "local", Name: "sized", Kind: "service", Owner: "o", Source: "cli", Status: "active",
-		Widgets: `[` + declNow + `]`, CreatedAt: 2, UpdatedAt: 2})
-	c, err := svc.UI.AppContext(bg, "sized")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(c.Prompt, "\n")
-	i := -1
-	for j, line := range lines {
-		if strings.HasPrefix(line, "- 预览: ") {
-			i = j
-		}
-	}
-	if i < 1 || !strings.HasPrefix(lines[i-1], "- 显示尺寸: now（m）") || !strings.HasPrefix(lines[i+1], "- 实测反馈: ") {
-		t.Fatalf("the preview line is not between 显示尺寸 and 实测反馈:\n%s", c.Prompt)
 	}
 }
 
@@ -257,9 +225,8 @@ func TestSetMetaPreviewForAnAgent(t *testing.T) {
 	if err != nil || len(changes) != 1 || changes[0].ID != res.ChangeID || changes[0].Actor != "agent:helper" {
 		t.Fatalf("changes = %+v (err %v)", changes, err)
 	}
-	if line, state := previewLineOf(t, svc, "plex"); state.Source != PreviewExternal || state.URL != openURL || state.Orientation != landscape ||
-		!strings.Contains(line, "外部地址 "+openURL) || !strings.Contains(line, "画幅 横屏") {
-		t.Fatalf("after the set: %+v\n%s", state, line)
+	if state := appPreviewOf(t, svc, "plex"); state.Source != PreviewExternal || state.URL != openURL || state.Orientation != landscape {
+		t.Fatalf("after the set: %+v", state)
 	}
 
 	// A page the server saw refuse is not kept, and the app keeps what it had.
@@ -326,7 +293,7 @@ func TestSetMetaPreviewForAnAgent(t *testing.T) {
 	if res, err = svc.UI.SetMeta(bg, helper, "plex", AppMetaPatch{PreviewURL: &empty}, false); err != nil || res.Status != StatusApplied {
 		t.Fatalf("clear: %+v, %v", res, err)
 	}
-	if _, state := previewLineOf(t, svc, "plex"); state.Source != PreviewDefault || state.URL != "" || state.Shows != PreviewShowsCard {
+	if state := appPreviewOf(t, svc, "plex"); state.Source != PreviewDefault || state.URL != "" || state.Shows != PreviewShowsCard {
 		t.Fatalf("after the clear: %+v", state)
 	}
 }

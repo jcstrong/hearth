@@ -56,7 +56,7 @@ func TestMCPPreview(t *testing.T) {
 	if p := previewOf(c); p["source"] != "default" || p["orientation"] != "auto" || p["shows"] != "card" || p["hosted_pages"] == nil {
 		t.Fatalf("preview = %v", p)
 	}
-	if prompt := c["prompt"].(string); !strings.Contains(prompt, "- 预览: 未设置预览地址，") || !strings.Contains(prompt, "MCP app_preview_check") || !strings.Contains(prompt, "MCP app_set_meta") {
+	if prompt := c["prompt"].(string); !strings.Contains(prompt, "task open plex --task adapt") {
 		t.Fatalf("prompt = %s", prompt)
 	}
 

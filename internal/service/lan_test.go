@@ -177,8 +177,8 @@ func TestNotifyBaseFollowsTheListenScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Notify.Endpoint != "http://192.168.1.20:7700/api/notify" || !strings.Contains(c.Prompt, "- 局域网访问: http://192.168.1.20:8500/") {
-		t.Fatalf("app context notify = %+v, prompt:\n%s", c.Notify, c.Prompt)
+	if c.Notify.Endpoint != "http://192.168.1.20:7700/api/notify" {
+		t.Fatalf("app context notify = %+v", c.Notify)
 	}
 
 	// The address the running serve recorded wins over the configured one,
@@ -205,8 +205,8 @@ func TestHomeAppHasNoLanLineWithoutAPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.App.LanPort != 0 || strings.Contains(c.Prompt, "局域网访问") || !strings.Contains(c.Prompt, "- 远程地址: 未暴露") {
-		t.Fatalf("a link elsewhere has no access port: %+v\n%s", c.App, c.Prompt)
+	if c.App.LanPort != 0 {
+		t.Fatalf("a link elsewhere has no access port: %+v", c.App)
 	}
 }
 

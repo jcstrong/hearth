@@ -114,7 +114,7 @@ func TestMCPWidgetSetReturnsLintWarnings(t *testing.T) {
 	}
 
 	// What browsers measured is in app_context, empty until a browser reports.
-	if out := text(t, call(t, cs, "app_context", map[string]any{"app_id": "weather"})); !strings.Contains(out, `"widget_reports":[`) || !strings.Contains(out, "- 实测反馈: 暂无。") {
+	if out := text(t, call(t, cs, "app_context", map[string]any{"app_id": "weather"})); !strings.Contains(out, `"widget_reports":[]`) {
 		t.Errorf("app_context:\n%s", out)
 	}
 }

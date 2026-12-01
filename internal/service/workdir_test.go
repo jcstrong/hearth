@@ -135,10 +135,10 @@ func TestSetMetaWorkdir(t *testing.T) {
 	if latest() != "登记 Demo 的代码目录" {
 		t.Fatalf("③ summary = %q", latest())
 	}
-	// What the settings page and the agent prompt read says it too.
+	// What the settings page reads says it too.
 	c, err := svc.UI.AppContext(ctx, "demo")
-	if err != nil || c.Workdir != "/home/user/apps/demo" || !strings.Contains(c.Prompt, "- 代码目录: /home/user/apps/demo\n") {
-		t.Fatalf("③ context workdir = %q, err = %v\n%s", c.Workdir, err, c.Prompt)
+	if err != nil || c.Workdir != "/home/user/apps/demo" {
+		t.Fatalf("③ context workdir = %q, err = %v", c.Workdir, err)
 	}
 
 	// ④ a dry run shows the directory it would store and writes nothing; one

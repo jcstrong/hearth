@@ -1,0 +1,70 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/jcstrong/hearth/internal/uikit"
+)
+
+// The copyable prompt is the whole hand-off between the UI and an agent: a
+// few lines that send it to `hearth task open` and tell it to follow the
+// steps that come back. The text is rendered here only — the web page, the
+// mock and the REST answer copy it and never build one.
+
+// AgentPrompt renders the text an entry point copies for one task on one
+// app. task is widget, preview or adapt; size only matters to widget and
+// defaults to m. The facts live in the task briefing, not here: the prompt
+// carries nothing but the name, the id and how to start.
+func (s *UIService) AgentPrompt(ctx context.Context, appID, task string, size uikit.Size) (string, error) {
+	if task == "" {
+		task = TaskAdapt
+	}
+	switch task {
+	case TaskWidget, TaskPreview, TaskAdapt:
+	default:
+		return "", herrNewInvalidTask(task)
+	}
+	if task == TaskWidget {
+		if size == "" || size == uikit.SizeIcon {
+			size = uikit.SizeM
+		}
+		if !size.Valid() {
+			return "", herrNewInvalidSize(size)
+		}
+	}
+	app, err := getApp(ctx, s.d.Store.Reads(), appID)
+	if err != nil {
+		return "", err
+	}
+	return agentPromptText(app.ID, app.Name, task, size, s.d.SelfExe), nil
+}
+
+// agentPromptText fills the one template. exe is the absolute path of this
+// hearth binary, written out verbatim so step 1 runs without the agent
+// having to find hearth on its PATH.
+func agentPromptText(appID, name, task string, size uikit.Size, exe string) string {
+	var title, open string
+	switch task {
+	case TaskWidget:
+		title = fmt.Sprintf("【Hearth 任务】给应用 %s（%s）制作 %s 尺寸组件。", name, appID, strings.ToUpper(string(size)))
+		open = fmt.Sprintf("task open %s --task widget --size %s", appID, size)
+	case TaskPreview:
+		title = fmt.Sprintf("【Hearth 任务】给应用 %s（%s）制作交互预览页。", name, appID)
+		open = "task open " + appID + " --task preview"
+	default:
+		title = fmt.Sprintf("【Hearth 任务】给应用 %s（%s）继续制作或适配这个应用。", name, appID)
+		open = "task open " + appID + " --task adapt"
+	}
+	return strings.Join([]string{
+		title,
+		"这是本机 Hearth（个人主屏与应用底座）交给你的任务。",
+		"",
+		"第 1 步：运行 " + exe + " " + open,
+		"第 2 步：严格按它返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。",
+		"不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。",
+		"",
+		"我的需求：",
+	}, "\n")
+}
