@@ -195,17 +195,28 @@ func appPort(app service.App) int {
 	return 0
 }
 
+// pageURL is the app's home page on base: the service's root, or the path
+// its local address names (a mihomo controller serves its dashboard under
+// /ui/, and only that page advertises its icon).
+func pageURL(base string, app service.App) string {
+	if u, err := url.Parse(app.LocalURL); err == nil && strings.HasPrefix(u.Path, "/") && u.Path != "/" {
+		return base + u.Path
+	}
+	return base + "/"
+}
+
 // probe fetches the app's home page, picks the largest icon it advertises
 // (link tags and manifest icons together), and falls back to /favicon.ico.
 func (r *Resolver) probe(ctx context.Context, app service.App, port int) (fetchedImage, string, bool) {
 	dctx, cancel := context.WithTimeout(ctx, probeBudget)
 	defer cancel()
 	base := "http://127.0.0.1:" + strconv.Itoa(port)
+	page := pageURL(base, app)
 
 	var candidates []iconCandidate
-	if html, ok := r.fetchText(dctx, base+"/", homeTimeout); ok {
+	if html, ok := r.fetchText(dctx, page, homeTimeout); ok {
 		var manifest string
-		candidates, manifest = linkIcons(html, base)
+		candidates, manifest = linkIcons(html, page)
 		if manifest != "" {
 			if body, ok := r.fetchText(dctx, manifest, fetchTimeout); ok {
 				candidates = append(candidates, manifestIcons(body, manifest)...)

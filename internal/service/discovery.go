@@ -248,8 +248,10 @@ func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
 // this scan read it; when it could not be read (nil) nothing is declared
 // gone, and what is recorded stays. fallback holds, by local port, the direct
 // address this scan gives a port whose entry does not answer (entryFallback):
-// the app follows it there as it would follow the entry's own address. A
-// failure only reaches the log: the next scan tries again.
+// the app follows it there as it would follow the entry's own address. The
+// entry serves the whole service, so an app whose page sits under a path
+// (appPagePath) gets it at that path. A failure only reaches the log: the
+// next scan tries again.
 func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, fallback map[int]string, now int64) {
 	if serve == nil {
 		return
@@ -269,7 +271,7 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		port := s.d.appLocalPort(a)
-		url := manual[port]
+		url := withPath(manual[port], s.d.appPagePath(a))
 		if fb := fallback[port]; fb != "" {
 			url = fb
 		}
@@ -324,8 +326,10 @@ const loopbackHost = "127.0.0.1"
 // at the address it is bound to; when that does not answer with a web page
 // and the port also has a loopback socket, it is probed again on 127.0.0.1
 // (tailscale serve holds the same port on the tailnet address in front of a
-// loopback service). Only ports that answered with a page land in out, and
-// viaLoop marks those that did so through the fallback.
+// loopback service). A root that answered HTTP but not with a page is asked
+// for the pages under discover.SubPaths. Only ports that answered with a
+// page land in out, viaLoop marks those that did so through the fallback,
+// and Probe.Path says which path answered.
 func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, out map[int]discover.Probe, viaLoop map[int]bool) {
 	var (
 		mu  sync.Mutex
@@ -346,24 +350,73 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 			if tg.bind == discover.BindIP && tg.ip != "" {
 				host = tg.ip
 			}
-			p, err := src.Probe(ctx, "http://"+hostPort(host, port)+"/")
-			fellBack := false
+			asked := host
+			p, err := src.Probe(ctx, "http://"+hostPort(asked, port)+"/")
 			if !answersAsPage(p, err) && tg.loopback && host != loopbackHost {
-				p, err = src.Probe(ctx, "http://"+hostPort(loopbackHost, port)+"/")
-				fellBack = true
+				asked = loopbackHost
+				p, err = src.Probe(ctx, "http://"+hostPort(asked, port)+"/")
+			}
+			if !answersAsPage(p, err) {
+				p, err = askSubPaths(ctx, src, asked, port, p, err)
 			}
 			if !answersAsPage(p, err) {
 				return
 			}
 			mu.Lock()
 			out[port] = p
-			if fellBack {
-				viaLoop[port] = true
+			if asked != host {
+				viaLoop[port] = true // answered through the loopback fallback
 			}
 			mu.Unlock()
 		}(port, tg)
 	}
 	wg.Wait()
+}
+
+// askSubPaths asks, under the port on host, for the pages in discover.SubPaths
+// once its root answered HTTP without a web page, and returns the first that
+// answered with one, its Path set; otherwise the root's own outcome. A root
+// that did not answer HTTP (nothing there speaks it, a timeout, a 5xx) is not
+// asked further: a page under another path is not what is missing.
+func askSubPaths(ctx context.Context, src discover.Source, host string, port int, root discover.Probe, rootErr error) (discover.Probe, error) {
+	if rootErr != nil || root.HTML || root.Status < 200 || root.Status > 499 {
+		return root, rootErr
+	}
+	base := "http://" + hostPort(host, port)
+	for _, sub := range discover.SubPaths {
+		p, err := src.Probe(ctx, base+sub)
+		if answersAsPage(p, err) {
+			p.Path = sub
+			return p, nil
+		}
+	}
+	return root, rootErr
+}
+
+// withPath gives address the page at path in place of whatever path it has;
+// the root leaves it as it is.
+func withPath(address, path string) string {
+	if address == "" || path == "" || path == "/" {
+		return address
+	}
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return address
+	}
+	u.Path, u.RawPath = path, ""
+	return u.String()
+}
+
+// appPagePath is the path of the page an app opens on its own service, "/"
+// when its local address has none: a service found under one of
+// discover.SubPaths (a mihomo controller's dashboard under /ui/) keeps that
+// path in every address built for it.
+func (d Deps) appPagePath(a App) string {
+	u, err := url.Parse(a.LocalURL)
+	if err != nil || !strings.HasPrefix(u.Path, "/") {
+		return "/"
+	}
+	return u.Path
 }
 
 // answersAsPage reports whether a probe result can become a candidate: a web
@@ -649,11 +702,13 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 				localHost = ip
 			}
 		}
-		row.LocalURL = "http://" + hostPort(localHost, p) + "/"
-		row.RemoteURL = in.remote[p]
+		// The page's path belongs to every address of the service.
+		path := pagePath(pr.Path)
+		row.LocalURL = "http://" + hostPort(localHost, p) + path
+		row.RemoteURL = withPath(in.remote[p], path)
 		// With no entry behind it, the service's own tailnet address is the
 		// remote one.
-		if direct := directTailnet(bind, ip, false, in.tailscaleIP, p); row.RemoteURL == "" && direct != "" {
+		if direct := directTailnet(bind, ip, false, in.tailscaleIP, p, path); row.RemoteURL == "" && direct != "" {
 			row.RemoteURL = direct
 		}
 		switch bind {
@@ -665,7 +720,7 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 				row.URL = row.RemoteURL
 			default:
 				if host := strings.TrimSuffix(in.dnsName, "."); host != "" {
-					row.URL = "http://" + hostPort(host, p) + "/"
+					row.URL = "http://" + hostPort(host, p) + path
 				} else {
 					row.URL = row.LocalURL
 				}
@@ -753,11 +808,12 @@ func isTailscaleCGNAT(raw string) bool {
 	return v4 != nil && v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127
 }
 
-// directTailnet is the address a service on port can be reached at over the
+// directTailnet is the address a service on port is reached at over the
 // tailnet with no serve entry, "" when there is none: the service must
 // listen on every interface (and the node's Tailscale address be known) or
-// on that address itself, and answer there, not only through loopback.
-func directTailnet(bind discover.Bind, ip string, viaLoop bool, tailscaleIP string, port int) string {
+// on that address itself, and answer there, not only through loopback. path
+// is the service's page path.
+func directTailnet(bind discover.Bind, ip string, viaLoop bool, tailscaleIP string, port int, path string) string {
 	if viaLoop {
 		return ""
 	}
@@ -766,18 +822,28 @@ func directTailnet(bind discover.Bind, ip string, viaLoop bool, tailscaleIP stri
 		if tailscaleIP == "" {
 			return ""
 		}
-		return "http://" + hostPort(tailscaleIP, port) + "/"
+		return "http://" + hostPort(tailscaleIP, port) + pagePath(path)
 	case discover.BindIP:
 		if !isTailscaleCGNAT(ip) {
 			return ""
 		}
-		return "http://" + hostPort(ip, port) + "/"
+		return "http://" + hostPort(ip, port) + pagePath(path)
 	}
 	return ""
 }
 
+// pagePath is path as it goes into an address: "/" when empty, as every
+// probe of a port's root reports it.
+func pagePath(path string) string {
+	if path == "" {
+		return "/"
+	}
+	return path
+}
+
 // entryTarget is one serve entry to judge: its address, the service's
-// tailnet address without it, and what the service answered itself.
+// tailnet address without it, and what the service answered itself. Both
+// addresses are those of the service's page, the path own answered at.
 type entryTarget struct {
 	port   int
 	url    string         // the entry's address
@@ -828,11 +894,11 @@ func (j entryJudge) target(port int, address string, viaLoop bool, own discover.
 	if !ok || rport == port || j.held[rport] {
 		return entryTarget{}, false
 	}
-	direct := directTailnet(l.Bind, l.IP, viaLoop, j.tailscaleIP, port)
+	direct := directTailnet(l.Bind, l.IP, viaLoop, j.tailscaleIP, port, own.Path)
 	if direct == "" {
 		return entryTarget{}, false
 	}
-	return entryTarget{port: port, url: address, direct: direct, own: own}, true
+	return entryTarget{port: port, url: withPath(address, own.Path), direct: direct, own: own}, true
 }
 
 // entryFallback probes the entries, 8 at a time, and returns by local port
@@ -913,7 +979,10 @@ func entryDead(err error) bool {
 // entry does not answer like the service and the service can be reached
 // directly. It asks what a scan has at hand, so Expose judges an entry as
 // the next scan will. Whatever cannot be read leaves the entry's address.
-func (d Deps) entryAddress(ctx context.Context, port int, address string) string {
+// path is the service's page path, kept in both addresses.
+func (d Deps) entryAddress(ctx context.Context, port int, address, path string) string {
+	page := pagePath(path)
+	address = withPath(address, page)
 	if d.Discover == nil {
 		return address
 	}
@@ -935,10 +1004,11 @@ func (d Deps) entryAddress(ctx context.Context, port int, address string) string
 	if l.Bind == discover.BindIP && l.IP != "" {
 		host = l.IP
 	}
-	own, err := d.Discover.Probe(ctx, "http://"+hostPort(host, port)+"/")
+	own, err := d.Discover.Probe(ctx, "http://"+hostPort(host, port)+page)
 	if err != nil {
 		return address
 	}
+	own.Path = page
 	tg, ok := judge.target(port, address, false, own)
 	if !ok {
 		return address

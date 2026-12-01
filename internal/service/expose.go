@@ -131,6 +131,9 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	if err := exposable(ctx, s.d, app); err != nil {
 		return App{}, err
 	}
+	// The entry serves the whole service: the app's address is the entry's,
+	// at the path of its page.
+	path := s.d.appPagePath(app)
 	// An entry the user made for this service is the app's tailnet address,
 	// as a scan records it: nothing is written to tailscale serve, and no
 	// second entry is put beside it.
@@ -148,7 +151,7 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	if err != nil {
 		return App{}, err
 	}
-	if err := s.verifyServeProxy(ctx, exp); err != nil {
+	if err := s.verifyServeProxy(ctx, exp, path); err != nil {
 		s.undoServeEntry(ctx, exp)
 		return App{}, err
 	}
@@ -160,7 +163,7 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	if app.NotifyKey == "" {
 		newKey = s.d.NewKey()
 	}
-	if err := s.d.Store.ExposeTx(ctx, appID, *exp, port, exp.URL, newKey, s.d.Now().Unix()); err != nil {
+	if err := s.d.Store.ExposeTx(ctx, appID, *exp, port, withPath(exp.URL, path), newKey, s.d.Now().Unix()); err != nil {
 		// roll back the serve entry we just added so nothing dangles
 		s.undoServeEntry(ctx, exp)
 		if errors.Is(err, store.ErrNotFound) {
@@ -222,7 +225,7 @@ func (s *AppService) Unexpose(ctx context.Context, appID string) (App, error) {
 	if err := s.takeAway(ctx, look.Status.Self.DNSName, recorded); err != nil {
 		return App{}, err
 	}
-	fallbackURL := s.directTailnetForPort(ctx, s.d.appLocalPort(app), look.Status.TailscaleIPv4())
+	fallbackURL := s.directTailnetForPort(ctx, s.d.appLocalPort(app), look.Status.TailscaleIPv4(), s.d.appPagePath(app))
 	published := kind == "service" || kind == "static"
 	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, fallbackURL, s.d.Now().Unix()); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -239,18 +242,20 @@ func (s *AppService) Unexpose(ctx context.Context, appID string) (App, error) {
 // service itself does not return), it returns serve_proxy_rejected so Expose
 // can roll back the serve entry and leave the app unchanged. Inconclusive
 // probes (timeouts, DNS failures, resets, or missing Discover) are allowed.
-func (s *AppService) verifyServeProxy(ctx context.Context, exp *store.Exposure) error {
+// Both are asked for the service's page, at path.
+func (s *AppService) verifyServeProxy(ctx context.Context, exp *store.Exposure, path string) error {
 	if s.d.Discover == nil || exp == nil || exp.URL == "" || exp.Target == "" {
 		return nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	targetURL := strings.TrimSuffix(exp.Target, "/") + "/"
+	page := pagePath(path)
+	targetURL := strings.TrimSuffix(exp.Target, "/") + page
 	own, err := s.d.Discover.Probe(cctx, targetURL)
 	if err != nil {
 		return nil
 	}
-	got, err := s.d.Discover.Probe(cctx, exp.URL)
+	got, err := s.d.Discover.Probe(cctx, withPath(exp.URL, page))
 	if entryAnswers(got, err, own) {
 		return nil
 	}
@@ -265,8 +270,9 @@ func (s *AppService) verifyServeProxy(ctx context.Context, exp *store.Exposure) 
 
 // directTailnetForPort checks whether the service on port can be reached
 // directly over the node's Tailscale IP without tailscale serve (bound to all
-// interfaces or to the Tailscale CGNAT IP). Returns "" otherwise.
-func (s *AppService) directTailnetForPort(ctx context.Context, port int, tailscaleIP string) string {
+// interfaces or to the Tailscale CGNAT IP). Returns "" otherwise. path is
+// the service's page path.
+func (s *AppService) directTailnetForPort(ctx context.Context, port int, tailscaleIP, path string) string {
 	if port <= 0 || s.d.Discover == nil {
 		return ""
 	}
@@ -287,7 +293,7 @@ func (s *AppService) directTailnetForPort(ctx context.Context, port int, tailsca
 	if !found {
 		return ""
 	}
-	return directTailnet(last.Bind, last.IP, false, tailscaleIP, port)
+	return directTailnet(last.Bind, last.IP, false, tailscaleIP, port, path)
 }
 
 // takeAway removes recorded tailnet entries from tailscale serve, each while
@@ -331,8 +337,11 @@ func (s *AppService) restoreServeEntry(ctx context.Context, app App, recorded st
 			return storeErr(err, "failed to save the exposure")
 		}
 	}
-	if app.RemoteURL != exp.URL {
-		if err := s.d.Store.SetAppRemoteURL(ctx, app.ID, exp.URL, s.d.Now().Unix()); err != nil {
+	// The entry serves the whole service: the address is its own, at the
+	// path of the app's page.
+	remote := withPath(exp.URL, s.d.appPagePath(app))
+	if app.RemoteURL != remote {
+		if err := s.d.Store.SetAppRemoteURL(ctx, app.ID, remote, s.d.Now().Unix()); err != nil {
 			return storeErr(err, "failed to save the remote address")
 		}
 	}
@@ -360,7 +369,7 @@ func (s *AppService) followManualEntry(ctx context.Context, app App) (string, er
 	if served == "" {
 		return "", nil
 	}
-	url := s.d.entryAddress(ctx, port, served)
+	url := s.d.entryAddress(ctx, port, served, s.d.appPagePath(app))
 	if !isHTTPSURL(url) {
 		return "", nil
 	}

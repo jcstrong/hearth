@@ -462,3 +462,37 @@ func TestMetaExternalURLTriggersBackgroundWarm(t *testing.T) {
 		t.Fatalf("warmed Meta = %q want %q", meta.Src, want)
 	}
 }
+
+// The page is not always the root of the service: a mihomo controller
+// answers 401 JSON there and serves its dashboard, the only page that
+// advertises its icon, under /ui/.
+func TestDiscoveryUsesThePagePath(t *testing.T) {
+	svg := "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/ui/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html><head><link rel="icon" href="icon.svg"></head><body></body></html>`))
+		case "/ui/icon.svg":
+			_, _ = w.Write([]byte(svg))
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"message":"Unauthorized"}`))
+		}
+	}))
+	defer srv.Close()
+
+	r := testResolver(t)
+	port := portOf(srv)
+	app := service.App{ID: "controller", Name: "Dashboard", Port: port, LocalURL: "http://127.0.0.1:" + strconv.Itoa(port) + "/ui/"}
+	meta, err := r.Meta(context.Background(), app)
+	if err != nil || meta.Type != "image" || !strings.HasPrefix(meta.Src, "/api/apps/controller/icon?v=") {
+		t.Fatalf("discovery meta: %+v %v", meta, err)
+	}
+	f, err := r.File(context.Background(), app, "")
+	if err != nil || string(f.Data) != svg {
+		t.Fatalf("discovery File: %+v %v", f, err)
+	}
+	awaitQuiet(t, r)
+}

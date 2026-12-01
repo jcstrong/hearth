@@ -89,6 +89,10 @@ type Probe struct {
 	Status int
 	Title  string
 	Hint   string
+	// Path is the path that answered with the page, "/" or "" for the port's
+	// root. A scan sets it when the page was found under one of SubPaths; the
+	// path then belongs to every address the service is given.
+	Path string
 }
 
 // Errors of a Source.

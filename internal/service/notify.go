@@ -485,7 +485,7 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 	}
 	if link == "" {
 		// No tailnet address (no Tailscale, or not exposed): the LAN one.
-		link = s.d.appLanURL(ctx, app.ID)
+		link = s.d.appLanURL(ctx, app.ID, s.d.appPagePath(app))
 	}
 	group := strings.TrimSpace(req.Group)
 	if group == "" {
@@ -533,7 +533,7 @@ func (s *NotifyService) recordMuted(ctx context.Context, app App, req NotifyRequ
 	}
 	if link == "" {
 		// No tailnet address (no Tailscale, or not exposed): the LAN one.
-		link = s.d.appLanURL(ctx, app.ID)
+		link = s.d.appLanURL(ctx, app.ID, s.d.appPagePath(app))
 	}
 	group := strings.TrimSpace(req.Group)
 	if group == "" {

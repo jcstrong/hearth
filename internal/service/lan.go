@@ -374,14 +374,15 @@ func (s *AppService) LanTargets(ctx context.Context) ([]lanproxy.Target, error) 
 }
 
 // appLanURL is where a tap on one of an app's notifications opens it from
-// the LAN ("http://192.168.1.10:8501/"): "" when the app has no access port,
-// or Hearth is not reachable from the LAN.
-func (d Deps) appLanURL(ctx context.Context, appID string) string {
+// the LAN ("http://192.168.1.10:8501/", the page at path when it is not the
+// service's root): "" when the app has no access port, or Hearth is not
+// reachable from the LAN.
+func (d Deps) appLanURL(ctx context.Context, appID, path string) string {
 	port, err := d.Store.LanPort(ctx, appID)
 	if err != nil || port == 0 || !d.addresses(ctx).LanReachable {
 		return ""
 	}
-	return d.lanURL(ctx, port)
+	return withPath(d.lanURL(ctx, port), path)
 }
 
 // Addresses says how Hearth is reached.
