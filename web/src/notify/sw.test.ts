@@ -56,6 +56,8 @@ interface Worker {
   /** Runs one event the way the browser would: waitUntil is awaited before it returns. */
   run: (type: string, event: Record<string, unknown>) => Promise<void>
   shown: Shown[]
+  /** The notifications that are on screen, the way the browser keeps them. */
+  onScreen: () => { tag: string }[]
   opened: string[]
   requests: Request[]
   skippedWaiting: () => boolean
@@ -80,6 +82,9 @@ async function withWorker(t: TestContext, browser: Browser, fn: (w: Worker) => P
 
   const handlers: Record<string, (event: Record<string, unknown>) => void> = {}
   const shown: Shown[] = []
+  // The notifications that are on screen, the way the browser keeps them: a
+  // notification that is closed is gone from the list.
+  const onScreen: { tag: string; close: () => void }[] = []
   const opened: string[] = []
   const requests: Request[] = []
   let skipWaiting = false
@@ -103,7 +108,18 @@ async function withWorker(t: TestContext, browser: Browser, fn: (w: Worker) => P
       openWindow: async (url: string) => void opened.push(url),
     },
     registration: {
-      showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }),
+      showNotification: async (title: string, options: Record<string, unknown>) => {
+        shown.push({ title, options })
+        const notification = {
+          tag: typeof options.tag === 'string' ? options.tag : '',
+          close: () => {
+            const at = onScreen.indexOf(notification)
+            if (at >= 0) onScreen.splice(at, 1)
+          },
+        }
+        onScreen.push(notification)
+      },
+      getNotifications: async () => onScreen.slice(),
       pushManager: {
         getSubscription: async () => browser.subscription ?? null,
         subscribe: async (init: unknown) => {
@@ -133,6 +149,7 @@ async function withWorker(t: TestContext, browser: Browser, fn: (w: Worker) => P
 
   await fn({
     shown,
+    onScreen: () => onScreen.map((n) => ({ tag: n.tag })),
     opened,
     requests,
     skippedWaiting: () => skipWaiting,
@@ -151,18 +168,44 @@ const tap = (id?: number): Record<string, unknown> => ({ notification: { close: 
 test('sw: a push is shown with what its payload says', (t) =>
   withWorker(t, {}, async (w) => {
     await w.run('push', { data: { json: () => ({ id: 43, title: '备份完成', body: '耗时 3 分钟' }) } })
-    assert.deepEqual(w.shown, [{ title: '备份完成', options: { body: '耗时 3 分钟', icon: '/icon-192.png', tag: 'hearth:notification:43', data: { id: 43 } } }])
+    assert.deepEqual(w.shown, [{ title: '备份完成', options: { body: '耗时 3 分钟', icon: '/icon-192.png', tag: 'hearth:notification:43', data: { id: 43 }, renotify: true } }])
   }))
 
 test('sw: a push whose payload is missing or unreadable is still shown, as from Hearth', (t) =>
   withWorker(t, {}, async (w) => {
     const payloads = [null, { json: () => { throw new Error('not json') } }, { json: () => ({}) }, { json: () => ({ id: '43', title: '  ' }) }, { json: () => ({ id: -1, title: 7, body: 9 }) }]
     for (const data of payloads) await w.run('push', { data })
-    const plain = ['Hearth', '', 'hearth:notification:0', { id: 0 }]
+    const plain = ['Hearth', '', { id: 0 }]
     assert.deepEqual(
-      w.shown.map((s) => [s.title, s.options.body, s.options.tag, s.options.data]),
+      w.shown.map((s) => [s.title, s.options.body, s.options.data]),
       payloads.map(() => plain),
       'five pushes, five notifications: none is dropped for being unreadable',
+    )
+    // None of them carries an id, so none of them is a notification of its own:
+    // each gets a tag of its own, or it would replace an earlier one in place
+    // and be shown without a sound and without a banner.
+    const tags = w.shown.map((s) => s.options.tag as string)
+    for (const tag of tags) assert.match(tag, /^hearth:notification:test:\d+-\d+$/)
+    assert.equal(new Set(tags).size, 5, 'no two of them share a tag')
+  }))
+
+test('sw: a test push is a notification of its own and closes the earlier test notifications', (t) =>
+  withWorker(t, {}, async (w) => {
+    await w.run('push', { data: { json: () => ({ id: 43, title: '备份完成' }) } })
+    await w.run('push', { data: { json: () => ({ id: 0, title: 'Hearth 测试通知' }) } })
+    await w.run('push', { data: { json: () => ({ id: 0, title: 'Hearth 测试通知' }) } })
+    const tags = w.shown.map((s) => s.options.tag as string)
+    assert.equal(tags[0], 'hearth:notification:43', 'a notification of its own keeps its tag')
+    assert.notEqual(tags[1], tags[2], 'two test pushes do not share a tag')
+    assert.deepEqual(
+      w.shown.map((s) => s.options.renotify),
+      [true, true, true],
+      'every push asks to be announced again, even one that replaces an earlier one',
+    )
+    assert.deepEqual(
+      w.onScreen().map((n) => n.tag),
+      ['hearth:notification:43', tags[2]],
+      'the earlier test notification is closed, the notification of its own stays',
     )
   }))
 
