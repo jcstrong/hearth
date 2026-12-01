@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -102,8 +103,11 @@ func WidgetScaffold(size uikit.Size, appID, integration string) string {
 		"__W__", fmt.Sprint(w*100+(w-1)*12),
 		"__H__", fmt.Sprint(h*100+(h-1)*12),
 		"__PROXY_NOTE__", note,
-		"__APP__", orPlaceholder(appID, "<app_id>"),
-		"__INTEGRATION__", orPlaceholder(integration, "<integration>"),
+		// Filled values go out percent-encoded, as the home screen prompt
+		// writes the same path: a name with a space or a slash must survive
+		// the fetch.
+		"__APP__", orPlaceholder(url.PathEscape(appID), "<app_id>"),
+		"__INTEGRATION__", orPlaceholder(url.PathEscape(integration), "<integration>"),
 	)
 	return r.Replace(widgetScaffoldHTML)
 }

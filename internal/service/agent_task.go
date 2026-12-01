@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -339,7 +340,7 @@ func taskPageAddress(in taskOpenInput, w WidgetDecl) string {
 	if w.EffectiveSource() != WidgetSourcePage && w.EffectiveSource() != WidgetSourceTemplate {
 		return ""
 	}
-	return in.base + "/w/" + in.appID + "/" + w.Name
+	return in.base + "/w/" + url.PathEscape(in.appID) + "/" + w.Name
 }
 
 // taskIntegrationLines lists the registered APIs and, for each, how a page
@@ -442,8 +443,11 @@ func taskSteps(in taskOpenInput) string {
 		exe, in.size, in.appID, name))
 	b.WriteString("   kit 变量/类名见第 4 节；要完整样式表：curl -s " + in.base + "/w/_kit/kit.css（颜色变量的真实值在里面）\n")
 	if len(in.integrations) > 0 {
-		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s %s/api/apps/%s/integrations/%s/proxy/<path>（401 = 等用户填密钥，按占位态处理）\n",
-			in.base, in.appID, in.integrations[0].Name))
+		// The URL goes out quoted and percent-encoded: integration names
+		// carry spaces and Chinese as happily as not, and the line has to
+		// survive a paste into a shell.
+		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>'（401 = 等用户填密钥，按占位态处理）\n",
+			in.base, url.PathEscape(in.appID), url.PathEscape(in.integrations[0].Name)))
 	} else {
 		b.WriteString("2. 先探应用的接口；是 GET 就登记成集成（命令在第 2 节），再 curl 代理路径确认字段形状。\n")
 	}

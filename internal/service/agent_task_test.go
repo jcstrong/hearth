@@ -256,3 +256,22 @@ func TestAgentTaskOpenWiring(t *testing.T) {
 		t.Fatal("expected not_found")
 	}
 }
+
+// Names go into the briefing's URLs percent-encoded and the curl line comes
+// out quoted, so a paste into a shell survives a space or a Chinese name.
+func TestAgentTaskOpenEscapesNames(t *testing.T) {
+	res := renderGolden(t, goldenTaskInput{
+		appID: "weather pro", kind: "link", task: TaskWidget, size: uikit.SizeM,
+		integr: `[{"name":"Weather API","url":"http://192.168.1.10:8080/api"}]`,
+	}, PreviewState{})
+	if !strings.Contains(res, `curl -s 'http://127.0.0.1:7700/api/apps/weather%20pro/integrations/Weather%20API/proxy/<path>'`) {
+		t.Fatalf("step 2 not escaped and quoted:\n%.400s", res)
+	}
+	res = renderGolden(t, goldenTaskInput{
+		appID: "weather", kind: "link", task: TaskWidget, size: uikit.SizeM,
+		integr: `[{"name":"天气接口","url":"http://192.168.1.10:8080/api"}]`,
+	}, PreviewState{})
+	if !strings.Contains(res, "integrations/%E5%A4%A9%E6%B0%94%E6%8E%A5%E5%8F%A3/proxy/") {
+		t.Fatalf("Chinese integration name not escaped:\n%.400s", res)
+	}
+}

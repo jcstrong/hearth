@@ -36,8 +36,8 @@ func TestWidgetScaffoldPassesLint(t *testing.T) {
 // keeps <app_id> / <integration> and says where to look them up.
 func TestWidgetScaffoldPlaceholders(t *testing.T) {
 	filled := WidgetScaffold(uikit.SizeM, "weather", "观测接口")
-	if !strings.Contains(filled, "/api/apps/weather/integrations/观测接口/proxy/") {
-		t.Fatal("the filled scaffold should carry the real proxy path")
+	if !strings.Contains(filled, "/api/apps/weather/integrations/%E8%A7%82%E6%B5%8B%E6%8E%A5%E5%8F%A3/proxy/") {
+		t.Fatal("the filled scaffold should carry the proxy path with the name percent-encoded")
 	}
 	if strings.Contains(filled, "<app_id>") {
 		t.Fatal("the filled scaffold should have no placeholder")
@@ -79,7 +79,20 @@ func TestAgentScaffoldFillsFirstIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(page, "/api/apps/plex/integrations/媒体服务器/proxy/") {
-		t.Fatalf("first integration should be filled:\n%.200s", page)
+	if !strings.Contains(page, "/api/apps/plex/integrations/%E5%AA%92%E4%BD%93%E6%9C%8D%E5%8A%A1%E5%99%A8/proxy/") {
+		t.Fatalf("first integration should be filled, percent-encoded:\n%.200s", page)
+	}
+}
+
+// A name with a space or Chinese survives the fetch: it goes into the
+// proxy path percent-encoded, the way the home screen prompt writes it.
+func TestWidgetScaffoldEscapesNames(t *testing.T) {
+	page := WidgetScaffold(uikit.SizeM, "weather pro", "Weather API")
+	if !strings.Contains(page, "/api/apps/weather%20pro/integrations/Weather%20API/proxy/") {
+		t.Fatalf("space name not escaped:\n%.200s", page)
+	}
+	page = WidgetScaffold(uikit.SizeL, "weather", "天气接口")
+	if !strings.Contains(page, "/api/apps/weather/integrations/%E5%A4%A9%E6%B0%94%E6%8E%A5%E5%8F%A3/proxy/") {
+		t.Fatalf("Chinese name not escaped:\n%.200s", page)
 	}
 }

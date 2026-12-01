@@ -167,7 +167,7 @@ func TestWidgetScaffoldCmd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "/api/apps/weather/integrations/天气接口/proxy/") {
+	if !strings.Contains(out, "/api/apps/weather/integrations/%E5%A4%A9%E6%B0%94%E6%8E%A5%E5%8F%A3/proxy/") {
 		t.Fatalf("scaffold should carry the integration path:\n%.300s", out)
 	}
 }
