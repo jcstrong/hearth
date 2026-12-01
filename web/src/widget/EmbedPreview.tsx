@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useViewportHeight, useViewportWidth } from '../home/geometry'
 import { closePreview, tileElement } from '../home/keyboard'
 import { anchorMotion, placeNearAnchor } from '../home/nav'
-import { embedSandbox } from '../lib/embed'
+import { previewSandbox } from '../lib/embed'
 import { openApp } from '../lib/open'
 import type { HomeApp, Size, WidgetSize } from '../lib/types'
 import {
@@ -35,6 +35,10 @@ import '../styles/preview.css'
 // never reaches this document. So the bar always has 关闭, and a press on the
 // scrim closes too. The focus stays in the preview while it is open, as far
 // as it can be held: a Tab out of the page in the frame brings it back here.
+//
+// The page's own dialogs are shown here (lib/embed.ts previewSandbox): a
+// confirm() before a write, an alert() after a failure. The frame of a card
+// on the board goes without them.
 //
 // On a phone the preview fills the home screen's content: held sideways, the
 // column of shortcut buttons stays on screen and can still be pressed, and the
@@ -257,7 +261,7 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
           key={attempt}
           className="pvx-frame"
           title="交互预览：目标的整页"
-          sandbox={embedSandbox(doc === undefined ? pageUrl : null, window.location.origin)}
+          sandbox={previewSandbox(doc === undefined ? pageUrl : null, window.location.origin)}
           src={doc === undefined ? pageUrl : undefined}
           srcDoc={doc}
           onLoad={() => {

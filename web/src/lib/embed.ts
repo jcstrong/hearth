@@ -119,6 +119,16 @@ export function resolveEmbed(
 export const EMBED_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups'
 /** A page of Hearth's own origin must not keep it, or it could act as the user: the frame gets an origin of nobody's. */
 export const OWN_SANDBOX = 'allow-scripts allow-forms allow-popups'
+/**
+ * What the interactive preview adds to either: the page's own dialogs. A
+ * frame without `allow-modals` gets confirm() answered false and alert()
+ * dropped, without a word — a button that asks first is then pressed for
+ * nothing, and looks dead. Given to the interactive preview alone, where the
+ * user is in the page on purpose; a card on the board keeps the two above, so
+ * that a page asking on every refresh cannot hold the home screen up. (A page
+ * Hearth hosts at /w/ is under its response's CSP as well, which stays without it.)
+ */
+export const PREVIEW_MODALS = 'allow-modals'
 
 /**
  * The sandbox of a frame that shows `target`, on a page at `pageOrigin`.
@@ -134,6 +144,11 @@ export function embedSandbox(target: string | null | undefined, pageOrigin: stri
     return OWN_SANDBOX
   }
   return origin === pageOrigin ? OWN_SANDBOX : EMBED_SANDBOX
+}
+
+/** The sandbox of the interactive preview's frame: the rule above, and the page's own dialogs (PREVIEW_MODALS). */
+export function previewSandbox(target: string | null | undefined, pageOrigin: string): string {
+  return `${embedSandbox(target, pageOrigin)} ${PREVIEW_MODALS}`
 }
 
 // ---- the server's look at the page ----

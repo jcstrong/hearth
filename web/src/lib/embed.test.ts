@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { EMBED_SANDBOX, OWN_SANDBOX, embedCheckKind, embedCheckText, embedSandbox, resolveEmbed } from './embed'
+import { EMBED_SANDBOX, OWN_SANDBOX, embedCheckKind, embedCheckText, embedSandbox, previewSandbox, resolveEmbed } from './embed'
 
 const REMOTE = 'https://box.tailnet-name.ts.net:8443/'
 const LOCAL = 'http://127.0.0.1:8137'
@@ -142,6 +142,20 @@ test('embedSandbox: another origin keeps its own, the same origin loses it', () 
   assert.equal(embedSandbox(undefined, PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox('about:blank', PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox('data:text/html,hi', PAGE), OWN_SANDBOX)
+})
+
+test('previewSandbox: the interactive preview shows the page\'s own dialogs, nothing else does', () => {
+  const PAGE = 'http://192.168.1.20:7700'
+  // Either rule of embedSandbox, and allow-modals: without it confirm() is answered false and alert() dropped.
+  assert.equal(previewSandbox('https://example.org/', PAGE), `${EMBED_SANDBOX} allow-modals`)
+  assert.equal(previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE), `${OWN_SANDBOX} allow-modals`)
+  assert.equal(previewSandbox(null, PAGE), `${OWN_SANDBOX} allow-modals`)
+  // The page's own origin is still not kept there.
+  assert.ok(!previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE).split(' ').includes('allow-same-origin'))
+  // A card on the board and the picker's view stay without: a page asking on every refresh would hold the home screen up.
+  for (const target of ['https://example.org/', 'http://192.168.1.20:7700/w/weather/overview', null]) {
+    assert.ok(!embedSandbox(target, PAGE).includes('allow-modals'))
+  }
 })
 
 test('embedCheck: what the server saw, as one sentence', () => {
