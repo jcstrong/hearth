@@ -1,0 +1,73 @@
+package mcpserver
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jcstrong/hearth/internal/service"
+	"github.com/jcstrong/hearth/internal/store"
+)
+
+// seedTaskApp inserts one app an agent could be briefed about.
+func seedTaskApp(t *testing.T, st *store.Store) {
+	t.Helper()
+	if err := st.InsertApp(context.Background(), store.App{
+		ID: "weather", HostID: "local", Name: "天气", Kind: "link", Source: "link",
+		Owner: "user", Status: "active", URL: "http://192.168.1.10:8080/", CreatedAt: 1, UpdatedAt: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTaskOpenTool(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	seedTaskApp(t, st)
+	svc := service.New(service.Deps{Store: st, Tailnet: &memTailnet{raw: "{}"}, Prober: prober{}})
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "task_open",
+		Arguments: map[string]any{"app_id": "weather", "task": "widget", "size": "m"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("task_open failed: %s", text(t, res))
+	}
+	out := text(t, res)
+	for _, want := range []string{`"app":"weather"`, `"task":"widget"`, "你走的是 MCP", "数据通道", "执行步骤"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("task_open misses %q in %s", want, out)
+		}
+	}
+	// A missing app is the usual structured error, not a crash.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "task_open",
+		Arguments: map[string]any{"app_id": "nope"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(text(t, res), "not_found") {
+		t.Fatalf("want a not_found tool error, got %s", text(t, res))
+	}
+}

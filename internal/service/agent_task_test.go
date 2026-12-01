@@ -1,0 +1,258 @@
+package service
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/uikit"
+)
+
+// The briefings are fixtures: renderTaskOpen is a pure function of its input,
+// so the golden files pin the exact wording. The package-wide -update flag
+// (declared in widget_template_test.go) rewrites them after a deliberate
+// wording change.
+
+// goldenTaskInput is what differs between the golden scenarios.
+type goldenTaskInput struct {
+	appID   string
+	kind    string
+	task    string
+	size    uikit.Size
+	workdir string
+	widgets string // stored widgets JSON
+	integr  string // stored integrations JSON
+	secrets map[string]string
+}
+
+func renderGolden(t *testing.T, g goldenTaskInput, preview PreviewState) string {
+	t.Helper()
+	widgets := parseWidgets(g.widgets)
+	integr := parseIntegrations(g.integr)
+	for i := range integr {
+		if sec := g.secrets[integr[i].Name]; sec != "" {
+			integr[i].KeyHint = hintOfSecret(sec)
+		}
+	}
+	app := App{
+		ID: g.appID, Kind: g.kind, Name: g.appID, Health: "up",
+		URL: "http://192.168.1.10:8080/", LocalURL: "http://127.0.0.1:8080/",
+		Workdir: g.workdir, Widgets: g.widgets, Integrations: g.integr, PreviewURL: preview.URL,
+	}
+	in := taskOpenInput{
+		appID: g.appID, app: &app, task: g.task, size: g.size,
+		widgets: widgets, integrations: integr, preview: preview,
+		base: "http://127.0.0.1:7700", serveUp: true,
+		exe: "/usr/local/bin/hearth", via: "cli",
+	}
+	in.canvasW, in.canvasH = taskCanvas(g.task, g.size, preview)
+	return renderTaskOpen(in)
+}
+
+func TestAgentTaskOpenGolden(t *testing.T) {
+	secret := "plex-token-secret-value"
+	cases := []struct {
+		name    string
+		input   goldenTaskInput
+		preview PreviewState
+	}{
+		{
+			name: "link_widget_m_no_integration",
+			input: goldenTaskInput{
+				appID: "weather", kind: "link", task: TaskWidget, size: uikit.SizeM,
+			},
+		},
+		{
+			name: "link_widget_l_integration_no_key",
+			input: goldenTaskInput{
+				appID: "nas", kind: "link", task: TaskWidget, size: uikit.SizeL,
+				integr: `[{"name":"控制接口","url":"http://127.0.0.1:9090","note":"外部控制","auth_kind":"bearer"}]`,
+			},
+		},
+		{
+			name: "link_widget_l_integration_key_held",
+			input: goldenTaskInput{
+				appID: "plex", kind: "link", task: TaskWidget, size: uikit.SizeL,
+				widgets: `[{"name":"status","source":"page","sizes":["m"],"refresh":60,"page":{"hosting":"hearth","version":1}}]`,
+				integr:  `[{"name":"媒体服务器","url":"http://192.168.1.10:32400","auth_kind":"header","auth_name":"X-Token"}]`,
+				secrets: map[string]string{"媒体服务器": secret},
+			},
+		},
+		{
+			name: "service_widget_m_with_workdir",
+			input: goldenTaskInput{
+				appID: "nas-files", kind: "service", task: TaskWidget, size: uikit.SizeM,
+				workdir: "/home/user/apps/nas-files",
+			},
+		},
+		{
+			name: "builtin_widget_m",
+			input: goldenTaskInput{
+				appID: "system", kind: "builtin", task: TaskWidget, size: uikit.SizeM,
+			},
+		},
+		{
+			name: "link_preview",
+			input: goldenTaskInput{
+				appID: "weather", kind: "link", task: TaskPreview, size: uikit.SizeM,
+			},
+		},
+		{
+			name: "link_adapt",
+			input: goldenTaskInput{
+				appID: "weather", kind: "link", task: TaskAdapt, size: uikit.SizeM,
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := renderGolden(t, tc.input, tc.preview)
+			path := filepath.Join("testdata", "agent_task", tc.name+".txt")
+			if *updateGolden {
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("golden file: %v (run with -update to write it)", err)
+			}
+			if got != string(want) {
+				t.Fatalf("briefing changed:\n--- want (%s) ---\n%s\n--- got ---\n%s", path, want, got)
+			}
+		})
+	}
+}
+
+// The key never appears in a briefing: not the secret value, not in the JSON.
+func TestAgentTaskOpenNeverShowsKey(t *testing.T) {
+	secret := "super-secret-token-value"
+	res := renderGolden(t, goldenTaskInput{
+		appID: "plex", kind: "link", task: TaskWidget, size: uikit.SizeM,
+		integr:  `[{"name":"媒体服务器","url":"http://192.168.1.10:32400","auth_kind":"header","auth_name":"X-Token"}]`,
+		secrets: map[string]string{"媒体服务器": secret},
+	}, PreviewState{})
+	if strings.Contains(res, secret) {
+		t.Fatal("the briefing contains the secret")
+	}
+	if !strings.Contains(res, "密钥已由 Hearth 代持") {
+		t.Fatal("the briefing should say the key is held by Hearth")
+	}
+}
+
+// newTaskTestSvc pins everything the briefing reads: the binary path, the
+// listen address and a store seeded with one app.
+func newTaskTestSvc(t *testing.T, listen string, seed func(ctx context.Context, st *store.Store)) (*UIService, *store.Store) {
+	t.Helper()
+	dir := t.TempDir()
+	st, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := New(Deps{
+		Store: st, DataDir: dir,
+		// The CLI passes the listen address as both: NotifyBase is what
+		// addresses() falls back to, SelfListen what self checks use.
+		NotifyBase: "http://" + listen, SelfListen: listen, SelfExe: "/usr/local/bin/hearth",
+		Now: func() time.Time { return time.Unix(1000, 0) },
+	})
+	if seed != nil {
+		seed(context.Background(), st)
+	}
+	return svc.UI, st
+}
+
+func seedTaskApp(t *testing.T, st *store.Store, app store.App, secret string) {
+	t.Helper()
+	ctx := context.Background()
+	if err := st.InsertApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	if secret != "" {
+		if err := st.WithTx(ctx, func(tx *store.Tx) error {
+			return tx.PutIntegrationSecret(ctx, app.ID, "媒体服务器", secret, 1)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// AgentTaskOpen wiring: the live probe decides the first line, the facts come
+// from the store, and a missing app is an error.
+func TestAgentTaskOpenWiring(t *testing.T) {
+	ctx := context.Background()
+	seed := func(ctx context.Context, st *store.Store) {
+		seedTaskApp(t, st, store.App{
+			ID: "weather", HostID: "local", Name: "天气", Kind: "link", Source: "link",
+			Owner: "user", Status: "active", URL: "http://192.168.1.10:8080/", CreatedAt: 1, UpdatedAt: 1,
+		}, "")
+	}
+
+	// Serve up: an httptest server standing in for `hearth serve`.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _ := newTaskTestSvc(t, "127.0.0.1:"+port, seed)
+	res, err := up.AgentTaskOpen(ctx, "weather", TaskWidget, uikit.SizeM, "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.ServeUp {
+		t.Fatalf("serve should be up at %s", res.ServeAddr)
+	}
+	if !strings.HasPrefix(res.Text, "# Hearth 任务") {
+		t.Fatalf("first line should be the title, got %q", res.Text[:40])
+	}
+
+	// Serve down: nothing listens on the pinned address.
+	down, _ := newTaskTestSvc(t, "127.0.0.1:7700", seed)
+	res, err = down.AgentTaskOpen(ctx, "weather", TaskWidget, uikit.SizeM, "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.ServeUp {
+		t.Fatal("serve should be down")
+	}
+	if !strings.HasPrefix(res.Text, "hearth serve 没有在 http://127.0.0.1:7700 运行") {
+		t.Fatalf("first line should name the dead server, got %q", res.Text[:60])
+	}
+
+	// Facts from the store: the integration and its held key show up.
+	plexSeed := func(ctx context.Context, st *store.Store) {
+		seedTaskApp(t, st, store.App{
+			ID: "plex", HostID: "local", Name: "Plex", Kind: "link", Source: "link",
+			Owner: "user", Status: "active", URL: "http://192.168.1.10:32400/", CreatedAt: 1, UpdatedAt: 1,
+			Integrations: `[{"name":"媒体服务器","url":"http://192.168.1.10:32400","auth_kind":"header","auth_name":"X-Token"}]`,
+		}, "plex-secret-1234")
+	}
+	plex, _ := newTaskTestSvc(t, "127.0.0.1:7700", plexSeed)
+	res, err = plex.AgentTaskOpen(ctx, "plex", TaskWidget, uikit.SizeM, "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.Text, "密钥已由 Hearth 代持") || strings.Contains(res.Text, "plex-secret-1234") {
+		t.Fatal("the briefing should show the hint, never the key")
+	}
+
+	// A missing app stays an error.
+	if _, err := up.AgentTaskOpen(ctx, "nope", TaskWidget, uikit.SizeM, "cli"); err == nil {
+		t.Fatal("expected not_found")
+	}
+}

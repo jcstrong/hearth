@@ -1,0 +1,34 @@
+# Hearth 任务 · 给 weather 做适配评估（只读，不改任何东西）
+Hearth 命令：/usr/local/bin/hearth。你走的是 CLI 路径：本会话没有 Hearth 的 MCP 工具，不要去找。
+agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、claude-code），每次写入的 --agent 都用它同一个。不要再读 `hearth agent-docs` 全文：本任务要的规则下面全有，确实缺再查 `hearth agent-docs --topic <主题>`。
+
+## 1. 应用事实（实时）
+- app_id: weather ｜ 类型: 链接 ｜ 健康: 运行中
+- 应用自身地址: 本机 http://127.0.0.1:8080/ ｜ 打开地址: http://192.168.1.10:8080/ ｜ 预览地址: 应用自身页面
+- 已有组件: 无
+- 集成的 API: 无
+- 预览状态: 未设置（空格预览放大应用卡片），方向 auto
+- 应用自身提供什么接口 Hearth 不知道，要你自己探：curl 它的页面，找 fetch，先分清 GET 还是 POST
+
+## 2. 数据通道（每个任务一样，先读）
+- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。
+- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/weather/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。
+- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。
+- 密钥红线：不要读磁盘上任何密钥文件，不要把密钥写进页面、命令或对话。拿不到密钥就做「待配置」占位态，汇报时写清哪条集成、什么鉴权方式、密钥在哪一类文件里——说位置，不说值。
+- `--integration` 和 app_set_meta 都是整份替换：没再写的集成连同它的密钥一起删；同名集成不带鉴权段重登记，鉴权方式回到「无」，用户填的密钥也被删。要再加一条集成，就把已有的原样再写一遍。
+- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。
+
+## 3. 执行步骤（按顺序，命令可直接执行）
+1. 读第 1 节的应用事实，不要做任何写入。
+2. 列出阻塞项：目标尺寸被谁占用、哪条集成缺密钥、页面能不能嵌（`/usr/local/bin/hearth app preview-check weather`）。
+3. 把阻塞项和可行的做法问用户，等用户拍板再动手。
+
+## 4. 本任务必须遵守（评估，不写页面）
+- 本任务只读：不写组件、不改布局、不动集成。
+- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。
+- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats；变量 --font --pad --hero。
+- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。
+- 组件名 [a-z0-9][a-z0-9-]{0,31}。
+
+## 5. 完成标准
+`task check` 输出 PASS，或只剩「等待实测」「等待密钥」两类时即可结束；同一错误出现两次就停下来问用户。

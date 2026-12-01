@@ -68,6 +68,7 @@ func NewRootCmd(out, errOut io.Writer) *cobra.Command {
 	root.PersistentFlags().StringVar(&cfg.TailscaleSocket, "tailscale-socket", cfg.TailscaleSocket,
 		"where tailscaled's LocalAPI socket is (default /var/run/tailscale/tailscaled.sock) (env HEARTH_TAILSCALE_SOCKET)")
 	root.AddCommand(newVersionCmd(), newServeCmd(&cfg), newAppCmd(&cfg), newAgentDocsCmd(&cfg), newMCPCmd(&cfg), newNotifyCmd(&cfg), newBarkCmd(&cfg), newDNDCmd(&cfg))
+	root.AddCommand(newTaskCmd(&cfg))
 	root.AddCommand(newV1RootCmds(&cfg)...)
 	root.AddCommand(newServiceCmd(&cfg, newSysdBackend(), realSysdEnv()))
 	for _, c := range newUIRootCmds(&cfg) {

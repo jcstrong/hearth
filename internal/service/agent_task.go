@@ -1,0 +1,480 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/uikit"
+)
+
+// Agent task entry points: `hearth task open` (MCP task_open) and
+// `hearth task check` (MCP task_check). Both are reads: the facts come from
+// the store this process opens directly, the live probes go to Hearth's own
+// loopback address, and nothing here writes or creates a data directory.
+
+// The tasks an agent can open.
+const (
+	TaskWidget  = "widget"
+	TaskPreview = "preview"
+	TaskAdapt   = "adapt"
+)
+
+// taskHTTPClient talks to Hearth's own server on the loopback. Proxy is nil
+// on purpose: a shell that exports HTTP(S)_PROXY would otherwise send even a
+// 127.0.0.1 request through the proxy, where it fails.
+var taskHTTPClient = &http.Client{
+	Timeout:   5 * time.Second,
+	Transport: &http.Transport{Proxy: nil},
+}
+
+// loopbackBase is Hearth's own server as this machine reaches it: the listen
+// address with a wildcard host narrowed to 127.0.0.1. Empty when there is no
+// store to ask (never in practice).
+func (s *UIService) loopbackBase(ctx context.Context) string {
+	return "http://" + s.d.addresses(ctx).Host
+}
+
+// serveUp probes whether `hearth serve` answers on the loopback address this
+// process knows. A one-shot command may have a data-dir of its own while the
+// user's serve runs on another; the pages and the proxy only exist behind the
+// running server.
+func (s *UIService) serveUp(ctx context.Context, base string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/version", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := taskHTTPClient.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return resp.StatusCode == http.StatusOK
+}
+
+// TaskOpenResult is what `hearth task open` hands back: the facts of the
+// request and the rendered briefing. Text is what the CLI prints; --json and
+// the MCP tool carry the whole struct.
+type TaskOpenResult struct {
+	App     string `json:"app"`
+	Task    string `json:"task"`
+	Size    string `json:"size,omitempty"`
+	CanvasW int    `json:"canvas_w"`
+	CanvasH int    `json:"canvas_h"`
+	ServeUp bool   `json:"serve_up"`
+	// ServeAddr is the loopback address the probe went to.
+	ServeAddr string `json:"serve_addr"`
+	Text      string `json:"text"`
+}
+
+// AgentTaskOpen renders the briefing for one task on one app. via says which
+// entry point the agent came in by ("cli" or "mcp"): the second header line
+// differs, everything else is the same.
+func (s *UIService) AgentTaskOpen(ctx context.Context, appID, task string, size uikit.Size, via string) (TaskOpenResult, error) {
+	if task == "" {
+		task = TaskWidget
+	}
+	switch task {
+	case TaskWidget, TaskPreview, TaskAdapt:
+	default:
+		return TaskOpenResult{}, herrNewInvalidTask(task)
+	}
+	if size == "" || size == uikit.SizeIcon {
+		size = uikit.SizeM
+	}
+	if !size.Valid() {
+		return TaskOpenResult{}, herrNewInvalidSize(size)
+	}
+	base := s.loopbackBase(ctx)
+	up := s.serveUp(ctx, base)
+
+	app, err := getApp(ctx, s.d.Store.Reads(), appID)
+	if err != nil {
+		return TaskOpenResult{}, err
+	}
+	res := TaskOpenResult{App: appID, Task: task, ServeUp: up, ServeAddr: base}
+	w, h := taskCanvas(task, size, previewStateOf(app))
+	res.Size, res.CanvasW, res.CanvasH = sizeLabel(task, size), w, h
+	widgets := parseWidgets(app.Widgets)
+	integrations := s.integrationsWithHints(ctx, appID, app.Integrations)
+	preview := previewStateOf(app)
+	exe := s.d.SelfExe
+	res.Text = renderTaskOpen(taskOpenInput{
+		appID: appID, app: &app, task: task, size: size,
+		widgets: widgets, integrations: integrations, preview: preview,
+		base: base, serveUp: up, exe: exe, via: via, canvasW: w, canvasH: h,
+	})
+	return res, nil
+}
+
+// integrationsWithHints reads an app's integration list and fills the
+// key_hint fingerprint of every stored secret. The key itself never leaves
+// the store.
+func (s *UIService) integrationsWithHints(ctx context.Context, appID, raw string) []Integration {
+	xs := parseIntegrations(raw)
+	secrets, err := s.d.Store.Reads().IntegrationSecrets(ctx, appID)
+	if err != nil {
+		return xs
+	}
+	for i := range xs {
+		if sec := secrets[xs[i].Name]; sec != "" {
+			xs[i].KeyHint = hintOfSecret(sec)
+		}
+	}
+	return xs
+}
+
+// herrNewInvalidTask / herrNewInvalidSize keep the error shapes local.
+func herrNewInvalidTask(task string) error {
+	return herr.New("invalid_argument", "unknown task "+task, "use one of widget, preview, adapt")
+}
+
+func herrNewInvalidSize(size uikit.Size) error {
+	return herr.New("invalid_size", fmt.Sprintf("size %q is invalid", size), "use one of s, m, l, xl")
+}
+
+// taskCanvas is the canvas a task is drawn on: the logical card of the size,
+// or the preview frame's portrait shape for a preview task.
+func taskCanvas(task string, size uikit.Size, preview PreviewState) (int, int) {
+	if task == TaskPreview {
+		if preview.Orientation == "landscape" {
+			return 900, 464
+		}
+		return 420, 712
+	}
+	w, h := uikit.Dims(size, false)
+	return w*100 + (w-1)*12, h*100 + (h-1)*12
+}
+
+// sizeLabel names the size in the header: an xl card on a phone degrades to l.
+func sizeLabel(task string, size uikit.Size) string {
+	if task == TaskPreview {
+		return ""
+	}
+	return string(size)
+}
+
+// taskKindLabel is an app kind as the briefing writes it.
+func taskKindLabel(kind string) string { return kindLabel(kind) }
+
+// taskHealthLabel is a health value in Chinese.
+func taskHealthLabel(health string) string {
+	switch health {
+	case "up":
+		return "运行中"
+	case "down":
+		return "已停止"
+	}
+	return "未知"
+}
+
+// taskOpenInput gathers everything the renderer needs; a plain struct so the
+// tests can call the renderer directly.
+type taskOpenInput struct {
+	appID        string
+	app          *App
+	task         string
+	size         uikit.Size
+	widgets      []WidgetDecl
+	integrations []Integration
+	preview      PreviewState
+	base         string // loopback base, "http://127.0.0.1:7700"
+	serveUp      bool
+	exe          string // absolute path of this hearth binary
+	via          string // cli | mcp
+	canvasW      int
+	canvasH      int
+}
+
+// renderTaskOpen writes the briefing. The wording follows the field-tested
+// prototype: five sections, every command ready to run, no rule the agent
+// would otherwise have to look up in agent-docs.
+func renderTaskOpen(in taskOpenInput) string {
+	var b strings.Builder
+	// First line: what went wrong with the server, or the task's title.
+	if !in.serveUp {
+		b.WriteString("hearth serve 没有在 " + in.base + " 运行，或者你的 --data-dir 不是它在用的那个。\n")
+	} else if in.task == TaskPreview {
+		b.WriteString(fmt.Sprintf("# Hearth 任务 · 给 %s 制作交互预览页（画幅 %d×%d，高度自适应）\n", in.appID, in.canvasW, in.canvasH))
+	} else if in.task == TaskAdapt {
+		b.WriteString(fmt.Sprintf("# Hearth 任务 · 给 %s 做适配评估（只读，不改任何东西）\n", in.appID))
+	} else {
+		b.WriteString(fmt.Sprintf("# Hearth 任务 · 给 %s 制作 %s 尺寸组件（逻辑画布 %d×%d）\n", in.appID, strings.ToUpper(string(in.size)), in.canvasW, in.canvasH))
+	}
+	agentNote := "agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、claude-code），每次写入的 --agent 都用它同一个。" +
+		"不要再读 `hearth agent-docs` 全文：本任务要的规则下面全有，确实缺再查 `hearth agent-docs --topic <主题>`。"
+	switch in.via {
+	case "mcp":
+		b.WriteString("你走的是 MCP：直接照本返回值的步骤做，不要再去别的入口找工具。\n")
+	default:
+		b.WriteString("Hearth 命令：" + in.exe + "。你走的是 CLI 路径：本会话没有 Hearth 的 MCP 工具，不要去找。\n")
+	}
+	b.WriteString(agentNote + "\n\n")
+
+	b.WriteString("## 1. 应用事实（实时）\n")
+	b.WriteString(fmt.Sprintf("- app_id: %s ｜ 类型: %s ｜ 健康: %s\n",
+		in.appID, taskKindLabel(appKind(*in.app)), taskHealthLabel(in.app.Health)))
+	previewAddr := in.app.PreviewURL
+	if previewAddr == "" {
+		previewAddr = "应用自身页面"
+	}
+	b.WriteString(fmt.Sprintf("- 应用自身地址: 本机 %s ｜ 打开地址: %s ｜ 预览地址: %s\n",
+		orFallback(in.app.LocalURL, "无"), orFallback(in.app.URL, "无"), previewAddr))
+	if in.app.Workdir != "" {
+		b.WriteString("- 代码目录: " + in.app.Workdir + "\n")
+	}
+	b.WriteString(taskWidgetLines(in))
+	b.WriteString(taskIntegrationLines(in.integrations))
+	b.WriteString("- 预览状态: " + taskPreviewLine(in.preview, in.appID) + "\n")
+	if in.task == TaskPreview {
+		b.WriteString("- 预览页画幅: 桌面竖向 420×712、横向 900×464，另加标题栏；按竖向 420×712 设计，高度自适应\n")
+	}
+	b.WriteString("- 应用自身提供什么接口 Hearth 不知道，要你自己探：curl 它的页面，找 fetch，先分清 GET 还是 POST\n\n")
+
+	b.WriteString("## 2. 数据通道（每个任务一样，先读）\n")
+	b.WriteString(taskChannelRules(in.appID))
+	b.WriteString("\n")
+
+	b.WriteString("## 3. 执行步骤（按顺序，命令可直接执行）\n")
+	b.WriteString(taskSteps(in))
+	b.WriteString("\n")
+
+	b.WriteString(fmt.Sprintf("## 4. 本任务必须遵守（%s）\n", taskRuleHeader(in)))
+	b.WriteString(taskRules(in))
+	b.WriteString("\n")
+	b.WriteString("## 5. 完成标准\n")
+	b.WriteString("`task check` 输出 PASS，或只剩「等待实测」「等待密钥」两类时即可结束；同一错误出现两次就停下来问用户。\n")
+	return b.String()
+}
+
+// taskRuleHeader names the canvas the rules section talks about.
+func taskRuleHeader(in taskOpenInput) string {
+	if in.task == TaskPreview {
+		return fmt.Sprintf("画幅 %d×%d", in.canvasW, in.canvasH)
+	}
+	if in.task == TaskAdapt {
+		return "评估，不写页面"
+	}
+	return strings.ToUpper(string(in.size))
+}
+
+// taskWidgetLines lists the declared widgets with their source address, and
+// says whether the target size is free.
+func taskWidgetLines(in taskOpenInput) string {
+	var b strings.Builder
+	b.WriteString("- 已有组件:")
+	if len(in.widgets) == 0 {
+		b.WriteString(" 无\n")
+	} else {
+		b.WriteString("\n")
+	}
+	taken := ""
+	for _, w := range in.widgets {
+		line := fmt.Sprintf("  - %s: %s", w.Name, taskSourceLabel(w))
+		sizes := sizeList(w.Sizes)
+		if sizes == "" {
+			sizes = "仅预览"
+		}
+		line += " ｜ " + sizes
+		if addr := taskPageAddress(in, w); addr != "" {
+			line += " ｜ 源码/页面地址: " + addr
+		}
+		b.WriteString(line + "\n")
+		if in.task != TaskAdapt && declaresSize(w.Sizes, in.size) {
+			taken = fmt.Sprintf("%s 尺寸已被 %s 占用，本次是修改：组件名保持不变", in.size, w.Name)
+		}
+	}
+	if taken == "" && in.task == TaskWidget {
+		taken = fmt.Sprintf("%s 尺寸空闲", in.size)
+	}
+	if taken != "" {
+		b.WriteString("- 目标尺寸: " + taken + "\n")
+	}
+	if in.task == TaskWidget {
+		name := "status-" + string(in.size)
+		note := ""
+		for _, w := range in.widgets {
+			if w.Name == name {
+				note = "（已存在，修改它）"
+			}
+		}
+		b.WriteString("- 建议组件名: " + name + note + "\n")
+	} else if in.task == TaskPreview {
+		name := "preview"
+		note := ""
+		for _, w := range in.widgets {
+			if w.Name == name {
+				note = "（已存在，修改它）"
+			}
+		}
+		b.WriteString("- 建议组件名: " + name + note + "\n")
+	}
+	return b.String()
+}
+
+// taskSourceLabel is a declaration's source as the briefing writes it.
+func taskSourceLabel(w WidgetDecl) string {
+	switch w.EffectiveSource() {
+	case WidgetSourceEmbed:
+		return "embed（用户框选已有页面区域）"
+	case WidgetSourceTemplate:
+		return "template"
+	case WidgetSourcePage:
+		return "page（hosting " + w.EffectiveHosting() + "）"
+	}
+	return w.EffectiveSource()
+}
+
+// taskPageAddress is where the page of a widget lives on Hearth's loopback:
+// the fetch pattern of the app's other components is right there in its
+// source. Embed regions frame the app's own page and have none.
+func taskPageAddress(in taskOpenInput, w WidgetDecl) string {
+	if w.EffectiveSource() != WidgetSourcePage && w.EffectiveSource() != WidgetSourceTemplate {
+		return ""
+	}
+	return in.base + "/w/" + in.appID + "/" + w.Name
+}
+
+// taskIntegrationLines lists the registered APIs and, for each, how a page
+// authenticates against it. Never a key: the hint is a fingerprint.
+func taskIntegrationLines(xs []Integration) string {
+	if len(xs) == 0 {
+		return "- 集成的 API: 无\n"
+	}
+	var b strings.Builder
+	b.WriteString("- 集成的 API:\n")
+	for _, x := range xs {
+		line := "  - " + x.Name
+		if x.URL != "" {
+			line += " → " + x.URL
+		}
+		if x.Note != "" {
+			line += " — " + x.Note
+		}
+		line += "；" + taskAuthLabel(x)
+		b.WriteString(line + "\n")
+	}
+	return b.String()
+}
+
+// taskAuthLabel says how a page authenticates against one integration.
+func taskAuthLabel(x Integration) string {
+	switch {
+	case x.AuthKind == "" || x.AuthKind == "none":
+		return "无鉴权直连"
+	case x.KeyHint != "":
+		return fmt.Sprintf("鉴权 %s，密钥已由 Hearth 代持", x.AuthKind)
+	default:
+		return fmt.Sprintf("鉴权方式 %s 已设、密钥未填，页面会收到 401", x.AuthKind)
+	}
+}
+
+// taskPreviewLine is the preview state in one line.
+func taskPreviewLine(st PreviewState, appID string) string {
+	var what string
+	switch st.Source {
+	case PreviewHosted:
+		what = "托管页 /w/" + appID + "/" + st.Widget
+		if st.Missing {
+			what += "（该页已不在，预览会退回放大组件）"
+		}
+	case PreviewExternal:
+		what = "外部地址 " + st.URL
+	default:
+		what = "未设置（空格预览放大" + previewShowsLabel(st) + "）"
+	}
+	orient := st.Orientation
+	if orient == "" {
+		orient = "auto"
+	}
+	return what + "，方向 " + orient
+}
+
+func previewShowsLabel(st PreviewState) string {
+	switch st.Shows {
+	case PreviewShowsWidget:
+		return "组件 " + st.ShownWidget + " 的页面"
+	default:
+		return "应用卡片"
+	}
+}
+
+// taskChannelRules is the data-channel paragraph: the same for every task,
+// one rule per line, everything the agent would otherwise have to find in
+// the agent docs or by trial.
+func taskChannelRules(appID string) string {
+	var b strings.Builder
+	b.WriteString("- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。\n")
+	b.WriteString(fmt.Sprintf("- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/%s/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。"+
+		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。\n", appID))
+	b.WriteString("- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。\n")
+	b.WriteString("- 密钥红线：不要读磁盘上任何密钥文件，不要把密钥写进页面、命令或对话。拿不到密钥就做「待配置」占位态，汇报时写清哪条集成、什么鉴权方式、密钥在哪一类文件里——说位置，不说值。\n")
+	b.WriteString("- `--integration` 和 app_set_meta 都是整份替换：没再写的集成连同它的密钥一起删；同名集成不带鉴权段重登记，鉴权方式回到「无」，用户填的密钥也被删。要再加一条集成，就把已有的原样再写一遍。\n")
+	b.WriteString("- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。\n")
+	return b.String()
+}
+
+// taskSteps is the executable checklist. Every command uses the real binary
+// path or a relative ./name.html file, so each line runs as it is.
+func taskSteps(in taskOpenInput) string {
+	var b strings.Builder
+	agentRef := "<agent名>"
+	exe := in.exe
+	if in.task == TaskAdapt {
+		b.WriteString("1. 读第 1 节的应用事实，不要做任何写入。\n")
+		b.WriteString("2. 列出阻塞项：目标尺寸被谁占用、哪条集成缺密钥、页面能不能嵌（`" + exe + " app preview-check " + in.appID + "`）。\n")
+		b.WriteString("3. 把阻塞项和可行的做法问用户，等用户拍板再动手。\n")
+		return b.String()
+	}
+	name := "status-" + string(in.size)
+	asPreview := in.task == TaskPreview
+	if asPreview {
+		name = "preview"
+	}
+	b.WriteString(fmt.Sprintf("1. 起步骨架（已通过 lint，在它之上改结构和字段）：\n   %s widget scaffold --size %s --app %s > ./%s.html\n",
+		exe, in.size, in.appID, name))
+	b.WriteString("   kit 变量/类名见第 4 节；要完整样式表：curl -s " + in.base + "/w/_kit/kit.css（颜色变量的真实值在里面）\n")
+	if len(in.integrations) > 0 {
+		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s %s/api/apps/%s/integrations/%s/proxy/<path>（401 = 等用户填密钥，按占位态处理）\n",
+			in.base, in.appID, in.integrations[0].Name))
+	} else {
+		b.WriteString("2. 先探应用的接口；是 GET 就登记成集成（命令在第 2 节），再 curl 代理路径确认字段形状。\n")
+	}
+	if asPreview {
+		b.WriteString(fmt.Sprintf("3. 试写：%s app widget set %s %s --source page --refresh 60 --file ./%s.html --as-preview --agent %s --dry-run --json\n",
+			exe, in.appID, name, name, agentRef))
+	} else {
+		b.WriteString(fmt.Sprintf("3. 试写：%s app widget set %s %s --source page --sizes %s --refresh 60 --file ./%s.html --place-size %s --agent %s --dry-run --json\n",
+			exe, in.appID, name, in.size, name, in.size, agentRef))
+	}
+	b.WriteString("   warnings 里只看 lint 行；有就按 fix_hint 改到清零，再去掉 --dry-run 正式写入（widget set 是整体替换，改已有组件时 source/sizes/refresh 要一起重发）。\n")
+	b.WriteString(fmt.Sprintf("4. 校验：%s task check %s %s\n", exe, in.appID, name))
+	if in.via == "mcp" {
+		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：shoot 只在 CLI，没有 MCP 工具。请用户在机器上跑：%s widget shoot %s %s --size %s，把截图和溢出数字带回来。不要自己搭 Playwright/Chrome。\n",
+			exe, in.appID, name, in.size))
+	} else {
+		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：%s widget shoot %s %s --size %s（截图存在 ./hearth-shots/，溢出数字会存成实测报告）。不要自己搭 Playwright/Chrome。\n",
+			exe, in.appID, name, in.size))
+	}
+	b.WriteString("6. 汇报：change_id、组件名、预览地址、check 结果、需要用户做的事。\n")
+	return b.String()
+}
+
+// taskRules is the canvas / colour / class rulebook, ending in the name rule.
+func taskRules(in taskOpenInput) string {
+	var b strings.Builder
+	if in.task == TaskAdapt {
+		b.WriteString("- 本任务只读：不写组件、不改布局、不动集成。\n")
+	} else {
+		b.WriteString(fmt.Sprintf("- 画布 %d×%d；页面按 width:100%%/flex 填满，不要写固定 px 宽高；html,body 已 overflow:hidden；flex 里的 nowrap 文本要加 min-width:0。\n",
+			in.canvasW, in.canvasH))
+	}
+	b.WriteString("- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。\n")
+	b.WriteString("- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats；变量 --font --pad --hero。\n")
+	b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。\n")
+	b.WriteString("- 组件名 [a-z0-9][a-z0-9-]{0,31}。\n")
+	return b.String()
+}

@@ -71,6 +71,7 @@ func newServer(get Provider, gate *callGate) *mcp.Server {
 
 	registerUITools(srv, get)
 	registerV1Tools(srv, get)
+	registerTaskTools(srv, get)
 
 	return srv
 }
