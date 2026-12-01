@@ -84,12 +84,17 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_set_meta",
-		Description: "Change an app's name, description, url (links only), icon, the APIs it integrates and its interactive preview (preview_url, preview_orientation). " +
+		Description: "Change an app's name, description, url (links only), workdir, icon, the APIs it integrates and its interactive preview (preview_url, preview_orientation). " +
+			"workdir is where what the app is made of lives on this machine, as an absolute path (~ allowed); \"\" clears it. " +
+			"By kind: service — the app's code directory; static — the directory the page's source was published from, not Hearth's copy; " +
+			"link and discovered — the directory the service runs from on this machine (a process's working directory, a container's compose project directory, never a path inside the container), " +
+			"and none for a service on another machine or a public site; official apps have none and are refused. " +
+			"A directory that is not on this machine's disk is stored with a warning. " +
 			"It does not register widgets any more: a call with a widgets argument fails. " +
 			"Register or update a widget with widget_set, take one away with widget_remove. Recorded; revert with change_revert.",
 	}, writeV1(get, func(in setMetaIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in setMetaIn) (any, error) {
-			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL,
+			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL, Workdir: in.Workdir,
 				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation}
 			if in.Icon != nil {
 				p.Icon = &service.IconPatch{Src: in.Icon.Src, Dark: in.Icon.Dark, Mono: in.Icon.Mono, Glyph: in.Icon.Glyph}
@@ -373,6 +378,7 @@ type setMetaIn struct {
 	Name               *string          `json:"name,omitempty" jsonschema:"display name, 1–40 characters"`
 	Description        *string          `json:"description,omitempty" jsonschema:"one-line description"`
 	URL                *string          `json:"url,omitempty" jsonschema:"open address; links only"`
+	Workdir            *string          `json:"workdir,omitempty" jsonschema:"code directory on this machine, an absolute path (~ expanded): service — the app's code; static — where the page's source is; link — where a service of this machine runs from; \"\" clears; none for official apps or services on other machines"`
 	Icon               *iconIn          `json:"icon,omitempty"`
 	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"replace all integration declarations"`
 	PreviewURL         *string          `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address, a Hearth-hosted page /w/<app_id>/<widget> (widget_set as_preview), or \"\" for the default preview (the app card or a widget page). A page seen refusing to be framed is not kept: preview_not_embeddable, look first with app_preview_check"`

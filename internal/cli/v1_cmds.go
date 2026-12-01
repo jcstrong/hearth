@@ -443,20 +443,31 @@ func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
 
 func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
-	var name, description, url, icon, previewURL, previewOrientation string
+	var name, description, url, icon, workdir, previewURL, previewOrientation string
 	var previewFrom []string
 	var integrationFlags []string
 	var clearIntegrations bool
 	cmd := &cobra.Command{
 		Use:   "meta <id>",
 		Short: "Change an app's info and the APIs it integrates",
-		Long: `Change an app's metadata: name, description, url (links only), icon, and the
+		Long: `Change an app's metadata: name, description, url (links only), workdir, icon, and the
 APIs it integrates. Applies immediately and is recorded as a change; revert
 with hearth change revert <change_id>. --clear-integrations removes every
 integration declaration. An integration may preset its auth mode in two more
 parts, auth_kind (none, bearer, header or query) and, for header and query,
 the header or parameter name; the key itself is entered in Hearth Settings.
 Widgets are not declared here: use hearth app widget set / rm / clear-crop.
+
+--workdir registers the code directory, the directory on this machine that
+holds what the app is made of; --workdir "" clears it. A relative path is
+taken from the current directory and ~ from the home directory. By kind:
+  service   the app's code directory
+  static    the directory the page's source was published from (not Hearth's copy)
+  link      where a service of this machine runs from: a process's working
+            directory, a container's compose project directory, never a path
+            inside the container; a service on another machine has none
+An official app has none. A directory that is not on this machine's disk is
+stored with a warning.
 
 The interactive preview is set here too: --preview-url is the page it loads,
 an http(s) address or a page Hearth hosts for the app (/w/<app_id>/<name>,
@@ -472,6 +483,7 @@ at, so a page that names hosts in frame-ancestors is kept only with
   hearth app meta demo --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token'
   hearth app meta demo --integration '天气 API|https://weather.example/v3|天气|bearer'
   hearth app meta demo --name 演示 --clear-integrations
+  hearth app meta demo --workdir ~/apps/demo
   hearth app meta demo --preview-url /w/demo/preview --preview-orientation landscape
   hearth app meta demo --preview-url ""
   hearth app meta demo --preview-url https://example.com/tv/ --preview-from http://192.168.1.20:7700`,
@@ -487,6 +499,18 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			}
 			if fl.Changed("url") {
 				p.URL = &url
+			}
+			if fl.Changed("workdir") {
+				// Like --static: Hearth stores an absolute path, and the CLI
+				// knows where the user is. ~ is the service's to expand.
+				if workdir != "" && !filepath.IsAbs(workdir) && !strings.HasPrefix(workdir, "~") {
+					abs, aerr := filepath.Abs(workdir)
+					if aerr != nil {
+						return herr.Wrap(aerr, "invalid_workdir", "cannot resolve "+workdir, "pass the directory's absolute path")
+					}
+					workdir = abs
+				}
+				p.Workdir = &workdir
 			}
 			if fl.Changed("icon") {
 				p.Icon = &service.IconPatch{Src: &icon}
@@ -509,12 +533,6 @@ at, so a page that names hosts in frame-ancestors is kept only with
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			var before service.HomeApp
-			if f.dryRun && !f.asJSON {
-				if before, err = svc.UI.HomeApp(cmd.Context(), args[0]); err != nil {
-					return err
-				}
-			}
 			for _, o := range previewFrom {
 				if !isOrigin(o) {
 					return herr.New("invalid_argument", "--preview-from must be an origin like http://192.168.1.20:7700", "pass the address the home screen is opened at; repeat the flag for several")
@@ -524,7 +542,7 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			if err != nil {
 				return err
 			}
-			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, metaDrySummary(before, p, res))
+			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, metaDrySummary(res))
 		},
 	}
 	f.addWrite(cmd, true)
@@ -532,6 +550,7 @@ at, so a page that names hosts in frame-ancestors is kept only with
 	fl.StringVar(&name, "name", "", "display name (1–40 characters)")
 	fl.StringVar(&description, "description", "", "one-line description")
 	fl.StringVar(&url, "url", "", "open address (link apps only)")
+	fl.StringVar(&workdir, "workdir", "", "code directory on this machine (a relative path is taken from the current directory); empty clears")
 	fl.StringVar(&icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
 	fl.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
 	fl.BoolVar(&clearIntegrations, "clear-integrations", false, "remove every integration declaration")
@@ -1181,24 +1200,18 @@ func printWriteV1[T any](w io.Writer, res service.WriteResult[T], asJSON bool, d
 	return nil
 }
 
-// metaDrySummary mirrors the change summary of SetMeta for the
-// dry-run line. WriteResult does not carry the summary and the service layer
-// is outside this batch's files, so the CLI derives it from the patch: a
-// patch that only sets a different name renames, everything else is
-// "修改 <旧名> 的信息". A no-change dry run reports the service's warning.
-func metaDrySummary(before service.HomeApp, p service.AppMetaPatch, res service.WriteResult[service.HomeApp]) string {
+// metaDrySummary is the dry-run line of `app meta`: the summary of the change
+// the service would record — the plan carries it, the rename and the code
+// directory ones included — or, when nothing would change, the service's
+// warning saying so.
+func metaDrySummary(res service.WriteResult[service.HomeApp]) string {
+	if res.Plan != nil && !res.Plan.NoChange {
+		return res.Plan.Summary
+	}
 	if len(res.Warnings) > 0 {
 		return res.Warnings[0]
 	}
-	renameOnly := p.Name != nil && p.Description == nil && p.URL == nil &&
-		p.Icon == nil && p.Integrations == nil && p.PreviewURL == nil && p.PreviewOrientation == nil
-	if renameOnly {
-		trimmed := strings.TrimSpace(*p.Name)
-		if trimmed != before.Name {
-			return "把 " + before.Name + " 改名为 " + trimmed
-		}
-	}
-	return "修改 " + before.Name + " 的信息"
+	return ""
 }
 
 // cropDrySummary mirrors the summary of SetWidgetCrop for the dry-run line,

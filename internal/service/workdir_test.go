@@ -54,6 +54,11 @@ func TestNormalizeWorkdir(t *testing.T) {
 }
 
 func TestWorkdirWarning(t *testing.T) {
+	// No directory at all is not one that is missing: an app without a code
+	// directory publishes without a word about it.
+	if w := workdirWarning(""); w != "" {
+		t.Errorf("no directory: %q", w)
+	}
 	dir := t.TempDir()
 	if w := workdirWarning(dir); w != "" {
 		t.Errorf("a directory on the disk: %q", w)
@@ -186,10 +191,11 @@ func TestSetMetaWorkdir(t *testing.T) {
 		t.Fatalf("⑧ summary = %q", latest())
 	}
 
-	// ⑨ clearing it, and ⑩ a revert puts it back
+	// ⑨ clearing it (no word about a directory that is not there), and ⑩ a
+	// revert puts it back
 	res, err = svc.UI.SetMeta(ctx, ActorUser, "demo", AppMetaPatch{Workdir: strp(" ")}, false)
-	if err != nil || stored("demo") != "" || latest() != "清除 Demo 的代码目录" {
-		t.Fatalf("⑨ stored %q, summary %q, err = %v", stored("demo"), latest(), err)
+	if err != nil || stored("demo") != "" || latest() != "清除 Demo 的代码目录" || len(res.Warnings) != 0 {
+		t.Fatalf("⑨ stored %q, summary %q, warnings %q, err = %v", stored("demo"), latest(), res.Warnings, err)
 	}
 	cleared := res.ChangeID
 	if _, err = svc.UI.Revert(ctx, ActorUser, cleared, false); err != nil {

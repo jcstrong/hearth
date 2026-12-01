@@ -616,6 +616,12 @@ This machine runs Hearth. When you build a web page or small service here:
      and the app is on the LAN all the same
    - notify_key: this app's key for sending notifications (shown once; put it in the app's env)
    For a page without a server (HTML, a folder or a .zip), Hearth hosts it for you: hearth app publish --name "<name>" --static <path> [--entry index.html]. Publishing again with the same --id makes a new version (the last 3 are kept).
+   --workdir is the app's code directory on this machine (an absolute path; ~ is expanded). An app
+   published without one, or an app added later as a link to a service of this machine, gets it
+   afterwards: hearth app meta <id> --workdir <dir> (MCP app_set_meta, workdir). For a static app it is
+   the directory the page's source is in, not Hearth's copy; for a link it is where the service runs
+   from on this machine (its working directory, its compose project directory), never a path inside a
+   container. An app whose code is on another machine has none.
 4. Tell the user the lan_url, and the remote_url when there is one. Do not run "tailscale serve" yourself.
 5. To take the app down: hearth app unpublish <slug> (add --dry-run to see what it would remove)
 
@@ -665,7 +671,7 @@ how it looks and where it sits. Use the MCP tools or the same-named CLI commands
 - theme_get / theme_set    hearth theme get / set --scheme --neutral --card --radius --gap --mode
 - palette_upsert / _remove hearth palette upsert -f p.json / remove <id>
 - change_list / _revert    hearth change list / revert <change_id> [--cascade]
-- app_set_meta             hearth app meta <id> --name --description --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>' --preview-url <url|""> [--preview-orientation auto|portrait|landscape] [--preview-from <origin>]   (no widgets; the integration's last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query, the key is entered in Hearth Settings; the preview flags set the interactive preview, see "The interactive preview")
+- app_set_meta             hearth app meta <id> --name --description --workdir --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>' --preview-url <url|""> [--preview-orientation auto|portrait|landscape] [--preview-from <origin>]   (no widgets; the integration's last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query, the key is entered in Hearth Settings; the preview flags set the interactive preview, see "The interactive preview")
 - app_add_link             hearth app add --name <n> --url <u>
 - app_expose               hearth app expose <id>
 - widget_set / _remove     hearth app widget set <id> <name> --source embed|template|page --sizes s,m [--refresh 300] [--file ./w.html] [--hosting hearth|app] [--place-size m] [--as-preview] --agent <name> [--dry-run] [--json] / rm <id> <name>

@@ -63,10 +63,14 @@ func normalizeWorkdir(v string) (string, error) {
 }
 
 // workdirWarning is what a write says of a code directory it was given that
-// is not a directory on this machine's disk, "" when it is one or when the
-// disk does not say. A warning and not a refusal: nothing in Hearth reads the
-// directory, and the disk it is on may simply not be mounted now.
+// is not a directory on this machine's disk, "" when it is one, when none was
+// given, or when the disk does not say. A warning and not a refusal: nothing
+// in Hearth reads the directory, and the disk it is on may simply not be
+// mounted now.
 func workdirWarning(dir string) string {
+	if dir == "" {
+		return ""
+	}
 	fi, err := os.Stat(dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
