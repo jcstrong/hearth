@@ -96,3 +96,18 @@ func TestWidgetScaffoldEscapesNames(t *testing.T) {
 		t.Fatalf("Chinese name not escaped:\n%.200s", page)
 	}
 }
+
+func TestAgentScaffoldErrorsOnMissingAppAndNoDoubleComment(t *testing.T) {
+	ui, _ := newTaskTestSvc(t, "127.0.0.1:7700", nil)
+	if _, err := ui.AgentScaffold(context.Background(), uikit.SizeM, "no-such-app", ""); err == nil {
+		t.Fatal("expected error for nonexistent app")
+	}
+	for _, page := range []string{
+		WidgetScaffold(uikit.SizeM, "weather", "api"),
+		WidgetScaffold(uikit.SizeM, "", ""),
+	} {
+		if strings.Contains(page, "// //") {
+			t.Fatalf("scaffold contains double comment prefix:\n%s", page)
+		}
+	}
+}

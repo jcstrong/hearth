@@ -56,7 +56,7 @@ html,body{height:100%}
 <script>
 // 数据只经 Hearth 只读代理（相对路径，页面内免密，密钥由服务端注入）；只能 GET。
 // 拿不到数据时显示「待配置」，不报错、不重试风暴。
-// __PROXY_NOTE__
+__PROXY_NOTE__
 var PROXY = '/api/apps/__APP__/integrations/__INTEGRATION__/proxy/';
 function getJSON(path){
   return fetch(PROXY + path, {cache:'no-store'}).then(function(r){
@@ -129,24 +129,18 @@ func (s *UIService) AgentScaffold(ctx context.Context, size uikit.Size, appID, i
 	if !size.Valid() || size == uikit.SizeIcon {
 		return "", herrNewInvalidSize(size)
 	}
-	if appID != "" && integration == "" {
-		integration = s.firstIntegrationName(ctx, appID)
+	if appID != "" {
+		app, err := getApp(ctx, s.d.Store.Reads(), appID)
+		if err != nil {
+			return "", err
+		}
+		if integration == "" {
+			if xs := parseIntegrations(app.Integrations); len(xs) > 0 {
+				integration = xs[0].Name
+			}
+		}
 	}
 	return WidgetScaffold(size, appID, integration), nil
-}
-
-// firstIntegrationName is the first integration an app declares, by stored
-// order; "" when it has none or the list does not parse.
-func (s *UIService) firstIntegrationName(ctx context.Context, appID string) string {
-	app, err := getApp(ctx, s.d.Store.Reads(), appID)
-	if err != nil {
-		return ""
-	}
-	xs := parseIntegrations(app.Integrations)
-	if len(xs) == 0 {
-		return ""
-	}
-	return xs[0].Name
 }
 
 // ScaffoldLintFindings runs the widget lint of one size over the scaffold.

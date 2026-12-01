@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,7 +61,7 @@ func findShootChrome() string {
 // last measurement the widget's kit.js posted, so --dump-dom carries it out.
 func shootHarnessHTML(src string, w, h int) string {
 	return `<!doctype html><meta charset="utf-8"><body style="margin:0">` +
-		fmt.Sprintf(`<iframe src="%s" style="border:0;display:block" width="%d" height="%d"></iframe>`, src, w, h) +
+		fmt.Sprintf(`<iframe src="%s" style="border:0;display:block" width="%d" height="%d"></iframe>`, html.EscapeString(src), w, h) +
 		`<pre id="hearth-report" style="position:absolute;top:100%;left:0;margin:0"></pre>` +
 		`<script>
 var pre = document.getElementById('hearth-report');
@@ -174,8 +176,10 @@ user to open the home screen once instead. Needs hearth serve running.
 				if err != nil {
 					return err
 				}
-				for _, shot := range res.Shots {
-					fmt.Fprintln(cmd.OutOrStdout(), shootLine(shot))
+				if !asJSON {
+					for _, shot := range res.Shots {
+						fmt.Fprintln(cmd.OutOrStdout(), shootLine(shot))
+					}
 				}
 				if res.Status == "pending_browser" {
 					if asJSON {
@@ -236,9 +240,24 @@ func runShoot(ctx context.Context, ui *service.UIService, appID, name, size, mod
 	}
 	w, h := 420, 712
 	sizeTag := "preview"
-	if !previewOnly {
+	if previewOnly {
+		if app, aerr := ui.HomeApp(ctx, appID); aerr == nil && app.PreviewOrientation == "landscape" {
+			w, h = 900, 464
+		}
+	} else {
 		w, h = widgetlint.Canvas(sz)
 		sizeTag = string(sz)
+	}
+	var modes []string
+	switch mode {
+	case "", "both":
+		modes = []string{"light", "dark"}
+	case "light":
+		modes = []string{"light"}
+	case "dark":
+		modes = []string{"dark"}
+	default:
+		return nil, herr.New("invalid_argument", fmt.Sprintf("unknown mode %q", mode), "use light, dark or both")
 	}
 	chrome := shootChromeFinder()
 	if chrome == "" {
@@ -247,14 +266,6 @@ func runShoot(ctx context.Context, ui *service.UIService, appID, name, size, mod
 	}
 	res.Browser = chrome
 	base := ui.LoopbackBase(ctx)
-
-	modes := []string{"light", "dark"}
-	switch mode {
-	case "light":
-		modes = []string{"light"}
-	case "dark":
-		modes = []string{"dark"}
-	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, err
 	}
@@ -265,7 +276,7 @@ func runShoot(ctx context.Context, ui *service.UIService, appID, name, size, mod
 		if !previewOnly {
 			q = "size=" + sizeTag + "&" + q
 		}
-		pageURL := base + "/w/" + appID + "/" + name + "?" + q
+		pageURL := base + "/w/" + url.PathEscape(appID) + "/" + name + "?" + q
 		shot := shootShot{Mode: m, Size: sizeTag, PNG: filepath.Join(outDir, appID+"-"+name+"-"+sizeTag+"-"+m+".png")}
 		msg, perr := shootRender(ctx, chrome, pageURL, w, h, shot.PNG)
 		if perr != nil {
@@ -288,6 +299,9 @@ func runShoot(ctx context.Context, ui *service.UIService, appID, name, size, mod
 				OverflowX: &ox, OverflowY: &oy, Empty: &empty,
 			}})
 			shot.Saved = serr == nil && n == 1
+			if serr != nil {
+				shot.Note = "save report failed: " + serr.Error()
+			}
 		}
 		res.Shots = append(res.Shots, shot)
 	}

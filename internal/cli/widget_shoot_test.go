@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -175,5 +176,38 @@ func TestShootEndToEnd(t *testing.T) {
 	}
 	if info.Size() == 0 {
 		t.Fatal("screenshot is empty")
+	}
+}
+
+func TestShootRejectsInvalidMode(t *testing.T) {
+	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
+	shootChromeFinder = func() string { return "" }
+	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
+	_, err := run(t, "widget", "shoot", "weather", "status", "--size", "m", "--mode", "sepia", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
+	if err == nil || !strings.Contains(err.Error(), "sepia") {
+		t.Fatalf("err = %v, want invalid_argument naming sepia", err)
+	}
+}
+
+func TestShootHarnessEscapesSrc(t *testing.T) {
+	h := shootHarnessHTML(`http://127.0.0.1:7700/w/a/b?x=">&`, 436, 212)
+	if strings.Contains(h, `src="http://127.0.0.1:7700/w/a/b?x=">`) {
+		t.Fatalf("unescaped src in harness:\n%s", h)
+	}
+	if !strings.Contains(h, `&#34;&gt;&amp;`) {
+		t.Fatalf("expected HTML-escaped src in harness:\n%s", h)
+	}
+}
+
+func TestShootJSONIsPureJSON(t *testing.T) {
+	chrome := findShootChrome()
+	if chrome == "" {
+		t.Skip("no Chrome/Chromium on this machine")
+	}
+	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
+	out, _ := run(t, "widget", "shoot", "weather", "status", "--size", "m", "--mode", "light", "--json", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
+	var parsed shootResult
+	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
+		t.Fatalf("--json output is not valid JSON (%v):\n%s", err, out)
 	}
 }

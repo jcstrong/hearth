@@ -25,7 +25,7 @@ agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、cla
 1. 起步骨架（已通过 lint，在它之上改结构和字段）：
    /usr/local/bin/hearth widget scaffold --size m --app nas-files > ./status-m.html
    kit 变量/类名见第 4 节；要完整样式表：curl -s http://127.0.0.1:7700/w/_kit/kit.css（颜色变量的真实值在里面）
-2. 先探应用的接口；是 GET 就登记成集成（命令在第 2 节），再 curl 代理路径确认字段形状。
+2. 先探应用的接口；是 GET 就登记成集成（`/usr/local/bin/hearth app meta nas-files --integration '<name>|<url>|<说明>' --agent <agent名>`），再 curl 代理路径确认字段形状。
 3. 试写：/usr/local/bin/hearth app widget set nas-files status-m --source page --sizes m --refresh 60 --file ./status-m.html --place-size m --agent <agent名> --dry-run --json
    warnings 里只看 lint 行；有就按 fix_hint 改到清零，再去掉 --dry-run 正式写入（widget set 是整体替换，改已有组件时 source/sizes/refresh 要一起重发）。
 4. 校验：/usr/local/bin/hearth task check nas-files status-m

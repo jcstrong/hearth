@@ -417,7 +417,7 @@ func taskChannelRules(appID string) string {
 	var b strings.Builder
 	b.WriteString("- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。\n")
 	b.WriteString(fmt.Sprintf("- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/%s/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。"+
-		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。\n", appID))
+		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。\n", url.PathEscape(appID)))
 	b.WriteString("- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。\n")
 	b.WriteString("- 密钥红线：不要读磁盘上任何密钥文件，不要把密钥写进页面、命令或对话。拿不到密钥就做「待配置」占位态，汇报时写清哪条集成、什么鉴权方式、密钥在哪一类文件里——说位置，不说值。\n")
 	b.WriteString("- `--integration` 和 app_set_meta 都是整份替换：没再写的集成连同它的密钥一起删；同名集成不带鉴权段重登记，鉴权方式回到「无」，用户填的密钥也被删。要再加一条集成，就把已有的原样再写一遍。\n")
@@ -452,7 +452,8 @@ func taskSteps(in taskOpenInput) string {
 		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>'（401 = 等用户填密钥，按占位态处理）\n",
 			in.base, url.PathEscape(in.appID), url.PathEscape(in.integrations[0].Name)))
 	} else {
-		b.WriteString("2. 先探应用的接口；是 GET 就登记成集成（命令在第 2 节），再 curl 代理路径确认字段形状。\n")
+		b.WriteString(fmt.Sprintf("2. 先探应用的接口；是 GET 就登记成集成（`%s app meta %s --integration '<name>|<url>|<说明>' --agent %s`），再 curl 代理路径确认字段形状。\n",
+			exe, in.appID, agentRef))
 	}
 	if asPreview {
 		b.WriteString(fmt.Sprintf("3. 试写：%s app widget set %s %s --source page --refresh 60 --file ./%s.html --as-preview --agent %s --dry-run --json\n",
@@ -577,24 +578,26 @@ func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (Tas
 		if len(decl.Sizes) > 0 {
 			q = "size=" + string(decl.Sizes[0]) + "&" + q
 		}
-		pageURL := base + "/w/" + appID + "/" + name + "?" + q
+		pageURL := base + "/w/" + url.PathEscape(appID) + "/" + name + "?" + q
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
-		if err == nil {
-			if resp, err := taskHTTPClient.Do(req); err == nil {
-				_ = resp.Body.Close()
-				if resp.StatusCode == http.StatusOK {
-					res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
-						Text: "托管页 HTTP 200 " + pageURL})
-				} else {
-					fail()
-					res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
-						Text: fmt.Sprintf("托管页 HTTP %d %s", resp.StatusCode, pageURL)})
-				}
+		if err != nil {
+			fail()
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+				Text: "托管页请求构造失败 " + pageURL + "：" + err.Error()})
+		} else if resp, err := taskHTTPClient.Do(req); err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
+					Text: "托管页 HTTP 200 " + pageURL})
 			} else {
 				fail()
 				res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
-					Text: "托管页不可达 " + pageURL + "（hearth serve 在跑吗？）"})
+					Text: fmt.Sprintf("托管页 HTTP %d %s", resp.StatusCode, pageURL)})
 			}
+		} else {
+			fail()
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+				Text: "托管页不可达 " + pageURL + "（hearth serve 在跑吗？）"})
 		}
 	}
 
