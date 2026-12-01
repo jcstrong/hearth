@@ -125,6 +125,17 @@ export type CropEdge =
   | { kind: 'grad'; stops: CropColorStop[] }
 export type CropEdges = Partial<Record<'n' | 's' | 'w' | 'e', CropEdge>>
 export type CropCorners = Partial<Record<'nw' | 'ne' | 'sw' | 'se', string>>
+export type CropColorMode = 'light' | 'dark'
+export type CropColorSource = 'auto' | 'manual'
+export interface CropEdgeScheme {
+  edges?: CropEdges
+  corners?: CropCorners
+  source?: CropColorSource
+}
+export interface CropSchemes {
+  light?: CropEdgeScheme
+  dark?: CropEdgeScheme
+}
 
 export interface WidgetCrop {
   ref_width: number
@@ -137,6 +148,7 @@ export interface WidgetCrop {
   fill?: CropFillMode
   edges?: CropEdges
   corners?: CropCorners
+  schemes?: CropSchemes
 }
 export interface WidgetEmbed {
   url: string

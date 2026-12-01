@@ -1,5 +1,15 @@
 import type { CropContainFit, Rect } from './crop'
-import type { CropColorStop, CropCorners, CropEdge, CropEdges, CropFillMode } from './types'
+import type {
+  CropColorMode,
+  CropColorStop,
+  CropCorners,
+  CropEdge,
+  CropEdgeScheme,
+  CropEdges,
+  CropFillMode,
+  CropSchemes,
+  WidgetCrop,
+} from './types'
 
 // Edge-colour sampling and margin-band layout for free-ratio crops (matches
 // docs/design/p6-sandbox.html). Pure DOM/CSS colour composition: works on any
@@ -367,11 +377,70 @@ export function pixelColor(doc: Document, x: number, y: number): RGBA {
   return ink ? over(ink, bg) : bg
 }
 
+function parseHex(hex: string | null | undefined): RGBA | null {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+    a: 1,
+  }
+}
+
+function rgbDiff(a: Pick<RGBA, 'r' | 'g' | 'b'>, b: Pick<RGBA, 'r' | 'g' | 'b'>): number {
+  return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b))
+}
+
+function medianColor(colors: Pick<RGBA, 'r' | 'g' | 'b'>[]): string {
+  const pick = (k: 'r' | 'g' | 'b') => {
+    const sorted = colors.map((c) => c[k]).sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  }
+  return toHex({ r: pick('r'), g: pick('g'), b: pick('b') })
+}
+
+/**
+ * Cross-edge consensus: when 4/4 or 3/4 edges are flat and match within
+ * tolerance, unifies all four edges and corners to the consensus colour so a
+ * single edge touching a divider, navbar or image does not break the margin.
+ */
+export function harmonizeEdges(
+  edges: CropEdges,
+  corners: CropCorners,
+  tolerance = 10,
+): { edges: CropEdges; corners: CropCorners } {
+  const flatEntries: { side: EdgeSide; rgb: RGBA }[] = []
+  for (const s of EDGE_SIDES) {
+    const e = edges[s]
+    if (e?.kind === 'flat') {
+      const rgb = parseHex(e.c)
+      if (rgb) flatEntries.push({ side: s, rgb })
+    }
+  }
+  if (flatEntries.length < 3) return { edges, corners }
+
+  // Find the largest mutually close cluster among flat edges.
+  let bestCluster: RGBA[] = []
+  for (const anchor of flatEntries) {
+    const cluster = flatEntries.filter((item) => rgbDiff(anchor.rgb, item.rgb) <= tolerance).map((item) => item.rgb)
+    if (cluster.length > bestCluster.length) bestCluster = cluster
+  }
+  if (bestCluster.length < 3) return { edges, corners }
+
+  const unified = medianColor(bestCluster)
+  const flat: CropEdge = { kind: 'flat', c: unified }
+  return {
+    edges: { n: flat, s: flat, w: flat, e: flat },
+    corners: { nw: unified, ne: unified, sw: unified, se: unified },
+  }
+}
+
 function sampleEdge(doc: Document, r: Rect, side: EdgeSide): CropEdge | null {
   const win = doc.defaultView
   if (!win) return null
   const off = 3
-  const N = 7
+  const N = 9
   const m = 0.1
   const W = win.innerWidth
   const H = win.innerHeight
@@ -394,18 +463,26 @@ function sampleEdge(doc: Document, r: Rect, side: EdgeSide): CropEdge | null {
   }
   const keep = raw.map((s) => s.c !== null)
   if (!keep.some(Boolean)) return null
-  const diff = (a: RGBA, b: RGBA) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b))
   for (let i = 1; i < raw.length - 1; i++) {
     const a = raw[i - 1].c
     const b = raw[i].c
     const c = raw[i + 1].c
-    if (a && b && c && diff(a, b) > 24 && diff(b, c) > 24 && diff(a, c) <= 12) keep[i] = false
+    if (a && b && c && rgbDiff(a, b) > 24 && rgbDiff(b, c) > 24 && rgbDiff(a, c) <= 12) keep[i] = false
   }
   const ks = raw.filter((_, i) => keep[i]).map((s) => s.c as RGBA)
   if (!ks.length) return null
-  let maxD = 0
-  for (const a of ks) for (const b of ks) maxD = Math.max(maxD, diff(a, b))
-  if (maxD <= 3) return { kind: 'flat', c: toHex(ks[0]) }
+
+  // Majority clustering: if >= 70% of valid samples agree within tolerance, treat as flat.
+  const flatTol = 8
+  let bestCluster: RGBA[] = []
+  for (const anchor of ks) {
+    const cluster = ks.filter((c) => rgbDiff(anchor, c) <= flatTol)
+    if (cluster.length > bestCluster.length) bestCluster = cluster
+  }
+  if (bestCluster.length / ks.length >= 0.7) {
+    return { kind: 'flat', c: medianColor(bestCluster) }
+  }
+
   const stops: CropColorStop[] = []
   for (let i = 0; i < raw.length; i++) {
     const cur = raw[i]
@@ -429,7 +506,7 @@ function sampleEdge(doc: Document, r: Rect, side: EdgeSide): CropEdge | null {
   return stops.length >= 2 ? { kind: 'grad', stops } : { kind: 'flat', c: toHex(ks[0]) }
 }
 
-/** Samples the four edges and four corners immediately outside `rect`. */
+/** Samples the four edges and four corners immediately outside `rect`, applying cross-edge consensus. */
 export function autoEdges(doc: Document, rect: Rect): { edges: CropEdges; corners: CropCorners } {
   const edges: CropEdges = {}
   const corners: CropCorners = {}
@@ -457,7 +534,72 @@ export function autoEdges(doc: Document, rect: Rect): { edges: CropEdges; corner
       if (!c.unknown) corners[k] = toHex(c)
     }
   }
-  return { edges, corners }
+  return harmonizeEdges(edges, corners)
+}
+
+/** Applies one colour uniformly to all four edges and four corners (quick margin fill). */
+export function applyUniformEdgeColor(hex: string): {
+  edges: CropEdges
+  corners: CropCorners
+  manual: Record<EdgeSide, string>
+} {
+  const upper = hex.toUpperCase()
+  const flat: CropEdge = { kind: 'flat', c: upper }
+  return {
+    edges: { n: flat, s: flat, w: flat, e: flat },
+    corners: { nw: upper, ne: upper, sw: upper, se: upper },
+    manual: { n: upper, s: upper, w: upper, e: upper },
+  }
+}
+
+/**
+ * Resolves the active edges and corners for the current system appearance.
+ * When `schemes` is present, only the matching mode (`light` or `dark`) is
+ * returned; an unset opposite mode returns empty so the card dynamically falls
+ * back to its own theme background instead of clashing. Legacy crops without
+ * `schemes` fall back to top-level `edges` / `corners`.
+ */
+export function resolveCropScheme(
+  crop: Pick<WidgetCrop, 'edges' | 'corners' | 'schemes'> | null | undefined,
+  mode: CropColorMode,
+): { edges?: CropEdges; corners?: CropCorners } {
+  if (!crop) return {}
+  const s = crop.schemes
+  if (s && (hasEdges(s.light?.edges) || hasEdges(s.dark?.edges))) {
+    const active = s[mode]
+    return active && hasEdges(active.edges) ? { edges: active.edges, corners: active.corners } : {}
+  }
+  return { edges: crop.edges, corners: crop.corners }
+}
+
+/**
+ * Extracts editable light/dark schemes from a saved crop. Legacy crops that
+ * only stored flat `edges`/`corners` are attributed to `currentMode`.
+ */
+export function initialSchemesForCrop(
+  crop: Pick<WidgetCrop, 'edges' | 'corners' | 'schemes'> | null | undefined,
+  currentMode: CropColorMode,
+): CropSchemes {
+  if (!crop) return {}
+  if (crop.schemes && (hasEdges(crop.schemes.light?.edges) || hasEdges(crop.schemes.dark?.edges))) {
+    const out: CropSchemes = {}
+    if (crop.schemes.light && hasEdges(crop.schemes.light.edges)) out.light = crop.schemes.light
+    if (crop.schemes.dark && hasEdges(crop.schemes.dark.edges)) out.dark = crop.schemes.dark
+    return out
+  }
+  if (hasEdges(crop.edges)) {
+    return { [currentMode]: { edges: crop.edges, corners: crop.corners, source: 'manual' } }
+  }
+  return {}
+}
+
+/** Representative CSS background for a light/dark scheme summary swatch. */
+export function schemePreviewBg(scheme: CropEdgeScheme | undefined): string {
+  if (!scheme || !hasEdges(scheme.edges)) return 'var(--card-2)'
+  for (const s of EDGE_SIDES) {
+    if (scheme.edges?.[s]) return swatchBg(scheme.edges[s])
+  }
+  return 'var(--card-2)'
 }
 
 /** Updates one edge with a manual hex colour and syncs adjacent corners not overridden by another manual edge. */

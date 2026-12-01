@@ -1,6 +1,6 @@
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
-import type { CropCorners, CropEdges, CropFillMode, WidgetCrop, WidgetEmbed, WidgetSize } from './types'
+import type { CropCorners, CropEdgeScheme, CropEdges, CropFillMode, CropSchemes, WidgetCrop, WidgetEmbed, WidgetSize } from './types'
 
 // Geometry of a cropped page: how a selection of a page fills a card, and
 // the rectangles the picker draws while the user chooses one. Pure functions;
@@ -259,10 +259,31 @@ export interface CropFillOptions {
   fill?: CropFillMode
   edges?: CropEdges
   corners?: CropCorners
+  schemes?: CropSchemes
 }
 
 function hasKeys(obj: Record<string, unknown> | undefined): boolean {
   return obj !== undefined && Object.values(obj).some((v) => v !== undefined)
+}
+
+function cleanScheme(s: CropEdgeScheme | undefined): CropEdgeScheme | undefined {
+  if (!s || !hasKeys(s.edges)) return undefined
+  return {
+    edges: s.edges,
+    ...(hasKeys(s.corners) ? { corners: s.corners } : null),
+    ...(s.source ? { source: s.source } : null),
+  }
+}
+
+function cleanSchemes(s: CropSchemes | undefined): CropSchemes | undefined {
+  if (!s) return undefined
+  const light = cleanScheme(s.light)
+  const dark = cleanScheme(s.dark)
+  if (!light && !dark) return undefined
+  return {
+    ...(light ? { light } : null),
+    ...(dark ? { dark } : null),
+  }
 }
 
 /**
@@ -278,8 +299,9 @@ export function toCrop(
   const x = Math.round(rect.x)
   const y = Math.round(rect.y)
   const fill = fit === 'contain' ? (fillOptions?.fill ?? 'edge') : undefined
-  const edges = fit === 'contain' && fill === 'edge' && hasKeys(fillOptions?.edges) ? fillOptions?.edges : undefined
-  const corners = fit === 'contain' && fill === 'edge' && hasKeys(fillOptions?.corners) ? fillOptions?.corners : undefined
+  const schemes = fit === 'contain' && fill === 'edge' ? cleanSchemes(fillOptions?.schemes) : undefined
+  const edges = !schemes && fit === 'contain' && fill === 'edge' && hasKeys(fillOptions?.edges) ? fillOptions?.edges : undefined
+  const corners = !schemes && fit === 'contain' && fill === 'edge' && hasKeys(fillOptions?.corners) ? fillOptions?.corners : undefined
   return {
     ref_width: refWidth,
     ref_height: PICKER_PAGE_HEIGHT,
@@ -287,7 +309,9 @@ export function toCrop(
     y,
     w: Math.max(1, Math.round(rect.x + rect.w) - x),
     h: Math.max(1, Math.round(rect.y + rect.h) - y),
-    ...(fit === 'contain' ? { fit, fill, ...(edges ? { edges } : null), ...(corners ? { corners } : null) } : null),
+    ...(fit === 'contain'
+      ? { fit, fill, ...(schemes ? { schemes } : null), ...(edges ? { edges } : null), ...(corners ? { corners } : null) }
+      : null),
   }
 }
 
