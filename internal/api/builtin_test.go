@@ -338,7 +338,7 @@ func TestBuiltinAppsRoutesKeepTheOldRules(t *testing.T) {
 	if code != http.StatusConflict || !strings.Contains(string(body), `"widget_builtin"`) {
 		t.Errorf("removing a shipped page: status %d, body %s", code, body)
 	}
-	// First-time open seeds the home screen with system (XL) and containers (L).
+	// First-time open seeds the home screen with system (L) and containers (M).
 	code, body = get(t, srv.URL+"/api/layouts/desktop-horizontal")
 	if code != http.StatusOK {
 		t.Fatalf("status = %d body = %s", code, body)
@@ -351,8 +351,8 @@ func TestBuiltinAppsRoutesKeepTheOldRules(t *testing.T) {
 		Hidden []string `json:"hidden"`
 	}
 	if err := json.Unmarshal(body, &layout); err != nil || len(layout.Items) != 2 ||
-		layout.Items[0].AppID != "system" || layout.Items[0].Size != "xl" ||
-		layout.Items[1].AppID != "containers" || layout.Items[1].Size != "l" || len(layout.Hidden) != 0 {
+		layout.Items[0].AppID != "system" || layout.Items[0].Size != "l" ||
+		layout.Items[1].AppID != "containers" || layout.Items[1].Size != "m" || len(layout.Hidden) != 0 {
 		t.Errorf("initial layout = %+v, %s", layout, body)
 	}
 }

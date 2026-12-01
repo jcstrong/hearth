@@ -377,10 +377,10 @@ test('contract: mock layout keys and the hidden rule', async () => {
   assert.deepEqual(
     layout.items.slice(0, 2).map((i) => [i.app_id, i.size]),
     [
-      ['system', 'xl'],
-      ['containers', 'l'],
+      ['system', 'l'],
+      ['containers', 'm'],
     ],
-    'built-in apps start on the home screen at XL and L',
+    'built-in apps start on the home screen at L and M',
   )
   const bad = await mockRequest('PUT', '/api/layouts/desktop-horizontal', {
     base_version: layout.version,

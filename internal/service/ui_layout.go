@@ -146,7 +146,7 @@ func (s *UIService) generate(ctx context.Context, r store.Reads, id LayoutID, ap
 }
 
 // defaultHorizontalItems seeds a never-saved home screen with the official
-// machine status (XL) and containers (L) cards side by side.
+// machine status (L) and containers (M) cards, in that order.
 func defaultHorizontalItems(apps []App) []uikit.Item {
 	has := make(map[string]bool, len(apps))
 	for _, a := range apps {
@@ -156,10 +156,10 @@ func defaultHorizontalItems(apps []App) []uikit.Item {
 	}
 	var items []uikit.Item
 	if has[builtin.SystemID] {
-		items = append(items, uikit.Item{Key: uikit.AppKey(builtin.SystemID), Kind: uikit.KindApp, AppID: builtin.SystemID, Size: uikit.SizeXL})
+		items = append(items, uikit.Item{Key: uikit.AppKey(builtin.SystemID), Kind: uikit.KindApp, AppID: builtin.SystemID, Size: uikit.SizeL})
 	}
 	if has[builtin.ContainersID] {
-		items = append(items, uikit.Item{Key: uikit.AppKey(builtin.ContainersID), Kind: uikit.KindApp, AppID: builtin.ContainersID, Size: uikit.SizeL})
+		items = append(items, uikit.Item{Key: uikit.AppKey(builtin.ContainersID), Kind: uikit.KindApp, AppID: builtin.ContainersID, Size: uikit.SizeM})
 	}
 	return items
 }

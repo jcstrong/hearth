@@ -52,13 +52,13 @@ test('the official apps are declared as the server registers them', async () => 
   }
   assert.deepEqual((await app('system')).widgets[0].sizes, ['s', 'm', 'l', 'xl'])
   assert.deepEqual((await app('containers')).widgets[0].sizes, ['m', 'l'])
-  // First-time open places system (XL) and containers (L) on the home screen.
+  // First-time open places system (L) and containers (M) on the home screen.
   const layout = await get<{ items: { app_id?: string; size: string }[]; hidden: string[] }>('/api/layouts/desktop-horizontal')
   assert.deepEqual(
     layout.body.items.slice(0, 2).map((i) => [i.app_id, i.size]),
     [
-      ['system', 'xl'],
-      ['containers', 'l'],
+      ['system', 'l'],
+      ['containers', 'm'],
     ],
   )
   assert.deepEqual(layout.body.hidden, [])

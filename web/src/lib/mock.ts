@@ -467,8 +467,8 @@ function freshDB(apps?: MockApp[]): DB {
   }
   if (!apps) {
     const seededBuiltins: LayoutItem[] = [
-      ...(byId.has('system') ? [{ key: appKey('system'), kind: 'app' as const, app_id: 'system', size: 'xl' as const }] : []),
-      ...(byId.has('containers') ? [{ key: appKey('containers'), kind: 'app' as const, app_id: 'containers', size: 'l' as const }] : []),
+      ...(byId.has('system') ? [{ key: appKey('system'), kind: 'app' as const, app_id: 'system', size: 'l' as const }] : []),
+      ...(byId.has('containers') ? [{ key: appKey('containers'), kind: 'app' as const, app_id: 'containers', size: 'm' as const }] : []),
     ]
     db.layouts['desktop-horizontal'] = {
       version: 1,

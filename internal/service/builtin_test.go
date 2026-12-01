@@ -128,21 +128,15 @@ func TestEnsureBuiltinApps(t *testing.T) {
 		t.Errorf("the containers app declares %v, want m and l only", got)
 	}
 
-	// A never-saved home screen starts with「机器状态（XL）」and「容器（L）」
-	// on desktop, degraded to L on phone, and hidden empty.
-	wantSizes := map[LayoutID]uikit.Size{
-		LayoutDesktopHorizontal: uikit.SizeXL,
-		LayoutDesktopVertical:   uikit.SizeXL,
-		LayoutPhoneVertical:     uikit.SizeL,
-		LayoutPhoneHorizontal:   uikit.SizeL,
-	}
+	// A never-saved home screen starts with「机器状态（L）」and「容器（M）」
+	// on every layout alike, and hidden empty.
 	for _, id := range layoutIDs {
 		l, err := e.svc.UI.Layout(bg, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(l.Items) != 2 || l.Items[0].AppID != builtin.SystemID || l.Items[0].Size != wantSizes[id] ||
-			l.Items[1].AppID != builtin.ContainersID || l.Items[1].Size != uikit.SizeL || len(l.Hidden) != 0 {
+		if len(l.Items) != 2 || l.Items[0].AppID != builtin.SystemID || l.Items[0].Size != uikit.SizeL ||
+			l.Items[1].AppID != builtin.ContainersID || l.Items[1].Size != uikit.SizeM || len(l.Hidden) != 0 {
 			t.Errorf("layout %s initial = items %+v hidden %v", id, l.Items, l.Hidden)
 		}
 	}
