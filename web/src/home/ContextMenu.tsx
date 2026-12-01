@@ -4,7 +4,7 @@ import { SIZES } from '../grid/sizes'
 import { removeFromDraft, resize } from '../grid/order'
 import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
-import { copyText } from '../lib/clipboard'
+import { copyAsyncText, copyText } from '../lib/clipboard'
 import type { HomeApp, LayoutItem, Size } from '../lib/types'
 import { NO_ADDRESS_MESSAGE, resolveOpenTarget } from '../lib/open'
 import { widgetFor } from '../lib/widget'
@@ -241,8 +241,9 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
   const copyPrompt = async () => {
     closeMenu(true)
     try {
-      const prompt = await api.appPrompt(app.id)
-      showToast((await copyText(prompt)) ? '已复制' : '复制失败，请手动复制')
+      const { ok, text } = await copyAsyncText(() => api.appPrompt(app.id))
+      if (ok) showToast('已复制')
+      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
     } catch (e) {
       toastError(e)
     }

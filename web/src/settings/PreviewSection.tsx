@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { api } from '../lib/api'
-import { copyText } from '../lib/clipboard'
+import { copyAsyncText } from '../lib/clipboard'
 import type { AppMetaPatch, HomeApp } from '../lib/types'
 import { pageSecure } from '../lib/widget'
 import { toastError } from '../panels/revert'
@@ -124,10 +124,11 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
   }
 
   const copyForAgent = (): void => {
-    void api
-      .agentPrompt(app.id, 'preview')
-      .then((text) => copyText(text))
-      .then((ok) => showToast(ok ? '已复制给 agent 的提示词' : '复制失败，请手动复制'))
+    void copyAsyncText(() => api.agentPrompt(app.id, 'preview'))
+      .then(({ ok, text }) => {
+        if (ok) showToast('已复制给 agent 的提示词')
+        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      })
       .catch(toastError)
   }
 
