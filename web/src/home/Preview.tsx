@@ -2,7 +2,7 @@ import { Component, useEffect, useRef, type CSSProperties, type ReactNode } from
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
 import type { HomeApp, Size } from '../lib/types'
-import { previewOf } from '../lib/widget'
+import { pageSecure, previewMixed, previewOf } from '../lib/widget'
 import { closePreview } from '../home/keyboard'
 import { showToast, useStore } from '../state/store'
 import { EmbedPreview } from '../widget/EmbedPreview'
@@ -24,7 +24,10 @@ const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
  * arrow keys are handled there. What it shows is decided per app
  * (lib/widget.ts previewOf):
  *  - an app with a page region, or a preview address of its own: its whole
- *    page, interactive (EmbedPreview);
+ *    page, interactive (EmbedPreview) — unless that address is an HTTP page
+ *    inside this HTTPS one, which the browser blocks: then what the app shows
+ *    without an address, and a toast says why (the address itself is left
+ *    as it is: it does load on a page opened over HTTP);
  *  - an app with pages of its own: the block of the largest declared one,
  *    magnified — and interactive here, where on the board it only shows;
  *  - an app without a widget: the M3 app card, magnified, saying where the
@@ -88,9 +91,22 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
+/** Said when the preview is the default one because the app's own preview address is blocked on this page. */
+const MIXED_PREVIEW_TEXT = '预览地址是 HTTP 页面，在 HTTPS 打开的主屏上会被拦截；改显示应用卡片或组件'
+
 function PreviewBody({ app, size, tileKey }: { app: HomeApp; size: Size | undefined; tileKey: string | undefined }) {
   const phone = useStore((s) => s.device.cls === 'phone')
-  const of = previewOf(app, phone)
+  // The app's own preview address is an HTTP page inside this HTTPS one: the
+  // browser blocks it (「HTTP 页面被拦截」), and a notice is all the preview could
+  // show. It shows what the app shows without an address instead, and says so.
+  // The address is left as it is: on a page opened over HTTP it does load; the
+  // app's settings page deletes it when the field is saved again
+  // (settings/preview.ts previewUrlSave).
+  const mixed = previewMixed(app, window.location.hostname, pageSecure(), window.location.origin)
+  const of = previewOf(mixed ? { ...app, preview_url: '' } : app, phone)
+  useEffect(() => {
+    if (mixed) showToast(MIXED_PREVIEW_TEXT)
+  }, [mixed])
   if (of.kind === 'embed') return <EmbedPreview app={app} size={size ?? 'icon'} tileKey={tileKey} />
   return <Magnified app={app} hit={of.kind === 'widget' ? of : null} />
 }
