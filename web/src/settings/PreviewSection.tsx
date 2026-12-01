@@ -139,7 +139,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
     <section>
       <SectionHead
         title="预览"
-        meta="空格 / 右键触发"
+        meta="空格 / 右键 / 长按触发"
         right={
           app.kind !== 'builtin' ? (
             <button type="button" className="btn sm" onClick={copyForAgent}>

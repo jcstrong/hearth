@@ -449,8 +449,9 @@ export interface DragProps {
 /**
  * Props for a block's `.slot`. Inert while browsing. In edit mode: press and
  * drag to move (mouse / pen after 4px, touch after a 200ms hold), "−" to
- * remove, and a tap on a touch screen opens the block's menu (sizes, remove),
- * since a long press there is taken by the drag.
+ * remove, and a tap of a finger or a pen opens the block's menu (sizes,
+ * remove) — on a touch screen that is the only way to it, since a long press
+ * there is taken by the drag and opens the preview while browsing.
  */
 export function useDrag(key: string): DragProps {
   return useMemo<DragProps>(
@@ -496,7 +497,7 @@ export function useDrag(key: string): DragProps {
           removeBlock(key)
           return
         }
-        if (lastPointerType === 'touch') {
+        if (lastPointerType !== 'mouse') {
           setUI({ menu: { key, x: e.clientX, y: e.clientY }, focusKey: key })
         }
       },

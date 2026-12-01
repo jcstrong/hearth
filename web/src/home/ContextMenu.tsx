@@ -24,11 +24,12 @@ const SIZE_LABEL: Record<Size, string> = { icon: '图标', s: 'S', m: 'M', l: 'L
 const SCROLL_SETTLE_MS = 100
 
 /**
- * Right-click / long-press menu (visual direction §10.1, batch plan §3.8):
- * for an app block preview, copy App ID, copy the agent prompt, "显示为"
- * sizes (solid when the app declares them) and 应用设置…; for a spacer block
- * (edit mode only) 应用设置… and remove. The block comes from `ui.menu.key`;
- * the menu closes itself when that block is gone.
+ * Right-click menu, and on a touch screen a tap on the block in edit mode
+ * (visual direction §10.1, batch plan §3.8): for an app block preview, copy
+ * App ID, copy the agent prompt, "显示为" sizes (solid when the app declares
+ * them) and 应用设置…; for a spacer block (edit mode only) 应用设置… and
+ * remove. The block comes from `ui.menu.key`; the menu closes itself when that
+ * block is gone.
  *
  * MenuShell, the positioning and the closing, is shared with the menu of the
  * board's empty spot (BoardMenu) and of the「添加应用」panel's entries

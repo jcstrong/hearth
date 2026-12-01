@@ -19,10 +19,10 @@ const FALLBACK_GAP = 12
 const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
 
 /**
- * The preview, opened by the space bar, the menu's 预览 and the app page
- * (keyboard.ts / the menu, through `ui.preview`). Esc, Space, Enter and the
- * arrow keys are handled there. What it shows is decided per app
- * (lib/widget.ts previewOf):
+ * The preview, opened by the space bar, a long press on a touch screen, the
+ * menu's 预览 and the app page (keyboard.ts / Tile / the menu, through
+ * `ui.preview`). Esc, Space, Enter and the arrow keys are handled there. What
+ * it shows is decided per app (lib/widget.ts previewOf):
  *  - an app with a preview address of its own: its whole page, interactive
  *    (EmbedPreview) — unless that address is an HTTP page inside this HTTPS
  *    one, which the browser blocks: then what the app shows without an
@@ -128,6 +128,8 @@ function Magnified({
   const vw = useViewportWidth()
   const vh = useViewportHeight()
   const region = useRegionParams()
+  // On a touch screen there is no Esc or Enter: the card closes on a tap outside it.
+  const touch = useStore((s) => s.device.cls !== 'desktop')
 
   // With a declared region page the card takes the hit size's cells; without
   // one it stays the M3 app card in the m size (batch plan §3.10).
@@ -201,7 +203,7 @@ function Magnified({
           <AppCard app={app} />
         )}
       </div>
-      <div className="pv-hint">Esc 关闭 · Enter 打开应用</div>
+      <div className="pv-hint">{touch ? '点空白处关闭' : 'Esc 关闭 · Enter 打开应用'}</div>
     </div>
   )
 }

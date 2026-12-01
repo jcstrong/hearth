@@ -148,9 +148,28 @@ export function closePreview(): void {
   })
 }
 
-export function openPreview(key: string): void {
+export function openPreview(key: string, opts: { held?: boolean } = {}): void {
   if (getState().edit) return
+  releasePending = opts.held === true
   setUI({ menu: null, preview: { key }, focusKey: key })
+}
+
+// The finger that opened the preview by a long press on a block is still down
+// when it appears, and the browser may make a click of its release — on
+// whatever lies under it now: the scrim, a button of the preview's bar. That
+// one click is swallowed (onClick below). The next press ends the wait, so
+// every tap after the release acts normally.
+let releasePending = false
+
+function onPointerDown(): void {
+  releasePending = false
+}
+
+function onClick(e: MouseEvent): void {
+  if (!releasePending) return
+  releasePending = false
+  e.stopPropagation()
+  e.preventDefault()
 }
 
 /** The preview of a candidate of the「添加应用」panel (not on the board, so nothing is selected). */
@@ -365,11 +384,15 @@ export function useGlobalKeys(): void {
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerout', onPointerOut)
     window.addEventListener('mouseover', onMouseOver)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('click', onClick, true)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerout', onPointerOut)
       window.removeEventListener('mouseover', onMouseOver)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('click', onClick, true)
     }
   }, [])
 }

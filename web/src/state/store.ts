@@ -31,7 +31,7 @@ export const DIAGNOSTICS_INTERVAL_MS = 5 * 60_000
 export interface MenuState {
   /** Item key ("app:<id>") the menu was opened on. */
   key: string
-  /** Viewport coordinates of the pointer, or of the anchor for keyboard / long press. */
+  /** Viewport coordinates of the pointer, or of the anchor for keyboard / a tap in edit mode. */
   x: number
   y: number
 }

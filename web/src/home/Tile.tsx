@@ -6,9 +6,10 @@ import type { HomeApp, LayoutItem } from '../lib/types'
 import { blockContent } from '../lib/widget'
 import { openLibrary, setUI, showToast, useStore } from '../state/store'
 import { FallbackTile } from './FallbackTile'
+import { openPreview } from './keyboard'
 import { SizedTile } from '../widget/SizedTile'
 
-/** Touch: hold this long to open the menu (visual direction §10.1). */
+/** Touch: hold this long while browsing to open the preview. */
 const LONG_PRESS_MS = 500
 /** Touch: moving further than this cancels the long press (it is a scroll). */
 const LONG_PRESS_SLOP = 8
@@ -115,11 +116,26 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
       showToast(m)
     })
   }
+  // A long press while browsing opens the preview, as Space and the menu's
+  // 预览 do. The menu is a tap on the block in edit mode (useDrag). The finger
+  // is still down when the preview appears: the click its release makes is
+  // swallowed here, and wherever else it lands (keyboard.ts).
+  const longPress = () => {
+    cancelPress()
+    if (fired.current) return // already open: the timer and the browser's own long press both lead here
+    fired.current = true
+    openPreview(item.key, { held: true })
+  }
   const onContextMenu = (e: MouseEvent) => {
     e.preventDefault()
-    // A touch long press belongs to the drag in edit mode.
     const pointerType = (e.nativeEvent as globalThis.PointerEvent).pointerType
-    if (editing && pointerType && pointerType !== 'mouse') return
+    const finger = Boolean(pointerType) && pointerType !== 'mouse'
+    // A touch long press belongs to the drag in edit mode.
+    if (editing && finger) return
+    if (finger) {
+      longPress() // the browser's own long press, where it fires this (Android)
+      return
+    }
     cancelPress()
     setUI({ menu: { key: item.key, x: e.clientX, y: e.clientY } })
   }
@@ -127,14 +143,8 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
     fired.current = false
     if (editing || e.pointerType === 'mouse') return
     cancelPress()
-    const x = e.clientX
-    const y = e.clientY
-    const timer = window.setTimeout(() => {
-      press.current = null
-      fired.current = true
-      setUI({ menu: { key: item.key, x, y } })
-    }, LONG_PRESS_MS)
-    press.current = { x, y, timer }
+    const timer = window.setTimeout(longPress, LONG_PRESS_MS)
+    press.current = { x: e.clientX, y: e.clientY, timer }
   }
   const onPointerMove = (e: PointerEvent) => {
     const p = press.current
