@@ -278,6 +278,7 @@ func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticC
 	r := s.d.Store.Reads()
 	uiSvc := newUIService(s.d)
 	total := 0
+	customTotal := 0
 	var badApps []string
 	var firstBadID string
 	lintCount := 0
@@ -285,17 +286,25 @@ func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticC
 	for _, a := range apps {
 		decls := parseWidgets(a.Widgets)
 		total += len(decls)
-		if len(decls) == 0 {
+		var custom []WidgetDecl
+		for _, w := range decls {
+			if w.EffectiveHosting() == WidgetHostingBuiltin {
+				continue
+			}
+			custom = append(custom, w)
+		}
+		customTotal += len(custom)
+		if len(custom) == 0 {
 			continue
 		}
 		appBad := false
-		for _, w := range decls {
+		for _, w := range custom {
 			if lint, err := widgetLint(ctx, r, a.ID, w); err == nil && lint != nil && len(lint.Findings) > 0 {
 				lintCount += len(lint.Findings)
 				appBad = true
 			}
 		}
-		if reps, err := uiSvc.widgetReports(ctx, r, a.ID, decls); err == nil {
+		if reps, err := uiSvc.widgetReports(ctx, r, a.ID, custom); err == nil {
 			for _, rep := range reps {
 				if !rep.Stale && (rep.OverflowX > 0 || rep.OverflowY > 0 || rep.Empty) {
 					reportFailCount++
@@ -310,11 +319,11 @@ func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticC
 			badApps = append(badApps, a.Name)
 		}
 	}
-	if total == 0 {
-		return off("widgets", "组件与预览", "还没有声明自定义组件"), 0
+	if customTotal == 0 {
+		return off("widgets", "组件与预览", "还没有声明自定义组件"), total
 	}
 	if len(badApps) == 0 {
-		return ok("widgets", "组件与预览", fmt.Sprintf("%d 个组件正常", total)), total
+		return ok("widgets", "组件与预览", fmt.Sprintf("%d 个组件正常", customTotal)), total
 	}
 	return DiagnosticCheck{
 		ID:      "widgets",

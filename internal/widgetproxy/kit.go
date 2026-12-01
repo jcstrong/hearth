@@ -78,6 +78,16 @@ const kitJS = `(function () {
     return true;
   }
 
+  function hasVisibleSkeleton() {
+    var bd = document.body;
+    if (!bd || !bd.querySelectorAll) return false;
+    var nodes = bd.querySelectorAll('.skel,[data-skeleton],[aria-busy="true"]');
+    for (var i = 0; i < nodes.length; i++) {
+      if (isVisibleEl(nodes[i])) return true;
+    }
+    return false;
+  }
+
   function isEmptyPage() {
     var bd = document.body;
     if (!bd) return true;
@@ -117,8 +127,9 @@ const kitJS = `(function () {
 
   var lastKey = '';
   var sentOnce = false;
-  function send(force) {
+  function send(force, allowSkeletonSkip) {
     var msg = measure();
+    if (allowSkeletonSkip && msg.empty && hasVisibleSkeleton()) return;
     var key = msg.size + '|' + msg.device + '|' + msg.viewport + '|' + msg.overflow_x + '|' + msg.overflow_y + '|' + msg.empty;
     if (!force && sentOnce && key === lastKey) return;
     sentOnce = true;
@@ -133,7 +144,7 @@ const kitJS = `(function () {
     if (timer) return;
     timer = window.setTimeout(function () {
       timer = 0;
-      send(false);
+      send(false, !sentOnce);
     }, 200);
   }
 
@@ -141,7 +152,7 @@ const kitJS = `(function () {
   var fallbackTimer = 0;
   function start() {
     if (started) {
-      send(false);
+      send(false, false);
       return;
     }
     started = true;
@@ -149,15 +160,22 @@ const kitJS = `(function () {
       window.clearTimeout(fallbackTimer);
       fallbackTimer = 0;
     }
-    send(true);
-    window.setTimeout(function () { send(false); }, 150);
-    window.setTimeout(function () { send(false); }, 600);
+    send(true, true);
+    window.setTimeout(function () { send(false, true); }, 150);
+    window.setTimeout(function () { send(false, true); }, 600);
+    window.setTimeout(function () { send(!sentOnce, false); }, 1500);
     window.addEventListener('resize', scheduleThrottled);
     if (typeof ResizeObserver === 'function') {
       try {
         var ro = new ResizeObserver(scheduleThrottled);
         if (de) ro.observe(de);
         if (document.body) ro.observe(document.body);
+      } catch (_) {}
+    }
+    if (typeof MutationObserver === 'function' && document.body) {
+      try {
+        var mo = new MutationObserver(scheduleThrottled);
+        mo.observe(document.body, { childList: true, subtree: true, characterData: true });
       } catch (_) {}
     }
   }

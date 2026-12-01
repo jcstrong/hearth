@@ -645,3 +645,32 @@ func TestDiagWidgetsAndProbes(t *testing.T) {
 		t.Fatalf("updated app health = %q, err = %v", updated.Health, err)
 	}
 }
+
+func TestDiagWidgetsIgnoresBuiltinReports(t *testing.T) {
+	e := newDiagEnv(t)
+
+	if err := e.st.InsertApp(bg, store.App{
+		ID: "system", HostID: "local", Name: "机器状态", Kind: "builtin",
+		Owner: "hearth", Source: "builtin", Status: "active",
+		Widgets:   `[{"name":"overview","sizes":["s","m","l","xl"],"page":{"hosting":"builtin"}}]`,
+		CreatedAt: 1, UpdatedAt: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ovx, ovy, emp := 0, 0, true
+	if _, err := e.svc.UI.SaveWidgetReports(bg, "system", "overview", []WidgetReportIn{{
+		Size: "xl", Device: "desktop",
+		OverflowX: &ovx, OverflowY: &ovy, Empty: &emp, Viewport: "1280x730",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	d := e.run(t)
+	wc := byID(d, "widgets")
+	if wc.Status != "off" {
+		t.Fatalf("builtin widget should not trigger widgets warning: %+v", wc)
+	}
+	if d.Runtime == nil || d.Runtime.WidgetCount != 1 {
+		t.Fatalf("runtime widget count = %+v, want 1", d.Runtime)
+	}
+}

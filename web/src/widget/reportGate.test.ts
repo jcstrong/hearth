@@ -8,6 +8,7 @@ import {
   parseWidgetReportMessage,
   resolveReportDevice,
   sameReportValues,
+  widgetReportKey,
 } from './reportGate'
 
 const sample = (overrides: Partial<WidgetReportInput> = {}): WidgetReportInput => ({
@@ -81,4 +82,30 @@ test('resolveReportDevice: preserves 3-tier device class', () => {
   assert.equal(resolveReportDevice('phone'), 'phone')
   assert.equal(resolveReportDevice(undefined, 'tablet'), 'tablet')
   assert.equal(resolveReportDevice(undefined, 'unknown'), 'desktop')
+})
+
+test('decideReport: recovery from empty or overflow bypasses 60s throttle immediately', () => {
+  const emptyFirst = sample({ empty: true })
+  const d1 = decideReport(initialGateState(), emptyFirst, undefined, 10_000)
+  assert.equal(d1.action, 'send')
+  if (d1.action !== 'send') return
+
+  const recovered = sample({ empty: false })
+  const d2 = decideReport(d1.next, recovered, 10_000, 10_150)
+  assert.equal(d2.action, 'send')
+  if (d2.action !== 'send') return
+  assert.deepEqual(d2.next.lastSent, recovered)
+
+  const overflowFirst = sample({ overflow_y: 16 })
+  const d3 = decideReport(initialGateState(), overflowFirst, undefined, 20_000)
+  assert.equal(d3.action, 'send')
+  if (d3.action !== 'send') return
+
+  const cleared = sample({ overflow_y: 0 })
+  const d4 = decideReport(d3.next, cleared, 20_000, 20_500)
+  assert.equal(d4.action, 'send')
+})
+
+test('widgetReportKey: separates sizes so preview/resize does not clobber another size throttle', () => {
+  assert.notEqual(widgetReportKey('system', 'overview', 'l'), widgetReportKey('system', 'overview', 'xl'))
 })

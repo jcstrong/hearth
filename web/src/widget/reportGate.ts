@@ -27,10 +27,19 @@ export function sameReportValues(a: WidgetReportInput | null, b: WidgetReportInp
   )
 }
 
+export function isReportIssue(r: WidgetReportInput | null): boolean {
+  if (r === null) return false
+  return r.empty || r.overflow_x > 0 || r.overflow_y > 0
+}
+
 /**
  * Decides whether a parsed widget report should be sent right away, deferred
  * until the 60s per-widget throttle window expires, or dropped because its
  * measured values match the last sent report of this reload round.
+ *
+ * A recovery from an issue (e.g. initial skeleton `empty: true` settling into
+ * rendered content `empty: false`) bypasses the throttle so stale false
+ * positives are cleared immediately.
  */
 export function decideReport(
   state: ReportGateState,
@@ -44,6 +53,9 @@ export function decideReport(
   }
   if (sameReportValues(state.lastSent, sample)) {
     return { action: 'drop' }
+  }
+  if (isReportIssue(state.lastSent) && !isReportIssue(sample)) {
+    return { action: 'send', next: { roundFirstSent: true, lastSent: sample } }
   }
   const elapsed = lastWidgetSentAt === undefined ? throttleMs : now - lastWidgetSentAt
   if (elapsed < throttleMs) {
@@ -92,4 +104,5 @@ export function parseWidgetReportMessage(
   }
 }
 
-export const widgetReportKey = (appId: string, name: string): string => `${appId}\0${name}`
+export const widgetReportKey = (appId: string, name: string, size?: WidgetSize): string =>
+  size ? `${appId}\0${name}\0${size}` : `${appId}\0${name}`

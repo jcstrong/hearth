@@ -124,7 +124,7 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
     pendingRef.current = null
     if (!inView) return
 
-    const key = widgetReportKey(appId, widgetName)
+    const key = widgetReportKey(appId, widgetName, size)
     const clearTimer = (): void => {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current)
@@ -135,6 +135,22 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
       gateRef.current = nextState
       lastReportAt.set(key, Date.now())
       api.postWidgetReports(appId, widgetName, [sample]).catch(() => {})
+    }
+    const scheduleFlush = (delayMs: number): void => {
+      if (timerRef.current !== null) return
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null
+        const queued = pendingRef.current
+        pendingRef.current = null
+        if (!queued) return
+        const flush = decideReport(gateRef.current, queued, lastReportAt.get(key), Date.now())
+        if (flush.action === 'send') {
+          send(queued, flush.next)
+        } else if (flush.action === 'defer') {
+          pendingRef.current = queued
+          scheduleFlush(flush.delayMs)
+        }
+      }, delayMs)
     }
     const onMessage = (event: MessageEvent): void => {
       const win = iframeRef.current?.contentWindow
@@ -158,16 +174,7 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
         return
       }
       pendingRef.current = parsed
-      if (timerRef.current === null) {
-        timerRef.current = window.setTimeout(() => {
-          timerRef.current = null
-          const queued = pendingRef.current
-          pendingRef.current = null
-          if (!queued) return
-          const flush = decideReport(gateRef.current, queued, lastReportAt.get(key), Date.now())
-          if (flush.action === 'send') send(queued, flush.next)
-        }, decision.delayMs)
-      }
+      scheduleFlush(decision.delayMs)
     }
 
     window.addEventListener('message', onMessage)

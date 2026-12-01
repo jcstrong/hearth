@@ -545,7 +545,7 @@ func TestKitJSHandler(t *testing.T) {
 		t.Errorf("cache-control = %q", got)
 	}
 	body := readBody(t, resp)
-	for _, want := range []string{"hearth:widget-report", "overflow_x", "overflow_y", "empty", "postMessage", "ResizeObserver"} {
+	for _, want := range []string{"hearth:widget-report", "overflow_x", "overflow_y", "empty", "postMessage", "ResizeObserver", "MutationObserver", "hasVisibleSkeleton"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("kit.js missing %q", want)
 		}
