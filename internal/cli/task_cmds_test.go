@@ -133,3 +133,41 @@ func TestTaskCheckExitCodes(t *testing.T) {
 		t.Fatalf("err = %v, want exit code 1", err)
 	}
 }
+
+func TestWidgetScaffoldCmd(t *testing.T) {
+	// Without --app the placeholders stay and no data dir is needed.
+	out, err := run(t, "widget", "scaffold", "--size", "l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "<app_id>") || !strings.Contains(out, "逻辑画布 436×436") {
+		t.Fatalf("scaffold =\n%.300s", out)
+	}
+	// With --app the first integration of a seeded app fills the path.
+	dir := seedTaskCLIApp(t)
+	st, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	st2, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st2.Close() }()
+	svc := service.New(service.Deps{Store: st2, DataDir: t.TempDir()})
+	if _, err := svc.UI.SetMeta(context.Background(), service.AgentActor("openclaw"), "weather", service.AppMetaPatch{
+		Integrations: &[]service.Integration{{Name: "天气接口", URL: "http://127.0.0.1:8081/api"}},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	out, err = run(t, "widget", "scaffold", "--size", "m", "--app", "weather", "--data-dir", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "/api/apps/weather/integrations/天气接口/proxy/") {
+		t.Fatalf("scaffold should carry the integration path:\n%.300s", out)
+	}
+}

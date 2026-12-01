@@ -1,0 +1,85 @@
+package service
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/uikit"
+)
+
+// The promise the scaffold lives on: it passes the lint of every size, with
+// the proxy path filled and with the placeholders left in. When the kit or
+// the lint changes, this test goes red first.
+func TestWidgetScaffoldPassesLint(t *testing.T) {
+	sizes := []uikit.Size{uikit.SizeS, uikit.SizeM, uikit.SizeL, uikit.SizeXL}
+	variants := []struct {
+		name        string
+		appID       string
+		integration string
+	}{
+		{name: "filled", appID: "weather", integration: "观测接口"},
+		{name: "placeholders"},
+	}
+	for _, v := range variants {
+		for _, sz := range sizes {
+			findings := ScaffoldLintFindings(sz, v.appID, v.integration)
+			if len(findings) != 0 {
+				t.Fatalf("%s %s: %d lint findings: %+v", v.name, sz, len(findings), findings)
+			}
+		}
+	}
+}
+
+// The filled variant carries the app's proxy path; the placeholder variant
+// keeps <app_id> / <integration> and says where to look them up.
+func TestWidgetScaffoldPlaceholders(t *testing.T) {
+	filled := WidgetScaffold(uikit.SizeM, "weather", "观测接口")
+	if !strings.Contains(filled, "/api/apps/weather/integrations/观测接口/proxy/") {
+		t.Fatal("the filled scaffold should carry the real proxy path")
+	}
+	if strings.Contains(filled, "<app_id>") {
+		t.Fatal("the filled scaffold should have no placeholder")
+	}
+	ph := WidgetScaffold(uikit.SizeL, "", "")
+	if !strings.Contains(ph, "/api/apps/<app_id>/integrations/<integration>/proxy/") {
+		t.Fatal("the placeholder scaffold should keep the placeholders")
+	}
+	if !strings.Contains(ph, "`hearth app list`") {
+		t.Fatal("the placeholder scaffold should say where to look the values up")
+	}
+	// The canvas comment names the size.
+	if !strings.Contains(ph, "逻辑画布 436×436") {
+		t.Fatalf("canvas comment missing:\n%s", ph[:400])
+	}
+}
+
+// An unknown size stays an error through the service entry.
+func TestAgentScaffoldValidatesSize(t *testing.T) {
+	ui, _ := newTaskTestSvc(t, "127.0.0.1:7700", nil)
+	if _, err := ui.AgentScaffold(context.Background(), "huge", "", ""); err == nil {
+		t.Fatal("expected an invalid size error")
+	}
+	if _, err := ui.AgentScaffold(context.Background(), "", "", ""); err != nil {
+		t.Fatalf("empty size defaults to m: %v", err)
+	}
+}
+
+// With an app but no integration named, the first registered one is filled.
+func TestAgentScaffoldFillsFirstIntegration(t *testing.T) {
+	ui, _ := newTaskTestSvc(t, "127.0.0.1:7700", func(ctx context.Context, st *store.Store) {
+		seedTaskApp(t, st, store.App{
+			ID: "plex", HostID: "local", Name: "Plex", Kind: "link", Source: "link",
+			Owner: "user", Status: "active", URL: "http://192.168.1.10:32400/", CreatedAt: 1, UpdatedAt: 1,
+			Integrations: `[{"name":"媒体服务器","url":"http://192.168.1.10:32400"}]`,
+		}, "")
+	})
+	page, err := ui.AgentScaffold(context.Background(), uikit.SizeM, "plex", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(page, "/api/apps/plex/integrations/媒体服务器/proxy/") {
+		t.Fatalf("first integration should be filled:\n%.200s", page)
+	}
+}

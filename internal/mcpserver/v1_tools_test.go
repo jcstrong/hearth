@@ -55,7 +55,7 @@ var wantTools = []string{
 	"palette_upsert", "palette_remove", "change_list", "change_revert",
 	"app_add_link", "app_set_meta", "app_expose", "app_api_get", "widget_set", "widget_remove", "widget_clear_crop", "app_preview_check",
 	"candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set",
-	"task_open", "task_check",
+	"task_open", "task_check", "widget_scaffold",
 }
 
 func TestMCPToolsList(t *testing.T) {

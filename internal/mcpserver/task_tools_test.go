@@ -120,3 +120,48 @@ func TestTaskCheckTool(t *testing.T) {
 		}
 	}
 }
+
+func TestWidgetScaffoldTool(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	seedTaskApp(t, st)
+	svc := service.New(service.Deps{Store: st, Tailnet: &memTailnet{raw: "{}"}, Prober: prober{}})
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "widget_scaffold",
+		Arguments: map[string]any{"size": "m", "app_id": "weather"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("widget_scaffold failed: %s", text(t, res))
+	}
+	out := text(t, res)
+	if !strings.Contains(out, "proxy/") {
+		t.Fatalf("scaffold misses the proxy path: %.200s", out)
+	}
+	// An unknown size is the usual structured error.
+	res, _ = cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "widget_scaffold",
+		Arguments: map[string]any{"size": "huge"},
+	})
+	if !res.IsError || !strings.Contains(text(t, res), "invalid_size") {
+		t.Fatalf("want an invalid_size tool error, got %s", text(t, res))
+	}
+}
