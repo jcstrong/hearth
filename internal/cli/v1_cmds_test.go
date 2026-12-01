@@ -743,6 +743,20 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 			t.Errorf("agent-docs lacks %q", want)
 		}
 	}
+	// The interactive preview: read in app_context.preview, looked at with
+	// app_preview_check, set through app_set_meta.
+	for _, want := range []string{
+		"## The interactive preview (Hearth)", "app_context.preview", "preview.source",
+		"default   no address", "external  an http(s) address outside Hearth", "hosted    a page Hearth hosts for the app",
+		"app_preview_check (hearth app", "preview-check <id> [--from <origin>] [--json]) asks the page", "unreachable is no verdict",
+		"app_set_meta preview_url and preview_orientation", "--preview-url <url> --preview-orientation auto|portrait|landscape",
+		"preview_not_embeddable", "hearth app preview-check <id> [--from <origin>] [--json]   whether the page",
+		"pass the origin the home screen is", "hearth app meta --preview-from <origin>, repeatable",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("agent-docs lacks %q", want)
+		}
+	}
 	// The checks on a hosted page, and what browsers measure.
 	for _, want := range []string{
 		"Checks on a page Hearth hosts", "on a dry run too",
@@ -779,7 +793,7 @@ func TestCLICommandsRegistered(t *testing.T) {
 	paths := [][]string{
 		{"app", "add"}, {"app", "meta"}, {"app", "widget", "set"}, {"app", "widget", "rm"}, {"app", "widget", "clear-crop"},
 		{"app", "expose"}, {"app", "mute"},
-		{"app", "rotate-key"}, {"app", "delete"},
+		{"app", "rotate-key"}, {"app", "delete"}, {"app", "preview-check"},
 		{"discover"}, {"discover", "scan"}, {"discover", "list"}, {"discover", "adopt"},
 		{"notify", "recent"}, {"notify", "seen"},
 		{"settings", "get"}, {"settings", "set"},

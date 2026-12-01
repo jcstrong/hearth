@@ -665,11 +665,12 @@ how it looks and where it sits. Use the MCP tools or the same-named CLI commands
 - theme_get / theme_set    hearth theme get / set --scheme --neutral --card --radius --gap --mode
 - palette_upsert / _remove hearth palette upsert -f p.json / remove <id>
 - change_list / _revert    hearth change list / revert <change_id> [--cascade]
-- app_set_meta             hearth app meta <id> --name --description --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>'   (no widgets; the last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query; the key is entered in Hearth Settings)
+- app_set_meta             hearth app meta <id> --name --description --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>' --preview-url <url|""> [--preview-orientation auto|portrait|landscape] [--preview-from <origin>]   (no widgets; the integration's last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query, the key is entered in Hearth Settings; the preview flags set the interactive preview, see "The interactive preview")
 - app_add_link             hearth app add --name <n> --url <u>
 - app_expose               hearth app expose <id>
 - widget_set / _remove     hearth app widget set <id> <name> --source embed|template|page --sizes s,m [--refresh 300] [--file ./w.html] [--hosting hearth|app] [--place-size m] [--as-preview] --agent <name> [--dry-run] [--json] / rm <id> <name>
 - widget_clear_crop        hearth app widget clear-crop <id> <name> --size s|m|l|xl
+- app_preview_check        hearth app preview-check <id> [--from <origin>] [--json]   whether the page the interactive preview loads can be embedded
 - candidates_list / discover_scan / candidate_adopt   hearth discover list / scan / adopt <candidate-id>
 - doctor                   hearth doctor
 - settings_get / settings_set   hearth settings get / set --display-name <n> --favicon <ref>
@@ -888,6 +889,45 @@ Completion checklist (for page and template widgets)
 2. Verify the preview_url returned by widget_set responds HTTP 200 (e.g. curl -sf "<preview_url>"); if using an integration proxy, verify it is reachable too.
 3. Confirm the page adapts responsively to its logical canvas (s 212x212 / m 436x212 / l 436x436 / xl 884x436) with zero overflow.
 4. Reply to the user with the change_id (for rollback), widget name and preview_url.
+
+## The interactive preview (Hearth)
+
+Space on an app's block opens its interactive preview, and Settings › 应用 has a
+「预览」section for it. What it loads is the app's preview address (app.preview_url).
+You can read it, look at whether its page can be embedded, and set it.
+
+- Read: app_context.preview (hearth app context <id> --json) and the prompt's
+  「预览」line. preview.source says where the page comes from:
+      default   no address. Nothing is framed: the space bar shows the app card, or
+                the page of the app's largest widget that is not a page region
+                (preview.shows card | widget). preview.hosted_pages lists the pages
+                hosted for the preview alone that are not the preview address.
+      external  an http(s) address outside Hearth, preview.url.
+      hosted    a page Hearth hosts for the app, /w/<app_id>/<name> (preview.widget;
+                preview.missing is true when that page is no longer registered).
+  preview.orientation is auto | portrait | landscape.
+  Two fields are called preview_url: widget_set's result carries the address of the
+  page it just installed, to verify with curl; the app's preview address is
+  app.preview_url, app_context.preview.
+- Can it be embedded? Only a look at the page says: app_preview_check (hearth app
+  preview-check <id> [--from <origin>] [--json]) asks the page for its response
+  headers, as the embed check of a page region does. With no preview address it looks
+  at the app's own page, which is what decides between pointing the preview at it
+  and hosting a page. reason is ok | x_frame_options | frame_ancestors | unreachable
+  | invalid_url | missing | no_address; unreachable is no verdict (the page was not
+  reached from this machine, or went on to another address). A page whose
+  frame-ancestors names hosts admits the preview only from one of them: pass where
+  the home screen is opened with from (http://<host>:<port>, repeatable; settings_get
+  says where it is served). An HTTP address never shows on an HTTPS-opened home
+  screen, the browser blocks it: use HTTPS.
+- Set: app_set_meta preview_url and preview_orientation (hearth app meta <id>
+  --preview-url <url> --preview-orientation auto|portrait|landscape); preview_url ""
+  puts the default preview back. A page the server saw refuse to be framed is not
+  kept (preview_not_embeddable, with a fix_hint). A page whose frame-ancestors names
+  hosts is kept only when asked from one of them: pass the origin the home screen is
+  opened at with preview_from (hearth app meta --preview-from <origin>, repeatable),
+  as app_preview_check takes from; the settings page knows its own address. widget_set
+  with as_preview registers a hosted page and points the preview at it in one call.
 
 ## Official apps (Hearth)
 

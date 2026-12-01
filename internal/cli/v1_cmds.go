@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"math"
@@ -80,7 +81,7 @@ const integrationFlagUsage = "<name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"
 
 // integrationFlagHelp is the one-line help of --integration on the commands
 // that take it.
-const integrationFlagHelp = "integrated API '"+integrationFlagUsage+"', repeatable; url and note may be empty, " +
+const integrationFlagHelp = "integrated API '" + integrationFlagUsage + "', repeatable; url and note may be empty, " +
 	"auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (the key itself is entered in Hearth Settings)"
 
 // parseIntegrationFlag parses <name>|<url>|<note>[|<auth_kind>[|<auth_name>]];
@@ -162,7 +163,7 @@ func openURL(a service.App) string {
 func newV1AppCmds(cfg *config.Config) []*cobra.Command {
 	return []*cobra.Command{
 		newAppAddCmd(cfg), newAppMetaCmd(cfg), newAppWidgetCmd(cfg), newAppAPICmd(cfg), newAppExposeCmd(cfg), newAppUnexposeCmd(cfg),
-		newAppMuteCmd(cfg), newAppRotateKeyCmd(cfg), newAppDeleteCmd(cfg),
+		newAppMuteCmd(cfg), newAppRotateKeyCmd(cfg), newAppDeleteCmd(cfg), newAppPreviewCheckCmd(cfg),
 	}
 }
 
@@ -442,7 +443,8 @@ func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
 
 func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
-	var name, description, url, icon string
+	var name, description, url, icon, previewURL, previewOrientation string
+	var previewFrom []string
 	var integrationFlags []string
 	var clearIntegrations bool
 	cmd := &cobra.Command{
@@ -454,11 +456,25 @@ with hearth change revert <change_id>. --clear-integrations removes every
 integration declaration. An integration may preset its auth mode in two more
 parts, auth_kind (none, bearer, header or query) and, for header and query,
 the header or parameter name; the key itself is entered in Hearth Settings.
-Widgets are not declared here: use hearth app widget set / rm / clear-crop.`,
+Widgets are not declared here: use hearth app widget set / rm / clear-crop.
+
+The interactive preview is set here too: --preview-url is the page it loads,
+an http(s) address or a page Hearth hosts for the app (/w/<app_id>/<name>,
+see "hearth app widget set --as-preview"); empty puts the default preview
+back (the app card, or a widget page). A page the server saw refuse to be
+framed is not kept (preview_not_embeddable): look at one first with
+"hearth app preview-check". --preview-orientation frames it auto | portrait |
+landscape. From here Hearth does not know the address the browser opens it
+at, so a page that names hosts in frame-ancestors is kept only with
+--preview-from <origin>, the address the home screen is opened at
+(repeatable; settings_get says where it is served).`,
 		Example: `  hearth app meta demo --integration '高德地图 API|https://restapi.amap.com/v3|查路线'
   hearth app meta demo --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token'
   hearth app meta demo --integration '天气 API|https://weather.example/v3|天气|bearer'
-  hearth app meta demo --name 演示 --clear-integrations`,
+  hearth app meta demo --name 演示 --clear-integrations
+  hearth app meta demo --preview-url /w/demo/preview --preview-orientation landscape
+  hearth app meta demo --preview-url ""
+  hearth app meta demo --preview-url https://example.com/tv/ --preview-from http://192.168.1.20:7700`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			fl := cmd.Flags()
@@ -474,6 +490,12 @@ Widgets are not declared here: use hearth app widget set / rm / clear-crop.`,
 			}
 			if fl.Changed("icon") {
 				p.Icon = &service.IconPatch{Src: &icon}
+			}
+			if fl.Changed("preview-url") {
+				p.PreviewURL = &previewURL
+			}
+			if fl.Changed("preview-orientation") {
+				p.PreviewOrientation = &previewOrientation
 			}
 			if len(integrationFlags) > 0 || clearIntegrations {
 				xs, err := parseIntegrationFlags(integrationFlags)
@@ -493,7 +515,12 @@ Widgets are not declared here: use hearth app widget set / rm / clear-crop.`,
 					return err
 				}
 			}
-			res, err := svc.UI.SetMeta(cmd.Context(), f.actor(), args[0], p, f.dryRun)
+			for _, o := range previewFrom {
+				if !isOrigin(o) {
+					return herr.New("invalid_argument", "--preview-from must be an origin like http://192.168.1.20:7700", "pass the address the home screen is opened at; repeat the flag for several")
+				}
+			}
+			res, err := svc.UI.SetMetaAskedFrom(cmd.Context(), f.actor(), args[0], p, f.dryRun, previewFrom)
 			if err != nil {
 				return err
 			}
@@ -508,7 +535,102 @@ Widgets are not declared here: use hearth app widget set / rm / clear-crop.`,
 	fl.StringVar(&icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
 	fl.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
 	fl.BoolVar(&clearIntegrations, "clear-integrations", false, "remove every integration declaration")
+	fl.StringVar(&previewURL, "preview-url", "", "page the interactive preview loads: an http(s) address or /w/<app_id>/<widget>; \"\" restores the default preview")
+	fl.StringVar(&previewOrientation, "preview-orientation", "", "how the preview frames its page: auto, portrait or landscape")
+	fl.StringArrayVar(&previewFrom, "preview-from", nil, "with --preview-url: origin the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts (repeatable)")
 	return cmd
+}
+
+// newAppPreviewCheckCmd says whether the page the interactive preview loads
+// can be embedded, as the server sees it from the machine Hearth runs on. It
+// is a look at the page, so it is its own command and not part of app context.
+func newAppPreviewCheckCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	var from []string
+	cmd := &cobra.Command{
+		Use:   "preview-check <id> [--from <origin>]",
+		Short: "Check whether the page the interactive preview loads can be embedded",
+		Long: `Ask the page the interactive preview loads whether a page may frame it, the
+way Hearth checks a page region: the server makes one GET and reads the
+response headers. With no preview address the page looked at is the app's
+own, which is what decides between pointing the preview at it (hearth app
+meta --preview-url) and hosting a preview page (hearth app widget set
+--as-preview). A page Hearth hosts needs no request.
+
+The answer is a look from the machine Hearth runs on, not a verdict for the
+browser: unreachable means the page was not reached from here, which says
+nothing. A page whose frame-ancestors names hosts admits the preview only
+from one of them, so pass where Hearth is opened with --from
+(http://<host>:<port>, repeatable); without it, only a page that admits every
+host is known to admit it. An HTTP page inside an HTTPS-opened home screen is
+blocked by the browser, which only the browser knows.`,
+		Example: `  hearth app preview-check plex
+  hearth app preview-check plex --from http://192.168.1.20:7700 --json`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			for _, o := range from {
+				if !isOrigin(o) {
+					return herr.New("invalid_argument", "--from must be an origin like http://192.168.1.20:7700", "pass the address Hearth is opened at; repeat the flag for several")
+				}
+			}
+			return withUI(cmd, cfg, func(ctx context.Context, ui *service.UIService) error {
+				out, err := ui.PreviewCheck(ctx, args[0], from)
+				if err != nil {
+					return err
+				}
+				if asJSON {
+					return writeJSON(cmd.OutOrStdout(), out)
+				}
+				return printPreviewCheck(cmd.OutOrStdout(), args[0], out)
+			})
+		},
+	}
+	cmd.Flags().StringArrayVar(&from, "from", nil, "origin the home screen is opened at, e.g. http://192.168.1.20:7700 (repeatable)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+// isOrigin says whether s is an http(s) origin with a host: what --from takes.
+func isOrigin(s string) bool {
+	u, err := url.Parse(strings.TrimSpace(s))
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// printPreviewCheck is the text of a preview check: the page looked at, what
+// came of it, and what to do when it cannot be shown.
+func printPreviewCheck(w io.Writer, id string, out service.PreviewCheck) error {
+	text := id + ": " + out.Source
+	if out.URL != "" {
+		text += " " + out.URL
+	}
+	switch out.Reason {
+	case service.EmbedCheckOK:
+		text += " — can be embedded"
+	case service.EmbedCheckXFrameOptions:
+		text += " — cannot be embedded (X-Frame-Options: " + *out.XFrameOptions + ")"
+	case service.EmbedCheckFrameAncestors:
+		text += " — cannot be embedded (Content-Security-Policy: frame-ancestors " + *out.FrameAncestors + ")"
+	case service.EmbedCheckUnreachable:
+		// Not reached from here, or it went on to another address: what it
+		// leads to was never seen.
+		text += " — not reached from this machine, or it went on to another address; not a verdict"
+	case service.EmbedCheckInvalidURL:
+		text += " — not an http(s) address"
+	case service.EmbedCheckMissing:
+		text += " — the page is no longer registered"
+	case service.EmbedCheckNoAddress:
+		text += " — the app has no page to look at"
+	default:
+		text += " — " + out.Reason
+	}
+	if _, err := fmt.Fprintln(w, text); err != nil {
+		return err
+	}
+	if out.FixHint == "" {
+		return nil
+	}
+	_, err := fmt.Fprintln(w, "fix: "+out.FixHint)
+	return err
 }
 
 func newAppExposeCmd(cfg *config.Config) *cobra.Command {
@@ -1069,7 +1191,7 @@ func metaDrySummary(before service.HomeApp, p service.AppMetaPatch, res service.
 		return res.Warnings[0]
 	}
 	renameOnly := p.Name != nil && p.Description == nil && p.URL == nil &&
-		p.Icon == nil && p.Integrations == nil
+		p.Icon == nil && p.Integrations == nil && p.PreviewURL == nil && p.PreviewOrientation == nil
 	if renameOnly {
 		trimmed := strings.TrimSpace(*p.Name)
 		if trimmed != before.Name {
