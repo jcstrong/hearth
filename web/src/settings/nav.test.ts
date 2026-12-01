@@ -83,6 +83,7 @@ test('titleFor: every row of the table (batch plan §3.3)', () => {
     { name: 'app', route: { page: 'app', appId: 'jjz' }, want: '进京证管家' },
     { name: 'app gone', route: { page: 'app', appId: 'nope' }, want: '应用' },
     { name: 'spacer', route: { page: 'spacer', key: 'spacer:ab12cd34' }, want: '把留白块变成应用' },
+    { name: 'manual', route: { page: 'manual' }, want: '手动添加应用' },
   ]
   for (const t of table) assert.equal(titleFor(t.route, apps), t.want, t.name)
 })
@@ -94,6 +95,7 @@ test('initialView: general opens on the list, everything else on the detail', ()
   assert.equal(initialView({ page: 'diagnostics' }), 'detail')
   assert.equal(initialView({ page: 'app', appId: 'jjz' }), 'detail')
   assert.equal(initialView({ page: 'spacer', key: 'spacer:ab12cd34' }), 'detail')
+  assert.equal(initialView({ page: 'manual' }), 'detail')
 })
 
 test('routeEquals', () => {
@@ -113,4 +115,6 @@ test('routeEquals', () => {
     routeEquals({ page: 'spacer', key: 'spacer:ab12cd34' }, { page: 'spacer', key: 'spacer:ab12cd34' }),
     'same spacer key',
   )
+  assert.ok(routeEquals({ page: 'manual' }, { page: 'manual' }), 'same manual page')
+  assert.ok(!routeEquals({ page: 'manual' }, g), 'manual vs general')
 })

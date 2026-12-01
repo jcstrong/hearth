@@ -174,7 +174,9 @@ function Window({ route }: { route: SettingsRoute }) {
           <p className="st-note">这个应用已被删除</p>
         )
       case 'spacer':
-        return <SpacerPage spacerKey={route.key} />
+        return <SpacerPage key={route.key} spacerKey={route.key} />
+      case 'manual':
+        return <SpacerPage key="manual" />
     }
   }
 

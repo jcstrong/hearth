@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { markAdopted } from '../edit/add'
+import { addFromLibrary } from '../edit/session'
 import { replaceSpacerWithApp } from '../grid/order'
 import { api, ApiError } from '../lib/api'
 import { toastError } from '../panels/revert'
@@ -7,11 +9,13 @@ import { IconPicker } from './IconPicker'
 import { validLinkName, validLinkUrl } from './appform'
 
 /**
- * 设置 › 把留白块变成应用: only reachable while the home screen is being
- * edited and the spacer is still in the draft. Submitting creates a link app,
- * swaps the spacer for it in place, and closes the window.
+ * 设置 › 把留白块变成应用 / 手动添加应用:
+ * When `spacerKey` is given, only reachable while the home screen is being
+ * edited and the spacer is still in the draft; submitting swaps the spacer for
+ * the new link app. When `spacerKey` is omitted (manual add), submitting
+ * creates the link app and adds it to the board.
  */
-export function SpacerPage({ spacerKey }: { spacerKey: string }) {
+export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
   const edit = useStore((s) => s.edit)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -21,7 +25,9 @@ export function SpacerPage({ spacerKey }: { spacerKey: string }) {
   const [urlErr, setUrlErr] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const spacerGone = edit === null || !edit.draft.items.some((it) => it.key === spacerKey && it.kind === 'spacer')
+  const spacerGone =
+    spacerKey !== undefined &&
+    (edit === null || !edit.draft.items.some((it) => it.key === spacerKey && it.kind === 'spacer'))
   if (spacerGone) return <p className="st-note">这个留白块已经不在正在编辑的主屏上了。</p>
 
   const create = (): void => {
@@ -36,13 +42,19 @@ export function SpacerPage({ spacerKey }: { spacerKey: string }) {
     void api
       .addLink({ name: n, url: u, icon: icon || undefined, description: desc.trim() || undefined })
       .then(async (app) => {
-        const draft = getState().edit?.draft
-        const swapped = draft === undefined ? null : replaceSpacerWithApp(draft, spacerKey, app.id)
-        if (swapped !== null) {
-          updateDraft(() => swapped.draft)
-          setUI({ focusKey: swapped.key })
+        if (spacerKey !== undefined) {
+          const draft = getState().edit?.draft
+          const swapped = draft === undefined ? null : replaceSpacerWithApp(draft, spacerKey, app.id)
+          if (swapped !== null) {
+            updateDraft(() => swapped.draft)
+            setUI({ focusKey: swapped.key })
+          }
+          await refreshApps()
+        } else {
+          markAdopted(app.id)
+          await refreshApps()
+          addFromLibrary({ kind: 'app', appId: app.id })
         }
-        await refreshApps()
         closeSettings()
         showToast(`已创建「${app.name}」`)
       })
@@ -56,7 +68,11 @@ export function SpacerPage({ spacerKey }: { spacerKey: string }) {
 
   return (
     <>
-      <p className="st-note">填好名称和地址，这个留白块就会变成一个打开该地址的应用。</p>
+      <p className="st-note">
+        {spacerKey !== undefined
+          ? '填好名称和地址，这个留白块就会变成一个打开该地址的应用。'
+          : '填好名称和地址，创建一个打开该地址的应用并添加到主屏。'}
+      </p>
       <div className="st-card st-form">
         <div className="st-frow">
           <label htmlFor="sp-name">名称</label>

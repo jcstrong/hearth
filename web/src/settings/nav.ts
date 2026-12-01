@@ -54,6 +54,8 @@ export function titleFor(route: SettingsRoute, apps: HomeApp[]): string {
       return apps.find((a) => a.id === route.appId)?.name ?? '应用'
     case 'spacer':
       return '把留白块变成应用'
+    case 'manual':
+      return '手动添加应用'
   }
 }
 

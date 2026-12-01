@@ -71,6 +71,7 @@ export type SettingsRoute =
   | { page: 'diagnostics' }
   | { page: 'app'; appId: string }
   | { page: 'spacer'; key: string }
+  | { page: 'manual' }
 export interface ToastState {
   id: number
   message: string

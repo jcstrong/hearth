@@ -294,6 +294,20 @@ function Library() {
           sections.mine.length,
           null,
           <div className="add-grid">
+            <button
+              type="button"
+              className="add-it"
+              data-add-manual=""
+              onClick={() => openSettings({ page: 'manual' }, { selector: '.add-it[data-add-manual]' })}
+            >
+              <span className="add-ic">
+                <i className="add-sp" aria-hidden="true">
+                  ＋
+                </i>
+              </span>
+              <span className="nm">手动添加</span>
+              <span className="mt" aria-hidden="true" />
+            </button>
             {sections.mine.map(({ app, source }) => (
               <Cell
                 key={app.id}
