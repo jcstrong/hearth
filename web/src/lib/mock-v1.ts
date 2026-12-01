@@ -53,6 +53,7 @@ export interface MockApp extends Omit<HomeApp, 'preview_orientation'> {
   static_version?: number
   /** Left out of the tailnet on purpose: published that way, or taken off it since. */
   no_expose?: boolean
+  managed_expose?: boolean
   widget_reports?: WidgetReport[]
   widget_lints?: Record<string, WidgetLintRecord>
   page_installed_at?: Record<string, number>
@@ -551,11 +552,11 @@ export function iconRefKnown(ref: string, slugs: readonly string[]): boolean {
   return !ref.startsWith('lib:') || slugs.includes(ref.slice(4))
 }
 
-/** The mock's rule for the 「暴露到 tailnet」 button, as the server's: a published app, or a link with an address on this machine, that has no tailnet address. One whose entry was removed by hand has none either, and gets it back on request. */
+/** The mock's rule for the 「暴露到 tailnet」 / 「改用 https」 button, as the server's: a published app, or a link with an address on this machine, that has no HTTPS tailnet address (an HTTP directTailnet address can be upgraded). One whose entry was removed by hand has none either, and gets it back on request. */
 export function canExpose(app: Pick<HomeApp, 'id' | 'kind' | 'local_url' | 'remote_url'>): boolean {
   // Not written because the port allows Funnel, and not to be written on request either.
   if (networkScenario().funnel.includes(app.id)) return false
-  if (app.remote_url) return false
+  if (app.remote_url && !app.remote_url.trim().toLowerCase().startsWith('http://')) return false
   if (app.kind === 'service' || app.kind === 'static') return true
   return app.kind === 'link' && !!app.local_url
 }

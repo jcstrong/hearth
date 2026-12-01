@@ -71,6 +71,17 @@ test('resolveOpenTarget: the rule table of the network design', () => {
   assert.deepEqual(http(discoveredDirect, '100.90.80.9'), url('http://100.90.80.9:8123/'))
   assert.deepEqual(https(discoveredDirect, TAILNET), url('http://100.90.80.9:8123/'))
   assert.deepEqual(http(discoveredLoopback, LAN), url(LOCAL), 'a loopback discovered link keeps opening its own address')
+  // A discovered link with lan_port that has been upgraded to HTTPS tailnet opens its HTTPS remote_url remotely (keeping path).
+  const discoveredUpgraded: Input = {
+    kind: 'link',
+    source: 'discovered',
+    url: 'http://127.0.0.1:8137/nodes?tab=1#top',
+    local_url: 'http://127.0.0.1:8137/',
+    remote_url: REMOTE,
+    lan_port: 8504,
+  }
+  assert.deepEqual(https(discoveredUpgraded, TAILNET), url('https://box.tailnet-name.ts.net:8443/nodes?tab=1#top'))
+  assert.deepEqual(http(discoveredUpgraded, LAN), url('http://127.0.0.1:8137/nodes?tab=1#top'))
 
   // A server without access ports: the old order.
   assert.deepEqual(http(legacy, 'localhost'), url(REMOTE), 'remote wins over local')

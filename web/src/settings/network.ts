@@ -248,7 +248,7 @@ export interface RemoteCell {
   url?: string
   /** A sentence under the badge, for the states that need one. */
   note?: string
-  action: 'expose' | 'reexpose' | null
+  action: 'expose' | 'reexpose' | 'upgrade' | null
   unexpose: boolean
 }
 
@@ -261,17 +261,20 @@ export function remoteCell(app: AppNetwork, usable: boolean): RemoteCell {
   switch (r.state) {
     case 'exposed':
       return { kind: 'address', pill, port, url: r.url, action: null, unexpose: true }
-    case 'manual':
+    case 'manual': {
       // Exposed through an entry of the user's or direct Tailscale IP: no badge of its own, one line says how it's reached.
+      const isHttpDirect = r.url?.startsWith('http://') === true
+      const isLocalApp = Boolean(app.local_url || app.lan_port)
       return {
         kind: 'address',
         pill,
         port,
         url: r.url,
-        note: r.url?.startsWith('http://') ? '经 Tailscale IP 直连，不经 tailscale serve。' : '经你手动添加的 serve 条目暴露，Hearth 不改动它。',
-        action: null,
+        note: isHttpDirect ? '经 Tailscale IP 直连，不经 tailscale serve。' : '经你手动添加的 serve 条目暴露，Hearth 不改动它。',
+        action: isHttpDirect && isLocalApp ? 'upgrade' : null,
         unexpose: false,
       }
+    }
     case 'broken':
       return { kind: 'address', pill, port, url: r.url, note: '条目在，但应用没有在运行。', action: null, unexpose: true }
     case 'changed':

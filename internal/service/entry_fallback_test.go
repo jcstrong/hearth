@@ -310,9 +310,12 @@ func TestScanFallsBackFromAnEntryThatDoesNotAnswer(t *testing.T) {
 }
 
 func TestExposeJudgesTheUsersEntryLikeAScan(t *testing.T) {
-	// The user cleared the address of an app whose hand-made entry answers
-	// 400, and clicks「暴露」: the app gets the direct address, not the dead
-	// entry's; once the entry answers, it gets the entry's.
+	// An app with a hand-made entry that answers 400 (e.g. Home Assistant
+	// rejecting X-Forwarded-For): Expose does not lock onto the dead entry,
+	// attempts to create a managed HTTPS entry, probes it, and rolls it back
+	// with serve_proxy_rejected when the app also rejects the new proxy.
+	// Once the user's hand-made HTTPS entry answers 200, Expose follows it
+	// without writing a second entry.
 	const entry = `{"TCP":{"8443":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8123"}}}}}`
 	e := newRemoteEnv(t, entry)
 	e.tn.ips = []string{"100.90.80.9"}
@@ -330,23 +333,16 @@ func TestExposeJudgesTheUsersEntryLikeAScan(t *testing.T) {
 	}
 	e.dial["127.0.0.1:8123"] = true
 
-	const direct = "http://100.90.80.9:8123/"
-	if _, err := e.svc.Apps.Expose(bg, link.ID); code(err) != "not_exposable" || fixHint(err) != "already exposed at "+direct {
-		t.Fatalf("Expose: %v (hint %q)", err, fixHint(err))
+	if _, err := e.svc.Apps.Expose(bg, link.ID); code(err) != "serve_proxy_rejected" {
+		t.Fatalf("Expose with proxy 400: %v", err)
 	}
-	if a, _ := e.svc.Apps.Get(bg, link.ID); a.RemoteURL != direct || a.Kind != "link" || a.Managed {
-		t.Fatalf("app = %+v", a)
+	if a, _ := e.svc.Apps.Get(bg, link.ID); a.RemoteURL != "" || a.Kind != "link" || a.Managed {
+		t.Fatalf("app changed after rollback: %+v", a)
 	}
-	if e.tn.writes != 0 {
-		t.Fatalf("tailscale serve was written %d times", e.tn.writes)
-	}
-	if r := remoteOf(t, e.state(t), link.ID); r.State != RemoteManual || r.URL != direct {
-		t.Fatalf("the network page: %+v", r)
+	if e.serve().HasPort(8123) || e.serve().HasPort(8444) {
+		t.Fatalf("rolled-back serve entry still present: ports = %v", e.tn.ports())
 	}
 
-	if err := e.st.SetAppRemoteURL(bg, link.ID, "", 3); err != nil {
-		t.Fatal(err)
-	}
 	haAnswers = 200
 	const want = "https://box.tailnet-name.ts.net:8443/"
 	if _, err := e.svc.Apps.Expose(bg, link.ID); code(err) != "not_exposable" || fixHint(err) != "already exposed at "+want {

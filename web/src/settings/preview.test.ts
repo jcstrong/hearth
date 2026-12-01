@@ -4,9 +4,11 @@ import { ApiError } from '../lib/api'
 import type { HomeApp } from '../lib/types'
 import {
   PREVIEW_MIXED_TEXT,
+  PREVIEW_MIXED_UPGRADE_TEXT,
   PREVIEW_ORIENTATIONS,
   PREVIEW_REFUSED_CODE,
   PREVIEW_REFUSED_TEXT,
+  isAppOwnHttpUrl,
   orientationOf,
   previewAddress,
   previewPatch,
@@ -16,6 +18,7 @@ import {
   previewUrlSave,
   regionAddress,
   supportsPreview,
+  upgradePreviewUrl,
 } from './preview'
 
 const REMOTE = 'https://box.tailnet-name.ts.net:8443/'
@@ -149,4 +152,35 @@ test('previewUrlSave: an HTTP page inside an HTTPS page is not kept; everything 
   ]
   for (const t of table) assert.deepEqual(previewUrlSave(t.app, t.url, TAILNET, t.secure ?? false), t.want, t.name)
   assert.equal(PREVIEW_MIXED_TEXT, '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；这个地址没有保存，请填 HTTPS 地址')
+  assert.match(PREVIEW_MIXED_UPGRADE_TEXT, /改用 https/)
+})
+
+test('isAppOwnHttpUrl and upgradePreviewUrl: identify own HTTP URLs and preserve path/query/hash on HTTPS upgrade', () => {
+  const discovered: HomeApp = {
+    ...service,
+    id: 'ssnm',
+    kind: 'link',
+    source: 'discovered',
+    url: 'http://192.168.1.10:8333/',
+    local_url: 'http://127.0.0.1:8333/',
+    remote_url: 'http://100.90.80.9:8333/',
+    lan_port: 8505,
+  }
+  assert.equal(isAppOwnHttpUrl(discovered, 'http://127.0.0.1:8333/nodes?tab=1#top', TAILNET), true, 'matches local_url')
+  assert.equal(isAppOwnHttpUrl(discovered, 'http://100.90.80.9:8333/nodes', TAILNET), true, 'matches HTTP remote_url')
+  assert.equal(isAppOwnHttpUrl(discovered, 'http://192.168.1.10:8333/status', TAILNET), true, 'matches url')
+  assert.equal(isAppOwnHttpUrl(discovered, `http://${TAILNET}:8505/dash`, TAILNET), true, 'matches lanAddress')
+  assert.equal(isAppOwnHttpUrl(discovered, 'http://example.com:8333/', TAILNET), false, 'external HTTP does not match')
+  assert.equal(isAppOwnHttpUrl(discovered, 'https://100.90.80.9:8333/', TAILNET), false, 'HTTPS is not HTTP')
+  assert.equal(isAppOwnHttpUrl(discovered, 'not-a-url', TAILNET), false)
+
+  assert.equal(
+    upgradePreviewUrl('http://100.90.80.9:8333/nodes?tab=1#top', 'https://ubuntu.tailb07d66.ts.net:8443/'),
+    'https://ubuntu.tailb07d66.ts.net:8443/nodes?tab=1#top',
+  )
+  assert.equal(
+    upgradePreviewUrl('http://192.168.1.10:8333', 'https://ubuntu.tailb07d66.ts.net:8443/'),
+    'https://ubuntu.tailb07d66.ts.net:8443/',
+  )
+  assert.equal(upgradePreviewUrl('http://100.90.80.9:8333/', 'http://100.90.80.9:8333/'), null, 'must be https')
 })

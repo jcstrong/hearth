@@ -1,11 +1,13 @@
 package service
 
 import (
+	"context"
 	"net"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -43,8 +45,8 @@ func TestExposeLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if app.Kind != "service" || !app.Managed {
-		t.Fatalf("kind = %q managed = %v, want service / true", app.Kind, app.Managed)
+	if app.Kind != "link" || app.Managed {
+		t.Fatalf("kind = %q managed = %v, want link / false (identity preserved)", app.Kind, app.Managed)
 	}
 	if app.Port != port {
 		t.Fatalf("port = %d, want %d", app.Port, port)
@@ -53,8 +55,8 @@ func TestExposeLink(t *testing.T) {
 	if app.RemoteURL != want {
 		t.Fatalf("remote_url = %q, want %q", app.RemoteURL, want)
 	}
-	if app.URL != "" {
-		t.Fatalf("url must be cleared, got %q", app.URL)
+	if app.URL != "http://192.168.1.10:2283/" {
+		t.Fatalf("url must be preserved, got %q", app.URL)
 	}
 	if app.NotifyKey == "" {
 		t.Fatal("exposing a link must mint a notify key")
@@ -207,5 +209,141 @@ func TestExposeTailscaleDown(t *testing.T) {
 	}
 	if tn.writes != 0 {
 		t.Fatalf("serve writes = %d", tn.writes)
+	}
+}
+
+func TestExposeUpgradesHTTPDirectTailnetToHTTPS(t *testing.T) {
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.ips = []string{"100.90.80.9"}
+	e.svc.Apps.d.Prober = fakeProber{8333: netprobe.AllInterfaces}
+	e.src.listeners = []discover.Listen{{Port: 8333, Bind: discover.BindAll}}
+	e.src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {
+		return discover.Probe{HTML: true, Status: 200}, nil
+	}
+	e.dial["127.0.0.1:8333"] = true
+
+	e.seed(t, store.App{
+		ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/",
+		RemoteURL: "http://100.90.80.9:8333/", Port: 8333,
+	})
+
+	// Before upgrade: can_expose is true for plain HTTP directTailnet.
+	if c, err := e.svc.UI.AppContext(bg, "ssnm"); err != nil || !c.CanExpose {
+		t.Fatalf("can_expose before upgrade = %v (err %v), want true", c.CanExpose, err)
+	}
+
+	app, err := e.svc.Apps.Expose(bg, "ssnm")
+	if err != nil {
+		t.Fatalf("Expose: %v", err)
+	}
+	if app.Kind != "link" || app.Managed {
+		t.Fatalf("identity changed: kind=%q managed=%v", app.Kind, app.Managed)
+	}
+	if app.URL != "http://192.168.1.10:8333/" {
+		t.Fatalf("url changed: %q", app.URL)
+	}
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" {
+		t.Fatalf("remote_url = %q, want pool HTTPS URL", app.RemoteURL)
+	}
+	if got := e.serve().ProxyTarget(remoteDNS, 8443); got != "http://127.0.0.1:8333" {
+		t.Fatalf("serve target = %q", got)
+	}
+	// After upgrade: can_expose is false.
+	if c, err := e.svc.UI.AppContext(bg, "ssnm"); err != nil || c.CanExpose {
+		t.Fatalf("can_expose after upgrade = %v (err %v), want false", c.CanExpose, err)
+	}
+}
+
+func TestExposeProxyRejectedRollsBackAndKeepsHTTPDirect(t *testing.T) {
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.ips = []string{"100.90.80.9"}
+	e.svc.Apps.d.Prober = fakeProber{8123: netprobe.AllInterfaces}
+	e.src.listeners = []discover.Listen{{Port: 8123, Bind: discover.BindAll}}
+	e.dial["127.0.0.1:8123"] = true
+
+	const direct = "http://100.90.80.9:8123/"
+	e.seed(t, store.App{
+		ID: "ha", Name: "Home Assistant", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8123/", LocalURL: "http://127.0.0.1:8123/",
+		RemoteURL: direct, Port: 8123,
+	})
+
+	// 1. Proxy returns 400 while local returns 200 -> rollback and keep HTTP direct.
+	e.src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {
+		if strings.HasPrefix(rawURL, "https://") {
+			return discover.Probe{Status: 400}, nil
+		}
+		return discover.Probe{HTML: true, Status: 200}, nil
+	}
+	if _, err := e.svc.Apps.Expose(bg, "ha"); code(err) != "serve_proxy_rejected" {
+		t.Fatalf("Expose on proxy 400: %v, want serve_proxy_rejected", err)
+	}
+	if len(e.tn.ports()) != 0 {
+		t.Fatalf("serve entry not rolled back: ports = %v", e.tn.ports())
+	}
+	if a, _ := e.st.GetApp(bg, "ha"); a.RemoteURL != direct {
+		t.Fatalf("app remote_url = %q, want %q", a.RemoteURL, direct)
+	}
+	if exps, _ := e.st.ListExposuresOf(bg, "ha", store.KindTailscaleServe); len(exps) != 0 {
+		t.Fatalf("exposures written on rollback: %+v", exps)
+	}
+
+	// 2. Proxy probe times out (inconclusive) -> do not false-rollback.
+	e.src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {
+		if strings.HasPrefix(rawURL, "https://") {
+			return discover.Probe{}, context.DeadlineExceeded
+		}
+		return discover.Probe{HTML: true, Status: 200}, nil
+	}
+	app, err := e.svc.Apps.Expose(bg, "ha")
+	if err != nil {
+		t.Fatalf("Expose on inconclusive timeout: %v", err)
+	}
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" {
+		t.Fatalf("remote_url = %q", app.RemoteURL)
+	}
+}
+
+func TestExposeAndUnexposeBypassDeniedCacheAndClearOnSuccess(t *testing.T) {
+	e := newRemoteEnv(t, emptyServe)
+	e.dial["127.0.0.1:8333"] = true
+	e.seed(t, store.App{
+		ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/", Port: 8333,
+	})
+
+	// Initial write refusal caches deniedAt.
+	e.tn.writeDenied = true
+	if _, err := e.svc.Apps.Expose(bg, "ssnm"); code(err) != "serve_write_failed" {
+		t.Fatalf("first Expose while denied: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied {
+		t.Fatalf("state after denial = %q, want denied", ns.Tailscale.State)
+	}
+
+	// Operator granted: Expose succeeds immediately and clears deniedAt.
+	e.tn.writeDenied = false
+	if _, err := e.svc.Apps.Expose(bg, "ssnm"); err != nil {
+		t.Fatalf("Expose after operator granted: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetConnected {
+		t.Fatalf("state after Expose recovery = %q, want connected", ns.Tailscale.State)
+	}
+
+	// Denied again on Unexpose, then granted -> Unexpose succeeds immediately and clears deniedAt.
+	e.tn.writeDenied = true
+	if _, err := e.svc.Apps.Unexpose(bg, "ssnm"); code(err) != "serve_write_failed" {
+		t.Fatalf("Unexpose while denied: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied {
+		t.Fatalf("state after Unexpose denial = %q, want denied", ns.Tailscale.State)
+	}
+	e.tn.writeDenied = false
+	if _, err := e.svc.Apps.Unexpose(bg, "ssnm"); err != nil {
+		t.Fatalf("Unexpose after operator granted: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetConnected {
+		t.Fatalf("state after Unexpose recovery = %q, want connected", ns.Tailscale.State)
 	}
 }

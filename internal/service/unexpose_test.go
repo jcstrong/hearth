@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
@@ -157,5 +158,55 @@ func TestUnexposeRefusesWhatIsNotHearthsToTake(t *testing.T) {
 	}
 	if exps, _ := st.ListExposuresOf(ctx, "demo", store.KindTailscaleServe); len(exps) != 1 {
 		t.Errorf("exposures = %+v, want the record kept", exps)
+	}
+}
+
+func TestUnexposeFallsBackToHTTPDirectTailnet(t *testing.T) {
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.ips = []string{"100.90.80.9"}
+	e.svc.Apps.d.Prober = fakeProber{8333: netprobe.AllInterfaces, 8334: netprobe.Loopback}
+	e.src.listeners = []discover.Listen{
+		{Port: 8333, Bind: discover.BindAll},
+		{Port: 8334, Bind: discover.BindLoopback},
+	}
+	e.dial["127.0.0.1:8333"] = true
+	e.dial["127.0.0.1:8334"] = true
+
+	e.seed(t, store.App{
+		ID: "allif", Name: "All Interfaces", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/",
+		RemoteURL: "http://100.90.80.9:8333/", Port: 8333,
+	})
+	e.seed(t, store.App{
+		ID: "loop", Name: "Loopback Only", Kind: "link", Source: "discovered",
+		URL: "http://127.0.0.1:8334/", LocalURL: "http://127.0.0.1:8334/", Port: 8334,
+	})
+
+	if _, err := e.svc.Apps.Expose(bg, "allif"); err != nil {
+		t.Fatalf("Expose allif: %v", err)
+	}
+	if _, err := e.svc.Apps.Expose(bg, "loop"); err != nil {
+		t.Fatalf("Expose loop: %v", err)
+	}
+
+	// Unexpose on BindAll falls back to http://<Tailscale_IP>:<port>/.
+	appAll, err := e.svc.Apps.Unexpose(bg, "allif")
+	if err != nil {
+		t.Fatalf("Unexpose allif: %v", err)
+	}
+	if appAll.RemoteURL != "http://100.90.80.9:8333/" || appAll.NoExpose {
+		t.Fatalf("allif after Unexpose = %+v, want http://100.90.80.9:8333/ and no_expose=false", appAll)
+	}
+	if c, err := e.svc.UI.AppContext(bg, "allif"); err != nil || !c.CanExpose {
+		t.Fatalf("allif can_expose after Unexpose = %v (err %v), want true", c.CanExpose, err)
+	}
+
+	// Unexpose on BindLoopback clears remote_url.
+	appLoop, err := e.svc.Apps.Unexpose(bg, "loop")
+	if err != nil {
+		t.Fatalf("Unexpose loop: %v", err)
+	}
+	if appLoop.RemoteURL != "" || appLoop.NoExpose {
+		t.Fatalf("loop after Unexpose = %+v, want empty remote_url and no_expose=false", appLoop)
 	}
 }

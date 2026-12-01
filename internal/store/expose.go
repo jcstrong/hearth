@@ -5,12 +5,10 @@ import (
 	"fmt"
 )
 
-// ExposeTx records a tailscale serve entry Hearth just created and moves the
-// app into its exposed state: link apps become service apps;
-// port and remote_url are filled, url cleared, managed set; notify_key is
-// replaced only when newKey is not empty. An app that was left out of the
-// tailnet (no_expose) is no longer: it was asked for a tailnet address here
-// and now. now is seconds.
+// ExposeTx records a tailscale serve entry Hearth just created and updates the
+// app's remote address while keeping its identity (kind, url, managed):
+// port and remote_url are filled, no_expose is cleared; notify_key is
+// replaced only when newKey is not empty. now is seconds.
 func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port int, remoteURL, newKey string, now int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -19,8 +17,7 @@ func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port i
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
 		`UPDATE apps SET
-			kind = CASE WHEN kind = 'link' THEN 'service' ELSE kind END,
-			port = ?, remote_url = ?, url = NULL, managed = 1, no_expose = 0,
+			port = ?, remote_url = ?, no_expose = 0,
 			notify_key = CASE WHEN ? = '' THEN notify_key ELSE ? END,
 			updated_at = ?
 		WHERE id = ? AND deleted_at IS NULL`,
@@ -38,10 +35,11 @@ func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port i
 }
 
 // UnexposeTx ends the tailnet exposure of an app on Hearth's side: the given
-// exposure rows go, the app forgets its tailnet address and, with noExpose,
-// is left out of the automatic exposure from then on, as a publish with
-// no_expose is. updated_at is bumped so apps.changed fires.
-func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []string, noExpose bool, now int64) error {
+// exposure rows go, the app's remote_url is set to fallbackRemoteURL (empty
+// clears it; a direct Tailscale IP URL restores HTTP direct access) and, with
+// noExpose, the app is left out of automatic exposure from then on. updated_at
+// is bumped so apps.changed fires.
+func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []string, noExpose bool, fallbackRemoteURL string, now int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
@@ -53,8 +51,8 @@ func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []stri
 		}
 	}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE apps SET remote_url = NULL, no_expose = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
-		boolToInt(noExpose), now, appID)
+		`UPDATE apps SET remote_url = ?, no_expose = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+		nullString(fallbackRemoteURL), boolToInt(noExpose), now, appID)
 	if err != nil {
 		return fmt.Errorf("unexpose app %q: %w", appID, err)
 	}

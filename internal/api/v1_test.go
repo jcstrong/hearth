@@ -289,7 +289,7 @@ func TestV1Routes(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("expose status = %d body = %s", code, body)
 	}
-	if !strings.Contains(string(body), `"kind":"service"`) ||
+	if !strings.Contains(string(body), `"kind":"link"`) ||
 		!strings.Contains(string(body), `"remote_url":"https://box.ts.net:`) {
 		t.Fatalf("expose body = %s", body)
 	}

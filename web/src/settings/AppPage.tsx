@@ -431,18 +431,22 @@ function AppPageBody({
   // ---- 地址
 
   const [exposing, setExposing] = useState(false)
-  const expose = (): void => {
-    if (exposing) return
+  const isDirectHttp = (app.remote_url ?? '').trim().toLowerCase().startsWith('http://')
+  const expose = async (): Promise<HomeApp | null> => {
+    if (exposing) return null
     setExposing(true)
-    void api
-      .exposeApp(appId)
-      .then((res) => {
-        showToast(`已暴露：${res.remote_url ?? ''}`)
-        setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res } : c))
-        void reload()
-      })
-      .catch(toastError)
-      .finally(() => setExposing(false))
+    try {
+      const res = await api.exposeApp(appId)
+      showToast(`已暴露：${res.remote_url ?? ''}`)
+      setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res, can_expose: false } : c))
+      void reload()
+      return res
+    } catch (e) {
+      toastError(e)
+      return null
+    } finally {
+      setExposing(false)
+    }
   }
   const lan = lanRow(app, window.location.hostname)
 
@@ -757,8 +761,8 @@ function AppPageBody({
                       }}
                     />
                     {ctx.can_expose === true && (
-                      <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
-                        {exposing ? '正在暴露…' : '暴露到 tailnet'}
+                      <button type="button" className="btn sm" disabled={exposing} onClick={() => void expose()}>
+                        {exposing ? (isDirectHttp ? '正在切换…' : '正在暴露…') : isDirectHttp ? '改用 https' : '暴露到 tailnet'}
                       </button>
                     )}
                   </div>
@@ -814,8 +818,8 @@ function AppPageBody({
                     <span>未暴露</span>
                   )}
                   {ctx.can_expose === true && (
-                    <button type="button" className="btn sm" disabled={exposing} onClick={expose}>
-                      {exposing ? '正在暴露…' : '暴露到 tailnet'}
+                    <button type="button" className="btn sm" disabled={exposing} onClick={() => void expose()}>
+                      {exposing ? (isDirectHttp ? '正在切换…' : '正在暴露…') : isDirectHttp ? '改用 https' : '暴露到 tailnet'}
                     </button>
                   )}
                 </div>
@@ -831,6 +835,8 @@ function AppPageBody({
         editing={editing}
         settings={supportsPreview(app)}
         onPreview={openExistingPreview}
+        canExpose={ctx.can_expose === true}
+        onExpose={expose}
         onSave={saveMeta}
       />
 

@@ -138,7 +138,8 @@ func (s *AppService) tailnetLookForUse(ctx context.Context) tailnetLook {
 	return l
 }
 
-func (s *AppService) noteDenied() { s.deniedAt.Store(s.d.Now().UnixMilli()) }
+func (s *AppService) noteDenied()  { s.deniedAt.Store(s.d.Now().UnixMilli()) }
+func (s *AppService) clearDenied() { s.deniedAt.Store(0) }
 
 func (s *AppService) deniedRecently() bool {
 	at := s.deniedAt.Load()
@@ -711,7 +712,7 @@ func (s *AppService) removeOrphans(ctx context.Context, dns string, orphans []st
 func (s *AppService) ExposeSelf(ctx context.Context) error {
 	s.remoteMu.Lock()
 	defer s.remoteMu.Unlock()
-	look := s.tailnetLookForUse(ctx)
+	look := s.lookTailnet(ctx)
 	if look.Err != nil {
 		return look.Err
 	}

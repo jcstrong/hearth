@@ -1,4 +1,4 @@
-import { resolveOpenTarget } from '../lib/open'
+import { lanAddress, resolveOpenTarget } from '../lib/open'
 import { ApiError } from '../lib/api'
 import type { AppMetaPatch, HomeApp, PreviewOrientation } from '../lib/types'
 import { previewMixed } from '../lib/widget'
@@ -59,6 +59,55 @@ export function previewRefused(e: unknown): boolean {
 
 /** Said under the address field after an address that this page cannot show was not kept. */
 export const PREVIEW_MIXED_TEXT = '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；这个地址没有保存，请填 HTTPS 地址'
+/** Said when an HTTP preview URL belongs to this exposable app and can be upgraded via Tailscale. */
+export const PREVIEW_MIXED_UPGRADE_TEXT = '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；可先改用 https 后再保存'
+
+function originOfUrl(raw: string | undefined): string | null {
+  if (!raw) return null
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether `url` is an HTTP address whose origin belongs to `app` itself
+ * (matching `local_url`, `lanAddress`, `remote_url`, or `url`).
+ */
+export function isAppOwnHttpUrl(
+  app: Pick<HomeApp, 'local_url' | 'remote_url' | 'url' | 'lan_port'>,
+  url: string,
+  pageHostname: string,
+): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  if (u.protocol !== 'http:') return false
+  const candidates = [app.local_url, lanAddress(app, pageHostname), app.remote_url, app.url]
+  for (const c of candidates) {
+    if (originOfUrl(c) === u.origin) return true
+  }
+  return false
+}
+
+/**
+ * Rewrites `inputUrl` onto the origin of `httpsRemoteUrl`, preserving pathname,
+ * search and hash. Returns null when `httpsRemoteUrl` is not a valid https URL.
+ */
+export function upgradePreviewUrl(inputUrl: string, httpsRemoteUrl: string): string | null {
+  try {
+    const inU = new URL(inputUrl)
+    const remoteU = new URL(httpsRemoteUrl)
+    if (remoteU.protocol !== 'https:') return null
+    return new URL(`${inU.pathname}${inU.search}${inU.hash}`, remoteU.origin).href
+  } catch {
+    return null
+  }
+}
 
 /** What saving a typed preview address comes to, once it is well-formed (previewUrlProblem). */
 export type PreviewUrlSave =

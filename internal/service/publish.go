@@ -247,6 +247,7 @@ func (s *AppService) writeServe(ctx context.Context, mutate func(*tailscale.Serv
 			message, hint := serveWriteFailure(err)
 			return herr.Wrap(err, "serve_write_failed", message, hint)
 		}
+		s.clearDenied()
 		return nil
 	}
 	return herr.New("serve_conflict", "tailscale serve config kept changing underneath us", "retry in a moment")
@@ -643,13 +644,9 @@ func (s *AppService) PlanUnpublish(ctx context.Context, id string, keepServe boo
 		return plan, nil
 	}
 	plan.ReleasesCandidate, plan.DeletesWidgets = true, true
-	switch plan.Kind {
-	case "link": // only its own row goes
-	default:
-		for _, e := range exps {
-			if e.Managed {
-				plan.ServeEntries = append(plan.ServeEntries, e)
-			}
+	for _, e := range exps {
+		if e.Managed {
+			plan.ServeEntries = append(plan.ServeEntries, e)
 		}
 	}
 	plan.Warnings = s.unpublishWarnings(ctx, plan.ServeEntries)

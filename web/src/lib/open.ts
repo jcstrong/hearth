@@ -97,9 +97,12 @@ export function resolveOpenTarget(
     return { url: `${secure ? 'https' : 'http'}://${hostAuthority(pageHostname)}${path}` }
   }
   const preferRemote = secure || isRemoteHostname(pageHostname)
-  // A loopback-only link found by discovery keeps opening its own address (whether those go
-  // through an access port is an open decision).
-  if (app.lan_port && app.kind === 'link' && app.source === 'discovered' && app.url) return { url: app.url }
+  // A loopback-only link found by discovery uses its HTTPS tailnet address when
+  // opened remotely and exposed; otherwise it keeps opening its own address.
+  if (app.lan_port && app.kind === 'link' && app.source === 'discovered' && app.url) {
+    if (preferRemote && app.remote_url) return { url: withLinkPath(app.remote_url, app.url) }
+    return { url: app.url }
+  }
   if (app.lan_port) {
     const base = preferRemote && app.remote_url ? app.remote_url : (lanAddress(app, pageHostname) as string)
     return { url: app.kind === 'link' ? withLinkPath(base, app.url) : base }

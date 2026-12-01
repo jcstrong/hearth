@@ -60,8 +60,8 @@ export interface ScenarioPatch {
 
 /** What mock.ts lends this file. */
 export interface NetworkHost {
-  /** Every app as the home screen sees it, with noExpose for one the server keeps off the tailnet on purpose. */
-  apps: () => (HomeApp & { noExpose?: boolean })[]
+  /** Every app as the home screen sees it, with noExpose / managedExpose flags. */
+  apps: () => (HomeApp & { noExpose?: boolean; managedExpose?: boolean })[]
   /** The stored app, to take its entry away and put it back. */
   rawApp: (id: string) => { remote_url?: string } | undefined
   fail: (status: number, code: string, message: string, fixHint: string) => never
@@ -125,7 +125,7 @@ const TAILNET_TEXT: Record<TailnetStateName, TailnetText> = {
 }
 
 /** One app's tailnet column, from its record and the scenario. noExpose is set for an app the server keeps off the tailnet on purpose: published that way, or taken off it since. */
-export function appRemote(app: HomeApp & { noExpose?: boolean }, sc: NetworkScenario): AppRemote {
+export function appRemote(app: HomeApp & { noExpose?: boolean; managedExpose?: boolean }, sc: NetworkScenario): AppRemote {
   const removed = sc.removed[app.id]
   const served: AppRemote = { state: 'exposed', managed: true, port: tailnetPort(app), url: app.remote_url }
   if (app.kind === 'builtin') return { state: 'self', managed: false }
@@ -135,16 +135,16 @@ export function appRemote(app: HomeApp & { noExpose?: boolean }, sc: NetworkScen
   if (removed && !app.remote_url) return { state: 'removed', managed: true, port: removed.port }
   if (app.remote_url) {
     if (sc.broken.includes(app.id)) return { ...served, state: 'broken' }
-    // A link that is on the tailnet got there through the user's own entry:
-    // the mock never writes one for a link by itself.
-    return app.kind === 'link' ? { ...served, state: 'manual', managed: false } : served
+    if (app.remote_url.startsWith('http://')) return { ...served, state: 'manual', managed: false }
+    // A link that is on the tailnet without a Hearth-managed exposure got there through the user's own entry.
+    return app.kind === 'link' && !app.managedExpose ? { ...served, state: 'manual', managed: false } : served
   }
   if (app.noExpose) return { state: 'no_expose', managed: false }
   return { state: app.kind === 'link' ? 'manual_pending' : 'auto_pending', managed: false }
 }
 
 /** GET /api/network, in the server's shape. */
-export function networkView(apps: readonly (HomeApp & { noExpose?: boolean })[], sc: NetworkScenario, now: number): NetworkState {
+export function networkView(apps: readonly (HomeApp & { noExpose?: boolean; managedExpose?: boolean })[], sc: NetworkScenario, now: number): NetworkState {
   const usable = sc.ts === 'connected'
   const lan = sc.listen === 'lan'
   const tailscale: NetworkState['tailscale'] = { ...TAILNET_TEXT[sc.ts] }
@@ -177,7 +177,14 @@ export function networkView(apps: readonly (HomeApp & { noExpose?: boolean })[],
       warnings.push('Hearth 原来的 serve 条目（端口 443）被手动改了指向，Hearth 不再维护它。')
     }
   }
-  const rows: AppNetwork[] = apps.map((app) => ({ id: app.id, name: app.name, kind: app.kind, lan_port: app.lan_port, remote: appRemote(app, sc) }))
+  const rows: AppNetwork[] = apps.map((app) => ({
+    id: app.id,
+    name: app.name,
+    kind: app.kind,
+    ...(app.local_url ? { local_url: app.local_url } : {}),
+    lan_port: app.lan_port,
+    remote: appRemote(app, sc),
+  }))
   let managed = self.remote_state === 'ok' ? 1 : 0
   let others = self.remote_state === 'manual' || self.remote_state === 'changed' ? 1 : 0
   const broken: string[] = []

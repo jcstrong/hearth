@@ -485,7 +485,7 @@ export function NetworkPage() {
                       {remote.kind === 'address' && remote.url && <CopyButton text={remote.url} label="复制远程地址" onCopy={copy} />}
                       {remote.action !== null && (
                         <button type="button" className="btn sm" disabled={busy !== null} onClick={() => expose(a)}>
-                          {remote.action === 'expose' ? '暴露' : '重新暴露'}
+                          {remote.action === 'upgrade' ? '改用 https' : remote.action === 'expose' ? '暴露' : '重新暴露'}
                         </button>
                       )}
                       {remote.unexpose && (

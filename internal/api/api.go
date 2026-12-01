@@ -332,7 +332,7 @@ func statusFor(e *herr.Error) int {
 		return http.StatusBadRequest
 	case "method_not_allowed":
 		return http.StatusMethodNotAllowed
-	case "already_exists", "remote_port_taken", "serve_entry_changed", "serve_conflict", "serve_entry_manual":
+	case "already_exists", "remote_port_taken", "serve_entry_changed", "serve_conflict", "serve_entry_manual", "serve_proxy_rejected":
 		return http.StatusConflict
 	case "unauthorized":
 		return http.StatusUnauthorized

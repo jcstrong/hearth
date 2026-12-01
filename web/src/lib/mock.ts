@@ -1320,9 +1320,8 @@ function exposeApp(id: string): HomeApp {
     a.remote_url = `https://${HOSTNAME}.${REMOTE_HOST}:${port}/`
     // Asked for a tailnet address here and now: no longer one that is left out.
     a.no_expose = undefined
-    if (a.kind === 'link') {
-      a.kind = 'service'
-      a.url = undefined
+    a.managed_expose = true
+    if (!a.notify_hint) {
       a.notify_hint = newNotifyKey().slice(0, 4)
     }
     queue('apps.changed', {})
@@ -1337,7 +1336,8 @@ function unexposeApp(id: string): HomeApp {
     if (a.kind === 'builtin') fail(409, 'not_exposable', `${a.name} 是官方应用，由 Hearth 自己的地址提供`, 'official apps follow Hearth\'s own address')
     if (!a.remote_url) fail(404, 'not_exposed', `${a.name} 没有 tailnet 地址`, 'nothing to take away')
     a.remote_url = undefined
-    a.no_expose = true
+    a.managed_expose = undefined
+    a.no_expose = a.kind === 'service' || a.kind === 'static' ? true : undefined
     queue('apps.changed', {})
     return requireApp(id)
   })
@@ -1754,7 +1754,7 @@ const snapshotHost = (): SnapshotHost => ({ db, effective, appName, tokens: toke
 
 /** What the network routes lend mock-network.ts: the apps and this file's error. */
 const networkHost = (): NetworkHost => ({
-  apps: () => db.apps.map((a) => ({ ...requireApp(a.id), noExpose: a.no_expose === true })),
+  apps: () => db.apps.map((a) => ({ ...requireApp(a.id), noExpose: a.no_expose === true, managedExpose: a.managed_expose === true })),
   rawApp: (id) => db.apps.find((a) => a.id === id),
   fail,
 })

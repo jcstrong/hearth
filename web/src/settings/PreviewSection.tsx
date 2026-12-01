@@ -6,14 +6,17 @@ import { pageSecure } from '../lib/widget'
 import { toastError } from '../panels/revert'
 import { showToast } from '../state/store'
 import {
+  isAppOwnHttpUrl,
   isHostedPreviewPath,
   orientationOf,
   PREVIEW_MIXED_TEXT,
+  PREVIEW_MIXED_UPGRADE_TEXT,
   PREVIEW_ORIENTATIONS,
   PREVIEW_REFUSED_TEXT,
   previewUrlOf,
   previewUrlProblem,
   previewUrlSave,
+  upgradePreviewUrl,
   type PreviewSave,
 } from './preview'
 import { Footnote, Lead, SectionHead } from './parts'
@@ -34,6 +37,10 @@ interface Props {
   settings: boolean
   /** Opens the preview of the app's block, as the space bar does. */
   onPreview: () => void
+  /** Whether the app can be exposed to tailnet over HTTPS right now. */
+  canExpose?: boolean
+  /** Exposes the app to tailnet over HTTPS and returns the updated app, or null on failure. */
+  onExpose?: () => Promise<HomeApp | null>
   /**
    * Writes the settings and says how it came out; what failed is toasted by
    * the page, a preview address the page refuses is said here, under its
@@ -42,7 +49,7 @@ interface Props {
   onSave: (patch: AppMetaPatch) => Promise<PreviewSave>
 }
 
-export function PreviewSection({ app, blockKey, editing, settings, onPreview, onSave }: Props) {
+export function PreviewSection({ app, blockKey, editing, settings, onPreview, canExpose = false, onExpose, onSave }: Props) {
   const urlId = useId()
   const segId = useId()
   const [url, setUrl] = useState(app.preview_url ?? '')
@@ -53,7 +60,9 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, on
   const [refused, setRefused] = useState<string | null>(null)
   // The last address tried was an HTTP page inside this HTTPS one: the browser
   // blocks it, so it was not kept — said under the field until the next change.
-  const [mixed, setMixed] = useState(false)
+  // 'upgrade' means the HTTP URL belongs to this exposable app and can be upgraded.
+  const [mixed, setMixed] = useState<'blocked' | 'upgrade' | null>(null)
+  const [upgrading, setUpgrading] = useState(false)
   // An outside change of the stored address refills the field.
   useEffect(() => setUrl(app.preview_url ?? ''), [app.preview_url])
 
@@ -65,6 +74,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, on
   const why = editing ? '编辑主屏时不能预览' : blockKey === null ? '当前布局的主屏上没有这个应用的块；放上去以后可以从这里预览' : null
 
   const saveUrl = (): void => {
+    if (upgrading) return
     const t = previewUrlOf(url)
     if (previewUrlProblem(t, app.id) !== null) {
       setUrlErr(true)
@@ -73,15 +83,44 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, on
     setUrlErr(false)
     setRefused(null)
     const out = previewUrlSave(app, t, hostname, secure, origin)
-    setMixed(out.kind === 'mixed')
     if (out.kind === 'mixed') {
+      if (canExpose && onExpose && isAppOwnHttpUrl(app, t, hostname)) {
+        // Keep the user's typed URL so they can upgrade to HTTPS and save in one click.
+        setMixed('upgrade')
+        return
+      }
+      setMixed('blocked')
       // The field goes back to what the app keeps; a stored address that was this one is deleted, and the field refills once it is gone.
       if (out.clear) void onSave({ preview_url: '' })
       else setUrl(app.preview_url ?? '')
       return
     }
+    setMixed(null)
     if (out.kind === 'unchanged') return
     void onSave({ preview_url: out.url }).then((res) => setRefused(res === 'refused' ? out.url : null))
+  }
+
+  const upgradeAndSave = async (): Promise<void> => {
+    if (!onExpose || upgrading) return
+    const raw = previewUrlOf(url)
+    setUpgrading(true)
+    try {
+      const updated = await onExpose()
+      if (!updated) return
+      const nextUrl = updated.remote_url ? upgradePreviewUrl(raw, updated.remote_url) : null
+      if (!nextUrl) {
+        toastError(new Error('应用已暴露，但未获取到 HTTPS 远程地址'))
+        return
+      }
+      setUrl(nextUrl)
+      setMixed(null)
+      setUrlErr(false)
+      setRefused(null)
+      const res = await onSave({ preview_url: nextUrl })
+      if (res === 'refused') setRefused(nextUrl)
+    } finally {
+      setUpgrading(false)
+    }
   }
 
   const copyForAgent = (): void => {
@@ -138,7 +177,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, on
                   onChange={(e) => {
                     setUrl(e.target.value)
                     setUrlErr(false)
-                    setMixed(false)
+                    setMixed(null)
                   }}
                   onBlur={saveUrl}
                   onKeyDown={(e) => {
@@ -152,8 +191,26 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, on
                   <div className="st-fe">{previewUrlProblem(trimmedUrl, app.id)}</div>
                 ) : isRefused ? (
                   <div className="st-fe">{PREVIEW_REFUSED_TEXT}</div>
-                ) : mixed ? (
-                  <div className="st-fe">{PREVIEW_MIXED_TEXT}</div>
+                ) : mixed === 'upgrade' ? (
+                  <div className="st-fe">
+                    <div>{PREVIEW_MIXED_UPGRADE_TEXT}</div>
+                    <div style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="btn sm pri"
+                        disabled={upgrading}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => void upgradeAndSave()}
+                      >
+                        {upgrading ? '正在切换并保存…' : '改用 https 并保存'}
+                      </button>
+                    </div>
+                  </div>
+                ) : mixed === 'blocked' ? (
+                  <div className="st-fe">
+                    {PREVIEW_MIXED_TEXT}
+                    {app.kind !== 'builtin' ? '，或点右上角「复制给 agent」生成同源托管预览页' : ''}
+                  </div>
                 ) : hosted ? (
                   <div className="st-subhint">
                     <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 agent 用集成 API 生成交互预览

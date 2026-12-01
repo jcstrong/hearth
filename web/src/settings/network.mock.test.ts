@@ -276,4 +276,32 @@ test('networkView: the rule for one row, without the routes', () => {
   assert.equal(appRemote({ ...base, remote_url: undefined }, { ...sc, removed: was }).state, 'removed')
   // With the address back on the app, the entry is back too.
   assert.equal(appRemote(base, { ...sc, removed: was }).state, 'exposed')
+  // An HTTP directTailnet address is manual (unmanaged); a link exposed by Hearth stays kind=link with managed=true.
+  assert.deepEqual(
+    appRemote({ ...link, remote_url: 'http://100.90.80.9:5199/' }, sc),
+    { state: 'manual', managed: false, port: 5199, url: 'http://100.90.80.9:5199/' },
+  )
+  assert.deepEqual(
+    appRemote({ ...link, managedExpose: true }, sc),
+    { state: 'exposed', managed: true, port: 5199, url: base.remote_url },
+  )
+})
+
+test('mock network: exposing a link preserves kind=link and upgrades http:// directTailnet', async () => {
+  const created = await mockRequest('POST', '/api/apps/link', { name: 'SS Node', url: 'http://127.0.0.1:8333/' })
+  assert.equal(created.status, 201)
+  const app = created.body as HomeApp
+  // Set an HTTP directTailnet remote_url and verify can_expose stays true.
+  const patched = await mockRequest('PUT', `/api/apps/${app.id}/meta`, { remote_url: 'http://100.90.80.9:8333/' })
+  assert.equal(patched.status, 200)
+  assert.equal(((await mockRequest('GET', `/api/apps/${app.id}/context`)).body as { can_expose: boolean }).can_expose, true)
+
+  const exposed = await mockRequest('POST', `/api/apps/${app.id}/expose`)
+  assert.equal(exposed.status, 200, JSON.stringify(exposed.body))
+  const after = exposed.body as HomeApp
+  assert.equal(after.kind, 'link', 'exposing a link keeps kind=link')
+  assert.ok(after.remote_url?.startsWith('https://'), `want https remote_url, got ${after.remote_url}`)
+  assert.equal(row(await network(), app.id).remote.state, 'exposed')
+  assert.equal(row(await network(), app.id).remote.managed, true)
+  assert.equal(((await mockRequest('GET', `/api/apps/${app.id}/context`)).body as { can_expose: boolean }).can_expose, false)
 })

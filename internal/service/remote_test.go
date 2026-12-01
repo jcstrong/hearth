@@ -668,8 +668,10 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	if err := e.svc.NewReconciler(time.Hour, time.Hour).Reconcile(bg); code(err) != "tailscale_denied" {
 		t.Fatalf("second pass: %v", err)
 	}
-	if err := e.svc.Apps.ExposeSelf(bg); code(err) != "tailscale_denied" {
-		t.Fatalf("ExposeSelf: %v", err)
+	// Explicit ExposeSelf is NOT short-circuited by deniedRecently: it tries
+	// tailscaled again and reports the consistent 403 refusal while still denied.
+	if err := e.svc.Apps.ExposeSelf(bg); code(err) != "serve_write_failed" || !errors.Is(err, tailscale.ErrDenied) {
+		t.Fatalf("ExposeSelf while still denied: %v", err)
 	}
 	if e.tn.writes != 0 {
 		t.Fatalf("writes = %d", e.tn.writes)
@@ -678,6 +680,16 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	res, err := e.svc.Apps.Publish(bg, PublishRequest{Name: "d", ID: "d", Port: 5199})
 	if err != nil || res.Exposure != nil || !containsNote(res.Notes, "did not let Hearth change its serve config") || res.LanPort != 8500 {
 		t.Fatalf("publish = %+v, %v", res, err)
+	}
+	// Once operator permission is granted, explicit ExposeSelf succeeds
+	// immediately without waiting 10 minutes, and clears deniedAt so the
+	// network page immediately recovers to connected.
+	e.tn.writeDenied = false
+	if err := e.svc.Apps.ExposeSelf(bg); err != nil {
+		t.Fatalf("ExposeSelf after operator granted: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetConnected {
+		t.Fatalf("tailscale after recovery = %+v, want connected", ns.Tailscale)
 	}
 }
 
@@ -792,15 +804,17 @@ func TestExposePointsTheEntryWhereTheAppLives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if app.Kind != "service" || app.Port != 8096 || app.RemoteURL != "https://box.tailnet-name.ts.net:8096/" {
+	if app.Kind != "link" || app.Port != 8096 || app.RemoteURL != "https://box.tailnet-name.ts.net:8096/" {
 		t.Fatalf("app = %+v", app)
 	}
 	if got := e.serve().ProxyTarget(remoteDNS, 8096); got != "http://"+ip+":8096" {
 		t.Fatalf("the entry forwards to %q", got)
 	}
+	// The link stays a link and is already reachable directly on the LAN card,
+	// so it does not get a redundant LAN access port.
 	rows := lanRows(t, e.st)
-	if len(rows) != 1 || rows[0].Target != "http://"+ip+":8096" || rows[0].RemotePort != 8500 {
-		t.Fatalf("access port = %+v", rows)
+	if len(rows) != 0 {
+		t.Fatalf("access port = %+v, want none for non-loopback link", rows)
 	}
 }
 
@@ -890,7 +904,7 @@ func TestAnEntryOfHearthsOwnIsNotTheUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" || app.Kind != "service" {
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8443/" || app.Kind != "link" {
 		t.Fatalf("app = %+v", app)
 	}
 }

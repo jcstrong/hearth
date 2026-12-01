@@ -8,6 +8,15 @@
 // One notification on screen per Hearth notification: a push that is sent
 // again after a retry replaces the earlier one instead of stacking up.
 const TAG = 'hearth:notification:'
+// A test push has no notification of its own to replace, so it gets a tag of
+// its own. A notification that replaces an earlier one is shown in place and
+// is not announced again: on macOS it sits in the Notification Center with no
+// sound and no banner. A tag of its own makes every test push a new
+// notification, which is announced.
+const TEST_TAG = TAG + 'test:'
+// A counter beside the clock, so that two test pushes in the same millisecond
+// still get tags of their own.
+let testCount = 0
 
 self.addEventListener('install', () => {
   // A new version takes over at once, so it is showing from the first push on.
@@ -21,15 +30,35 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   // Always shown: a push whose payload cannot be read is still news.
   const data = readPayload(event.data)
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '/icon-192.png',
-      tag: TAG + data.id,
-      data: { id: data.id },
-    }),
-  )
+  event.waitUntil(showPush(data))
 })
+
+// showPush puts one push on screen. A test push (one that carries no id of
+// its own) gets a tag of its own, and the test notifications that are still
+// on screen are closed first, so that the Notification Center holds one of
+// them and every test push is announced.
+async function showPush(data) {
+  const test = !(data.id > 0)
+  if (test) await closeTestNotifications()
+  await self.registration.showNotification(data.title, {
+    body: data.body,
+    icon: '/icon-192.png',
+    tag: test ? TEST_TAG + Date.now() + '-' + testCount++ : TAG + data.id,
+    data: { id: data.id },
+    // A notification that replaces an earlier one is shown in place and is
+    // not announced again; this asks for it to be announced all the same.
+    renotify: true,
+  })
+}
+
+// closeTestNotifications closes the test notifications that are still on
+// screen; the others are left alone.
+async function closeTestNotifications() {
+  const list = await self.registration.getNotifications()
+  await Promise.all(
+    list.filter((n) => n.tag && n.tag.startsWith(TEST_TAG)).map((n) => n.close()),
+  )
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

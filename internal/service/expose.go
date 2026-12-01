@@ -7,7 +7,10 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
+	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
@@ -28,12 +31,21 @@ func serveRecordedPorts(ctx context.Context, st *store.Store) (map[int]bool, err
 	return ports, nil
 }
 
+func isHTTPURL(raw string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "http://")
+}
+
+func isHTTPSURL(raw string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "https://")
+}
+
 // exposable checks whether an app could get a tailnet entry right now:
 //
-//   - service / static: no entry of Hearth's yet, and no tailnet address it
-//     already has from an entry of the user's;
+//   - service / static: no entry of Hearth's yet, and no HTTPS tailnet address
+//     it already has from an entry of the user's (a plain HTTP directTailnet
+//     address can be upgraded to a managed tailscale serve HTTPS entry);
 //   - link: an http address on this machine whose port answers, and no
-//     tailnet address yet;
+//     HTTPS tailnet address yet;
 //   - builtin: never.
 func exposable(ctx context.Context, d Deps, a App) error {
 	kind := appKind(a)
@@ -45,7 +57,7 @@ func exposable(ctx context.Context, d Deps, a App) error {
 	if err != nil {
 		return storeErr(err, "failed to read exposures")
 	}
-	if len(exps) > 0 || a.RemoteURL != "" {
+	if len(exps) > 0 || (a.RemoteURL != "" && !isHTTPURL(a.RemoteURL)) {
 		at := a.RemoteURL
 		if at == "" {
 			at = exps[0].URL
@@ -94,7 +106,7 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 			recorded = &rows[i]
 		}
 	}
-	look := s.tailnetLookForUse(ctx)
+	look := s.lookTailnet(ctx)
 	if recorded != nil && look.Err == nil {
 		// The entry is on record; what matters is whether it is still there.
 		sc, err := s.readServe(ctx)
@@ -134,6 +146,10 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	}
 	exp, err := s.addServeEntry(ctx, app, 0, look)
 	if err != nil {
+		return App{}, err
+	}
+	if err := s.verifyServeProxy(ctx, exp); err != nil {
+		s.undoServeEntry(ctx, exp)
 		return App{}, err
 	}
 	port := app.Port
@@ -199,21 +215,79 @@ func (s *AppService) Unexpose(ctx context.Context, appID string) (App, error) {
 		return App{}, herr.New("serve_entry_manual", "this app's tailnet address does not come from an entry Hearth made",
 			"Hearth takes away only its own entries; remove yours with `tailscale serve --https=<port> off`")
 	}
-	look := s.tailnetLookForUse(ctx)
+	look := s.lookTailnet(ctx)
 	if look.Err != nil {
 		return App{}, look.Err
 	}
 	if err := s.takeAway(ctx, look.Status.Self.DNSName, recorded); err != nil {
 		return App{}, err
 	}
+	fallbackURL := s.directTailnetForPort(ctx, s.d.appLocalPort(app), look.Status.TailscaleIPv4())
 	published := kind == "service" || kind == "static"
-	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, s.d.Now().Unix()); err != nil {
+	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, fallbackURL, s.d.Now().Unix()); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return App{}, appNotFound(appID)
 		}
 		return App{}, storeErr(err, "failed to save the exposure")
 	}
 	return s.Get(ctx, appID)
+}
+
+// verifyServeProxy probes the newly created tailscale serve HTTPS entry against
+// the service's own answer. If the reverse proxy clearly fails (connection
+// refused, TLS failure, 5xx, or a 4xx like Home Assistant's 400 that the
+// service itself does not return), it returns serve_proxy_rejected so Expose
+// can roll back the serve entry and leave the app unchanged. Inconclusive
+// probes (timeouts, DNS failures, resets, or missing Discover) are allowed.
+func (s *AppService) verifyServeProxy(ctx context.Context, exp *store.Exposure) error {
+	if s.d.Discover == nil || exp == nil || exp.URL == "" || exp.Target == "" {
+		return nil
+	}
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	targetURL := strings.TrimSuffix(exp.Target, "/") + "/"
+	own, err := s.d.Discover.Probe(cctx, targetURL)
+	if err != nil {
+		return nil
+	}
+	got, err := s.d.Discover.Probe(cctx, exp.URL)
+	if entryAnswers(got, err, own) {
+		return nil
+	}
+	detail := fmt.Sprint(err)
+	if err == nil {
+		detail = "HTTP " + strconv.Itoa(got.Status)
+	}
+	return herr.New("serve_proxy_rejected",
+		fmt.Sprintf("通过 tailscale serve 反向代理访问该应用失败（%s），已撤销 HTTPS 条目并保持原地址不变", detail),
+		"该应用可能拒绝反向代理转发（如未信任 X-Forwarded-For，常见于 Home Assistant），请在应用配置中允许本机反代后重试，或继续使用 HTTP 直连")
+}
+
+// directTailnetForPort checks whether the service on port can be reached
+// directly over the node's Tailscale IP without tailscale serve (bound to all
+// interfaces or to the Tailscale CGNAT IP). Returns "" otherwise.
+func (s *AppService) directTailnetForPort(ctx context.Context, port int, tailscaleIP string) string {
+	if port <= 0 || s.d.Discover == nil {
+		return ""
+	}
+	cctx, cancel := context.WithTimeout(ctx, tailnetLookTimeout)
+	defer cancel()
+	listeners, err := s.d.Discover.Listeners(cctx)
+	if err != nil {
+		return ""
+	}
+	var last discover.Listen
+	found := false
+	for _, l := range listeners {
+		if l.Port == port {
+			last = l
+			found = true
+		}
+	}
+	if !found {
+		return ""
+	}
+	return directTailnet(last.Bind, last.IP, false, tailscaleIP, port)
 }
 
 // takeAway removes recorded tailnet entries from tailscale serve, each while
@@ -282,8 +356,12 @@ func (s *AppService) followManualEntry(ctx context.Context, app App) (string, er
 		return "", storeErr(err, "failed to read exposures")
 	}
 	port := s.d.appLocalPort(app)
-	url := s.d.entryAddress(ctx, port, servedLocalPorts(sc, s.d.isLocalHost, hearth)[port])
-	if url == "" {
+	served := servedLocalPorts(sc, s.d.isLocalHost, hearth)[port]
+	if served == "" {
+		return "", nil
+	}
+	url := s.d.entryAddress(ctx, port, served)
+	if !isHTTPSURL(url) {
 		return "", nil
 	}
 	changed, err := s.d.Store.FollowServeEntry(ctx, app.ID, url, s.d.Now().Unix())

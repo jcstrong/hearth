@@ -206,8 +206,29 @@ test('remoteCell: every state of an app, and a blank column while Tailscale is n
   const exposed = cell('exposed')
   assert.deepEqual([exposed.kind, exposed.pill, exposed.port, exposed.url, exposed.note, exposed.action, exposed.unexpose], ['address', { label: '已暴露', tone: 'ok' }, 8501, remote, undefined, null, true])
   const manual = cell('manual', { managed: false })
-  assert.deepEqual([manual.kind, manual.pill.label, manual.url, manual.unexpose], ['address', '已暴露', remote, false], 'a user-made entry is exposed all the same')
+  assert.deepEqual([manual.kind, manual.pill.label, manual.url, manual.action, manual.unexpose], ['address', '已暴露', remote, null, false], 'a user-made HTTPS entry is exposed all the same with no upgrade button')
   assert.match(manual.note ?? '', /手动添加/, 'in the same badge style, with one line saying whose it is')
+  const directHttp = remoteCell(
+    app('x', 'manual', {
+      kind: 'link',
+      local_url: 'http://192.168.1.10:8333/',
+      lan_port: undefined,
+      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.90.80.9:8333/' },
+    }),
+    true,
+  )
+  assert.deepEqual([directHttp.kind, directHttp.action, directHttp.unexpose], ['address', 'upgrade', false], 'local HTTP direct app offers upgrade to https')
+  assert.match(directHttp.note ?? '', /Tailscale IP 直连/)
+  const externalHttp = remoteCell(
+    app('x', 'manual', {
+      kind: 'link',
+      local_url: undefined,
+      lan_port: undefined,
+      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.90.80.9:8333/' },
+    }),
+    true,
+  )
+  assert.equal(externalHttp.action, null, 'non-local HTTP manual entry does not offer upgrade')
   assert.deepEqual([cell('broken').kind, cell('broken').pill.tone, cell('broken').url, cell('broken').unexpose], ['address', 'warn', remote, true])
   assert.deepEqual([cell('changed').kind, cell('changed').pill.label, cell('changed').unexpose], ['pill', '被手动改过', true])
   assert.deepEqual([cell('removed').kind, cell('removed').action, cell('removed').unexpose], ['button', 'reexpose', true])
