@@ -177,6 +177,16 @@ export function previewTarget(app: PreviewApp, pageHostname: string, secure: boo
 }
 
 /**
+ * Whether the app's own preview address is an HTTP page inside an HTTPS one
+ * (lib/embed.ts mixed content): the browser does not load it, so the preview
+ * cannot show that page (「HTTP 页面被拦截」). False without a preview address —
+ * what the preview shows then is not a framed page.
+ */
+export function previewMixed(app: PreviewApp, pageHostname: string, secure: boolean, pageOrigin?: string): boolean {
+  return (app.preview_url ?? '').trim() !== '' && previewTarget(app, pageHostname, secure, pageOrigin)?.kind === 'mixed'
+}
+
+/**
  * The page region whose page the preview shows — the one the server's look at
  * a page (the embed check of a widget) says something about it. It is the
  * first region that is loaded from the same origin as the preview's page;

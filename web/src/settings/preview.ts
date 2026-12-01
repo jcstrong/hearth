@@ -1,6 +1,7 @@
 import { resolveOpenTarget } from '../lib/open'
 import { ApiError } from '../lib/api'
 import type { AppMetaPatch, HomeApp, Integration, PreviewOrientation } from '../lib/types'
+import { previewMixed } from '../lib/widget'
 import { validLinkUrl } from './appform'
 
 // The app page's preview settings: whether the server keeps them, what the
@@ -54,6 +55,34 @@ export const PREVIEW_REFUSED_TEXT = '该页面不允许被嵌入，无法配置�
 /** Whether a failed write is the server refusing the preview address; nothing was saved then. */
 export function previewRefused(e: unknown): boolean {
   return e instanceof ApiError && e.code === PREVIEW_REFUSED_CODE
+}
+
+/** Said under the address field after an address that this page cannot show was not kept. */
+export const PREVIEW_MIXED_TEXT = '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；这个地址没有保存，请填 HTTPS 地址'
+
+/** What saving a typed preview address comes to, once it is well-formed (previewUrlProblem). */
+export type PreviewUrlSave =
+  /** Nothing to write: the address is what the app has. */
+  | { kind: 'unchanged' }
+  /** Store it. */
+  | { kind: 'store'; url: string }
+  /**
+   * An HTTP page inside this HTTPS one, which the browser blocks
+   * (lib/widget.ts previewMixed): it is not kept. The app's own address is
+   * deleted when it was this one (`clear`), and left as it is otherwise.
+   */
+  | { kind: 'mixed'; clear: boolean }
+
+/**
+ * Whether a typed preview address can be shown where this page is opened,
+ * and so whether it is kept. Only the browser knows whether the page is
+ * HTTPS, so the server cannot say it; the preview decides the same way
+ * (lib/embed.ts), so an address kept here is one the preview can load.
+ */
+export function previewUrlSave(app: HomeApp, url: string, pageHostname: string, secure: boolean, pageOrigin?: string): PreviewUrlSave {
+  if (previewMixed({ ...app, preview_url: url }, pageHostname, secure, pageOrigin)) return { kind: 'mixed', clear: url === (app.preview_url ?? '') }
+  if (url === (app.preview_url ?? '')) return { kind: 'unchanged' }
+  return { kind: 'store', url }
 }
 
 /**

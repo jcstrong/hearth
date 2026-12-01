@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { ApiError } from '../lib/api'
 import type { HomeApp } from '../lib/types'
 import {
+  PREVIEW_MIXED_TEXT,
   PREVIEW_ORIENTATIONS,
   PREVIEW_REFUSED_CODE,
   PREVIEW_REFUSED_TEXT,
@@ -13,6 +14,7 @@ import {
   previewRefused,
   previewUrlOf,
   previewUrlProblem,
+  previewUrlSave,
   regionAddress,
   supportsPreview,
 } from './preview'
@@ -145,4 +147,26 @@ test('previewRefused: the server saying the page will not be framed, and nothing
   assert.equal(previewRefused(new Error('preview_not_embeddable')), false)
   assert.equal(previewRefused(undefined), false)
   assert.equal(PREVIEW_REFUSED_TEXT, '该页面不允许被嵌入，无法配置为预览')
+})
+
+test('previewUrlSave: an HTTP page inside an HTTPS page is not kept; everything else is stored, or left alone when it is what the app has', () => {
+  const HTTPS = 'https://example.test/mobile/'
+  const HTTP = 'http://192.168.1.10:8096/'
+  const plain: HomeApp = { ...service, remote_url: undefined, preview_url: undefined }
+  const stored: HomeApp = { ...plain, preview_url: HTTP }
+  const table: { name: string; app: HomeApp; url: string; secure?: boolean; want: unknown }[] = [
+    { name: 'nothing typed, nothing stored', app: plain, url: '', want: { kind: 'unchanged' } },
+    { name: 'an address that can be shown is stored, over HTTP or HTTPS', app: plain, url: HTTPS, secure: true, want: { kind: 'store', url: HTTPS } },
+    { name: 'an HTTP address on an HTTP page is stored', app: plain, url: HTTP, want: { kind: 'store', url: HTTP } },
+    { name: 'the address the app has is left alone', app: { ...plain, preview_url: HTTPS }, url: HTTPS, secure: true, want: { kind: 'unchanged' } },
+    { name: 'clearing the address is stored', app: stored, url: '', secure: true, want: { kind: 'store', url: '' } },
+    { name: 'an HTTP address on an HTTPS page is not kept, and the app keeps what it had (nothing)', app: plain, url: HTTP, secure: true, want: { kind: 'mixed', clear: false } },
+    { name: '…and the app keeps the other address it had', app: { ...plain, preview_url: HTTPS }, url: HTTP, secure: true, want: { kind: 'mixed', clear: false } },
+    { name: 'the address the app has, an HTTP one on an HTTPS page, is deleted', app: stored, url: HTTP, secure: true, want: { kind: 'mixed', clear: true } },
+    { name: 'an address on the app own machine goes to the tailnet address on an HTTPS page: it can be shown, so it is stored', app: service, url: 'http://127.0.0.1:5111/player', secure: true, want: { kind: 'store', url: 'http://127.0.0.1:5111/player' } },
+    { name: 'a page Hearth hosts is on the page own origin: stored on an HTTPS page', app: plain, url: '/w/weather/preview', secure: true, want: { kind: 'store', url: '/w/weather/preview' } },
+    { name: 'a page Hearth hosts and stored as such is left alone', app: { ...plain, preview_url: '/w/weather/preview' }, url: '/w/weather/preview', secure: true, want: { kind: 'unchanged' } },
+  ]
+  for (const t of table) assert.deepEqual(previewUrlSave(t.app, t.url, TAILNET, t.secure ?? false), t.want, t.name)
+  assert.equal(PREVIEW_MIXED_TEXT, '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；这个地址没有保存，请填 HTTPS 地址')
 })

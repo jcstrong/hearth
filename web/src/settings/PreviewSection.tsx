@@ -1,15 +1,18 @@
 import { useEffect, useId, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import type { AppMetaPatch, HomeApp, Integration } from '../lib/types'
+import { pageSecure } from '../lib/widget'
 import { showToast } from '../state/store'
 import {
   agentPreviewRequest,
   isHostedPreviewPath,
   orientationOf,
+  PREVIEW_MIXED_TEXT,
   PREVIEW_ORIENTATIONS,
   PREVIEW_REFUSED_TEXT,
   previewUrlOf,
   previewUrlProblem,
+  previewUrlSave,
   type PreviewSave,
 } from './preview'
 import { Footnote, Lead, SectionHead } from './parts'
@@ -49,8 +52,16 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
   // as long as the field holds it. The field keeps what was typed, to be
   // corrected; the app keeps what it had.
   const [refused, setRefused] = useState<string | null>(null)
+  // The last address tried was an HTTP page inside this HTTPS one: the browser
+  // blocks it, so it was not kept — said under the field until the next change.
+  const [mixed, setMixed] = useState(false)
   // An outside change of the stored address refills the field.
   useEffect(() => setUrl(app.preview_url ?? ''), [app.preview_url])
+
+  // Where this page is opened; whether an address can be shown here depends on it.
+  const hostname = window.location.hostname
+  const origin = window.location.origin
+  const secure = pageSecure()
 
   const why = editing ? '编辑主屏时不能预览' : blockKey === null ? '当前布局的主屏上没有这个应用的块；放上去以后可以从这里预览' : null
 
@@ -62,8 +73,16 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
     }
     setUrlErr(false)
     setRefused(null)
-    if (t === (app.preview_url ?? '')) return
-    void onSave({ preview_url: t }).then((out) => setRefused(out === 'refused' ? t : null))
+    const out = previewUrlSave(app, t, hostname, secure, origin)
+    setMixed(out.kind === 'mixed')
+    if (out.kind === 'mixed') {
+      // The field goes back to what the app keeps; a stored address that was this one is deleted, and the field refills once it is gone.
+      if (out.clear) void onSave({ preview_url: '' })
+      else setUrl(app.preview_url ?? '')
+      return
+    }
+    if (out.kind === 'unchanged') return
+    void onSave({ preview_url: out.url }).then((res) => setRefused(res === 'refused' ? out.url : null))
   }
 
   const copyForAgent = (): void => {
@@ -117,6 +136,7 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
                   onChange={(e) => {
                     setUrl(e.target.value)
                     setUrlErr(false)
+                    setMixed(false)
                   }}
                   onBlur={saveUrl}
                   onKeyDown={(e) => {
@@ -130,6 +150,8 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
                   <div className="st-fe">{previewUrlProblem(trimmedUrl, app.id)}</div>
                 ) : isRefused ? (
                   <div className="st-fe">{PREVIEW_REFUSED_TEXT}</div>
+                ) : mixed ? (
+                  <div className="st-fe">{PREVIEW_MIXED_TEXT}</div>
                 ) : hosted ? (
                   <div className="st-subhint">
                     <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 agent 用集成 API 生成交互预览

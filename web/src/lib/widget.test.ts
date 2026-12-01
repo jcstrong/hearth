@@ -13,6 +13,7 @@ import {
   pageSecure,
   popupShape,
   previewAspect,
+  previewMixed,
   previewOf,
   previewTarget,
   previewWidget,
@@ -269,6 +270,21 @@ test('previewTarget: the preview address, else the link own address with its pat
   // Without an access port the app is reached by its own address, and only from the machine itself.
   const own = { kind: 'service', source: 'cli', local_url: 'http://127.0.0.1:8080/', remote_url: undefined, lan_port: undefined } as const
   assert.deepEqual(previewTarget(own, 'localhost', false), { kind: 'url', url: 'http://127.0.0.1:8080/', via: 'declared' })
+})
+
+test('previewMixed: only the app own preview address, an HTTP page inside an HTTPS one, is one the browser blocks', () => {
+  const HTTP = 'http://192.168.1.10:8080/now/'
+  const table: { name: string; app: Parameters<typeof previewMixed>[0]; secure?: boolean; want: boolean }[] = [
+    { name: 'no address: the default preview is not a framed page', app: { ...OWN, remote_url: undefined }, secure: true, want: false },
+    { name: 'a blank address counts as none', app: { ...OWN, remote_url: undefined, preview_url: '  ' }, secure: true, want: false },
+    { name: 'an HTTP address on an HTTPS page', app: { ...OWN, remote_url: undefined, preview_url: HTTP }, secure: true, want: true },
+    { name: 'the same address on an HTTP page loads', app: { ...OWN, remote_url: undefined, preview_url: HTTP }, want: false },
+    { name: 'an address on the app own machine goes to its tailnet address on an HTTPS page: it loads', app: { ...OWN, remote_url: REMOTE, preview_url: HTTP }, secure: true, want: false },
+    { name: 'an HTTPS address anywhere', app: { ...OWN, remote_url: undefined, preview_url: 'https://example.test/mobile/' }, secure: true, want: false },
+    { name: 'a page Hearth hosts is on the page own origin', app: { ...OWN, remote_url: undefined, preview_url: '/w/photos/preview' }, secure: true, want: false },
+    { name: 'a link that would be blocked by default is not mixed while its own address can be shown', app: { ...ELSEWHERE, url: 'http://example.test/dash/', preview_url: 'https://example.test/mobile/' }, secure: true, want: false },
+  ]
+  for (const t of table) assert.equal(previewMixed(t.app, NAS, t.secure ?? false), t.want, t.name)
 })
 
 test('previewWidget: the page region the preview page is loaded from, if any', () => {
