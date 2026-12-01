@@ -38,6 +38,10 @@ func (s *UIService) loopbackBase(ctx context.Context) string {
 	return "http://" + s.d.addresses(ctx).Host
 }
 
+// LoopbackBase is loopbackBase for the entries outside the service package:
+// the address a browser on this machine loads Hearth's own pages from.
+func (s *UIService) LoopbackBase(ctx context.Context) string { return s.loopbackBase(ctx) }
+
 // serveUp probes whether `hearth serve` answers on the loopback address this
 // process knows. A one-shot command may have a data-dir of its own while the
 // user's serve runs on another; the pages and the proxy only exist behind the

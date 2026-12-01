@@ -19,7 +19,7 @@ func newWidgetCmd(cfg *config.Config) *cobra.Command {
 		Use:   "widget",
 		Short: "Widget page helpers: scaffold a starting page, shoot a real rendering",
 	}
-	widget.AddCommand(newWidgetScaffoldCmd(cfg))
+	widget.AddCommand(newWidgetScaffoldCmd(cfg), newWidgetShootCmd(cfg))
 	return widget
 }
 
