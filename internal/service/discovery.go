@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -1060,17 +1059,14 @@ func (s *DiscoveryService) Adopt(ctx context.Context, a Actor, id string) (App, 
 			return App{}, herr.New("candidate_adopted", "candidate "+id+" is already an app",
 				`already added as app "`+row.AppID+`"`)
 		}
+		// The app was deleted: the service is under「已删除」, and adopting it
+		// again brings that app back as it was.
+		if _, err := s.d.Store.Reads().GetDeletedApp(ctx, row.AppID); err == nil {
+			return restoreApp(ctx, s.d, row.AppID)
+		}
 	}
 	now := s.d.Now().Unix()
-	app := App{
-		HostID: "local", Name: row.Name, Kind: "link",
-		URL: row.URL, LocalURL: row.LocalURL, RemoteURL: row.RemoteURL, Port: row.Port,
-		Owner: string(a), Source: "discovered", Status: "active",
-		// The candidate row outlives the service only for a day; the app
-		// keeps what the service was so the source can still be shown.
-		Container: row.Container, Image: row.Image, Process: row.Process, IconSlug: row.IconSlug,
-		CreatedAt: now, UpdatedAt: now,
-	}
+	app := appFromCandidate(row, string(a), now)
 	err = s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		aid, err := newAppID(ctx, tx.Reads, row.Name, "app-"+strconv.Itoa(row.Port))
 		if err != nil {
@@ -1080,31 +1076,15 @@ func (s *DiscoveryService) Adopt(ctx context.Context, a Actor, id string) (App, 
 		if err := tx.InsertApp(ctx, app); err != nil {
 			return storeErr(err, "failed to save the app")
 		}
-		if row.IconSlug != "" {
-			raw, _ := json.Marshal(IconDef{Src: "lib:" + row.IconSlug})
-			if err := tx.SetAppAppearance(ctx, aid, app.Name, string(raw), now); err != nil {
-				return storeErr(err, "failed to save the icon")
-			}
+		if err := saveCandidateIcon(ctx, tx, aid, row, now); err != nil {
+			return err
 		}
 		if err := tx.SetCandidateApp(ctx, id, aid); err != nil {
 			return storeErr(err, "failed to link the candidate")
 		}
 		// Its access port, so that phones reach the service through Hearth
 		// like any other app of this machine.
-		if target := s.d.lanTarget(app); target != "" {
-			rows, err := tx.Reads.LiveLanProxies(ctx)
-			if err != nil {
-				return storeErr(err, "failed to read the access ports")
-			}
-			exp, err := s.d.newLanExposure(ctx, aid, target, now, rows)
-			if err != nil {
-				return err
-			}
-			if err := tx.InsertExposure(ctx, *exp); err != nil {
-				return storeErr(err, "failed to save the access port")
-			}
-		}
-		return nil
+		return s.d.giveAccessPort(ctx, tx, aid, app, now)
 	})
 	if err != nil {
 		return App{}, err

@@ -148,7 +148,8 @@ func (h *handler) unpublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// DELETE applies to every kind. Delete also removes the serve
-	// entries Hearth created and clears the candidate link.
+	// entries Hearth created for service and static apps, and leaves the
+	// app under「已删除」.
 	app, err := h.svc.Apps.Delete(r.Context(), id)
 	if err != nil {
 		h.writeError(w, err)

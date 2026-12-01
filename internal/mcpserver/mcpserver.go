@@ -69,7 +69,9 @@ func newServer(get Provider, gate *callGate) *mcp.Server {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_unpublish",
 		Description: "Remove an app published through Hearth and the tailscale serve entry Hearth created for it. " +
-			"Entries Hearth did not create are never touched. Set keep_serve=true to only delete the record, " +
+			"Entries Hearth did not create are never touched. The app then sits under「添加应用 › 已删除」until the user restores it, " +
+			"and a discovery candidate of its service stays with it rather than being found again. " +
+			"Set keep_serve=true to only delete the record, " +
 			"or dry_run=true to report what would be removed without changing anything. Takes agent like every write tool.",
 	}, unpublishTool(get))
 

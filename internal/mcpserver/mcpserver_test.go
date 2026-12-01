@@ -924,7 +924,7 @@ func TestPublishUnpublishAgentAndDryRunOverMCP(t *testing.T) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		t.Fatalf("plan = %s (%v)", raw, err)
 	}
-	if p.Kind != "service" || len(p.ServeEntries) != 1 || p.ServeEntries[0].RemotePort != 5199 || !p.ReleasesCandidate {
+	if p.Kind != "service" || len(p.ServeEntries) != 1 || p.ServeEntries[0].RemotePort != 5199 || !p.ListedAsDeleted {
 		t.Fatalf("plan = %s", raw)
 	}
 	if apps := structuredOf(t, call("app_list", nil))["apps"].([]any); len(apps) != 1 {

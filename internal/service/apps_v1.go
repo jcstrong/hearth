@@ -1318,9 +1318,11 @@ func appBuiltinError() error {
 		"hide it from the home screen instead")
 }
 
-// Delete removes an app of any kind. Link apps lose their record and their
-// access port; service and static apps also lose the tailscale serve entries
-// Hearth created for them. Candidates linked to the app are released.
+// Delete removes an app of any kind and leaves it under「已删除」. Link apps
+// lose their access port; service and static apps also lose the tailscale
+// serve entries Hearth created for them. The widgets and the integration
+// secrets go with it. A candidate linked to the app stays linked: the service
+// is not found again under 发现 until the app is restored.
 func (s *AppService) Delete(ctx context.Context, appID string) (App, error) {
 	app, err := s.d.Store.GetApp(ctx, appID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -1348,9 +1350,6 @@ func (s *AppService) Delete(ctx context.Context, appID string) (App, error) {
 			return App{}, err
 		}
 		app = *a
-	}
-	if err := s.d.Store.ClearCandidateApp(ctx, appID); err != nil {
-		return App{}, storeErr(err, "failed to release the candidates")
 	}
 	if err := s.d.Store.DeleteAppWidgets(ctx, appID); err != nil {
 		return App{}, storeErr(err, "failed to delete app widgets")

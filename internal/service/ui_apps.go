@@ -470,9 +470,20 @@ func (s *UIService) IconFile(ctx context.Context, appID, variant string) (IconFi
 	default:
 		return IconFile{}, herr.New("invalid_variant", fmt.Sprintf("icon variant %q is invalid", variant), "use dark or mono, or omit it")
 	}
-	app, err := getApp(ctx, s.d.Store.Reads(), appID)
-	if err != nil {
-		return IconFile{}, err
+	r := s.d.Store.Reads()
+	app, err := r.GetApp(ctx, appID)
+	if errors.Is(err, store.ErrNotFound) {
+		// An app under「已删除」keeps its icon for as long as it is listed there.
+		d, derr := r.GetDeletedApp(ctx, appID)
+		if errors.Is(derr, store.ErrNotFound) {
+			return IconFile{}, appNotFound(appID)
+		}
+		if derr != nil {
+			return IconFile{}, storeErr(derr, "failed to read app")
+		}
+		app = d.App
+	} else if err != nil {
+		return IconFile{}, storeErr(err, "failed to read app")
 	}
 	return s.d.Icons.File(ctx, app, variant)
 }

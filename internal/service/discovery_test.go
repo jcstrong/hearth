@@ -466,16 +466,28 @@ func TestAdopt(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 
-	// ④ delete and adopt again: the tombstone yields immich-2
+	// ④ delete and adopt again: the deleted app comes back as it was
 	if _, err := svc.Apps.Delete(bg, "immich"); err != nil {
 		t.Fatal(err)
+	}
+	if gone, err := svc.UI.DeletedApps(bg); err != nil || len(gone) != 1 || gone[0].ID != "immich" {
+		t.Fatalf("④ deleted = %+v err = %v", gone, err)
+	}
+	if cands, err := svc.Discovery.Candidates(bg); err != nil || len(cands) != 0 {
+		t.Fatalf("④ the deleted service is found under 发现: %+v err = %v", cands, err)
 	}
 	app2, err := svc.Discovery.Adopt(bg, ActorUser, "docker:immich_server:2283")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if app2.ID != "immich-2" {
-		t.Fatalf("second adoption id = %q, want immich-2", app2.ID)
+	if app2.ID != "immich" {
+		t.Fatalf("④ the app came back as %q, want immich", app2.ID)
+	}
+	if gone, err := svc.UI.DeletedApps(bg); err != nil || len(gone) != 0 {
+		t.Fatalf("④ still deleted: %+v err = %v", gone, err)
+	}
+	if cands, err := svc.Discovery.Candidates(bg); err != nil || len(cands) != 1 || cands[0].AppID != "immich" {
+		t.Fatalf("④ candidates = %+v err = %v", cands, err)
 	}
 }
 

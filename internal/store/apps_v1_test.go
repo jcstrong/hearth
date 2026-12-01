@@ -283,37 +283,6 @@ func TestSetAppMuteAndKey(t *testing.T) {
 	}
 }
 
-func TestClearCandidateApp(t *testing.T) {
-	st := openTest(t)
-	ctx := context.Background()
-	for _, id := range []string{"p1", "p2"} {
-		if _, err := st.db.ExecContext(ctx,
-			`INSERT INTO candidates (id, source, port, bind, name, local_url, first_seen, last_seen, app_id)
-			 VALUES (?, 'port', 1, 'all', 'x', 'http://127.0.0.1:1/', 1, 1, ?)`, id, "a"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := st.db.ExecContext(ctx,
-		`INSERT INTO candidates (id, source, port, bind, name, local_url, first_seen, last_seen)
-		 VALUES ('p3', 'port', 2, 'all', 'y', 'http://127.0.0.1:2/', 1, 1)`); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.ClearCandidateApp(ctx, "a"); err != nil {
-		t.Fatal(err)
-	}
-	var linked int
-	if err := st.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM candidates WHERE app_id = 'a'`).Scan(&linked); err != nil {
-		t.Fatal(err)
-	}
-	if linked != 0 {
-		t.Fatalf("%d candidates still linked", linked)
-	}
-	// clearing an unknown app is a no-op, not an error
-	if err := st.ClearCandidateApp(ctx, "nope"); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSettingTx(t *testing.T) {
 	st := openTest(t)
 	ctx := context.Background()

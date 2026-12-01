@@ -423,7 +423,8 @@ func TestRotateNotifyKey(t *testing.T) {
 func TestDelete(t *testing.T) {
 	ctx := context.Background()
 
-	// ① deleting a link releases its candidate row
+	// ① deleting a link leaves it under 已删除 with its candidate still
+	// linked: the service is not found under 发现 again until it is restored
 	dir := t.TempDir()
 	svc, _ := newV1SvcAt(t, dir)
 	if _, err := svc.Apps.AddLink(ctx, ActorUser, NewLinkApp{Name: "Immich", URL: "http://192.168.1.10:2283/"}); err != nil {
@@ -449,8 +450,14 @@ func TestDelete(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM candidates WHERE app_id = 'immich'`).Scan(&linked); err != nil {
 		t.Fatal(err)
 	}
-	if linked != 0 {
-		t.Fatal("① candidates.app_id was not cleared")
+	if linked != 1 {
+		t.Fatal("① the candidate was unlinked from the deleted app")
+	}
+	if cands, err := svc.Discovery.Candidates(ctx); err != nil || len(cands) != 0 {
+		t.Fatalf("① the service is found under 发现 again: %+v err = %v", cands, err)
+	}
+	if gone, err := svc.UI.DeletedApps(ctx); err != nil || len(gone) != 1 || gone[0].ID != "immich" || gone[0].Name != "Immich" {
+		t.Fatalf("① deleted = %+v err = %v", gone, err)
 	}
 
 	// ② deleting a service removes the Hearth-created serve entry
@@ -707,7 +714,7 @@ func TestPlanUnpublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Kind != "service" || plan.KeepServe || !plan.ReleasesCandidate || !plan.DeletesWidgets ||
+	if plan.Kind != "service" || plan.KeepServe || !plan.ListedAsDeleted || !plan.DeletesWidgets ||
 		len(plan.ServeEntries) != 1 || plan.ServeEntries[0].RemotePort != 5199 || plan.ServeEntries[0].Target != "http://127.0.0.1:5199" ||
 		len(plan.Warnings) != 0 {
 		t.Fatalf("service plan = %+v", plan)
@@ -718,7 +725,7 @@ func TestPlanUnpublish(t *testing.T) {
 
 	// A link app only loses its record.
 	if plan, err = svc.Apps.PlanUnpublish(ctx, "immich", false); err != nil ||
-		plan.Kind != "link" || len(plan.ServeEntries) != 0 || !plan.ReleasesCandidate || !plan.DeletesWidgets {
+		plan.Kind != "link" || len(plan.ServeEntries) != 0 || !plan.ListedAsDeleted || !plan.DeletesWidgets {
 		t.Fatalf("link plan = %+v err = %v", plan, err)
 	}
 
@@ -732,7 +739,7 @@ func TestPlanUnpublish(t *testing.T) {
 
 	// keep_serve leaves the entry alone, so there is nothing that could fail.
 	if plan, err = svc.Apps.PlanUnpublish(ctx, "demo", true); err != nil ||
-		!plan.KeepServe || len(plan.ServeEntries) != 0 || plan.ReleasesCandidate || plan.DeletesWidgets || len(plan.Warnings) != 0 {
+		!plan.KeepServe || len(plan.ServeEntries) != 0 || plan.ListedAsDeleted || plan.DeletesWidgets || len(plan.Warnings) != 0 {
 		t.Fatalf("keep-serve plan = %+v err = %v", plan, err)
 	}
 

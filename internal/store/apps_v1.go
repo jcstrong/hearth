@@ -143,15 +143,6 @@ func (r Reads) UnreadCounts(ctx context.Context, seenID int64) (map[string]int, 
 	return out, rows.Err()
 }
 
-// ClearCandidateApp empties candidates.app_id for every candidate linked to
-// the app, so they show up under "发现" again right after a delete.
-func (s *Store) ClearCandidateApp(ctx context.Context, appID string) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE candidates SET app_id = NULL WHERE app_id = ?`, appID); err != nil {
-		return fmt.Errorf("clear candidate app %q: %w", appID, err)
-	}
-	return nil
-}
-
 // IntegrationSecrets returns every stored secret for appID keyed by integration name.
 func (r Reads) IntegrationSecrets(ctx context.Context, appID string) (map[string]string, error) {
 	rows, err := r.q.QueryContext(ctx,

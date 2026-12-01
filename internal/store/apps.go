@@ -73,17 +73,19 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-func scanApp(r rowScanner) (App, error) {
+// scanApp reads the appColumns of one row, then whatever extra destinations
+// the query put after them.
+func scanApp(r rowScanner, extra ...any) (App, error) {
 	var a App
 	var icon, desc, local, remote, workdir, nkey sql.NullString
 	var u, widgets, integrations, health sql.NullString
 	var container, image, process, iconSlug sql.NullString
 	var port, staticVersion, mutedUntil, healthCheckedAt sql.NullInt64
 	var managed, noExpose int
-	err := r.Scan(&a.ID, &a.HostID, &a.Name, &icon, &desc, &a.Kind, &local, &remote, &port, &workdir,
+	err := r.Scan(append([]any{&a.ID, &a.HostID, &a.Name, &icon, &desc, &a.Kind, &local, &remote, &port, &workdir,
 		&a.Owner, &a.Source, &a.Status, &managed, &nkey, &a.CreatedAt, &a.UpdatedAt,
 		&u, &widgets, &integrations, &staticVersion, &mutedUntil, &health, &healthCheckedAt,
-		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation)
+		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation}, extra...)...)
 	if err != nil {
 		return a, err
 	}

@@ -611,12 +611,14 @@ func (s *AppService) forgetOrphansOf(ctx context.Context, id string) {
 // UnpublishPlan is what an unpublish would do to an app, worked out without
 // changing anything.
 type UnpublishPlan struct {
-	App               App        `json:"app"`
-	Kind              string     `json:"kind"` // service | link | static | builtin
-	KeepServe         bool       `json:"keep_serve"`
-	ServeEntries      []Exposure `json:"serve_entries"` // Hearth-created entries that would be removed
-	ReleasesCandidate bool       `json:"releases_candidate"`
-	DeletesWidgets    bool       `json:"deletes_widgets"`
+	App          App        `json:"app"`
+	Kind         string     `json:"kind"` // service | link | static | builtin
+	KeepServe    bool       `json:"keep_serve"`
+	ServeEntries []Exposure `json:"serve_entries"` // Hearth-created entries that would be removed
+	// ListedAsDeleted: the app would be left under「添加应用 › 已删除」,
+	// its discovery candidate staying with it instead of being found again.
+	ListedAsDeleted bool `json:"listed_as_deleted"`
+	DeletesWidgets  bool `json:"deletes_widgets"`
 	// Warnings say why the real run may still stop before it is done.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -643,7 +645,7 @@ func (s *AppService) PlanUnpublish(ctx context.Context, id string, keepServe boo
 	if keepServe {
 		return plan, nil
 	}
-	plan.ReleasesCandidate, plan.DeletesWidgets = true, true
+	plan.ListedAsDeleted, plan.DeletesWidgets = true, true
 	for _, e := range exps {
 		if e.Managed {
 			plan.ServeEntries = append(plan.ServeEntries, e)

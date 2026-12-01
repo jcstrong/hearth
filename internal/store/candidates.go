@@ -108,9 +108,14 @@ func (s *Store) UpsertCandidates(ctx context.Context, scanAt int64, rows []Candi
 	})
 }
 
-// ListCandidates returns the live candidates, by name then id (GET /api/candidates).
+// ListCandidates returns the live candidates, by name then id (GET
+// /api/candidates). One linked to a deleted app is left out: the app is
+// under「已删除」, and the service goes back to being found once it is
+// restored.
 func (r Reads) ListCandidates(ctx context.Context) ([]CandidateRow, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT `+candidateColumns+` FROM candidates WHERE gone = 0 ORDER BY name, id`)
+	rows, err := r.q.QueryContext(ctx, `SELECT `+candidateColumns+` FROM candidates
+		WHERE gone = 0 AND NOT (app_id IS NOT NULL AND EXISTS (SELECT 1 FROM apps a WHERE a.id = candidates.app_id AND a.deleted_at IS NOT NULL))
+		ORDER BY name, id`)
 	if err != nil {
 		return nil, fmt.Errorf("list candidates: %w", err)
 	}

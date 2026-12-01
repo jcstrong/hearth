@@ -39,6 +39,9 @@ func (h *handler) registerV1(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/apps/{id}/mute", h.muteApp)
 	mux.HandleFunc("POST /api/apps/{id}/notify-key", h.rotateNotifyKey)
 	mux.HandleFunc("POST /api/apps/{id}/notify-test", h.notifyTest)
+	// The apps a delete left under「添加应用 › 已删除」, and the way back.
+	mux.HandleFunc("GET /api/deleted-apps", h.listDeletedApps)
+	mux.HandleFunc("POST /api/apps/{id}/restore", h.restoreApp)
 	// Same-origin / sandboxed-widget read-only API proxy for custodian integrations.
 	mux.HandleFunc("GET /api/apps/{id}/integrations/{name}/proxy", h.proxyIntegration)
 	mux.HandleFunc("GET /api/apps/{id}/integrations/{name}/proxy/{rest...}", h.proxyIntegration)
@@ -49,6 +52,7 @@ func (h *handler) registerV1(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/discovery/scan", h.scan)
 	mux.HandleFunc("POST /api/candidates/{id}/adopt", h.adoptCandidate)
 	mux.HandleFunc("GET /api/candidates/{id}/icon", h.candidateIcon)
+	mux.HandleFunc("DELETE /api/candidates/{id}", h.deleteCandidate)
 	// notifications
 	mux.HandleFunc("GET /api/notifications/recent", h.recentNotifications)
 	mux.HandleFunc("POST /api/notifications/seen", h.markSeen)
@@ -351,6 +355,45 @@ func (h *handler) candidateIcon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	serveIconFile(w, r, f)
+}
+
+// deleteCandidate moves a discovered service under「已删除」and answers with
+// its entry there.
+func (h *handler) deleteCandidate(w http.ResponseWriter, r *http.Request) {
+	app, err := h.svc.Discovery.DeleteCandidate(r.Context(), service.ActorUser, r.PathValue("id"))
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	out, err := h.svc.UI.DeletedApp(r.Context(), app.ID)
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handler) listDeletedApps(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.UI.DeletedApps(r.Context())
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	if out == nil {
+		out = []service.DeletedApp{}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// restoreApp brings an app back from「已删除」and answers with it as the home
+// screen has it.
+func (h *handler) restoreApp(w http.ResponseWriter, r *http.Request) {
+	app, err := h.svc.Apps.Restore(r.Context(), r.PathValue("id"))
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	h.homeAppBody(w, r, app.ID, http.StatusOK)
 }
 
 func (h *handler) recentNotifications(w http.ResponseWriter, r *http.Request) {

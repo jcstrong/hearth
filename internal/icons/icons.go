@@ -77,7 +77,7 @@ func New(st *store.Store, dataDir string) *Resolver {
 	r := newResolver(filepath.Join(dataDir, "icons"))
 	if st != nil {
 		r.defOf = func(ctx context.Context, appID string) (string, error) {
-			return st.Reads().AppIconDef(ctx, appID)
+			return st.Reads().AppIconDefAny(ctx, appID)
 		}
 	}
 	return r

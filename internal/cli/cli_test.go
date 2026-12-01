@@ -504,7 +504,7 @@ func TestUnpublishDryRunAndAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	want := "dry run: nothing was changed\nwould remove demo (Demo, static)\n  release its discovery candidate\n  delete its widgets\n"
+	want := "dry run: nothing was changed\nwould remove demo (Demo, static)\n  leave it under 已删除 (its discovery candidate stays with it)\n  delete its widgets\n"
 	if out != want {
 		t.Errorf("dry run = %q, want %q", out, want)
 	}
@@ -526,7 +526,7 @@ func TestUnpublishDryRunAndAgent(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &plan); err != nil {
 		t.Fatalf("output = %q (err %v)", out, err)
 	}
-	if plan.Kind != "static" || plan.KeepServe || !plan.ReleasesCandidate || !plan.DeletesWidgets ||
+	if plan.Kind != "static" || plan.KeepServe || !plan.ListedAsDeleted || !plan.DeletesWidgets ||
 		plan.ServeEntries == nil || len(plan.ServeEntries) != 0 || plan.App.ID != "demo" || plan.App.NotifyKey != "" {
 		t.Errorf("plan = %+v", plan)
 	}

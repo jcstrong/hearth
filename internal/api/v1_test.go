@@ -222,6 +222,9 @@ func TestV1Routes(t *testing.T) {
 		{"iconlib icon", "GET", "/api/iconlib/immich", "", 200, svgCheck},
 		{"kit css", "GET", "/w/_kit/kit.css?mode=dark&device=phone", "", 200, kitCheck},
 		{"delete app", "DELETE", "/api/apps/immich", "", 200, jsonCheck},
+		{"deleted apps", "GET", "/api/deleted-apps", "", 200, jsonCheck},
+		{"restore app", "POST", "/api/apps/immich/restore", "", 200, jsonCheck},
+		{"delete candidate", "DELETE", "/api/candidates/docker:jellyfin:8096", "", 200, jsonCheck},
 	}
 	for _, s := range steps {
 		t.Run(s.name, func(t *testing.T) {
@@ -233,9 +236,36 @@ func TestV1Routes(t *testing.T) {
 		})
 	}
 
+	// The trash, end to end: the deleted link is listed until it is restored,
+	// the deleted candidate is listed in its turn and leaves the candidate
+	// list; neither can be restored or deleted twice.
+	code, body := get(t, base+"/api/deleted-apps")
+	if code != 200 || !strings.Contains(string(body), `"id":"jellyfin"`) || !strings.Contains(string(body), `"deleted_at"`) {
+		t.Fatalf("deleted apps = %d %s", code, body)
+	}
+	if strings.Contains(string(body), `"id":"immich"`) {
+		t.Fatalf("the restored link is still listed: %s", body)
+	}
+	code, body = post(t, base+"/api/apps/jellyfin/restore")
+	if code != 200 || !strings.Contains(string(body), `"kind":"link"`) || !strings.Contains(string(body), `"source":"discovered"`) {
+		t.Fatalf("restore = %d %s", code, body)
+	}
+	code, _ = post(t, base+"/api/apps/immich/restore")
+	if code != 404 {
+		t.Fatalf("restore twice = %d", code)
+	}
+	code, _ = do(t, "DELETE", base+"/api/candidates/docker:jellyfin:8096", "")
+	if code != 409 {
+		t.Fatalf("delete candidate twice = %d", code)
+	}
+	code, body = get(t, base+"/api/candidates")
+	if code != 200 || !strings.Contains(string(body), `"app_id":"jellyfin"`) {
+		t.Fatalf("candidates after restore = %d %s", code, body)
+	}
+
 	// /api/notify needs the bearer key; the rotate step invalidated the
 	// publish key, so rotate once more and use that.
-	code, body := post(t, base+"/api/apps/demo-w/notify-key")
+	code, body = post(t, base+"/api/apps/demo-w/notify-key")
 	if code != 200 {
 		t.Fatalf("notify-key status = %d body = %s", code, body)
 	}

@@ -516,8 +516,8 @@ func printUnpublishPlan(w io.Writer, p *service.UnpublishPlan) error {
 			return err
 		}
 	}
-	if p.ReleasesCandidate {
-		if _, err := fmt.Fprintln(w, "  release its discovery candidate"); err != nil {
+	if p.ListedAsDeleted {
+		if _, err := fmt.Fprintln(w, "  leave it under 已删除 (its discovery candidate stays with it)"); err != nil {
 			return err
 		}
 	}

@@ -141,8 +141,16 @@ func TestMCPUnpublishDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cand.AppID != "" {
-		t.Fatalf("candidates.app_id = %q, want cleared", cand.AppID)
+	// The app sits under 已删除: the candidate stays with it and is not found again.
+	if cand.AppID != "openclaw-gateway" {
+		t.Fatalf("candidates.app_id = %q, want it kept on the deleted app", cand.AppID)
+	}
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "candidates_list", Arguments: map[string]any{}})
+	if err != nil || res.IsError {
+		t.Fatalf("candidates_list: err=%v res=%s", err, text(t, res))
+	}
+	if strings.Contains(text(t, res), "port:18789") {
+		t.Fatalf("the deleted app's service is found again: %s", text(t, res))
 	}
 }
 
