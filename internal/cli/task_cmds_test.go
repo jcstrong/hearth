@@ -233,3 +233,23 @@ func TestAgentDocsTopics(t *testing.T) {
 		t.Error("checklist still tells the agent to curl the preview address")
 	}
 }
+
+// The help texts name the task entry points and the --query flag.
+func TestHelpTextsMentionTaskFlow(t *testing.T) {
+	out, err := run(t, "app", "api", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "--query") || !strings.Contains(out, "never into the path") {
+		t.Fatalf("app api help =\n%s", out)
+	}
+	out, err = run(t, "app", "widget", "set", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"hearth task open <app_id>", "hearth task check"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("app widget set help lacks %q:\n%s", want, out)
+		}
+	}
+}

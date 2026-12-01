@@ -479,6 +479,11 @@ func itemNotFound(key string) error {
 	return herr.New("layout_item_not_found", "no item "+key+" in this layout", "call layout_get to see item keys; hidden apps must be restored first")
 }
 
+// sizeWarningText is the enlarged-icon fallback hint one size carries.
+func sizeWarningText(s uikit.Size) string {
+	return fmt.Sprintf("该应用没有 %s 尺寸组件，将显示为放大图标占位", s)
+}
+
 // sizeWarning reports the enlarged-icon fallback hint: it fires
 // only when the app declared no widget covering s, so an app that serves the
 // size stays silent.
@@ -496,7 +501,7 @@ func sizeWarning(apps []App, it uikit.Item, s uikit.Size) []string {
 			}
 		}
 	}
-	return []string{fmt.Sprintf("该应用没有 %s 尺寸组件，将显示为放大图标占位", s)}
+	return []string{sizeWarningText(s)}
 }
 
 func findItem(items []uikit.Item, key string) int {

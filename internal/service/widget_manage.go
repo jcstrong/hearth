@@ -374,7 +374,7 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 		if lerr != nil {
 			return zero, lerr
 		}
-		warns = append(warns, lres.Warnings...)
+		warns = append(warns, reframePlaceWarnings(lres.Warnings, decl, req.PlaceSize)...)
 	}
 
 	h, err := s.HomeApp(ctx, appID)
@@ -398,6 +398,31 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 		res.PreviewURL = s.d.notifyBase(ctx) + "/w/" + appID + "/" + decl.Name + "?" + q
 	}
 	return res, nil
+}
+
+// placeSizeUnchangedWarning is what a --place-size that moves nothing says.
+// The layout op's generic「没有变化，未记录变更」would contradict the same
+// answer's applied status and change_id: the widget write above them was
+// recorded.
+const placeSizeUnchangedWarning = "主屏位置未变化"
+
+// reframePlaceWarnings adjusts the layout op's warnings to the write's after
+// state. The op judges the store, which on a dry run does not hold this very
+// write: when the write registers the placed size, the enlarged-icon hint is
+// stale and drops. The generic no-change note names only the position, which
+// is all a place op decided.
+func reframePlaceWarnings(warnings []string, decl WidgetDecl, place uikit.Size) []string {
+	out := make([]string, 0, len(warnings))
+	for _, w := range warnings {
+		switch {
+		case w == noChangeWarning:
+			out = append(out, placeSizeUnchangedWarning)
+		case w == sizeWarningText(place) && declaresSize(decl.Sizes, place):
+		default:
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // RemoveWidget deletes one named widget declaration from an app (revertible).

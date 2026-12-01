@@ -202,7 +202,11 @@ A page Hearth hosts is checked when it is registered, on --dry-run too: each
 finding is one "warning: lint <code> @ <file>:<line>" line and never blocks.
 Pass --as-preview (with source=page, --file <path>) to host an interactive
 preview page at /w/<app_id>/<name> and point app.preview_url at it.
-See hearth agent-docs for the data shapes, the checks and the canvas.`,
+
+Start from hearth task open <app_id> (MCP task_open): it hands you the facts,
+the rules and the steps of this task. When the write is in, hearth task check
+<app_id> <name> (MCP task_check) is the acceptance gate. See hearth agent-docs
+for the data shapes, the checks and the canvas.`,
 		Example: `  hearth app widget set weather now --source embed --sizes m --url https://box.tailnet-name.ts.net:8080/now/ --place-size m
   hearth app widget set nas disks --source template --template-kind status --data-url http://127.0.0.1:8080/api/disks --sizes s,m --refresh 3600
   hearth app widget set photos stats --source page --file ./stats.html --sizes m --place-size m
@@ -278,8 +282,15 @@ func newAppAPICmd(cfg *config.Config) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "api <app_id> <integration_name> [path]",
 		Short: "Send a read-only GET through Hearth's integration proxy (uses server-held API secrets)",
+		Long: `Send one read-only GET through Hearth's integration proxy and print the body,
+with any API secret the server holds injected for you. Query parameters go to
+the --query flag (key=value, repeatable), never into the path argument: the
+path is appended to the integration's base URL as it is.
+
+  hearth app api plex Plex library/sections --query X-Plex-Container-Size=10`,
 		Example: `  hearth app api plex Plex library/sections --accept application/json
-  hearth app api immich Immich api/server/statistics --json`,
+  hearth app api immich Immich api/server/statistics --json
+  hearth app api weather 观测接口 metrics --query day=today`,
 		Args: cobra.RangeArgs(2, 3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			subPath := ""
