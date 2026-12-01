@@ -231,9 +231,11 @@ type AppMetaPatch struct {
 	Icon         *IconPatch     `json:"icon,omitempty"`
 	Widgets      *[]WidgetDecl  `json:"widgets,omitempty"`      // replace all; service & static only
 	Integrations *[]Integration `json:"integrations,omitempty"` // replace all
-	// Preview settings of the interactive preview, for the settings page: an
-	// http(s) address ("" = the app's own page) and auto | portrait | landscape
-	// ("" = auto). Not on the CLI or MCP, where nobody picks them by hand.
+	// Preview settings of the interactive preview: an http(s) address, a page
+	// Hearth hosts for the app (/w/<app id>/<name>), or "" (no page: the space
+	// bar shows the card or a widget), and auto | portrait | landscape ("" =
+	// auto). The settings page types them; the CLI and MCP pass them for an
+	// agent, through the same check of the page.
 	PreviewURL         *string `json:"preview_url,omitempty"`
 	PreviewOrientation *string `json:"preview_orientation,omitempty"`
 }

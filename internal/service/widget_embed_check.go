@@ -162,6 +162,21 @@ const EmbedRefused = "preview_not_embeddable"
 
 const embedRefusedHint = "use a page that allows being framed, host a preview page of the app's own (widget_set with as_preview), or leave preview_url empty"
 
+// embedRefusedHintUnasked is the hint when no page said where it shows the
+// preview — the CLI and MCP: a page that names hosts in frame-ancestors is
+// then refused for want of that address alone, so the hint says to pass it.
+const embedRefusedHintUnasked = embedRefusedHint +
+	"; a page that names hosts in frame-ancestors is kept only when asked from one of them: pass the origin the home screen is opened at (--preview-from, MCP preview_from)"
+
+// refusedHint is what to do about a page that cannot be framed, by whether
+// the page that shows the preview is known.
+func refusedHint(framers []string) string {
+	if len(framers) == 0 {
+		return embedRefusedHintUnasked
+	}
+	return embedRefusedHint
+}
+
 // previewRefused is the error to refuse a preview address with, or nil. The
 // page the address leads to is asked whether a page at one of framers may
 // show it, the way the embed check of a widget asks; framers empty means the
@@ -192,11 +207,11 @@ func (s *UIService) previewRefused(ctx context.Context, appID, v string, framers
 	case EmbedCheckXFrameOptions:
 		return herr.New(EmbedRefused,
 			fmt.Sprintf("the page at %s sets X-Frame-Options: %s, so it cannot be shown in a preview", v, *res.XFrameOptions),
-			embedRefusedHint)
+			refusedHint(framers))
 	case EmbedCheckFrameAncestors:
 		return herr.New(EmbedRefused,
 			fmt.Sprintf("the page at %s lets only %s frame it (Content-Security-Policy: frame-ancestors), so it cannot be shown in a preview", v, *res.FrameAncestors),
-			embedRefusedHint)
+			refusedHint(framers))
 	}
 	return nil
 }

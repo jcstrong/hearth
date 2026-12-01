@@ -143,6 +143,9 @@ func TestPromptGolden(t *testing.T) {
 		"- 归属: openclaw\n" +
 		"- 主屏位置: 桌面横向第 1 个（m 4×2）、第 3 个（icon 1×1）；手机第 1 个（icon）；手机横屏第 1 个（m）、第 3 个（icon）\n" +
 		"- 显示尺寸: status（s、m）\n" +
+		"- 预览: 未设置预览地址，空格预览显示组件 status 的页面，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；画幅 自动。" +
+		"查看能否嵌入：hearth app preview-check jjz（MCP app_preview_check）；" +
+		"改地址或画幅：hearth app meta jjz --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。\n" +
 		"- 实测反馈: 暂无。实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有\n" +
 		"- 集成的 API:\n" +
 		"  - 高德地图 API：https://restapi.amap.com/v3 — 查路线\n" +
@@ -388,7 +391,7 @@ func TestSpecV1(t *testing.T) {
 		"layout_add_spacer", "layout_arrange", "layout_copy", "theme_get", "theme_set",
 		"palette_upsert", "palette_remove", "change_list", "change_revert",
 		"app_add_link", "app_set_meta", "app_expose", "app_api_get", "widget_set", "widget_remove", "widget_clear_crop",
-		"candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set",
+		"app_preview_check", "candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set",
 	}
 	if spec.Version != "v1" || !sameStrings(spec.Tools["v1"], want) || len(spec.Tools) != 1 {
 		t.Fatalf("spec version/tools = %q / %+v", spec.Version, spec.Tools)

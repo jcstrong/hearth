@@ -67,6 +67,7 @@ func registerUITools(srv *mcp.Server, get Provider) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_context",
 		Description: "Everything about one app on the home screen: its info, its widget declarations (app.widgets, the region framed for each size included), where it sits in each layout, " +
+			"its interactive preview (preview: which page it loads — default, an external address or a Hearth-hosted page — what the space bar shows, and its orientation), " +
 			"what browsers measured of its widget pages (widget_reports), and a ready-made prompt text. Contains no secrets.",
 	}, uiRead(get, func(ctx context.Context, ui *service.UIService, in appIDIn) (any, error) {
 		return ui.AppContext(ctx, in.AppID)

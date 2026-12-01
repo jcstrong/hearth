@@ -84,12 +84,13 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_set_meta",
-		Description: "Change an app's name, description, url (links only), icon and the APIs it integrates. " +
+		Description: "Change an app's name, description, url (links only), icon, the APIs it integrates and its interactive preview (preview_url, preview_orientation). " +
 			"It does not register widgets any more: a call with a widgets argument fails. " +
 			"Register or update a widget with widget_set, take one away with widget_remove. Recorded; revert with change_revert.",
 	}, writeV1(get, func(in setMetaIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in setMetaIn) (any, error) {
-			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL}
+			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL,
+				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation}
 			if in.Icon != nil {
 				p.Icon = &service.IconPatch{Src: in.Icon.Src, Dark: in.Icon.Dark, Mono: in.Icon.Mono, Glyph: in.Icon.Glyph}
 			}
@@ -97,8 +98,18 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 				xs := integrationDecls(*in.Integrations)
 				p.Integrations = &xs
 			}
-			return svc.UI.SetMeta(ctx, a, in.AppID, p, in.DryRun)
+			return svc.UI.SetMetaAskedFrom(ctx, a, in.AppID, p, in.DryRun, in.PreviewFrom)
 		}))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "app_preview_check",
+		Description: "Check whether the page the interactive preview of an app loads can be embedded in the home screen, as Hearth checks a page region: the server asks the page for its response headers and reads nothing else. " +
+			"With no preview address (app_context preview.source \"default\") the page looked at is the app's own, which is what decides between pointing the preview at it (app_set_meta preview_url) and hosting a preview page (widget_set as_preview). " +
+			"A page Hearth hosts needs no request. The answer is a hint seen from the machine Hearth runs on, not a verdict for the browser: unreachable means the page was not reached, which says nothing; " +
+			"pass from (the origins the home screen is opened at) for a page whose frame-ancestors names hosts, since without it only a page that admits every host is known to admit one. Read-only.",
+	}, readV1(get, func(ctx context.Context, svc *service.Services, in previewCheckIn) (any, error) {
+		return svc.UI.PreviewCheck(ctx, in.AppID, in.From)
+	}))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "widget_set",
@@ -357,14 +368,23 @@ type addLinkIn struct {
 }
 
 type setMetaIn struct {
-	Agent        string           `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
-	AppID        string           `json:"app_id" jsonschema:"the app id"`
-	Name         *string          `json:"name,omitempty" jsonschema:"display name, 1–40 characters"`
-	Description  *string          `json:"description,omitempty" jsonschema:"one-line description"`
-	URL          *string          `json:"url,omitempty" jsonschema:"open address; links only"`
-	Icon         *iconIn          `json:"icon,omitempty"`
-	Integrations *[]integrationIn `json:"integrations,omitempty" jsonschema:"replace all integration declarations"`
-	DryRun       bool             `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
+	Agent              string           `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
+	AppID              string           `json:"app_id" jsonschema:"the app id"`
+	Name               *string          `json:"name,omitempty" jsonschema:"display name, 1–40 characters"`
+	Description        *string          `json:"description,omitempty" jsonschema:"one-line description"`
+	URL                *string          `json:"url,omitempty" jsonschema:"open address; links only"`
+	Icon               *iconIn          `json:"icon,omitempty"`
+	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"replace all integration declarations"`
+	PreviewURL         *string          `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address, a Hearth-hosted page /w/<app_id>/<widget> (widget_set as_preview), or \"\" for the default preview (the app card or a widget page). A page seen refusing to be framed is not kept: preview_not_embeddable, look first with app_preview_check"`
+	PreviewOrientation *string          `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
+	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts (as app_preview_check takes from)"`
+	DryRun             bool             `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
+}
+
+// previewCheckIn is the input of app_preview_check.
+type previewCheckIn struct {
+	AppID string   `json:"app_id" jsonschema:"the app id"`
+	From  []string `json:"from,omitempty" jsonschema:"optional: origins the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts"`
 }
 
 type exposeIn struct {

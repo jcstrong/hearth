@@ -53,7 +53,7 @@ var wantTools = []string{
 	"app_set_appearance", "layout_get", "layout_place", "layout_remove", "layout_restore",
 	"layout_add_spacer", "layout_arrange", "layout_copy", "theme_get", "theme_set",
 	"palette_upsert", "palette_remove", "change_list", "change_revert",
-	"app_add_link", "app_set_meta", "app_expose", "app_api_get", "widget_set", "widget_remove", "widget_clear_crop",
+	"app_add_link", "app_set_meta", "app_expose", "app_api_get", "widget_set", "widget_remove", "widget_clear_crop", "app_preview_check",
 	"candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set",
 }
 

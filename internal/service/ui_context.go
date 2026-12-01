@@ -113,7 +113,7 @@ func (s *UIService) Spec(ctx context.Context) (UISpec, error) {
 				"layout_add_spacer", "layout_arrange", "layout_copy", "theme_get", "theme_set",
 				"palette_upsert", "palette_remove", "change_list", "change_revert",
 				"app_add_link", "app_set_meta", "app_expose", "app_api_get", "widget_set", "widget_remove", "widget_clear_crop",
-				"candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set"},
+				"app_preview_check", "candidates_list", "discover_scan", "candidate_adopt", "doctor", "settings_get", "settings_set"},
 		},
 		Docs: "hearth agent-docs",
 	}, nil
@@ -186,6 +186,10 @@ type AppContext struct {
 	HealthCheckedAt int64            `json:"health_checked_at,omitempty"` // ms
 	// CanExpose says whether「暴露到 tailnet」could run right now.
 	CanExpose bool `json:"can_expose"`
+	// Preview is the state of the interactive preview: where its page is
+	// loaded from, what the space bar shows and how it is framed. It says
+	// what is stored; whether the page can be embedded is PreviewCheck's.
+	Preview PreviewState `json:"preview"`
 }
 
 // AppContext returns the app, its place in each layout and the prompt text.
@@ -285,6 +289,7 @@ func (s *UIService) AppContext(ctx context.Context, appID string) (AppContext, e
 		Notify: notify, Exposure: exposure,
 		StaticVersion: staticVersion, HealthCheckedAt: app.HealthCheckedAt,
 		CanExpose: exposable(ctx, s.d, app) == nil,
+		Preview:   previewStateOf(app),
 	}, nil
 }
 
@@ -460,6 +465,7 @@ func appPromptWith(app store.App, positions []AppPosition, flow string, notify A
 		"- 归属: "+app.Owner,
 		"- 主屏位置: "+where(desktop, desktopLabel, false)+"；"+where(LayoutPhoneVertical, "手机", true)+"；"+where(LayoutPhoneHorizontal, "手机横屏", true),
 		"- 显示尺寸: "+sizeLine,
+		previewLine(previewStateOf(app), app.ID),
 	)
 	if served {
 		lines = append(lines, reportsLine(reports, now))
