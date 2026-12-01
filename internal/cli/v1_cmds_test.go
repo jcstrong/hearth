@@ -768,7 +768,7 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 		"scrollWidth - clientWidth (overflow_x)", "scrollHeight - clientHeight (overflow_y)",
 		`postMessage (type: "hearth:widget-report")`, "POST /api/apps/{id}/widgets/{name}/reports",
 		"desktop / tablet / phone", "throttled to at most once per minute per widget",
-		"widget_reports (the latest report per size and", "实测反馈", "marked stale",
+		"widget_reports (the latest report per size and", "task_check's measurement lines", "marked stale",
 		"pointer-events: none", "Kit class quick reference", "Access-Control-Allow-Origin: null",
 		"Completion checklist", "auth_kind",
 	} {

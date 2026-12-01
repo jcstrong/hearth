@@ -331,8 +331,8 @@ the host attaches the rendered size, three-tier device (desktop / tablet / phone
 viewport dimensions, and posts to POST /api/apps/{id}/widgets/{name}/reports (reported
 immediately on first load, then throttled to at most once per minute per widget on later
 changes). Results appear in app_context under widget_reports (the latest report per size and
-device) and on the prompt's「实测反馈」line. While the line says「暂无」, ask the user to
-look at the home screen or preview and read app_context again; a report marked stale is of a
+device) and in task_check's measurement lines. While a measurement is still "none", run
+hearth widget shoot or ask the user to look at the home screen; a report marked stale is of a
 page version that is gone.
 
 Completion checklist (for page and template widgets)
@@ -365,8 +365,8 @@ You can read it, look at whether its page can be embedded, and set it.
                 preview.missing is true when that page is no longer registered).
   preview.orientation is auto | portrait | landscape.
   Two fields are called preview_url: widget_set's result carries the address of the
-  page it just installed, to verify with curl; the app's preview address is
-  app.preview_url, app_context.preview.
+  page it just installed, which task_check verifies for you; the app's preview
+  address is app.preview_url, app_context.preview.
 - Can it be embedded? Only a look at the page says: app_preview_check (hearth app
   preview-check <id> [--from <origin>] [--json]) asks the page for its response
   headers, as the embed check of a page region does. With no preview address it looks

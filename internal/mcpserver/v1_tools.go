@@ -125,7 +125,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 			"A Hearth-hosted page (html or static_path) is checked when it is installed, on dry_run too: hardcoded colours, sizes past the logical canvas, scrollbars, external fonts and files, endless animations. " +
 			"Each finding comes back as one line in warnings (\"lint <code> @ <file>:<line>：<message>。怎么改：<fix_hint>\") and never blocks the write; fix them and register the page again. " +
 			"Optionally pass place_size (s|m|l|xl) to place/resize the app on the home screen in the same step. " +
-			"For page/template widgets, the response includes preview_url so you can verify HTTP 200 directly." + writeNote,
+			"For page/template widgets, finish with task_check (hearth task check): it asks the hosted page for you, so you never curl the preview_url to verify it." + writeNote,
 	}, writeV1(get, func(in widgetSetIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in widgetSetIn) (any, error) {
 			sizes := make([]uikit.Size, 0, len(in.Sizes))

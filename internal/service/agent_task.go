@@ -252,6 +252,9 @@ func renderTaskOpen(in taskOpenInput) string {
 	b.WriteString("\n")
 	b.WriteString("## 5. 完成标准\n")
 	b.WriteString("`task check` 输出 PASS，或只剩「等待实测」「等待密钥」两类时即可结束；同一错误出现两次就停下来问用户。\n")
+	if in.task == TaskAdapt {
+		b.WriteString("用户没有说明要做什么时，先问清是做组件、做预览还是适配，再按对应任务的步骤来。\n")
+	}
 	return b.String()
 }
 
