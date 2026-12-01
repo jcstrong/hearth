@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../lib/api'
-import { copyText } from '../lib/clipboard'
+import { copyAsyncText } from '../lib/clipboard'
 import { agoText, sizeText } from '../lib/crop'
 import { embedCheckKind, embedCheckText } from '../lib/embed'
 import { openApp } from '../lib/open'
@@ -154,10 +154,11 @@ const SOURCE_ICON: Record<NonNullable<SizeRow['kind']>, ReactNode> = {
  * is toasted as an error.
  */
 function copyAgentPrompt(appId: string, task: 'widget' | 'preview' | 'adapt', size: string | undefined, done: string): void {
-  void api
-    .agentPrompt(appId, task, size)
-    .then((text) => copyText(text))
-    .then((ok) => showToast(ok ? done : '复制失败，请手动复制'))
+  void copyAsyncText(() => api.agentPrompt(appId, task, size))
+    .then(({ ok, text }) => {
+      if (ok) showToast(done)
+      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+    })
     .catch(toastError)
 }
 
