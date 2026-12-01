@@ -251,6 +251,33 @@ export interface AppContext {
   /** 「暴露到 tailnet」按钮是否可用 */
   can_expose: boolean
   widget_reports?: WidgetReport[]
+  /** 交互预览的状态：加载哪一页、空格显示什么、画幅如何（服务端 preview.go 的 previewStateOf） */
+  preview: PreviewState
+}
+
+/**
+ * What an agent needs to know about an app's interactive preview, read off
+ * what is stored (app_context.preview): where its page is loaded from, what
+ * the space bar shows, how it is framed, and the pages hosted for the preview
+ * alone. Whether the page can be embedded is not here: that is a look at the
+ * page (hearth app preview-check / MCP app_preview_check).
+ */
+export interface PreviewState {
+  /** default: no page is framed, the space bar shows the card or a widget page; external: an address outside Hearth; hosted: a page Hearth hosts for the app (/w/<app_id>/<widget>) */
+  source: 'default' | 'external' | 'hosted'
+  /** The stored address; absent on default. */
+  url?: string
+  orientation: PreviewOrientation
+  /** hosted: the page widget the address names. */
+  widget?: string
+  /** hosted: that page is no longer declared. */
+  missing?: boolean
+  /** card | widget | page: what the space bar shows. */
+  shows: 'card' | 'widget' | 'page'
+  /** shows=widget: the widget whose page it magnifies. */
+  shown_widget?: string
+  /** Pages hosted for the preview alone (no size), by name; never null. */
+  hosted_pages: string[]
 }
 
 /** 交互预览的画幅：跟随设备，或固定竖屏、横屏。 */

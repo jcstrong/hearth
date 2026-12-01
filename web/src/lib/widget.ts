@@ -8,6 +8,7 @@ import type {
   Mode,
   Orientation,
   PreviewOrientation,
+  PreviewState,
   Size,
   WidgetCrop,
   WidgetDecl,
@@ -149,6 +150,45 @@ export function previewOf(app: Pick<HomeApp, 'widgets' | 'preview_url'>, phone: 
   if ((app.preview_url ?? '').trim() !== '') return { kind: 'embed' }
   const hit = largestWidget({ widgets: app.widgets.filter((w) => !isEmbed(w)) }, phone)
   return hit ? { kind: 'widget', decl: hit.decl, size: hit.size } : { kind: 'card' }
+}
+
+const WIDGET_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
+
+/**
+ * The preview state an agent reads (app_context.preview): the rule of
+ * previewOf in words, by the desktop's sizes, with where the page is loaded
+ * from and the pages hosted for the preview alone. The server's
+ * previewStateOf (internal/service/preview.go) is this, and the mock answers
+ * app_context with it; the real front end only previews.
+ */
+export function previewStateOf(app: Pick<HomeApp, 'id' | 'widgets' | 'preview_url' | 'preview_orientation'>): PreviewState {
+  const state: PreviewState = { source: 'default', orientation: app.preview_orientation ?? 'auto', shows: 'card', hosted_pages: [] }
+  const declared = new Set<string>()
+  for (const w of app.widgets) {
+    declared.add(w.name)
+    if (isPreviewPage(w)) state.hosted_pages.push(w.name)
+  }
+  const url = (app.preview_url ?? '').trim()
+  if (url !== '') {
+    state.url = url
+    state.shows = 'page'
+    state.source = 'external'
+    if (url.startsWith('/w/')) {
+      // A write only stores /w/<app id>/<name>; another shape is a hosted page that is gone.
+      state.source = 'hosted'
+      const [id, ...rest] = url.slice(3).split('/')
+      const name = rest.join('/')
+      if (id === app.id && rest.length === 1 && WIDGET_NAME_RE.test(name)) state.widget = name
+      if (!state.widget || !declared.has(state.widget)) state.missing = true
+    }
+    return state
+  }
+  const hit = largestWidget({ widgets: app.widgets.filter((w) => !isEmbed(w)) }, false)
+  if (hit) {
+    state.shows = 'widget'
+    state.shown_widget = hit.decl.name
+  }
+  return state
 }
 
 /** The addresses that decide where a preview page is loaded from. */

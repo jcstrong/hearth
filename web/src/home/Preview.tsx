@@ -23,13 +23,14 @@ const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
  * (keyboard.ts / the menu, through `ui.preview`). Esc, Space, Enter and the
  * arrow keys are handled there. What it shows is decided per app
  * (lib/widget.ts previewOf):
- *  - an app with a page region, or a preview address of its own: its whole
- *    page, interactive (EmbedPreview) — unless that address is an HTTP page
- *    inside this HTTPS one, which the browser blocks: then what the app shows
- *    without an address, and a toast says why (the address itself is left
- *    as it is: it does load on a page opened over HTTP);
+ *  - an app with a preview address of its own: its whole page, interactive
+ *    (EmbedPreview) — unless that address is an HTTP page inside this HTTPS
+ *    one, which the browser blocks: then what the app shows without an
+ *    address, and a toast says why (the address itself is left as it is: it
+ *    does load on a page opened over HTTP);
  *  - an app with pages of its own: the block of the largest declared one,
- *    magnified — and interactive here, where on the board it only shows;
+ *    magnified — and interactive here, where on the board it only shows; a
+ *    framed page region is not one of them;
  *  - an app without a widget: the M3 app card, magnified, saying where the
  *    app came from. A candidate of the「添加应用」panel is shown the same
  *    way; it has no widgets yet.

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppContext, AppKind, HomeApp, Integration, WidgetDecl } from '../lib/types'
+import { previewStateOf } from '../lib/widget'
 import {
   DELETE_CONFIRM_TITLE,
   MUTED_FOREVER,
@@ -65,6 +66,7 @@ const ctx = (more: Partial<AppContext> = {}): AppContext => ({
   notify: {},
   exposure: null,
   can_expose: false,
+  preview: previewStateOf(more.app ?? app()),
   ...more,
 })
 

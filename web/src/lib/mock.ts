@@ -127,7 +127,7 @@ import {
   widgetRoutes,
   type PreviewPatch,
 } from './mock-widgets'
-import { widgetFor } from './widget'
+import { previewStateOf, widgetFor } from './widget'
 import { dndShape, DND_MAX_WINDOWS, multiDnd, toWindows, windowsProblem } from '../settings/dnd'
 
 // ---------------------------------------------------------------- colours
@@ -1715,6 +1715,7 @@ function appContext(id: string): AppContext {
     health_checked_at: base.health_checked_at,
     can_expose: canExpose(base),
     widget_reports: widgetReports,
+    preview: previewStateOf(app),
   }
 }
 

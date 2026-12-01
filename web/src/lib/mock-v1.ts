@@ -8,6 +8,7 @@ import { BUILTIN_APPS, HOSTSTAT_CHECK } from './mock-builtin'
 import { libIconUrl } from './favicon'
 import { MOCK_HOSTNAME, MOCK_LAN_IP, networkScenario } from './mock-network'
 import { pushConfigured } from './mock-push-routes'
+import { previewStateOf } from './widget'
 import type {
   AppKind,
   BarkDevice,
@@ -790,6 +791,34 @@ function reportsPromptLine(reports: readonly WidgetReport[], nowMs: number): str
   return `- 实测反馈: ${parts.join('；')}${rest}。${REPORTS_NOTE}`
 }
 
+const PREVIEW_ASPECT_NAME: Record<PreviewOrientation, string> = { auto: '自动', portrait: '竖屏', landscape: '横屏' }
+
+/**
+ * The prompt's「预览」line: where the interactive preview loads its page from,
+ * what the space bar shows, how it is framed, and how to look at the page and
+ * change it — what is stored only, as the server's previewLine says it.
+ */
+export function previewPromptLine(app: Pick<HomeApp, 'id' | 'widgets' | 'preview_url' | 'preview_orientation'>): string {
+  const s = previewStateOf(app)
+  let text: string
+  if (s.source === 'hosted') {
+    text = `Hearth 托管的预览页 ${s.url}`
+    if (!s.missing) text += `（widget_set as_preview 登记的 ${s.widget}），可以嵌入`
+    else if (s.widget) text += ' 已被移除，预览会打不开'
+    else text += ' 指向的托管页不存在，预览会打不开'
+  } else if (s.source === 'external') {
+    text = `外部地址 ${s.url}，能否被嵌入未检查（主屏经 HTTPS 打开时只有 HTTPS 地址能显示）`
+  } else {
+    text = `未设置预览地址，空格预览显示${s.shows === 'widget' ? `组件 ${s.shown_widget} 的页面` : '应用卡片'}，不加载应用自己的页面；应用自己的页面能否被嵌入未检查`
+    if (s.hosted_pages.length > 0) text += `；已有托管预览页 ${s.hosted_pages.join('、')}，未设为预览地址`
+  }
+  return (
+    `- 预览: ${text}；画幅 ${PREVIEW_ASPECT_NAME[s.orientation]}。` +
+    `查看能否嵌入：hearth app preview-check ${app.id}（MCP app_preview_check）；` +
+    `改地址或画幅：hearth app meta ${app.id} --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。`
+  )
+}
+
 /** AppContext.prompt template. Never contains the notify key. */
 export function buildPrompt(p: PromptInput): string {
   const a = p.app
@@ -833,6 +862,7 @@ export function buildPrompt(p: PromptInput): string {
     `- 归属: ${p.owner}`,
     `- 主屏位置: ${p.desktop}；${p.phone}${p.phoneSideways ? `；${p.phoneSideways}` : ''}`,
     `- 显示尺寸: ${widgets}`,
+    previewPromptLine(a),
     ...(hasMeasurable ? [reportsPromptLine(p.widgetReports ?? [], p.now ?? Date.now())] : []),
     `- 集成的 API:${integrations}`,
     `- 健康: ${HEALTH_NAME[a.health ?? 'unknown']}`,

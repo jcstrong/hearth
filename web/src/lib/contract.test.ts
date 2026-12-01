@@ -438,7 +438,7 @@ test('mock buildPrompt', () => {
     }),
   )
   assert.equal(full[0], 'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）')
-  assert.deepEqual(full.slice(1, 17), [
+  assert.deepEqual(full.slice(1, 18), [
     '- app_id: jjz',
     '- 名称: 进京证管家',
     '- 类型: 本机服务',
@@ -450,13 +450,17 @@ test('mock buildPrompt', () => {
     '- 归属: openclaw',
     '- 主屏位置: D；P',
     '- 显示尺寸: status（s、m）',
+    // The preview line, as the server's (ui_context.go / preview.go previewLine).
+    '- 预览: 未设置预览地址，空格预览显示组件 status 的页面，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；画幅 自动。' +
+      '查看能否嵌入：hearth app preview-check jjz（MCP app_preview_check）；' +
+      '改地址或画幅：hearth app meta jjz --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。',
     '- 实测反馈: 暂无。实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有',
     '- 集成的 API:',
     '  - 高德：https://a/v3 — n',
     '  - 只有名字',
     '- 健康: 运行中',
   ])
-  assert.match(full[17], /^先运行 `hearth agent-docs`/)
+  assert.match(full[18], /^先运行 `hearth agent-docs`/)
   const bare = lines(buildPrompt({ app: { ...app, kind: 'link', widgets: [] }, owner: 'user', integrations: [], desktop: 'D', phone: 'P' }))
   assert.ok(bare.includes('- 类型: 链接'))
   assert.ok(bare.includes('- 代码目录: 未登记'))

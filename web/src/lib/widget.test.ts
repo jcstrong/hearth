@@ -15,6 +15,7 @@ import {
   previewAspect,
   previewMixed,
   previewOf,
+  previewStateOf,
   previewTarget,
   previewWidget,
   resolveMode,
@@ -161,6 +162,23 @@ test('previewOf: only a preview address makes the preview the whole page', () =>
     { name: 'no widget: the app card', app: { widgets: [] }, want: { kind: 'card' } },
   ]
   for (const t of table) assert.deepEqual(previewOf(t.app, t.phone ?? false), t.want, t.name)
+})
+
+test('previewStateOf: what an agent reads of the preview, by the rule of previewOf (the server says the same)', () => {
+  const base = { id: 'plex', widgets: [] as WidgetDecl[] }
+  const alone: WidgetDecl = { name: 'preview', source: 'page', sizes: [], refresh: 300, page: { hosting: 'hearth', version: 1 } }
+  const table: { name: string; app: Parameters<typeof previewStateOf>[0]; want: unknown }[] = [
+    { name: 'nothing', app: base, want: { source: 'default', orientation: 'auto', shows: 'card', hosted_pages: [] } },
+    { name: 'only a framed region', app: { ...base, widgets: [region(['m'], { url: URL_OWN, crops: { m: CROP } })] }, want: { source: 'default', orientation: 'auto', shows: 'card', hosted_pages: [] } },
+    { name: 'the largest page, by the desktop sizes', app: { ...base, widgets: [page(['m']), page(['xl'], 'wide')] }, want: { source: 'default', orientation: 'auto', shows: 'widget', shown_widget: 'wide', hosted_pages: [] } },
+    { name: 'a page hosted for the preview alone is listed, not shown', app: { ...base, widgets: [alone, template(['s'])] }, want: { source: 'default', orientation: 'auto', shows: 'widget', shown_widget: template(['s']).name, hosted_pages: ['preview'] } },
+    { name: 'an external address', app: { ...base, preview_url: 'http://192.168.1.10:32400/web/', preview_orientation: 'landscape' }, want: { source: 'external', url: 'http://192.168.1.10:32400/web/', orientation: 'landscape', shows: 'page', hosted_pages: [] } },
+    { name: 'the hosted page, set as the preview', app: { ...base, preview_url: '/w/plex/preview', widgets: [alone] }, want: { source: 'hosted', url: '/w/plex/preview', orientation: 'auto', widget: 'preview', shows: 'page', hosted_pages: ['preview'] } },
+    { name: 'the hosted page, gone', app: { ...base, preview_url: '/w/plex/preview' }, want: { source: 'hosted', url: '/w/plex/preview', orientation: 'auto', widget: 'preview', missing: true, shows: 'page', hosted_pages: [] } },
+    { name: "another app's hosted page", app: { ...base, preview_url: '/w/other/preview', widgets: [alone] }, want: { source: 'hosted', url: '/w/other/preview', orientation: 'auto', missing: true, shows: 'page', hosted_pages: ['preview'] } },
+    { name: 'a blank address is none', app: { ...base, preview_url: '  ' }, want: { source: 'default', orientation: 'auto', shows: 'card', hosted_pages: [] } },
+  ]
+  for (const t of table) assert.deepEqual(previewStateOf(t.app), t.want, t.name)
 })
 
 // ---- a page hosted for the preview alone, and the null an older server sends for its sizes ----
