@@ -188,6 +188,32 @@ func TestHealthLinkLocalURL(t *testing.T) {
 	}
 }
 
+func TestHealthLinkRedirectNotFollowed(t *testing.T) {
+	// The real default HTTP client, which follows redirects unless told not to.
+	e := newHealthEnv(t, func(d *Deps) { d.HTTP = nil })
+	// Where the redirect leads: https on a self-signed certificate, the way
+	// Cockpit answers plain http on a LAN address.
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+	}))
+	t.Cleanup(secure.Close)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, secure.URL, http.StatusMovedPermanently)
+	}))
+	t.Cleanup(srv.Close)
+	e.insert(t, store.App{ID: "redir", HostID: "local", Name: "Redir", Kind: "link", Owner: "t", Source: "discovered",
+		Status: "active", LocalURL: srv.URL, CreatedAt: 1, UpdatedAt: 1})
+
+	// Two rounds: a followed redirect fails the certificate check every time,
+	// which would judge the service down.
+	for range 2 {
+		e.check(t)
+	}
+	if got := e.app(t, "redir").Health; got != "up" {
+		t.Fatalf("a 301 from the service itself must be up, got %q", got)
+	}
+}
+
 func TestHealthLinkURLScope(t *testing.T) {
 	e := newHealthEnv(t, nil)
 	e.insert(t, store.App{ID: "far", HostID: "local", Name: "Far", Kind: "link", Owner: "t", Source: "manual",

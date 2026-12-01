@@ -137,7 +137,10 @@ func probeApp(ctx context.Context, d Deps, a App) (up, probed bool) {
 }
 
 // probeLink GETs the link's local url, or its public url when that stays on
-// the machine or the tailnet; anything else is left unknown.
+// the machine or the tailnet; anything else is left unknown. The first answer
+// is the judgement and redirects are not followed: a 3xx is the service
+// answering too, and where it leads may not be reachable from the machine at
+// all (Cockpit on a LAN address sends plain http to its own self-signed https).
 func probeLink(ctx context.Context, d Deps, a App) (up, probed bool) {
 	target := a.LocalURL
 	if target == "" {
@@ -153,7 +156,9 @@ func probeLink(ctx context.Context, d Deps, a App) (up, probed bool) {
 	if err != nil {
 		return false, true
 	}
-	resp, err := d.HTTP.Do(req)
+	client := *d.HTTP
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
 	if err != nil {
 		return false, true
 	}
