@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react'
+import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
-import type { AppMetaPatch, HomeApp, Integration } from '../lib/types'
+import type { AppMetaPatch, HomeApp } from '../lib/types'
 import { pageSecure } from '../lib/widget'
+import { toastError } from '../panels/revert'
 import { showToast } from '../state/store'
 import {
-  agentPreviewRequest,
   isHostedPreviewPath,
   orientationOf,
   PREVIEW_MIXED_TEXT,
@@ -25,8 +26,6 @@ import { EyeIcon } from './widgeticons'
 
 interface Props {
   app: HomeApp
-  integrations: readonly Integration[]
-  appPrompt?: string
   /** The key of the app's block on the board that is shown; null when it has none there. */
   blockKey: string | null
   /** True while the board is being edited, when no preview opens. */
@@ -43,7 +42,7 @@ interface Props {
   onSave: (patch: AppMetaPatch) => Promise<PreviewSave>
 }
 
-export function PreviewSection({ app, integrations, appPrompt, blockKey, editing, settings, onPreview, onSave }: Props) {
+export function PreviewSection({ app, blockKey, editing, settings, onPreview, onSave }: Props) {
   const urlId = useId()
   const segId = useId()
   const [url, setUrl] = useState(app.preview_url ?? '')
@@ -86,8 +85,11 @@ export function PreviewSection({ app, integrations, appPrompt, blockKey, editing
   }
 
   const copyForAgent = (): void => {
-    const text = agentPreviewRequest(app, integrations, appPrompt)
-    void copyText(text).then((ok) => showToast(ok ? '已复制给 agent 的提示词' : '复制失败，请手动复制'))
+    void api
+      .agentPrompt(app.id, 'preview')
+      .then((text) => copyText(text))
+      .then((ok) => showToast(ok ? '已复制给 agent 的提示词' : '复制失败，请手动复制'))
+      .catch(toastError)
   }
 
   const trimmedUrl = previewUrlOf(url)

@@ -830,8 +830,6 @@ function AppPageBody({
         blockKey={blockKey}
         editing={editing}
         settings={supportsPreview(app)}
-        integrations={integrations}
-        appPrompt={ctx.prompt}
         onPreview={openExistingPreview}
         onSave={saveMeta}
       />
@@ -840,8 +838,6 @@ function AppPageBody({
         app={app}
         unpickable={pickable}
         canPreview={blockKey !== null && !editing}
-        integrations={integrations}
-        appPrompt={ctx.prompt}
         onPick={(size) => onPick({ size })}
         onPreview={openExistingPreview}
         onAskRemove={onAskRemove}
@@ -1075,7 +1071,7 @@ function AppPageBody({
               <div className="st-tt">
                 <span className="st-nm">继续制作或修改这个应用</span>
               </div>
-              <div className="st-ds">复制完整应用上下文给 agent，包含组件、预览与集成约定</div>
+              <div className="st-ds">复制一段短提示词，把 agent 送到 hearth task open 接手这个应用</div>
             </div>
             <button type="button" className="btn pri" onClick={() => copy(ctx.prompt)}>
               复制给 agent 的提示词

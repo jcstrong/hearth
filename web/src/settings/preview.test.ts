@@ -7,7 +7,6 @@ import {
   PREVIEW_ORIENTATIONS,
   PREVIEW_REFUSED_CODE,
   PREVIEW_REFUSED_TEXT,
-  agentPreviewRequest,
   orientationOf,
   previewAddress,
   previewPatch,
@@ -110,25 +109,6 @@ test('regionAddress: the machine address carries the path of the link own addres
   assert.equal(regionAddress({ ...service, local_url: 'http://127.0.0.1:5111/uptime/' }, LAN, false), 'http://127.0.0.1:5111/uptime/')
   // A machine address that is not an address falls back to the open target, which still carries the link's path.
   assert.equal(regionAddress({ ...localLink, local_url: 'not an address' }, LAN, false), `http://${LAN}:8501/plain/?tab=now#today`)
-})
-
-test('agentPreviewRequest: includes steps, completion criteria, and avoids duplicate integrations when appContextPrompt is passed', () => {
-  const plain = agentPreviewRequest(service, [
-    { name: 'weather-api', url: 'http://127.0.0.1:5111', auth_kind: 'bearer', key_hint: '****1234' },
-  ])
-  assert.ok(plain.includes('请为本机 Hearth 应用 weather（天气助手）制作或修改交互预览页面。'))
-  assert.ok(plain.includes('`hearth agent-docs`'))
-  assert.ok(plain.includes('请勿联网搜索'))
-  assert.ok(plain.includes('完成标准：'))
-  assert.ok(plain.includes('已配置集成 API'))
-
-  const withCtx = agentPreviewRequest(
-    service,
-    [{ name: 'weather-api', url: 'http://127.0.0.1:5111', auth_kind: 'bearer', key_hint: '****1234' }],
-    'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）\n- app_id: weather',
-  )
-  assert.ok(withCtx.includes('\n\n---\nHearth 应用上下文'))
-  assert.ok(!withCtx.includes('已配置集成 API'))
 })
 
 test('previewRefused: the server saying the page will not be framed, and nothing else', () => {

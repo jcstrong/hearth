@@ -48,7 +48,7 @@ import {
   ICONLIB_EXTRA,
   MOCK_KIT_CSS,
   REMOTE_HOST,
-  buildPrompt,
+  agentPromptText,
   canExpose,
   devicesWithStats,
   diagnosticsView,
@@ -61,7 +61,6 @@ import {
   newAppId,
   newNotifyKey,
   notifyStats,
-  positionText,
   randomLinkId,
   recentView,
   scanExtra,
@@ -1677,22 +1676,14 @@ function appContext(id: string): AppContext {
     })
     if (!placed) layouts.push({ layout_id: lid, hidden: true, index: -1 })
   }
-  const desktop: LayoutId = db.theme.params.flow === 'vertical' ? 'desktop-vertical' : 'desktop-horizontal'
   const widgetReports = appWidgetReports(base)
   const integrations = base.integrations.map((it) => {
     const sec = integrationSecrets.get(secretKey(id, it.name))
     return sec ? { ...it, key_hint: hintOfSecret(sec) } : { ...it }
   })
-  const prompt = buildPrompt({
-    app,
-    workdir: base.workdir,
-    owner: base.owner,
-    integrations,
-    desktop: positionText(desktop, effective(desktop).items, id),
-    phone: positionText('phone-vertical', effective('phone-vertical').items, id),
-    phoneSideways: positionText('phone-horizontal', effective('phone-horizontal').items, id),
-    widgetReports,
-  })
+  // The prompt is the server's short adapt text, mirrored in mock-v1.ts and
+  // pinned against its contract fixture.
+  const prompt = agentPromptText(id, app.name, 'adapt')
   const remotePort = portOf(app.remote_url)
   return {
     app,
@@ -1782,6 +1773,19 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
     run: (m, url) => {
       const ctx = appContext(decodeURIComponent(m[1]))
       return url.searchParams.get('format') === 'prompt' ? new Response(ctx.prompt, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }) : ctx
+    },
+  },
+  {
+    method: 'GET',
+    re: /^\/api\/apps\/([^/]+)\/agent-prompt$/,
+    run: (m, url) => {
+      const app = requireApp(decodeURIComponent(m[1]))
+      const task = (url.searchParams.get('task') ?? 'adapt') as 'widget' | 'preview' | 'adapt'
+      if (task !== 'widget' && task !== 'preview' && task !== 'adapt') {
+        fail(400, 'invalid_argument', `unknown task ${task}`, 'use one of widget, preview, adapt')
+      }
+      const text = agentPromptText(app.id, app.name, task, url.searchParams.get('size') ?? undefined)
+      return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
     },
   },
   {

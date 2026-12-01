@@ -2,15 +2,11 @@
 // validators and the pure views of the V1 routes. mock.ts owns the db and the
 // route table and calls into this file; nothing here imports mock.ts, so the
 // two never form an import cycle.
-import { dims } from '../grid/sizes'
-import { cropFor } from './crop'
 import { BUILTIN_APPS, HOSTSTAT_CHECK } from './mock-builtin'
 import { libIconUrl } from './favicon'
 import { MOCK_HOSTNAME, MOCK_LAN_IP, networkScenario } from './mock-network'
 import { pushConfigured } from './mock-push-routes'
-import { previewStateOf } from './widget'
 import type {
-  AppKind,
   BarkDevice,
   Candidate,
   DiagnosticCheck,
@@ -22,8 +18,6 @@ import type {
   IconLibEntry,
   IconMeta,
   Integration,
-  LayoutId,
-  LayoutItem,
   NotificationItem,
   PreviewOrientation,
   RecentNotifications,
@@ -712,161 +706,41 @@ export function iconLibView(slugs: readonly string[], q: string, limit: number):
 /** Slugs the mock's icon library knows besides the fixture icons (batch plan §4.5 item 8). */
 export const ICONLIB_EXTRA = ['plex', 'paperless-ngx', 'calibre-web', 'grafana', 'frigate']
 
-// -------------------------------------------------------------- prompt
-
-const KIND_NAME: Record<AppKind, string> = { service: '本机服务', link: '链接', static: '静态页面', builtin: '官方' }
-const HEALTH_NAME = { up: '运行中', down: '已停止', unknown: '未知' } as const
-const LAYOUT_NAME: Record<LayoutId, string> = {
-  'desktop-horizontal': '桌面横向',
-  'desktop-vertical': '桌面纵向',
-  'phone-vertical': '手机',
-  'phone-horizontal': '手机横屏',
-}
-/** The layouts drawn with the phone sizes. */
-const PHONE_LAYOUTS: readonly LayoutId[] = ['phone-vertical', 'phone-horizontal']
+// -------------------------------------------------------------- agent prompt
 
 /**
- * 「主屏位置」 for one layout: every block of the app, or
- * 「<布局名>已隐藏」 (in an effective layout an app that is not hidden always has a block).
+ * The mock's copy of the server's prompt template (internal/service/
+ * agent_prompt.go): the mock cannot run Go, so the wording is mirrored here
+ * and pinned against the contract fixture in contract.test.ts.
  */
-export function positionText(layoutId: LayoutId, items: readonly LayoutItem[], appId: string): string {
-  const name = LAYOUT_NAME[layoutId]
-  const phone = PHONE_LAYOUTS.includes(layoutId)
-  const parts: string[] = []
-  items.forEach((it, i) => {
-    if (it.app_id !== appId) return
-    const prefix = parts.length === 0 ? name : ''
-    const [w, h] = dims(it.size, phone)
-    parts.push(`${prefix}第 ${i + 1} 个（${it.size}${phone ? '' : ` ${w}×${h}`}）`)
-  })
-  return parts.length > 0 ? parts.join('、') : `${name}已隐藏`
-}
+export const MOCK_AGENT_EXE = '/usr/local/bin/hearth'
 
-export interface PromptInput {
-  app: HomeApp
-  workdir?: string
-  owner: string
-  integrations: Integration[]
-  desktop: string
-  phone: string
-  /** Where the app sits on the sideways phone layout; left out for a server that has no such layout. */
-  phoneSideways?: string
-  /** The host devices on the LAN reach this machine by; the mock's LAN address when left out. */
-  lanHost?: string
-  /** Browser measurements of non-embed widgets, as returned in AppContext.widget_reports. */
-  widgetReports?: WidgetReport[]
-  /** Override current timestamp (ms) for deterministic relative times in tests. */
-  now?: number
-}
+export type AgentPromptTask = 'widget' | 'preview' | 'adapt'
 
-const REPORTS_NOTE = '实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有'
-const REPORTS_MOST = 20
-const DEVICE_LABEL: Record<string, string> = { desktop: '桌面', tablet: '平板', phone: '手机' }
-
-function promptRelativeTime(atMs: number, nowMs: number): string {
-  const diff = nowMs - atMs
-  if (diff < 60_000) return '刚刚'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}分钟前`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}小时前`
-  if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)}天前`
-  const d = new Date(atMs)
-  return `${d.getMonth() + 1}月${d.getDate()}日`
-}
-
-function reportPromptText(rep: WidgetReport, nowMs: number): string {
-  const over: string[] = []
-  if (rep.overflow_x > 0) over.push(`横向溢出 ${rep.overflow_x}px`)
-  if (rep.overflow_y > 0) over.push(`纵向溢出 ${rep.overflow_y}px`)
-  const state = rep.empty ? '页面空白' : over.length > 0 ? over.join('、') : '无溢出'
-  const device = DEVICE_LABEL[rep.device] ?? rep.device
-  const stale = rep.stale ? '（早于当前版本，要重新打开主屏才有新的）' : ''
-  return `${rep.widget}（${rep.size} · ${device}）${state}，${promptRelativeTime(rep.reported_at, nowMs)}${stale}`
-}
-
-function reportsPromptLine(reports: readonly WidgetReport[], nowMs: number): string {
-  if (reports.length === 0) return `- 实测反馈: 暂无。${REPORTS_NOTE}`
-  const shown = reports.slice(0, REPORTS_MOST)
-  const parts = shown.map((r) => reportPromptText(r, nowMs))
-  const rest = reports.length > shown.length ? `；另有 ${reports.length - shown.length} 条，见 widget_reports` : ''
-  return `- 实测反馈: ${parts.join('；')}${rest}。${REPORTS_NOTE}`
-}
-
-const PREVIEW_ASPECT_NAME: Record<PreviewOrientation, string> = { auto: '自动', portrait: '竖屏', landscape: '横屏' }
-
-/**
- * The prompt's「预览」line: where the interactive preview loads its page from,
- * what the space bar shows, how it is framed, and how to look at the page and
- * change it — what is stored only, as the server's previewLine says it.
- */
-export function previewPromptLine(app: Pick<HomeApp, 'id' | 'widgets' | 'preview_url' | 'preview_orientation'>): string {
-  const s = previewStateOf(app)
-  let text: string
-  if (s.source === 'hosted') {
-    text = `Hearth 托管的预览页 ${s.url}`
-    if (!s.missing) text += `（widget_set as_preview 登记的 ${s.widget}），可以嵌入`
-    else if (s.widget) text += ' 已被移除，预览会打不开'
-    else text += ' 指向的托管页不存在，预览会打不开'
-  } else if (s.source === 'external') {
-    text = `外部地址 ${s.url}，能否被嵌入未检查（主屏经 HTTPS 打开时只有 HTTPS 地址能显示）`
+/** The text an entry point copies for one task on one app, as the server writes it. */
+export function agentPromptText(appId: string, name: string, task: AgentPromptTask, size?: string): string {
+  let title: string
+  let open: string
+  if (task === 'widget') {
+    const sz = size === undefined || size === '' ? 'm' : size
+    title = `【Hearth 任务】给应用 ${name}（${appId}）制作 ${sz.toUpperCase()} 尺寸组件。`
+    open = `task open ${appId} --task widget --size ${sz}`
+  } else if (task === 'preview') {
+    title = `【Hearth 任务】给应用 ${name}（${appId}）制作交互预览页。`
+    open = `task open ${appId} --task preview`
   } else {
-    text = `未设置预览地址，空格预览显示${s.shows === 'widget' ? `组件 ${s.shown_widget} 的页面` : '应用卡片'}，不加载应用自己的页面；应用自己的页面能否被嵌入未检查`
-    if (s.hosted_pages.length > 0) text += `；已有托管预览页 ${s.hosted_pages.join('、')}，未设为预览地址`
+    title = `【Hearth 任务】给应用 ${name}（${appId}）继续制作或适配这个应用。`
+    open = `task open ${appId} --task adapt`
   }
-  return (
-    `- 预览: ${text}；画幅 ${PREVIEW_ASPECT_NAME[s.orientation]}。` +
-    `查看能否嵌入：hearth app preview-check ${app.id}（MCP app_preview_check）；` +
-    `改地址或画幅：hearth app meta ${app.id} --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。`
-  )
-}
-
-/** AppContext.prompt template. Never contains the notify key. */
-export function buildPrompt(p: PromptInput): string {
-  const a = p.app
-  // An embed widget the user has framed says which sizes show a region, as the server's prompt does.
-  const widgets = a.widgets.length
-    ? a.widgets
-        .map((w) => {
-          const framed = w.sizes.filter((s) => cropFor(w.embed, s) !== null)
-          return `${w.name}（${w.sizes.join('、')}${framed.length > 0 ? `；已框选 ${framed.join('、')}` : ''}）`
-        })
-        .join('；')
-    : '只有图标'
-  const hasMeasurable = a.widgets.some((w) => (w.source ?? 'page') !== 'embed')
-  // 「无」 on the same line; otherwise one indented line per integration.
-  const integrations = p.integrations.length
-    ? p.integrations
-        .map((i) => {
-          let line = `\n  - ${i.name}${i.url ? `：${i.url}` : ''}${i.note ? ` — ${i.note}` : ''}`
-          if (i.url && (i.auth_kind || i.key_hint)) {
-            const custody = i.key_hint ? `密钥已由 Hearth 代持（${i.key_hint}）` : '由 Hearth 代理转发'
-            const proxyPrefix = `/api/apps/${encodeURIComponent(p.app.id)}/integrations/${encodeURIComponent(i.name)}/proxy/`
-            line += `（${custody}；组件/预览页免密调用 GET ${proxyPrefix}<path>，探查接口用 app_api_get）`
-          }
-          return line
-        })
-        .join('')
-    : ' 无'
   return [
-    'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）',
-    `- app_id: ${a.id}`,
-    `- 名称: ${a.name}`,
-    `- 类型: ${KIND_NAME[a.kind]}`,
-    `- 说明: ${a.description || '无'}`,
-    `- 打开地址: ${a.url || '无'}`,
-    `- 本地地址: ${a.local_url || '无'}`,
-    ...(a.lan_port
-      ? [`- 局域网访问: http://${p.lanHost ?? MOCK_LAN_IP}:${a.lan_port}/（手机和同一网络里的设备打开这个；应用自己的地址只在本机可用）`]
-      : []),
-    `- 远程地址: ${a.remote_url || '未暴露'}`,
-    `- 代码目录: ${p.workdir || '未登记'}`,
-    `- 归属: ${p.owner}`,
-    `- 主屏位置: ${p.desktop}；${p.phone}${p.phoneSideways ? `；${p.phoneSideways}` : ''}`,
-    `- 显示尺寸: ${widgets}`,
-    previewPromptLine(a),
-    ...(hasMeasurable ? [reportsPromptLine(p.widgetReports ?? [], p.now ?? Date.now())] : []),
-    `- 集成的 API:${integrations}`,
-    `- 健康: ${HEALTH_NAME[a.health ?? 'unknown']}`,
-    '先运行 `hearth agent-docs` 阅读约定；修改外观或位置前调用 MCP 工具 `ui_spec`。给本应用登记或更新组件请直接调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set ' + a.id + ' ...`），严禁为挂组件新建假 App；接入外部数据后用 `app_set_meta` 登记集成的 API。写入会直接生效并留下记录，请确保 lint 警告清零且预览地址返回 HTTP 200，完成后把 change_id 和预览地址告诉用户。',
+    title,
+    '这是本机 Hearth（个人主屏与应用底座）交给你的任务。',
+    '',
+    `第 1 步：运行 ${MOCK_AGENT_EXE} ${open}`,
+    '第 2 步：严格按它返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。',
+    '不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。',
+    '',
+    '我的需求：',
   ].join('\n')
 }
 

@@ -110,6 +110,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+/** Like request, for the routes that answer plain text. */
+async function requestText(method: string, path: string): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch(path, { method })
+  } catch (e) {
+    throw new ApiError(0, {
+      code: 'network_error',
+      message: e instanceof Error ? e.message : '网络错误',
+      fix_hint: '确认 hearth serve 正在运行，然后刷新页面',
+    })
+  }
+  const text = await res.text()
+  if (!res.ok) throw new ApiError(res.status, parseErrorBody(res.status, text))
+  return text
+}
+
 function query(params: Record<string, string | number | undefined>): string {
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v))
@@ -139,6 +156,13 @@ export const api = {
   },
   /** The prompt text for "copy for agent": the same template as AppContext.prompt. */
   appPrompt: async (id: string): Promise<string> => (await api.appContext(id)).prompt,
+  /**
+   * The text one entry point copies for an agent, the server's template
+   * verbatim. task picks widget, preview or adapt; size only matters to
+   * widget and defaults to m.
+   */
+  agentPrompt: (id: string, task: 'widget' | 'preview' | 'adapt', size?: string): Promise<string> =>
+    requestText('GET', `/api/apps/${enc(id)}/agent-prompt${query({ task, size })}`),
   setAppearance: (id: string, patch: AppearancePatch & { dry_run?: boolean }) =>
     appWrite(request<WriteResult<HomeApp>>('PUT', `/api/apps/${enc(id)}/appearance`, patch)),
 

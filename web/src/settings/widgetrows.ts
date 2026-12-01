@@ -2,7 +2,6 @@ import { dims } from '../grid/sizes'
 import { cropFor as cropOfSize } from '../lib/crop'
 import type {
   HomeApp,
-  Integration,
   WidgetCheckResponse,
   WidgetCrop,
   WidgetDecl,
@@ -12,7 +11,6 @@ import type {
   WidgetUpsertRequest,
 } from '../lib/types'
 import { isPreviewPage as isPreviewPageOf, widgetFor } from '../lib/widget'
-import { formatAgentIntegrationsHint } from './preview'
 
 // What the app page shows of an app's widgets: one row per size, and the
 // words and the requests that go with them. Pure; the page does the rest.
@@ -198,32 +196,6 @@ export function withRefresh(decl: WidgetDecl, refresh: number): WidgetUpsertRequ
     default:
       return { source: 'page', sizes, refresh, ...(decl.page?.hosting ? { hosting: decl.page.hosting } : null) }
   }
-}
-
-const CANVAS_TEXT: Record<WidgetSize, string> = { s: '212×212', m: '436×212', l: '436×436', xl: '884×436' }
-
-/** What is copied for an agent (the wording of the settings sample). */
-export function agentWidgetRequest(
-  appId: string,
-  size: WidgetSize,
-  integrations: readonly Integration[] = [],
-  appContextPrompt?: string,
-): string {
-  const sz = size.toUpperCase()
-  const lines = [
-    `请为本机 Hearth 应用 ${appId} 制作或修改 ${sz} 尺寸组件（逻辑画布 ${CANVAS_TEXT[size]}），按需求选择结构化模板（source=template）或自由组件页（source=page，Hearth 托管）。`,
-    '',
-    '执行步骤（Hearth 是本机已安装的本地服务与 CLI/MCP 工具，请勿联网搜索，也勿查阅 Hearth 源码）：',
-    '1. 先运行 `hearth agent-docs` 阅读组件约定、kit 变量/类名与 lint 规则（如需最新状态可运行 `hearth app context ' + appId + ' --prompt` 或调用 MCP 工具 `app_context`）。',
-    '2. 如需读取外部 API 且涉及密钥，用 MCP `app_set_meta` 或 CLI `hearth app meta ' + appId + ' --integration \'<name>|<url>|<note>|<auth_kind>|<auth_name>\'`（后两段可省）登记集成代理，都可预设 auth_kind/auth_name；页面内免密请求 `/api/apps/' + appId + '/integrations/<name>/proxy/<path>`，切勿将密钥写入 HTML。',
-    '3. 调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set ' + appId + ' <name> --source page|template --sizes ' + size + ' --file <path> --agent <你的名字>`）直接落库；严禁为挂组件新建假 App。',
-    '4. 完成标准：写入返回 `applied` 且 `warnings` 中 lint 警告清零（如有警告按 `fix_hint` 修复后重提）；对返回的预览地址（`preview_url`）验证 HTTP 200（如有集成代理同时确认接口连通）；确认页面按画布自适应、无溢出、无硬编码颜色。',
-    '5. 完成后回复用户：`change_id`（便于 `hearth change revert <change_id>` 回滚）、组件名与预览地址；如集成 API 需用户在「设置 › 应用详情 › 集成的 API」补填密钥请一并说明。',
-  ]
-  const body = lines.join('\n')
-  const ctx = appContextPrompt?.trim()
-  if (ctx) return `${body}\n\n---\n${ctx}`
-  return body + formatAgentIntegrationsHint(appId, integrations)
 }
 
 /** The one paragraph of the confirm before a declaration that covers several sizes is removed. */

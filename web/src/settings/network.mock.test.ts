@@ -230,9 +230,8 @@ test('mock network: a link to an address of this machine records where it lives;
   assert.equal(app.local_url, 'http://127.0.0.1:5999/')
   assert.ok(app.lan_port)
   assert.equal(app.kind, 'link', 'still a link until it is exposed')
-  const ctx = (await mockRequest('GET', `/api/apps/${app.id}/context`)).body as { can_expose: boolean; prompt: string }
+  const ctx = (await mockRequest('GET', `/api/apps/${app.id}/context`)).body as { can_expose: boolean }
   assert.equal(ctx.can_expose, true)
-  assert.match(ctx.prompt, new RegExp(`- 局域网访问: http://${MOCK_LAN_IP}:${app.lan_port}/`))
 
   for (const url of ['https://example.org/', 'http://192.0.2.10:8096/', 'https://127.0.0.1:5998/']) {
     const res = await mockRequest('POST', '/api/apps/link', { name: `链接 ${url.length}`, url })

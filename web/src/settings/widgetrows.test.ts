@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { HomeApp, WidgetCheckResponse, WidgetDecl, WidgetLintFinding } from '../lib/types'
 import {
-  agentWidgetRequest,
   kindOf,
   pageAddressBadge,
   pageCheckBadge,
@@ -159,29 +158,7 @@ test('withRefresh: only the refresh changes; what the server would not keep is l
   assert.deepEqual(withRefresh(LEGACY, 300), { source: 'page', sizes: ['s'], refresh: 300 })
 })
 
-test('what is copied for an agent, and what the confirm of a removal says', () => {
-  const req = agentWidgetRequest('weather', 'xl')
-  assert.ok(req.startsWith('请为本机 Hearth 应用 weather 制作或修改 XL 尺寸组件（逻辑画布 884×436）'))
-  assert.ok(req.includes('`hearth agent-docs`'))
-  assert.ok(req.includes('请勿联网搜索'))
-  assert.ok(req.includes('完成标准：'))
-  assert.ok(req.includes('`preview_url`'))
-
-  const withIntegrations = agentWidgetRequest('plex', 's', [
-    { name: 'plex-api', url: 'http://127.0.0.1:32400', auth_kind: 'query', auth_name: 'X-Plex-Token', key_hint: '****abcd' },
-  ])
-  assert.ok(withIntegrations.includes('已配置集成 API'))
-  assert.ok(withIntegrations.includes('/api/apps/plex/integrations/plex-api/proxy/'))
-
-  const withCtx = agentWidgetRequest(
-    'plex',
-    's',
-    [{ name: 'plex-api', url: 'http://127.0.0.1:32400', auth_kind: 'query', auth_name: 'X-Plex-Token', key_hint: '****abcd' }],
-    'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）\n- app_id: plex',
-  )
-  assert.ok(withCtx.includes('\n\n---\nHearth 应用上下文'))
-  assert.ok(!withCtx.includes('已配置集成 API'), 'appContextPrompt already carries integrations so do not duplicate')
-
+test('what the confirm of a removal says', () => {
   assert.equal(
     removeWidgetBody(M),
     '「region-wide」同时用于 M、L，移除后这几个尺寸都不再显示组件。主屏上的位置不变。',

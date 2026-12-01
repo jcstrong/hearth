@@ -35,7 +35,8 @@ import writeResultHomeApp from '../../../internal/api/testdata/contract/write_re
 import writeResultSettings from '../../../internal/api/testdata/contract/write_result.settings.json'
 import { normalizeHomeApp } from './api'
 import { mockRequest, reset } from './mock'
-import { buildPrompt, mockWidgetHtml, positionText } from './mock-v1'
+import { agentPromptText, mockWidgetHtml } from './mock-v1'
+import agentPromptFixture from '../../../internal/api/testdata/contract/agent_prompt.json'
 import { compareShape, type ShapeRules } from './shape'
 import type { HomeApp } from './types'
 
@@ -403,72 +404,21 @@ test('contract: mock layout keys and the hidden rule', async () => {
 
 // ---- mock-v1 pure views ----
 
-const it = (key: string, app_id: string | undefined, size: 'icon' | 's' | 'm' | 'l' | 'xl') =>
-  ({ key, kind: app_id ? 'app' : 'spacer', app_id, size }) as const
+test('mock agent prompt matches the Go contract fixture word for word', async () => {
+  // The mock's copy of the server template (mock-v1.ts) against the fixture
+  // the Go contract test pins (internal/api/testdata/contract).
+  const name = '进京证管家'
+  assert.equal(agentPromptText('jjz', name, 'adapt'), agentPromptFixture.adapt)
+  assert.equal(agentPromptText('jjz', name, 'widget', 'm'), agentPromptFixture.widget_m)
 
-test('mock positionText', () => {
-  const items = [it('app:a', 'a', 'icon'), it('app:x', 'x', 'm'), it('spacer:1', undefined, 's'), it('app:x#k3m9q2x7', 'x', 'icon')]
-  const table: { name: string; layout: 'desktop-horizontal' | 'desktop-vertical' | 'phone-vertical'; appId: string; want: string }[] = [
-    { name: 'several blocks: layout name once', layout: 'desktop-horizontal', appId: 'x', want: '桌面横向第 2 个（m 4×2）、第 4 个（icon 1×1）' },
-    { name: 'vertical desktop', layout: 'desktop-vertical', appId: 'a', want: '桌面纵向第 1 个（icon 1×1）' },
-    { name: 'phone: size only', layout: 'phone-vertical', appId: 'x', want: '手机第 2 个（m）、第 4 个（icon）' },
-    { name: 'not placed: hidden', layout: 'phone-vertical', appId: 'z', want: '手机已隐藏' },
-  ]
-  for (const t of table) assert.equal(positionText(t.layout, items, t.appId), t.want, t.name)
-})
-
-test('mock buildPrompt', () => {
-  const app = {
-    id: 'jjz',
-    name: '进京证管家',
-    icon: homeAppService.icon,
-    kind: 'service',
-    source: 'mcp',
-    widgets: [{ name: 'status', sizes: ['s', 'm'], refresh: 600 }],
-  } as unknown as HomeApp
-  const lines = (p: string) => p.split('\n')
-  const full = lines(
-    buildPrompt({
-      app: { ...app, local_url: 'http://127.0.0.1:5111/', health: 'up' },
-      workdir: '/w',
-      owner: 'openclaw',
-      integrations: [{ name: '高德', url: 'https://a/v3', note: 'n' }, { name: '只有名字' }],
-      desktop: 'D',
-      phone: 'P',
-    }),
-  )
-  assert.equal(full[0], 'Hearth 应用上下文（由 Hearth 生成，可直接交给 agent）')
-  assert.deepEqual(full.slice(1, 18), [
-    '- app_id: jjz',
-    '- 名称: 进京证管家',
-    '- 类型: 本机服务',
-    '- 说明: 无',
-    '- 打开地址: 无',
-    '- 本地地址: http://127.0.0.1:5111/',
-    '- 远程地址: 未暴露',
-    '- 代码目录: /w',
-    '- 归属: openclaw',
-    '- 主屏位置: D；P',
-    '- 显示尺寸: status（s、m）',
-    // The preview line, as the server's (ui_context.go / preview.go previewLine).
-    '- 预览: 未设置预览地址，空格预览显示组件 status 的页面，不加载应用自己的页面；应用自己的页面能否被嵌入未检查；画幅 自动。' +
-      '查看能否嵌入：hearth app preview-check jjz（MCP app_preview_check）；' +
-      '改地址或画幅：hearth app meta jjz --preview-url <地址|/w/<app_id>/<name>，留空恢复默认> [--preview-orientation auto|portrait|landscape]（MCP app_set_meta 的 preview_url / preview_orientation）。',
-    '- 实测反馈: 暂无。实测反馈来自用户打开过主屏或预览的浏览器，没有打开过就没有',
-    '- 集成的 API:',
-    '  - 高德：https://a/v3 — n',
-    '  - 只有名字',
-    '- 健康: 运行中',
-  ])
-  assert.match(full[18], /^先运行 `hearth agent-docs`/)
-  const bare = lines(buildPrompt({ app: { ...app, kind: 'link', widgets: [] }, owner: 'user', integrations: [], desktop: 'D', phone: 'P' }))
-  assert.ok(bare.includes('- 类型: 链接'))
-  assert.ok(bare.includes('- 代码目录: 未登记'))
-  assert.ok(bare.includes('- 显示尺寸: 只有图标'))
-  assert.ok(!bare.some((l) => l.startsWith('- 实测反馈:')))
-  assert.ok(bare.includes('- 集成的 API: 无'))
-  assert.ok(bare.includes('- 健康: 未知'))
-  assert.ok(!full.join('\n').includes('notify'), 'no key in the prompt')
+  // The mock route answers the same text the real endpoint does.
+  const r = await mockRequest('GET', '/api/apps/jjz/agent-prompt?task=widget&size=m')
+  assert.equal(r.status, 200)
+  assert.equal(r.body, agentPromptFixture.widget_m)
+  const ctx = await mockRequest('GET', '/api/apps/jjz/context')
+  assert.equal((ctx.body as { prompt: string }).prompt, agentPromptFixture.adapt)
+  const bad = await mockRequest('GET', '/api/apps/jjz/agent-prompt?task=other')
+  assert.equal(bad.status, 400)
 })
 
 test('mock region page HTML (batch plan §4.6)', () => {

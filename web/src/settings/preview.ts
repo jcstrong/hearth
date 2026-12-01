@@ -1,6 +1,6 @@
 import { resolveOpenTarget } from '../lib/open'
 import { ApiError } from '../lib/api'
-import type { AppMetaPatch, HomeApp, Integration, PreviewOrientation } from '../lib/types'
+import type { AppMetaPatch, HomeApp, PreviewOrientation } from '../lib/types'
 import { previewMixed } from '../lib/widget'
 import { validLinkUrl } from './appform'
 
@@ -91,43 +91,6 @@ export function previewUrlSave(app: HomeApp, url: string, pageHostname: string, 
  * failed, which the page toasts.
  */
 export type PreviewSave = 'saved' | 'refused' | 'failed'
-
-/** Formats registered integrations (without secrets) for copying into an agent request. */
-export function formatAgentIntegrationsHint(appId: string, integrations: readonly Integration[]): string {
-  if (integrations.length === 0) return ''
-  const lines = integrations.map((it) => {
-    const proxy = `/api/apps/${encodeURIComponent(appId)}/integrations/${encodeURIComponent(it.name)}/proxy/`
-    const details = [it.url ? `上游 ${it.url}` : '', it.note ? it.note : ''].filter(Boolean).join(' · ')
-    if (it.url && ((it.auth_kind && it.auth_kind !== 'none') || it.key_hint)) {
-      const held = it.key_hint ? `已代持密钥 ${it.key_hint}` : '已配鉴权转发'
-      return `- ${it.name}${details ? `（${details}）` : ''}：${held}；页面免密请求 GET ${proxy}<path>，Agent 探查接口调 app_api_get（或 \`hearth app api ${appId} "${it.name}" <path>\`）`
-    }
-    return `- ${it.name}${details ? `（${details}）` : ''}${it.url ? `；代理前缀 GET ${proxy}<path>` : ''}`
-  })
-  return `\n\n已配置集成 API（密钥由 Hearth 后端保管，切勿将密钥写入 HTML 或提示词）：\n${lines.join('\n')}`
-}
-
-/** Builds the agent prompt copied from 设置 › 应用 › 预览. */
-export function agentPreviewRequest(
-  app: Pick<HomeApp, 'id' | 'name' | 'preview_url'>,
-  integrations: readonly Integration[] = [],
-  appContextPrompt?: string,
-): string {
-  const lines = [
-    `请为本机 Hearth 应用 ${app.id}（${app.name}）制作或修改交互预览页面。`,
-    '',
-    '执行步骤（Hearth 是本机已安装的本地服务与 CLI/MCP 工具，请勿联网搜索，也勿查阅 Hearth 源码）：',
-    '1. 先运行 `hearth agent-docs` 阅读组件约定、kit 语义颜色变量与 lint 规则（如需最新状态可运行 `hearth app context ' + app.id + ' --prompt` 或调用 MCP 工具 `app_context`）。',
-    '2. 如需读取外部 API 且涉及密钥，用 MCP `app_set_meta` 或 CLI `hearth app meta ' + app.id + ' --integration \'<name>|<url>|<note>|<auth_kind>|<auth_name>\'`（后两段可省）登记集成代理，都可预设 auth_kind/auth_name；页面内免密请求 `/api/apps/' + app.id + '/integrations/<name>/proxy/<path>`，切勿将密钥写入 HTML。',
-    '3. 调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set ' + app.id + ' preview --source page --file <path> --as-preview --agent <你的名字>`），传入 source="page"、name="preview"、hosting="hearth"、as_preview=true（仅用于预览可不传 sizes），Hearth 会将其托管在 /w/' + app.id + '/preview 并在空格预览弹窗中展示，请使用 kit 语义颜色变量并做好响应式布局。',
-    '4. 完成标准：写入返回 `applied` 且 `warnings` 中 lint 警告清零（如有警告按 `fix_hint` 修复后重提）；对返回的预览地址（`preview_url`）验证 HTTP 200（如有集成代理同时确认接口连通）。',
-    '5. 完成后回复用户：`change_id`（便于 `hearth change revert <change_id>` 回滚）、组件名与预览地址；如集成 API 需用户在「设置 › 应用详情 › 集成的 API」补填密钥请一并说明。',
-  ]
-  const body = lines.join('\n')
-  const ctx = appContextPrompt?.trim()
-  if (ctx) return `${body}\n\n---\n${ctx}`
-  return body + formatAgentIntegrationsHint(app.id, integrations)
-}
 
 /** The write that saves both settings. */
 export function previewPatch(url: string, orientation: PreviewOrientation): AppMetaPatch {

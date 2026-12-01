@@ -2,7 +2,6 @@ import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { embedDemoHtml, embedHangHtml, embedUnreachable, mockTemplateHtml, previewPatch } from './mock-widgets'
 import { mockRequest, reset } from './mock'
-import { buildPrompt } from './mock-v1'
 import type { AppContext, Change, EmbedCheck, HomeApp, WidgetCheckResponse, WidgetCrop, WidgetDecl, WidgetSize, WidgetTemplateKind, WriteResult } from './types'
 
 async function ok<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
@@ -273,31 +272,6 @@ test('previewPatch: what is kept of the two fields', () => {
   assert.ok('code' in refused && refused.code === 'invalid_url')
 })
 
-test('the prompt names the sizes a region was framed for, as the server does', async () => {
-  const line = (app: unknown) => buildPrompt({ app: app as HomeApp, owner: 'user', integrations: [], desktop: 'D', phone: 'P' }).split('\n').find((l) => l.startsWith('- 显示尺寸: '))
-  const crop = { ref_width: 390, ref_height: 844, x: 0, y: 0, w: 300, h: 134 }
-  const base = { name: 'player', source: 'embed', sizes: ['m', 'l'], refresh: 0, embed: { url: 'https://a.test/' } }
-  const app = (widgets: unknown) => ({ id: 'weather', name: '天气助手', kind: 'service', source: 'mcp', widgets })
-  const table: { name: string; widgets: unknown; want: string }[] = [
-    { name: 'no widget', widgets: [], want: '- 显示尺寸: 只有图标' },
-    { name: 'a widget without crops', widgets: [base], want: '- 显示尺寸: player（m、l）' },
-    { name: 'one size framed', widgets: [{ ...base, embed: { ...base.embed, crops: { m: crop } } }], want: '- 显示尺寸: player（m、l；已框选 m）' },
-    { name: 'the default crop serves every size', widgets: [{ ...base, embed: { ...base.embed, crop } }], want: '- 显示尺寸: player（m、l；已框选 m、l）' },
-    {
-      name: 'listed in declaration order',
-      widgets: [{ ...base, sizes: ['l', 'm'], embed: { ...base.embed, crops: { m: crop, l: crop } } }],
-      want: '- 显示尺寸: player（l、m；已框选 l、m）',
-    },
-    { name: 'a page widget is left alone', widgets: [{ name: 'panel', sizes: ['s'], refresh: 0, page: { hosting: 'hearth', version: 1 } }], want: '- 显示尺寸: panel（s）' },
-  ]
-  for (const t of table) assert.equal(line(app(t.widgets)), t.want, t.name)
-  // And on the seeded app, which comes from what is stored.
-  await region('gitea', { refresh: 0 })
-  await put('/api/apps/gitea/widgets/region-m/crop', { size: 'm', crop: CROP })
-  const prompt = (await ok<AppContext>('GET', '/api/apps/gitea/context')).prompt
-  assert.ok(prompt.split('\n').includes('- 显示尺寸: region-m（m；已框选 m）'), prompt)
-})
-
 test('the demo page is a whole document that says how wide it is laid out', () => {
   const html = embedDemoHtml('gitea', 'region-m', 768)
   assert.ok(html.startsWith('<!doctype html>'))
@@ -359,7 +333,7 @@ test('widget reports POST and check GET validation, sorting, stale tracking and 
     assert.equal((r.body as { code: string }).code, c.code, c.name)
   }
 
-  // Save measurements and verify check + app_context + buildPrompt.
+  // Save measurements and verify check + app_context.
   const saved = await ok<{ saved: number }>('POST', '/api/apps/proxmox/widgets/overview/reports', [
     { size: 'm', device: 'phone', viewport: '390x844', overflow_x: 0, overflow_y: 0, empty: false },
     { size: 'm', device: 'desktop', viewport: '1440x900', overflow_x: 0, overflow_y: 12, empty: false },
@@ -378,33 +352,4 @@ test('widget reports POST and check GET validation, sorting, stale tracking and 
 
   const ctx = await ok<AppContext>('GET', '/api/apps/proxmox/context')
   assert.equal(ctx.widget_reports?.length, 2)
-  assert.ok(ctx.prompt.includes('- 实测反馈: overview（m · 桌面）无溢出，刚刚；overview（m · 手机）无溢出，刚刚。'))
-
-  // Prompt formatting with overflow, empty, stale, and >20 entries.
-  const now = 1_764_153_700_000
-  const manyReports = Array.from({ length: 21 }, (_, i) => ({
-    widget: 'overview',
-    size: 'm' as const,
-    device: 'desktop' as const,
-    viewport: '1440x900',
-    overflow_x: i === 0 ? 4 : 0,
-    overflow_y: i === 0 ? 12 : 0,
-    empty: i === 1,
-    reported_at: now - 180_000,
-    stale: i === 2,
-  }))
-  const promptText = buildPrompt({
-    app: ctx.app,
-    owner: 'openclaw',
-    integrations: [],
-    desktop: 'D',
-    phone: 'P',
-    widgetReports: manyReports,
-    now,
-  })
-  const feedbackLine = promptText.split('\n').find((l) => l.startsWith('- 实测反馈:')) ?? ''
-  assert.ok(feedbackLine.includes('overview（m · 桌面）横向溢出 4px、纵向溢出 12px，3分钟前'))
-  assert.ok(feedbackLine.includes('overview（m · 桌面）页面空白，3分钟前'))
-  assert.ok(feedbackLine.includes('无溢出，3分钟前（早于当前版本，要重新打开主屏才有新的）'))
-  assert.ok(feedbackLine.includes('另有 1 条，见 widget_reports'))
 })

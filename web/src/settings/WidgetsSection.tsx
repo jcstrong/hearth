@@ -4,16 +4,14 @@ import { copyText } from '../lib/clipboard'
 import { agoText, sizeText } from '../lib/crop'
 import { embedCheckKind, embedCheckText } from '../lib/embed'
 import { openApp } from '../lib/open'
-import type { EmbedCheck, HomeApp, Integration, WidgetCheckResponse, WidgetDecl, WidgetLintFinding, WidgetSize } from '../lib/types'
+import type { EmbedCheck, HomeApp, WidgetCheckResponse, WidgetDecl, WidgetLintFinding, WidgetSize } from '../lib/types'
 import { toastError } from '../panels/revert'
 import { showToast } from '../state/store'
 import { frameKey, reloadWidget, useFrame } from '../widget/CropFrame'
 import { configuredCount } from './appform'
 import { ChevronIcon, CodeIcon, RefreshIcon } from './icons'
-import { agentPreviewRequest } from './preview'
 import { Footnote, SectionHead } from './parts'
 import {
-  agentWidgetRequest,
   isShippedPage,
   pageAddressBadge,
   pageCheckBadge,
@@ -44,8 +42,6 @@ import { CropIcon, TemplateIcon } from './widgeticons'
 
 interface Props {
   app: HomeApp
-  integrations: readonly Integration[]
-  appPrompt?: string
   /** Why the region of a size cannot be framed now; null when it can. */
   unpickable: (size: WidgetSize) => string | null
   /** Whether 查看组件 can open the preview now. */
@@ -60,7 +56,7 @@ interface Props {
 /** The key of the row of the page hosted for the preview alone called `name`; a size's row is keyed by the size. */
 const previewKey = (name: string): string => `preview:${name}`
 
-export function WidgetsSection({ app, integrations, appPrompt, unpickable, canPreview, onPick, onPreview, onAskRemove, apply }: Props) {
+export function WidgetsSection({ app, unpickable, canPreview, onPick, onPreview, onAskRemove, apply }: Props) {
   const rows = widgetRows(app)
   const previews = previewRows(app)
   const [open, setOpen] = useState<string | null>(null)
@@ -90,12 +86,10 @@ export function WidgetsSection({ app, integrations, appPrompt, unpickable, canPr
               </button>
               {opened &&
                 (row.decl === null ? (
-                  <EmptyDetail size={row.size} appId={app.id} integrations={integrations} appPrompt={appPrompt} reason={unpickable(row.size)} onPick={onPick} />
+                  <EmptyDetail size={row.size} appId={app.id} reason={unpickable(row.size)} onPick={onPick} />
                 ) : (
                   <WidgetDetail
                     app={app}
-                    integrations={integrations}
-                    appPrompt={appPrompt}
                     row={row}
                     canPreview={canPreview}
                     onPick={onPick}
@@ -134,8 +128,6 @@ export function WidgetsSection({ app, integrations, appPrompt, unpickable, canPr
                 <PreviewPageDetail
                   app={app}
                   row={row}
-                  integrations={integrations}
-                  appPrompt={appPrompt}
                   canPreview={canPreview}
                   onPreview={onPreview}
                   onAskRemove={onAskRemove}
@@ -157,9 +149,16 @@ const SOURCE_ICON: Record<NonNullable<SizeRow['kind']>, ReactNode> = {
   page: <CodeIcon />,
 }
 
-/** Copies and says so; a copy that did not work says that too. */
-function copy(text: string, done: string): void {
-  void copyText(text).then((ok) => showToast(ok ? done : '复制失败，请手动复制'))
+/**
+ * Copies the server's prompt for one task and says so; what failed to fetch
+ * is toasted as an error.
+ */
+function copyAgentPrompt(appId: string, task: 'widget' | 'preview' | 'adapt', size: string | undefined, done: string): void {
+  void api
+    .agentPrompt(appId, task, size)
+    .then((text) => copyText(text))
+    .then((ok) => showToast(ok ? done : '复制失败，请手动复制'))
+    .catch(toastError)
 }
 
 /** The buttons at the end of a widget's detail. */
@@ -169,15 +168,11 @@ const actions = (children: ReactNode) => <div className="st-widget-acts">{childr
 function EmptyDetail({
   size,
   appId,
-  integrations,
-  appPrompt,
   reason,
   onPick,
 }: {
   size: WidgetSize
   appId: string
-  integrations: readonly Integration[]
-  appPrompt?: string
   reason: string | null
   onPick: (size: WidgetSize) => void
 }) {
@@ -188,7 +183,7 @@ function EmptyDetail({
           <b>框选已有页面区域</b>
           <span>{reason ?? '打开预览并框选；适合低频或按天刷新的信息'}</span>
         </button>
-        <button type="button" className="st-source-option" onClick={() => copy(agentWidgetRequest(appId, size, integrations, appPrompt), '已复制组件需求')}>
+        <button type="button" className="st-source-option" onClick={() => copyAgentPrompt(appId, 'widget', size, '已复制组件需求')}>
           <b>让 agent 制作组件</b>
           <span>复制需求；由 agent 决定结构化模板或自由组件页</span>
         </button>
@@ -201,8 +196,6 @@ function EmptyDetail({
 /** What a size's widget is and what can be done with it. */
 function WidgetDetail({
   app,
-  integrations,
-  appPrompt,
   row,
   canPreview,
   onPick,
@@ -211,8 +204,6 @@ function WidgetDetail({
   apply,
 }: {
   app: HomeApp
-  integrations: readonly Integration[]
-  appPrompt?: string
   row: SizeRow
   canPreview: boolean
   onPick: (size: WidgetSize) => void
@@ -234,7 +225,7 @@ function WidgetDetail({
     decl.sizes.length > 1 ? (
       <div className="st-detail-line ap-shared">这个组件同时用于 {sizeList(decl.sizes)}；改刷新或移除会一起生效</div>
     ) : null
-  const copyRequest = (): void => copy(agentWidgetRequest(app.id, row.size, integrations, appPrompt), '已复制组件需求')
+  const copyRequest = (): void => copyAgentPrompt(app.id, 'widget', row.size, '已复制组件需求')
 
   if (row.kind === 'embed') {
     return (
@@ -359,8 +350,6 @@ function WidgetDetail({
 function PreviewPageDetail({
   app,
   row,
-  integrations,
-  appPrompt,
   canPreview,
   onPreview,
   onAskRemove,
@@ -368,8 +357,6 @@ function PreviewPageDetail({
 }: {
   app: HomeApp
   row: PreviewRow
-  integrations: readonly Integration[]
-  appPrompt?: string
   canPreview: boolean
   onPreview: () => void
   onAskRemove: (decl: WidgetDecl) => void
@@ -378,7 +365,7 @@ function PreviewPageDetail({
   const decl = row.decl
   const check = useWidgetCheck(app.id, decl)
   const findings = check?.lint?.findings ?? []
-  const copyRequest = (): void => copy(agentPreviewRequest(app, integrations, appPrompt), '已复制给 agent 的提示词')
+  const copyRequest = (): void => copyAgentPrompt(app.id, 'preview', undefined, '已复制给 agent 的提示词')
   const whyNot = !row.used ? '预览地址没有指向这个页面，空格预览不会显示它' : canPreview ? null : '当前布局的主屏上没有这个应用的块'
   return (
     <div className="st-widget-detail">
