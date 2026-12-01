@@ -36,10 +36,10 @@
 .st-nav span:not(.ic):not(.st-ni){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .st-main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--canvas)}
-.st-head{flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 14px;background:var(--menu);border-bottom:1px solid var(--line-2)}
+.st-head{position:relative;z-index:1;flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 14px;background:var(--menu);border-bottom:1px solid var(--line-2)}
 .st-head h2{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-hbtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--t2);flex:none}
-.st-hbtn:hover{background:var(--card-2);color:var(--t1)}
+.st-hbtn{position:relative;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--t2);flex:none;touch-action:manipulation}
+.st-hbtn:hover,.st-hbtn:active{background:var(--card-2);color:var(--t1)}
 .st-hbtn svg{width:18px;height:18px}
 .st-back{display:none}
 .st-body{flex:1;min-height:0;overflow-y:auto;padding:20px 22px 28px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
@@ -268,10 +268,14 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 :root[data-device=phone] .st[data-view=list] .st-main,:root[data-narrow] .st[data-view=list] .st-main{display:none}
 :root[data-device=phone] .st[data-view=detail] .st-side,:root[data-narrow] .st[data-view=detail] .st-side{display:none}
 :root[data-device=phone] .st-side,:root[data-narrow] .st-side{border-right:0;padding:8px 8px 28px}
-:root[data-device=phone] .st-side-head,:root[data-narrow] .st-side-head{padding:6px 4px 6px 8px}
+:root[data-device=phone] .st-side-head,:root[data-narrow] .st-side-head{height:48px;padding:2px 4px 2px 8px}
 :root[data-device=phone] .st-side-head .st-hbtn,:root[data-narrow] .st-side-head .st-hbtn{display:grid}
 :root[data-device=phone] .st-back,:root[data-narrow] .st-back{display:grid}
-:root[data-device=phone] .st-head,:root[data-narrow] .st-head{padding-left:6px}
+:root[data-device=phone] .st-head,:root[data-narrow] .st-head{height:48px;padding-left:6px}
+/* Touch-sized header buttons with a slightly wider hit area so the top-right close button is easy to tap. */
+:root[data-device=phone] .st-hbtn{width:44px;height:44px;border-radius:10px}
+:root[data-device=phone] .st-hbtn svg{width:20px;height:20px}
+:root[data-device=phone] .st-hbtn::after{content:"";position:absolute;inset:-6px}
 :root[data-device=phone] .st-body,:root[data-narrow] .st-body{padding:14px 16px 32px}
 :root[data-device=phone] .st-kv,:root[data-narrow] .st-kv{grid-template-columns:80px minmax(0,1fr)}
 
@@ -296,13 +300,14 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 :root[data-device=phone][data-orientation=landscape] .st{grid-template-columns:clamp(178px,28vw,226px) minmax(0,1fr);padding:0}
 :root[data-device=phone][data-orientation=landscape] .st[data-view=list] .st-main{display:flex}
 :root[data-device=phone][data-orientation=landscape] .st[data-view=detail] .st-side{display:block}
-:root[data-device=phone][data-orientation=landscape] .st-side{display:block;border-right:1px solid var(--line-2);padding:max(6px,env(safe-area-inset-top,0px)) 8px max(12px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
-:root[data-device=phone][data-orientation=landscape] .st-side-head{height:38px;padding:0 8px}
+:root[data-device=phone][data-orientation=landscape] .st-side{display:block;border-right:1px solid var(--line-2);padding:max(8px,env(safe-area-inset-top,0px)) 8px max(12px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+:root[data-device=phone][data-orientation=landscape] .st-side-head{height:44px;padding:0 8px}
 :root[data-device=phone][data-orientation=landscape] .st-side-head .st-hbtn,
 :root[data-device=phone][data-orientation=landscape] .st-back{display:none}
 :root[data-device=phone][data-orientation=landscape] .st-grp{padding:8px 10px 3px}
 :root[data-device=phone][data-orientation=landscape] .st-nav{height:30px}
-:root[data-device=phone][data-orientation=landscape] .st-head{height:calc(38px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) 0 16px}
+/* Keep the top-right close button clear of the top bezel, rounded screen corner, and cut-out. */
+:root[data-device=phone][data-orientation=landscape] .st-head{height:calc(44px + max(8px,env(safe-area-inset-top,0px)));padding:max(8px,env(safe-area-inset-top,0px)) max(16px,calc(env(safe-area-inset-right,0px) + 8px)) 0 16px}
 :root[data-device=phone][data-orientation=landscape] .st-body{padding:12px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) 16px}
 :root[data-device=phone][data-orientation=landscape] .st-body>*:not(:empty)+*,
 :root[data-device=phone][data-orientation=landscape] .st-page>*+*,
