@@ -74,9 +74,22 @@ func parseWidgetFlags(flags []string) ([]service.WidgetDecl, error) {
 	return out, nil
 }
 
-// parseIntegrationFlag parses <name>|<url>|<note>; url and note may be empty
-// ("名称||说明"). With only two segments the second is the note, so
-// "名称|说明" works without the empty url field.
+// integrationFlagUsage is the syntax of --integration, for the flag help and
+// the parse error alike.
+const integrationFlagUsage = "<name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"
+
+// integrationFlagHelp is the one-line help of --integration on the commands
+// that take it.
+const integrationFlagHelp = "integrated API '"+integrationFlagUsage+"', repeatable; url and note may be empty, " +
+	"auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (the key itself is entered in Hearth Settings)"
+
+// parseIntegrationFlag parses <name>|<url>|<note>[|<auth_kind>[|<auth_name>]];
+// url and note may be empty ("名称||说明"). With only two segments the second
+// is the note, so "名称|说明" works without the empty url field. The fourth and
+// fifth segments preset the auth mode (none, bearer, header or query) and, for
+// header and query, the header or parameter name; the secret itself is never
+// part of the flag, it is entered in Hearth Settings. Deeper validation
+// (auth_kind values, the auth_name pattern) lives in the service layer.
 func parseIntegrationFlag(s string) (service.Integration, error) {
 	parts := strings.Split(s, "|")
 	switch len(parts) {
@@ -84,9 +97,30 @@ func parseIntegrationFlag(s string) (service.Integration, error) {
 		return service.Integration{Name: parts[0], Note: parts[1]}, nil
 	case 3:
 		return service.Integration{Name: parts[0], URL: parts[1], Note: parts[2]}, nil
+	case 4, 5:
+		x := service.Integration{Name: parts[0], URL: parts[1], Note: parts[2], AuthKind: parts[3]}
+		if len(parts) == 5 {
+			x.AuthName = parts[4]
+		}
+		return x, nil
 	}
-	return service.Integration{}, herr.New("invalid_argument", "--integration must be <name>|<url>|<note>",
-		`example: --integration '高德地图 API|https://restapi.amap.com/v3|查路线'`)
+	return service.Integration{}, herr.New("invalid_argument", "--integration must be "+integrationFlagUsage,
+		`examples: --integration '高德地图 API|https://restapi.amap.com/v3|查路线', --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token'`)
+}
+
+// integrationAuthNote is how `app publish` shows an integration's auth mode:
+// " (header X-Plex-Token)", " (bearer)" or nothing when there is none.
+func integrationAuthNote(x service.Integration) string {
+	switch x.AuthKind {
+	case "":
+		return ""
+	case "bearer":
+		return "  (bearer)"
+	}
+	if x.AuthName == "" {
+		return "  (" + x.AuthKind + ")"
+	}
+	return "  (" + x.AuthKind + " " + x.AuthName + ")"
 }
 
 func parseIntegrationFlags(flags []string) ([]service.Integration, error) {
@@ -417,9 +451,13 @@ func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 		Long: `Change an app's metadata: name, description, url (links only), icon, and the
 APIs it integrates. Applies immediately and is recorded as a change; revert
 with hearth change revert <change_id>. --clear-integrations removes every
-integration declaration. Widgets are not declared here: use
-hearth app widget set / rm / clear-crop.`,
+integration declaration. An integration may preset its auth mode in two more
+parts, auth_kind (none, bearer, header or query) and, for header and query,
+the header or parameter name; the key itself is entered in Hearth Settings.
+Widgets are not declared here: use hearth app widget set / rm / clear-crop.`,
 		Example: `  hearth app meta demo --integration '高德地图 API|https://restapi.amap.com/v3|查路线'
+  hearth app meta demo --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token'
+  hearth app meta demo --integration '天气 API|https://weather.example/v3|天气|bearer'
   hearth app meta demo --name 演示 --clear-integrations`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -468,7 +506,7 @@ hearth app widget set / rm / clear-crop.`,
 	fl.StringVar(&description, "description", "", "one-line description")
 	fl.StringVar(&url, "url", "", "open address (link apps only)")
 	fl.StringVar(&icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
-	fl.StringArrayVar(&integrationFlags, "integration", nil, "integrated API '<name>|<url>|<note>', repeatable")
+	fl.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
 	fl.BoolVar(&clearIntegrations, "clear-integrations", false, "remove every integration declaration")
 	return cmd
 }

@@ -118,7 +118,7 @@ export function agentPreviewRequest(
     '',
     '执行步骤（Hearth 是本机已安装的本地服务与 CLI/MCP 工具，请勿联网搜索，也勿查阅 Hearth 源码）：',
     '1. 先运行 `hearth agent-docs` 阅读组件约定、kit 语义颜色变量与 lint 规则（如需最新状态可运行 `hearth app context ' + app.id + ' --prompt` 或调用 MCP 工具 `app_context`）。',
-    '2. 如需读取外部 API 且涉及密钥，用 MCP `app_set_meta`（可预设 auth_kind/auth_name）或 CLI `hearth app meta ' + app.id + ' --integration` 登记集成代理，页面内免密请求 `/api/apps/' + app.id + '/integrations/<name>/proxy/<path>`，切勿将密钥写入 HTML。',
+    '2. 如需读取外部 API 且涉及密钥，用 MCP `app_set_meta` 或 CLI `hearth app meta ' + app.id + ' --integration \'<name>|<url>|<note>|<auth_kind>|<auth_name>\'`（后两段可省）登记集成代理，都可预设 auth_kind/auth_name；页面内免密请求 `/api/apps/' + app.id + '/integrations/<name>/proxy/<path>`，切勿将密钥写入 HTML。',
     '3. 调用 MCP 工具 `widget_set`（或 CLI `hearth app widget set ' + app.id + ' preview --source page --file <path> --as-preview --agent <你的名字>`），传入 source="page"、name="preview"、hosting="hearth"、as_preview=true（仅用于预览可不传 sizes），Hearth 会将其托管在 /w/' + app.id + '/preview 并在空格预览弹窗中展示，请使用 kit 语义颜色变量并做好响应式布局。',
     '4. 完成标准：写入返回 `applied` 且 `warnings` 中 lint 警告清零（如有警告按 `fix_hint` 修复后重提）；对返回的预览地址（`preview_url`）验证 HTTP 200（如有集成代理同时确认接口连通）。',
     '5. 完成后回复用户：`change_id`（便于 `hearth change revert <change_id>` 回滚）、组件名与预览地址；如集成 API 需用户在「设置 › 应用详情 › 集成的 API」补填密钥请一并说明。',

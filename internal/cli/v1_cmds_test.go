@@ -164,6 +164,10 @@ func TestCLIIntegrationFlag(t *testing.T) {
 		{"a|b", service.Integration{Name: "a", Note: "b"}},
 		{"名称||说明", service.Integration{Name: "名称", Note: "说明"}},
 		{"高德|https://x.example|查路线", service.Integration{Name: "高德", URL: "https://x.example", Note: "查路线"}},
+		// the optional auth parts
+		{"A|http://h/|n|bearer", service.Integration{Name: "A", URL: "http://h/", Note: "n", AuthKind: "bearer"}},
+		{"A|http://h/|n|header|X-Api-Key", service.Integration{Name: "A", URL: "http://h/", Note: "n", AuthKind: "header", AuthName: "X-Api-Key"}},
+		{"A|http://h/||query|t", service.Integration{Name: "A", URL: "http://h/", AuthKind: "query", AuthName: "t"}},
 	}
 	for _, tc := range cases {
 		got, err := parseIntegrationFlag(tc.in)
@@ -175,8 +179,120 @@ func TestCLIIntegrationFlag(t *testing.T) {
 			t.Errorf("parseIntegrationFlag(%q) = %+v, want %+v", tc.in, got, tc.want)
 		}
 	}
-	if _, err := parseIntegrationFlag("only-a-name"); err == nil {
-		t.Error("a single segment must be an error")
+	for _, in := range []string{"only-a-name", "a|b|c|d|e|f"} {
+		if _, err := parseIntegrationFlag(in); err == nil {
+			t.Errorf("parseIntegrationFlag(%q): want an error", in)
+		}
+	}
+}
+
+// TestCLIIntegrationAuthParts: the last two parts of --integration preset the
+// auth mode on `app meta` (also on a dry run) and `app publish`; the key is
+// not part of the flag; bad values are refused by the service layer.
+func TestCLIIntegrationAuthParts(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := run(t, "app", "add", "--name", "Plex", "--url", "http://192.168.1.10:32400/", "--data-dir", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	integrationsOf := func(appID string) []service.Integration {
+		t.Helper()
+		out, err := run(t, "app", "list", "--json", "--data-dir", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Apps []struct {
+				ID           string                `json:"id"`
+				Integrations []service.Integration `json:"integrations"`
+			} `json:"apps"`
+		}
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatalf("app list --json = %q (err %v)", out, err)
+		}
+		for _, a := range got.Apps {
+			if a.ID == appID {
+				return a.Integrations
+			}
+		}
+		t.Fatalf("app %s not listed:\n%s", appID, out)
+		return nil
+	}
+
+	// A dry run goes through the same validation and echoes the auth parts.
+	out, err := run(t, "app", "meta", "plex", "--integration", "Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token",
+		"--integration", "天气 API|https://weather.example/v3|天气|bearer|ignored", "--dry-run", "--json", "--data-dir", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{`"status": "dry_run"`, `"auth_kind": "header"`, `"auth_name": "X-Plex-Token"`, `"auth_kind": "bearer"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dry run lacks %s:\n%s", want, out)
+		}
+	}
+	if len(integrationsOf("plex")) != 0 {
+		t.Errorf("a dry run stored the integrations: %+v", integrationsOf("plex"))
+	}
+
+	// The write stores both; a bearer's stray auth_name is dropped by the
+	// service layer, as it is for the MCP tool.
+	if out, err = run(t, "app", "meta", "plex", "--integration", "Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token",
+		"--integration", "天气 API|https://weather.example/v3|天气|bearer|ignored", "--json", "--data-dir", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	// An applied write's body is the app record, which hides the integrations;
+	// the list carries them.
+	if !strings.Contains(out, `"status": "applied"`) {
+		t.Errorf("meta --json = %s", out)
+	}
+	got := integrationsOf("plex")
+	want := []service.Integration{
+		{Name: "Plex API", URL: "http://192.168.1.10:32400", Note: "电影库", AuthKind: "header", AuthName: "X-Plex-Token"},
+		{Name: "天气 API", URL: "https://weather.example/v3", Note: "天气", AuthKind: "bearer"},
+	}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("stored = %+v, want %+v", got, want)
+	}
+	// A later declaration without the auth parts takes the mode away again.
+	if out, err = run(t, "app", "meta", "plex", "--integration", "Plex API|http://192.168.1.10:32400|电影库", "--data-dir", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got = integrationsOf("plex"); len(got) != 1 || got[0].AuthKind != "" || got[0].AuthName != "" {
+		t.Errorf("stored = %+v, want the integration without auth", got)
+	}
+
+	// What is refused: header or query without a name, an unknown kind, and a
+	// sixth part (the flag's own error).
+	for _, tc := range []struct{ in, want string }{
+		{"Plex API|http://192.168.1.10:32400|电影库|header", "requires auth_name"},
+		{"Plex API|http://192.168.1.10:32400|电影库|query", "requires auth_name"},
+		{"Plex API|http://192.168.1.10:32400|电影库|Bearer", "unknown auth_kind"},
+		{"Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token|extra", "--integration must be <name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"},
+	} {
+		_, err := run(t, "app", "meta", "plex", "--integration", tc.in, "--data-dir", dir)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("meta --integration %q: err = %v, want it to mention %q", tc.in, err, tc.want)
+		}
+	}
+
+	// `app publish` takes the same parts and shows the mode in its output.
+	out, err = run(t, "app", "publish", "--name", "Demo auth", "--id", "demoauth", "--static", staticSite(t), "--no-expose",
+		"--integration", "Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token",
+		"--integration", "天气 API|https://weather.example/v3|天气|bearer",
+		"--integration", "高德地图 API|https://restapi.amap.com/v3|查路线", "--data-dir", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{
+		"integration: Plex API  http://192.168.1.10:32400  — 电影库  (header X-Plex-Token)\n",
+		"integration: 天气 API  https://weather.example/v3  — 天气  (bearer)\n",
+		"integration: 高德地图 API  https://restapi.amap.com/v3  — 查路线\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("publish output lacks %q:\n%s", want, out)
+		}
+	}
+	if got = integrationsOf("demoauth"); len(got) != 3 || got[0].AuthKind != "header" || got[0].AuthName != "X-Plex-Token" || got[1].AuthKind != "bearer" || got[2].AuthKind != "" {
+		t.Errorf("published = %+v", got)
 	}
 }
 

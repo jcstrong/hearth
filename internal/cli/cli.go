@@ -402,7 +402,7 @@ Hearth itself: pass --static <path> instead of --port.`,
 	f.StringVar(&req.StaticPath, "static", "", "host this page (directory, .html file or .zip) instead of registering a port")
 	f.StringVar(&req.Entry, "entry", "", "static app entry file (default index.html)")
 	f.StringArrayVar(&widgetFlags, "widget", nil, "size page declaration <name>:<s,m,l,xl>[:<refresh>], repeatable")
-	f.StringArrayVar(&integrationFlags, "integration", nil, "integrated API '<name>|<url>|<note>' (url and note may be empty), repeatable")
+	f.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
 	f.StringVar(&req.ID, "id", "", "stable id [a-z0-9-]; derived from name when omitted")
 	f.StringVar(&req.Icon, "icon", "", "emoji or image URL")
 	f.StringVar(&req.Description, "description", "", "one-line description")
@@ -665,7 +665,7 @@ how it looks and where it sits. Use the MCP tools or the same-named CLI commands
 - theme_get / theme_set    hearth theme get / set --scheme --neutral --card --radius --gap --mode
 - palette_upsert / _remove hearth palette upsert -f p.json / remove <id>
 - change_list / _revert    hearth change list / revert <change_id> [--cascade]
-- app_set_meta             hearth app meta <id> --name --description --integration '<name>|<url>|<note>'   (no widgets; CLI integration takes 2-3 parts — use MCP app_set_meta to preset auth_kind/auth_name)
+- app_set_meta             hearth app meta <id> --name --description --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>'   (no widgets; the last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query; the key is entered in Hearth Settings)
 - app_add_link             hearth app add --name <n> --url <u>
 - app_expose               hearth app expose <id>
 - widget_set / _remove     hearth app widget set <id> <name> --source embed|template|page --sizes s,m [--refresh 300] [--file ./w.html] [--hosting hearth|app] [--place-size m] [--as-preview] --agent <name> [--dry-run] [--json] / rm <id> <name>
@@ -908,12 +908,13 @@ start or stop a container with.
 ## Integrations (Hearth)
 
 When an app reads data from another service (Plex, Immich, etc.), declare it via
-app_set_meta (supports auth_kind: none|bearer|header|query and auth_name, e.g. X-Api-Key or t)
-or hearth app meta <id> --integration '<name>|<url>|<what it reads>' (2-3 parts only; no auth flags
-in CLI), or let the user configure the URL, auth mode and API key in
+app_set_meta (auth_kind: none|bearer|header|query, auth_name for header|query, e.g. X-Api-Key or t)
+or hearth app meta <id> --integration '<name>|<url>|<what it reads>|<auth_kind>|<auth_name>'
+(the last two parts are optional, e.g. '...|header|X-Plex-Token' or '...|bearer';
+hearth app publish takes the same flag), or let the user configure the URL, auth mode and API key in
 Hearth Settings › 应用详情 › 集成的 API.
 - Secrets entered in Hearth Settings are held on the server only (masked as key_hint);
-  never embed API keys into HTML or URLs.
+  no tool takes the key, so never embed API keys into HTML or URLs.
 - To inspect response schemas while building a widget or interactive preview, call MCP tool
   app_api_get (or hearth app api <app_id> <name> <path>).
 - Proxy routes & sandbox CORS: GET /api/apps/<app_id>/integrations/<name>/proxy and
@@ -1048,6 +1049,7 @@ func printPublish(w io.Writer, res *service.PublishResult, asJSON bool) error {
 		if x.Note != "" {
 			line += "  — " + x.Note
 		}
+		line += integrationAuthNote(x)
 		fmt.Fprintln(w, line)
 	}
 	if res.NotifyKey != "" {
