@@ -35,6 +35,25 @@ func taskOpenTool(get Provider) func(context.Context, *mcp.CallToolRequest, task
 	}
 }
 
+type taskCheckIn struct {
+	AppID string `json:"app_id" jsonschema:"the app id the widget is on"`
+	Name  string `json:"name" jsonschema:"the widget name"`
+}
+
+func taskCheckTool(get Provider) func(context.Context, *mcp.CallToolRequest, taskCheckIn) (*mcp.CallToolResult, service.TaskCheckResult, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in taskCheckIn) (*mcp.CallToolResult, service.TaskCheckResult, error) {
+		svc, err := get(ctx)
+		if err != nil {
+			return toolError(err), service.TaskCheckResult{}, nil
+		}
+		res, err := svc.UI.AgentTaskCheck(ctx, in.AppID, in.Name)
+		if err != nil {
+			return toolError(err), service.TaskCheckResult{}, nil
+		}
+		return nil, res, nil
+	}
+}
+
 // registerTaskTools adds the agent task tools. Each description tells the
 // agent when the tool is the right first call, so an agent that has never
 // seen Hearth lands on task_open before it starts building.
@@ -46,4 +65,11 @@ func registerTaskTools(srv *mcp.Server, get Provider) {
 			"The answer carries the app's live facts (components, integrations and their key state, preview), the data-channel rules, and the steps of this task as ready-to-run commands — follow them instead of re-deriving them from the docs. " +
 			"The task is finished when task_check reports PASS.",
 	}, taskOpenTool(get))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "task_check",
+		Description: "Acceptance gate for one widget: call this after writing it. " +
+			"One PASS / FAIL / PENDING line each for the page's lint, the hosted page answering on the loopback, the integration key state and what browsers measured, ending with a summary line. " +
+			"The task is done when the summary is PASS, also when only「等待密钥」「等待实测」are left — a key and a browser measurement are the user's to supply, never retry those yourself.",
+	}, taskCheckTool(get))
 }

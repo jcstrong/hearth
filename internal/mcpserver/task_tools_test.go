@@ -9,6 +9,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/uikit"
 )
 
 // seedTaskApp inserts one app an agent could be briefed about.
@@ -69,5 +70,53 @@ func TestTaskOpenTool(t *testing.T) {
 	}
 	if !res.IsError || !strings.Contains(text(t, res), "not_found") {
 		t.Fatalf("want a not_found tool error, got %s", text(t, res))
+	}
+}
+
+func TestTaskCheckTool(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	seedTaskApp(t, st)
+	svc := service.New(service.Deps{Store: st, DataDir: t.TempDir(), Tailnet: &memTailnet{raw: "{}"}, Prober: prober{}})
+	if _, err := svc.UI.UpsertWidget(ctx, service.AgentActor("openclaw"), "weather", service.WidgetUpsertRequest{
+		Name: "status", Source: "page", Sizes: []uikit.Size{uikit.SizeM}, Refresh: 60,
+		HTML: "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>",
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "task_check",
+		Arguments: map[string]any{"app_id": "weather", "name": "status"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("task_check failed: %s", text(t, res))
+	}
+	out := text(t, res)
+	// Nothing listens where the service points: the hosted page line is the
+	// FAIL the tri-state logic in the service tests pins down; here the tool
+	// carries it as structured JSON with the summary at the end.
+	for _, want := range []string{`"fail":true`, `"summary":"FAIL"`, `"state":"PASS"`, `"state":"PENDING"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("task_check misses %q in %s", want, out)
+		}
 	}
 }

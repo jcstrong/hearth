@@ -42,6 +42,10 @@ import (
 func Execute() int {
 	cmd := NewRootCmd(os.Stdout, os.Stderr)
 	if err := cmd.ExecuteContext(context.Background()); err != nil {
+		var ex exitError
+		if errors.As(err, &ex) {
+			return ex.code // the command printed its verdict; the code is the message
+		}
 		printError(os.Stderr, err)
 		return 1
 	}

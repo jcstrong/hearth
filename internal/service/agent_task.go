@@ -478,3 +478,205 @@ func taskRules(in taskOpenInput) string {
 	b.WriteString("- 组件名 [a-z0-9][a-z0-9-]{0,31}。\n")
 	return b.String()
 }
+
+// The verdicts of a task check line.
+const (
+	CheckStatePass    = "PASS"
+	CheckStateFail    = "FAIL"
+	CheckStatePending = "PENDING"
+)
+
+// The two waits a check may leave to the user: a key to fill in, and a
+// browser measurement nobody has produced yet.
+var checkWaitingKeys = map[string]string{"key": "密钥", "measure": "实测"}
+
+// TaskCheckLine is one verdict of a task check.
+type TaskCheckLine struct {
+	State string `json:"state"` // PASS | FAIL | PENDING
+	Text  string `json:"text"`
+}
+
+// TaskCheckResult is what `hearth task check` hands back. Summary is the last
+// line: PASS, PASS with what is waited on, or FAIL.
+type TaskCheckResult struct {
+	App     string          `json:"app"`
+	Widget  string          `json:"widget"`
+	Fail    bool            `json:"fail"`
+	Waiting []string        `json:"waiting"` // 密钥, 实测 — what only the user can supply
+	Lines   []TaskCheckLine `json:"lines"`
+	Summary string          `json:"summary"`
+}
+
+// AgentTaskCheck gathers what one widget's page needs to pass: its lint, the
+// hosted page answering on the loopback, the integration key state and what
+// browsers measured. The verdict is tri-state per line; a result without a
+// FAIL line passes even while keys or measurements are still waited for.
+func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (TaskCheckResult, error) {
+	res := TaskCheckResult{App: appID, Widget: name, Waiting: []string{}}
+	r := s.d.Store.Reads()
+	app, err := getApp(ctx, r, appID)
+	if err != nil {
+		return TaskCheckResult{}, err
+	}
+	widgets := parseWidgets(app.Widgets)
+	var decl *WidgetDecl
+	for i := range widgets {
+		if widgets[i].Name == name {
+			decl = &widgets[i]
+		}
+	}
+	if decl == nil {
+		return TaskCheckResult{}, widgetNotFound(appID, name)
+	}
+	fail := func() { res.Fail = true }
+	wait := func(kind string) {
+		for _, w := range res.Waiting {
+			if w == checkWaitingKeys[kind] {
+				return
+			}
+		}
+		res.Waiting = append(res.Waiting, checkWaitingKeys[kind])
+	}
+
+	// Lint: the record the write kept. A page Hearth does not host (embed
+	// region, app-hosted, template) has none and says nothing.
+	wc, err := s.WidgetCheck(ctx, appID, name)
+	if err != nil {
+		return TaskCheckResult{}, err
+	}
+	if wc.Lint != nil {
+		if len(wc.Lint.Findings) == 0 {
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass, Text: "lint：0 条"})
+		} else {
+			fail()
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+				Text: fmt.Sprintf("lint：%d 条", len(wc.Lint.Findings))})
+			for _, f := range wc.Lint.Findings {
+				res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+					Text: fmt.Sprintf("%s @ %s:%d：%s。怎么改：%s", f.Code, f.File, f.Line, f.Message, f.FixHint)})
+			}
+		}
+	}
+
+	// Hosted page: Hearth answers on the loopback; a proxy from the shell
+	// must not be involved, and a wildcard listen is narrowed to 127.0.0.1.
+	if decl.EffectiveSource() == WidgetSourcePage || decl.EffectiveSource() == WidgetSourceTemplate {
+		base := s.loopbackBase(ctx)
+		q := "device=desktop&mode=light"
+		if len(decl.Sizes) > 0 {
+			q = "size=" + string(decl.Sizes[0]) + "&" + q
+		}
+		pageURL := base + "/w/" + appID + "/" + name + "?" + q
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
+		if err == nil {
+			if resp, err := taskHTTPClient.Do(req); err == nil {
+				_ = resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
+						Text: "托管页 HTTP 200 " + pageURL})
+				} else {
+					fail()
+					res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+						Text: fmt.Sprintf("托管页 HTTP %d %s", resp.StatusCode, pageURL)})
+				}
+			} else {
+				fail()
+				res.Lines = append(res.Lines, TaskCheckLine{State: CheckStateFail,
+					Text: "托管页不可达 " + pageURL + "（hearth serve 在跑吗？）"})
+			}
+		}
+	}
+
+	// Integration keys: a declared auth without a stored key is the user's
+	// to fill; it is a wait, not a failure.
+	for _, x := range s.integrationsWithHints(ctx, appID, app.Integrations) {
+		if x.AuthKind == "" || x.AuthKind == "none" {
+			continue
+		}
+		if x.KeyHint != "" {
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
+				Text: "集成 " + x.Name + "：密钥已由 Hearth 代持"})
+		} else {
+			wait("key")
+			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePending,
+				Text: "集成 " + x.Name + "：等待密钥——用户要在「设置 › 应用详情 › 集成的 API」里填写"})
+		}
+	}
+
+	// Measurements: one line per declared size; a preview-only page has no
+	// card, so nothing measures it and that is not a wait.
+	if len(decl.Sizes) == 0 {
+		res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
+			Text: "预览页没有卡片，不做实测"})
+	} else {
+		for _, sz := range wc.Sizes {
+			line := TaskCheckLine{State: measuredLineState(sz.Measured)}
+			switch sz.Measured {
+			case checkPass:
+				line.Text = fmt.Sprintf("实测 %s：无溢出", sz.Size)
+			case checkFail:
+				fail()
+				line.Text = fmt.Sprintf("实测 %s：%s", sz.Size, overflowText(wc.Reports, sz.Size))
+			case checkStale:
+				wait("measure")
+				line.Text = fmt.Sprintf("实测 %s：早于当前版本，重新打开主屏或跑 `hearth widget shoot`", sz.Size)
+			default:
+				wait("measure")
+				line.Text = fmt.Sprintf("实测 %s：没有浏览器打开过就没有；跑 `hearth widget shoot` 或请用户打开一次主屏", sz.Size)
+			}
+			res.Lines = append(res.Lines, line)
+		}
+	}
+
+	switch {
+	case res.Fail:
+		res.Summary = CheckStateFail
+	case len(res.Waiting) == 0:
+		res.Summary = CheckStatePass
+	default:
+		res.Summary = CheckStatePass + "（等待用户：" + strings.Join(res.Waiting, "、") + "）"
+	}
+	return res, nil
+}
+
+// measuredLineState maps a size verdict to the check line's state; the two
+// missing-measurement verdicts are waits, not failures.
+func measuredLineState(measured string) string {
+	switch measured {
+	case checkPass:
+		return CheckStatePass
+	case checkFail:
+		return CheckStateFail
+	}
+	return CheckStatePending
+}
+
+// overflowText describes what a size's current failing reports measured:
+// one clause per report, the device named when it is not the desktop.
+func overflowText(reports []WidgetReport, size string) string {
+	var parts []string
+	for _, rep := range reports {
+		if rep.Size != size || rep.Stale || !(rep.OverflowX > 0 || rep.OverflowY > 0 || rep.Empty) {
+			continue
+		}
+		var over []string
+		if rep.OverflowX > 0 {
+			over = append(over, fmt.Sprintf("横向溢出 %dpx", rep.OverflowX))
+		}
+		if rep.OverflowY > 0 {
+			over = append(over, fmt.Sprintf("纵向溢出 %dpx", rep.OverflowY))
+		}
+		if rep.Empty {
+			over = append(over, "页面空白")
+		}
+		text := strings.Join(over, "、")
+		if rep.Device != "desktop" {
+			text = deviceNameOf(rep.Device) + "：" + text
+		}
+		parts = append(parts, text)
+	}
+	if len(parts) == 0 {
+		return "有浏览器报了问题"
+	}
+	return strings.Join(parts, "；")
+}

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/uikit"
 )
 
 // seedTaskCLIApp inserts one app into a fresh data dir and returns its path.
@@ -78,5 +80,56 @@ func TestTaskOpenUnknownApp(t *testing.T) {
 	_, err := run(t, "task", "open", "nope", "--data-dir", dir)
 	if err == nil || !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("err = %v, want not_found naming the app", err)
+	}
+}
+
+// seedCheckApp inserts an app with a Hearth-hosted page widget and returns
+// the data dir.
+func seedCheckApp(t *testing.T, html string) string {
+	t.Helper()
+	dir := t.TempDir()
+	st, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertApp(context.Background(), store.App{
+		ID: "weather", HostID: "local", Name: "天气", Kind: "link", Source: "link",
+		Owner: "user", Status: "active", URL: "http://192.168.1.10:8080/", CreatedAt: 1, UpdatedAt: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// The write goes through the service so the page installs and the lint
+	// record lands like it would for a real agent.
+	st2, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st2.Close() }()
+	svc := service.New(service.Deps{Store: st2, DataDir: dir, NotifyBase: "http://127.0.0.1:7700"})
+	if _, err := svc.UI.UpsertWidget(context.Background(), service.AgentActor("openclaw"), "weather", service.WidgetUpsertRequest{
+		Name: "status", Source: "page", Sizes: []uikit.Size{uikit.SizeM}, Refresh: 60, HTML: html,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestTaskCheckExitCodes(t *testing.T) {
+	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
+	out, err := run(t, "task", "check", "weather", "status", "--data-dir", dir)
+	var ex exitError
+	if err != nil && !errors.As(err, &ex) {
+		t.Fatalf("err = %v", err)
+	}
+	// Nothing listens on 7700: the hosted-page probe fails, the measurement
+	// is missing, so the verdict is FAIL and the exit code 1.
+	if !strings.Contains(out, "FAIL") || !strings.Contains(out, "实测 m") {
+		t.Fatalf("output =\n%s", out)
+	}
+	if !errors.As(err, &ex) || ex.code != 1 {
+		t.Fatalf("err = %v, want exit code 1", err)
 	}
 }

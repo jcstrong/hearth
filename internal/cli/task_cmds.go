@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -12,6 +13,12 @@ import (
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
+
+// exitError ends a command whose verdict is already printed: Execute returns
+// its code and prints nothing more.
+type exitError struct{ code int }
+
+func (e exitError) Error() string { return "" }
 
 // Agent task commands: `hearth task open` briefs one widget/preview/adapt
 // task, `hearth task check` accepts the result. Both are reads: no write
@@ -25,6 +32,7 @@ func newTaskCmd(cfg *config.Config) *cobra.Command {
 		Short: "Agent task entry: open briefs a task, check accepts the result",
 	}
 	task.AddCommand(newTaskOpenCmd(cfg))
+	task.AddCommand(newTaskCheckCmd(cfg))
 	return task
 }
 
@@ -70,6 +78,54 @@ and run. Read-only: nothing is written and no data directory is created.
 	}
 	cmd.Flags().StringVar(&task, "task", "widget", "which task: widget, preview or adapt")
 	cmd.Flags().StringVar(&size, "size", "m", "card size: s, m, l or xl (a preview page frames by orientation instead)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
+func newTaskCheckCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "check <app_id> <name>",
+		Short: "Accept a widget: lint, hosted page, key state and measurements, one PASS/FAIL/PENDING line each",
+		Long: `Check what one widget needs to pass: its lint, the hosted page answering
+on the loopback, the integration key state and what browsers measured. The
+last line is the summary; the exit code is 0 without a FAIL line and 1 with
+one. A PASS with only「等待密钥」「等待实测」left is still a finished task:
+those two are the user's to supply.
+
+  hearth task check weather status-m`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := requireDB(*cfg); err != nil {
+				return err
+			}
+			return withUI(cmd, cfg, func(ctx context.Context, ui *service.UIService) error {
+				res, err := ui.AgentTaskCheck(ctx, args[0], args[1])
+				if err != nil {
+					return err
+				}
+				if asJSON {
+					if err := writeJSON(cmd.OutOrStdout(), res); err != nil {
+						return err
+					}
+				} else {
+					var out strings.Builder
+					for _, line := range res.Lines {
+						out.WriteString(line.State + " " + line.Text + "\n")
+					}
+					out.WriteString(res.Summary + "\n")
+					if _, err := fmt.Fprint(cmd.OutOrStdout(), out.String()); err != nil {
+						return err
+					}
+				}
+				if res.Fail {
+					// The verdict is already printed; the exit code is the message.
+					return exitError{code: 1}
+				}
+				return nil
+			})
+		},
+	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
 	return cmd
 }
