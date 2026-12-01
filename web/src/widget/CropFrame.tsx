@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { useContentBox } from '../home/geometry'
+import { usePrefersDark } from '../icon/useIconMetrics'
 import { TIME_STRIP, cropContain, cropFit, frameStyle } from '../lib/crop'
-import { computeBands } from '../lib/cropColor'
+import { computeBands, resolveCropScheme } from '../lib/cropColor'
 import { embedSandbox } from '../lib/embed'
-import type { WidgetCrop, WidgetSize } from '../lib/types'
+import type { CropColorMode, WidgetCrop, WidgetSize } from '../lib/types'
 import { FrameStrip } from './FrameStrip'
 import { refreshDelayMs } from './refresh'
 import { useVisible } from './useVisible'
@@ -123,15 +124,18 @@ export function CropFrame({
     return () => window.clearInterval(id)
   }, [active, delay])
 
+  const prefersDark = usePrefersDark()
+  const colorMode: CropColorMode = prefersDark ? 'dark' : 'light'
   const tick = ticks + frame.reloads
   const area = useMemo(() => ({ width: Math.max(0, width), height: Math.max(0, height - TIME_STRIP) }), [width, height])
   const shown = crop !== null && crop !== undefined && crop.w > 0 && crop.h > 0 ? crop : null
   const refWidth = shown ? shown.ref_width : Math.round(area.width)
   const sandbox = embedSandbox(mock === undefined ? src : null, pageOrigin ?? window.location.origin)
   const contain = useMemo(() => (shown?.fit === 'contain' ? cropContain(area, shown) : null), [area, shown])
+  const activeScheme = useMemo(() => resolveCropScheme(shown, colorMode), [shown, colorMode])
   const bands = useMemo(
-    () => (contain ? computeBands(area, contain, shown?.edges, shown?.corners, shown?.fill ?? 'edge') : []),
-    [area, contain, shown?.edges, shown?.corners, shown?.fill],
+    () => (contain ? computeBands(area, contain, activeScheme.edges, activeScheme.corners, shown?.fill ?? 'edge') : []),
+    [area, contain, activeScheme.edges, activeScheme.corners, shown?.fill],
   )
   const style = shown
     ? contain
