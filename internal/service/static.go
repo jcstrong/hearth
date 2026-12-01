@@ -58,6 +58,12 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 	if err := s.checkRemotePort(req.RemotePort); err != nil {
 		return nil, err
 	}
+	// The code directory is stored as an absolute path, as Publish stores it.
+	workdir, err := normalizeWorkdir(req.Workdir)
+	if err != nil {
+		return nil, err
+	}
+	req.Workdir = workdir
 	if req.ID != "" && !idRe.MatchString(req.ID) {
 		return nil, herr.New("invalid_argument", "id must match [a-z0-9][a-z0-9-]*",
 			"pass --id with lowercase letters, digits and dashes")
@@ -126,6 +132,9 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
 	}
 	res := &PublishResult{DryRun: req.DryRun}
+	if w := workdirWarning(app.Workdir); w != "" {
+		res.Notes = append(res.Notes, w)
+	}
 
 	// Tailnet and LAN as for any publish: the entry when Tailscale can be
 	// used (minus the local port check, the StaticManager owns the listening
@@ -247,11 +256,14 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	}
 	res := &PublishResult{DryRun: req.DryRun, App: a}
 	res.App.NotifyKey = ""
+	if workdir != nil {
+		res.App.Workdir = *workdir
+		if w := workdirWarning(*workdir); w != "" {
+			res.Notes = append(res.Notes, w)
+		}
+	}
 	if req.DryRun {
 		res.App.StaticVersion = v
-		if workdir != nil {
-			res.App.Workdir = *workdir
-		}
 		res.Notes = append(res.Notes, fmt.Sprintf("静态页面版本 %d（notify key 不变）", v))
 		return res, nil
 	}
@@ -284,9 +296,6 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 		return nil, storeErr(err, "failed to save the static version")
 	}
 	res.App.StaticVersion = v
-	if workdir != nil {
-		res.App.Workdir = *workdir
-	}
 	// Keep the newest 3 versions; older directories and rows go away.
 	if rows, err := s.d.Store.Reads().StaticVersions(ctx, a.ID); err != nil {
 		slog.Warn("static: cannot list versions for pruning", "app", a.ID, "err", err.Error())

@@ -119,6 +119,13 @@ func (s *AppService) validate(req *PublishRequest) error {
 	if err := s.checkRemotePort(req.RemotePort); err != nil {
 		return err
 	}
+	// The code directory is stored as an absolute path, the one app_set_meta
+	// takes afterwards (workdir.go).
+	workdir, err := normalizeWorkdir(req.Workdir)
+	if err != nil {
+		return err
+	}
+	req.Workdir = workdir
 	if req.ID == "" {
 		req.ID = slugify(req.Name)
 		if req.ID == "" {
@@ -441,6 +448,9 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 		CreatedAt: now, UpdatedAt: now,
 	}
 	res := &PublishResult{DryRun: req.DryRun}
+	if w := workdirWarning(app.Workdir); w != "" {
+		res.Notes = append(res.Notes, w)
+	}
 
 	lanPort, lanURL, err := s.lanForNewApp(ctx, app.ID, target, now)
 	if err != nil {

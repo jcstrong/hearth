@@ -383,6 +383,11 @@ Hearth itself: pass --static <path> instead of --port.`,
 				}
 				req.StaticPath = abs
 			}
+			workdir, werr := resolveWorkdir(req.Workdir)
+			if werr != nil {
+				return werr
+			}
+			req.Workdir = workdir
 			svc, st, err := openServices(cmd.Context(), *cfg)
 			if err != nil {
 				return err
@@ -406,7 +411,7 @@ Hearth itself: pass --static <path> instead of --port.`,
 	f.StringVar(&req.ID, "id", "", "stable id [a-z0-9-]; derived from name when omitted")
 	f.StringVar(&req.Icon, "icon", "", "emoji or image URL")
 	f.StringVar(&req.Description, "description", "", "one-line description")
-	f.StringVar(&req.Workdir, "workdir", "", "directory holding the app's code")
+	f.StringVar(&req.Workdir, "workdir", "", "directory holding the app's code on this machine (a relative path is taken from the current directory)")
 	f.StringVar(&agent, "agent", "", "who created it: your agent name [a-z0-9._-], recorded as the owner")
 	f.StringVar(&req.Owner, "owner", "", "same as --agent, any text; kept for older scripts")
 	f.IntVar(&req.RemotePort, "remote-port", 0, "force the tailnet port (default: same as --port, else 8443-8499; never 8500-8599, those are Hearth's LAN access ports)")
@@ -415,6 +420,21 @@ Hearth itself: pass --static <path> instead of --port.`,
 	f.BoolVar(&asJSON, "json", false, "output JSON")
 	_ = cmd.MarkFlagRequired("name")
 	return cmd
+}
+
+// resolveWorkdir is --workdir as the service takes it on `app publish` and
+// `app meta`: Hearth stores an absolute path, and the CLI knows where the
+// user is, so a relative path is taken from the current directory as --static
+// is. ~ is the service's to expand.
+func resolveWorkdir(v string) (string, error) {
+	if v == "" || filepath.IsAbs(v) || strings.HasPrefix(v, "~") {
+		return v, nil
+	}
+	abs, err := filepath.Abs(v)
+	if err != nil {
+		return "", herr.Wrap(err, "invalid_workdir", "cannot resolve "+v, "pass the directory's absolute path")
+	}
+	return abs, nil
 }
 
 func newAppUnpublishCmd(cfg *config.Config) *cobra.Command {

@@ -110,7 +110,7 @@ type publishIn struct {
 	ID          string `json:"id,omitempty" jsonschema:"stable id [a-z0-9-]; derived from name when omitted (required for non-ASCII names if you want a readable id)"`
 	Icon        string `json:"icon,omitempty" jsonschema:"emoji or image URL"`
 	Description string `json:"description,omitempty" jsonschema:"one-line description"`
-	Workdir     string `json:"workdir,omitempty" jsonschema:"directory holding the app's code"`
+	Workdir     string `json:"workdir,omitempty" jsonschema:"directory holding the app's code on this machine, an absolute path (~ expanded); see app_set_meta for what each kind of app fills"`
 	// Agent and Owner are two spellings of who creates the app. Agent is
 	// checked like on every other write tool; Owner is the older, free-form one.
 	Agent      string `json:"agent,omitempty" jsonschema:"your agent name, [a-z0-9._-]{1,32}; recorded as the owner"`

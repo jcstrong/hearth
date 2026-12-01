@@ -501,16 +501,11 @@ at, so a page that names hosts in frame-ancestors is kept only with
 				p.URL = &url
 			}
 			if fl.Changed("workdir") {
-				// Like --static: Hearth stores an absolute path, and the CLI
-				// knows where the user is. ~ is the service's to expand.
-				if workdir != "" && !filepath.IsAbs(workdir) && !strings.HasPrefix(workdir, "~") {
-					abs, aerr := filepath.Abs(workdir)
-					if aerr != nil {
-						return herr.Wrap(aerr, "invalid_workdir", "cannot resolve "+workdir, "pass the directory's absolute path")
-					}
-					workdir = abs
+				abs, err := resolveWorkdir(workdir)
+				if err != nil {
+					return err
 				}
-				p.Workdir = &workdir
+				p.Workdir = &abs
 			}
 			if fl.Changed("icon") {
 				p.Icon = &service.IconPatch{Src: &icon}
