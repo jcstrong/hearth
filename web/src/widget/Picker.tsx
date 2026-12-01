@@ -16,6 +16,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useBoardGeometry } from '../home/geometry'
 import { refocus } from '../home/keyboard'
+import { usePrefersDark } from '../icon/useIconMetrics'
 import {
   HANDLES,
   PICKER_PAGE_HEIGHT,
@@ -51,17 +52,31 @@ import {
   EDGE_LABEL,
   EDGE_SIDES,
   applyManualEdge,
+  applyUniformEdgeColor,
   autoEdges,
   hasEdges,
+  initialSchemesForCrop,
   pixelColor,
   sameOriginDoc,
+  schemePreviewBg,
   swatchBg,
   toHex,
   type EdgeSide,
 } from '../lib/cropColor'
 import { eyedropTier, imageFileFrom, imagePoint, imageShot, loupePosition, shotColor, unreadableHint, type ShotImage } from '../lib/eyedrop'
 import { EMBED_SANDBOX, embedSandbox, resolveEmbed } from '../lib/embed'
-import type { CropCorners, CropEdges, CropFillMode, HomeApp, WidgetCrop, WidgetDecl, WidgetSize } from '../lib/types'
+import type {
+  CropColorMode,
+  CropCorners,
+  CropEdgeScheme,
+  CropEdges,
+  CropFillMode,
+  CropSchemes,
+  HomeApp,
+  WidgetCrop,
+  WidgetDecl,
+  WidgetSize,
+} from '../lib/types'
 import { servesSize } from '../lib/widget'
 import { CropFrame } from './CropFrame'
 import './picker.css'
@@ -124,9 +139,38 @@ export interface PickerHandle {
   escape: () => void
 }
 
+type EyedropTarget = EdgeSide | 'all'
+
+const COLOR_MODES: readonly CropColorMode[] = ['light', 'dark']
+const MODE_LABEL: Record<CropColorMode, string> = { light: '亮色', dark: '暗色' }
+
+function EyedropperIcon() {
+  return (
+    <svg
+      className="pk-ico-ed"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 22l1-1h3l9-9" />
+      <path d="M3 21v-3l9-9" />
+      <path d="M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3L15 6z" />
+    </svg>
+  )
+}
+
 function edgeValueText(edge: CropEdges[EdgeSide]): string {
   if (!edge) return '未取色'
   return edge.kind === 'flat' ? edge.c : `渐变 · ${edge.stops.length} 色`
+}
+
+function schemeStatusText(scheme: CropEdgeScheme | undefined): string {
+  if (!scheme || !hasEdges(scheme.edges)) return '未设置 · 卡片底色兜底'
+  return scheme.source === 'auto' ? '已自动取色' : '已手动吸取'
 }
 
 export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onClose }: PickerProps & { ref?: Ref<PickerHandle> }) {
@@ -138,6 +182,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const secure = window.location.protocol === 'https:'
   const pageOrigin = window.location.origin
   const mock = typeof window.__hearthMockEmbed === 'function' ? window.__hearthMockEmbed : undefined
+
+  const prefersDark = usePrefersDark()
+  const activeMode: CropColorMode = prefersDark ? 'dark' : 'light'
+  const otherMode: CropColorMode = activeMode === 'light' ? 'dark' : 'light'
 
   const [size, setSize] = useState<WidgetSize>(first)
   const region = regionOf(app, size)
@@ -152,12 +200,14 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     return saved ? fromCrop(saved) : initialRect(locked, { width: refWidth, height: PICKER_PAGE_HEIGHT })
   })
   const [fill, setFill] = useState<CropFillMode>(() => firstCrop?.fill ?? 'edge')
-  const [edges, setEdges] = useState<CropEdges | undefined>(() => firstCrop?.edges)
-  const [corners, setCorners] = useState<CropCorners | undefined>(() => firstCrop?.corners)
+  const [schemes, setSchemes] = useState<CropSchemes>(() => initialSchemesForCrop(firstCrop, activeMode))
   const [manual, setManual] = useState<Partial<Record<EdgeSide, string>>>({})
-  const [eyedrop, setEyedrop] = useState<EdgeSide | null>(null)
+  const [eyedrop, setEyedrop] = useState<EyedropTarget | null>(null)
   const [edHint, setEdHint] = useState('')
-  const [flashSide, setFlashSide] = useState<EdgeSide | null>(null)
+  const [flashSide, setFlashSide] = useState<EyedropTarget | null>(null)
+  const currentScheme = schemes[activeMode]
+  const edges = currentScheme?.edges
+  const corners = currentScheme?.corners
   const [loupe, setLoupe] = useState<{ x: number; y: number; color: string | null; text: string } | null>(null)
   const [pageReadable, setPageReadable] = useState(false)
   // The screenshot the eyedropper reads when it can read neither the page nor the screen. It stays for the next edge.
@@ -211,8 +261,8 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const ratio = lockActive ? locked : 0
   const fitMode = mode === 'free' ? 'contain' : 'cover'
   const crop = useMemo(
-    () => toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, edges, corners } : undefined),
-    [rect, refWidth, fitMode, fill, edges, corners],
+    () => toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined),
+    [rect, refWidth, fitMode, fill, schemes],
   )
   const contain = useMemo(
     () => (mode === 'free' ? cropContain({ width: card.width, height: card.height - TIME_STRIP }, rect) : null),
@@ -303,56 +353,101 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   // ---- edge sampling & eyedropper ----
 
   const sampleEdgesFromFrame = useCallback(
-    (targetRect: Rect, curManual: Partial<Record<EdgeSide, string>>, forceClearManual = false) => {
+    (
+      targetRect: Rect,
+      curManual: Partial<Record<EdgeSide, string>>,
+      targetMode: CropColorMode,
+      opts?: { forceClearManual?: boolean; resetAllSchemes?: boolean },
+    ) => {
+      const forceClearManual = opts?.forceClearManual ?? false
+      const resetAllSchemes = opts?.resetAllSchemes ?? false
       const doc = sameOriginDoc(pageFrameRef.current)
       if (!doc) {
+        if (resetAllSchemes) {
+          setSchemes({})
+          setManual({})
+        }
         setEdHint(unreadableHint(eyedropTier(false, hasSystemEyeDropper())))
         return
       }
       const sampled = autoEdges(doc, targetRect)
       const nextEdges: CropEdges = { ...sampled.edges }
       const nextCorners: CropCorners = { ...sampled.corners }
-      if (!forceClearManual) {
+      let hasManualEdge = false
+      if (!forceClearManual && !resetAllSchemes) {
         for (const s of EDGE_SIDES) {
           const hex = curManual[s]
-          if (hex) nextEdges[s] = { kind: 'flat', c: hex }
+          if (hex) {
+            nextEdges[s] = { kind: 'flat', c: hex }
+            hasManualEdge = true
+          }
         }
       } else {
         setManual({})
       }
-      setEdges(nextEdges)
-      setCorners(nextCorners)
+      const nextScheme: CropEdgeScheme = {
+        edges: nextEdges,
+        corners: nextCorners,
+        source: hasManualEdge ? 'manual' : 'auto',
+      }
+      setSchemes((prev) => (resetAllSchemes ? { [targetMode]: nextScheme } : { ...prev, [targetMode]: nextScheme }))
       const miss = EDGE_SIDES.filter((s) => !nextEdges[s]).map((s) => EDGE_LABEL[s])
       setEdHint(
         miss.length
-          ? `这几条边没取到颜色（${miss.join('、')}），可点色块指定。`
-          : '已自动取色：每条边在选区外侧取一排像素，纯色给纯色、渐变给渐变；点色块或吸管可单独改某一条边。',
+          ? `这几条边没取到颜色（${miss.join('、')}），可点色块或吸管指定。`
+          : `已自动取色（${MODE_LABEL[targetMode]}方案）：三边一致将统一四边，点色块或吸管可单独微调。`,
       )
     },
     [],
   )
 
-  const flashRow = (side: EdgeSide): void => {
-    setFlashSide(side)
+  // Follow system light/dark changes while the picker is open: keep both schemes intact and
+  // auto-sample the newly active mode when it is empty on a readable page.
+  const prevModeRef = useRef<CropColorMode>(activeMode)
+  useEffect(() => {
+    if (prevModeRef.current === activeMode) return
+    prevModeRef.current = activeMode
+    setManual({})
+    setEyedrop(null)
+    setLoupe(null)
+    if (mode === 'free' && pageReadable && !hasEdges(schemes[activeMode]?.edges)) {
+      requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode))
+    }
+  }, [activeMode, mode, pageReadable, rect, schemes, sampleEdgesFromFrame])
+
+  const flashRow = (target: EyedropTarget): void => {
+    setFlashSide(target)
     if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current)
     flashTimerRef.current = window.setTimeout(() => {
       if (alive.current) setFlashSide(null)
     }, 900)
   }
 
-  const applyEdgeColor = (side: EdgeSide, hex: string, hintNote?: string): void => {
-    const next = applyManualEdge(edges, corners, manual, side, hex)
-    setEdges(next.edges)
-    setCorners(next.corners)
+  const applyEdgeColor = (target: EyedropTarget, hex: string, hintNote?: string): void => {
+    const upper = hex.toUpperCase()
+    if (target === 'all') {
+      const next = applyUniformEdgeColor(upper)
+      setSchemes((prev) => ({
+        ...prev,
+        [activeMode]: { edges: next.edges, corners: next.corners, source: 'manual' },
+      }))
+      setManual(next.manual)
+      setFill('edge')
+      flashRow('all')
+      setEdHint(hintNote ?? `已快速填充 ${upper} 到${MODE_LABEL[activeMode]}方案四边。`)
+      return
+    }
+    const next = applyManualEdge(edges, corners, manual, target, upper)
+    setSchemes((prev) => ({
+      ...prev,
+      [activeMode]: { edges: next.edges, corners: next.corners, source: 'manual' },
+    }))
     setManual(next.manual)
     setFill('edge')
-    flashRow(side)
-    // Only a page that can be read is sampled again when the selection moves.
+    flashRow(target)
     setEdHint(
       hintNote ??
-        (pageReadable
-          ? `已取色 ${hex.toUpperCase()}（${EDGE_LABEL[side]}）。拖动选区会重新自动取色，手动改过的边保持不变。`
-          : `已取色 ${hex.toUpperCase()}（${EDGE_LABEL[side]}）。`),
+        `已吸取 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`,
     )
   }
 
@@ -373,24 +468,29 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
   }
 
-  const runSystemPick = async (side: EdgeSide): Promise<void> => {
+  const runSystemPick = async (target: EyedropTarget): Promise<void> => {
     const ED = (window as WindowWithEyeDropper).EyeDropper
     if (!ED) return
     try {
       const res = await new ED().open()
       if (!alive.current) return
-      applyEdgeColor(side, res.sRGBHex, `已用系统吸管取色 ${res.sRGBHex.toUpperCase()}（${EDGE_LABEL[side]}）。`)
+      const upper = res.sRGBHex.toUpperCase()
+      const note =
+        target === 'all'
+          ? `已用系统吸管快速填充 ${upper}（${MODE_LABEL[activeMode]}方案四边）。`
+          : `已用系统吸管取色 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
+      applyEdgeColor(target, upper, note)
     } catch {
       // User cancelled native eyedropper.
     }
   }
 
-  const startEyedrop = (side: EdgeSide): void => {
+  const startEyedrop = (target: EyedropTarget): void => {
     if (tier === 'system') {
-      void runSystemPick(side)
+      void runSystemPick(target)
       return
     }
-    setEyedrop(side)
+    setEyedrop(target)
     setLoupe(null)
     setEdHint(
       tier === 'page'
@@ -523,7 +623,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         setEdHint('请在截图上点一下取色；要换一张，点「换一张截图」。')
         return
       }
-      applyEdgeColor(side, hex, `已从截图取色 ${hex}（${EDGE_LABEL[side]}）。`)
+      const note =
+        side === 'all'
+          ? `已从截图快速填充 ${hex}（${MODE_LABEL[activeMode]}方案四边）。`
+          : `已从截图取色 ${hex}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[side]}）。`
+      applyEdgeColor(side, hex, note)
       setEyedrop(null)
       setLoupe(null)
       return
@@ -605,7 +709,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       return
     }
     if (mode === 'free') {
-      requestAnimationFrame(() => sampleEdgesFromFrame(rect, manual))
+      if (d.moved) {
+        setSchemes({})
+        setManual({})
+        requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode, { resetAllSchemes: true }))
+      }
     }
   }
 
@@ -622,6 +730,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     const nextLocked = cardRatio(cardBox(next, cell, gap, phone))
     const nextMode = isFreeCrop(saved.crop, nextLocked) ? 'free' : 'lock'
     const nextRect = saved.crop ? fromCrop(saved.crop) : initialRect(nextLocked, { width: saved.width, height: PICKER_PAGE_HEIGHT })
+    const nextSchemes = initialSchemesForCrop(saved.crop, activeMode)
     setEyedrop(null)
     setLoupe(null)
     setSize(next)
@@ -631,12 +740,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     setRefBad(false)
     setRect(nextRect)
     setFill(saved.crop?.fill ?? 'edge')
-    setEdges(saved.crop?.edges)
-    setCorners(saved.crop?.corners)
+    setSchemes(nextSchemes)
     setManual({})
     setEdHint('')
-    if (nextMode === 'free' && !saved.crop?.edges) {
-      requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}))
+    if (nextMode === 'free' && !hasEdges(nextSchemes[activeMode]?.edges)) {
+      requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode))
     }
   }
 
@@ -647,7 +755,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     if (next === 'lock') {
       setRect((r) => toRatio(r, locked, page))
     } else if (!hasEdges(edges)) {
-      requestAnimationFrame(() => sampleEdgesFromFrame(rect, manual))
+      requestAnimationFrame(() => sampleEdgesFromFrame(rect, manual, activeMode))
     }
   }
 
@@ -659,7 +767,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     setRefWidth(width)
     setRect(nextRect)
     if (mode === 'free') {
-      window.setTimeout(() => sampleEdgesFromFrame(nextRect, manual), 60)
+      setSchemes({})
+      setManual({})
+      window.setTimeout(() => sampleEdgesFromFrame(nextRect, {}, activeMode, { resetAllSchemes: true }), 60)
     }
   }
   const commitRef = (): void => {
@@ -672,7 +782,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     const nextRect = fitWidth(rect, ratio, page)
     setRect(nextRect)
     if (mode === 'free') {
-      requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, manual))
+      setSchemes({})
+      setManual({})
+      requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode, { resetAllSchemes: true }))
     }
   }
   const save = (): void => {
@@ -681,7 +793,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     Promise.resolve(
       onSaved({
         size,
-        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, edges, corners } : undefined),
+        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined),
       }),
     )
       .catch(() => {})
@@ -861,7 +973,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                   onLoad={() => {
                     setPageReadable(sameOriginDoc(pageFrameRef.current) !== null)
                     if (mode === 'free' && !hasEdges(edges)) {
-                      sampleEdgesFromFrame(rect, manual)
+                      sampleEdgesFromFrame(rect, manual, activeMode)
                     }
                   }}
                 />
@@ -981,6 +1093,15 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                   <div className="pk-line">
                     <span>留白</span>
                     <b>{bandsText}</b>
+                    <button
+                      type="button"
+                      className={eyedrop === 'all' ? 'pk-icon-btn is-active' : 'pk-icon-btn'}
+                      title="留白快速填充"
+                      aria-label="留白快速填充"
+                      onClick={() => startEyedrop('all')}
+                    >
+                      <EyedropperIcon />
+                    </button>
                   </div>
                 )}
               </div>
@@ -997,13 +1118,36 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                   </div>
                   {fill === 'edge' && (
                     <>
+                      <div className="pk-schemes" aria-label="亮暗配色方案">
+                        {COLOR_MODES.map((m) => {
+                          const sc = schemes[m]
+                          const isCurrent = m === activeMode
+                          const saved = hasEdges(sc?.edges)
+                          return (
+                            <div key={m} className={isCurrent ? 'pk-scheme is-current' : 'pk-scheme'}>
+                              <i className={saved ? 'pk-scheme-dot' : 'pk-scheme-dot is-empty'} style={{ background: schemePreviewBg(sc) }} aria-hidden="true" />
+                              <div className="pk-scheme-meta">
+                                <span className="pk-scheme-title">
+                                  {MODE_LABEL[m]}方案
+                                  {isCurrent && <em className="pk-scheme-tag">当前编辑</em>}
+                                </span>
+                                <span className="pk-scheme-sub">{schemeStatusText(sc)}</span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <p className="pk-hint">
+                        当前系统为{MODE_LABEL[activeMode]}，正在编辑{MODE_LABEL[activeMode]}方案；{MODE_LABEL[otherMode]}未设置时主屏自动用卡片底色兜底。
+                      </p>
                       <div className="pk-edge-rows">
                         {EDGE_SIDES.map((s) => {
                           const edge = edges?.[s]
+                          const isFlashing = flashSide === s || flashSide === 'all'
                           return (
                             <div
                               key={s}
-                              className={`pk-edge-row${pageReadable && sysPicker ? ' has-sys' : ''}${flashSide === s ? ' is-flash' : ''}`}
+                              className={`pk-edge-row${pageReadable && sysPicker ? ' has-sys' : ''}${isFlashing ? ' is-flash' : ''}`}
                             >
                               <span>{EDGE_LABEL[s]}</span>
                               <button
@@ -1014,10 +1158,15 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                                 style={{ background: swatchBg(edge) }}
                                 onClick={(e) => openColorInput(s, e.currentTarget)}
                               />
-                              <span className="pk-ed-val">{edgeValueText(edge)}</span>
-                              <button type="button" className="pk-btn-xs" onClick={() => startEyedrop(s)}>
-                                吸管
+                              <button
+                                type="button"
+                                className={eyedrop === s ? 'pk-btn-xs pk-btn-ed is-active' : 'pk-btn-xs pk-btn-ed'}
+                                onClick={() => startEyedrop(s)}
+                              >
+                                <EyedropperIcon />
+                                <span>吸管</span>
                               </button>
+                              <span className="pk-ed-val">{edgeValueText(edge)}</span>
                               {pageReadable && sysPicker && (
                                 <button type="button" className="pk-btn-xs" onClick={() => void runSystemPick(s)}>
                                   系统吸管
@@ -1033,9 +1182,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                         className="pk-btn-sm"
                         disabled={!pageReadable}
                         title={pageReadable ? undefined : '浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请用吸管或色块。'}
-                        onClick={() => sampleEdgesFromFrame(rect, manual, true)}
+                        onClick={() => sampleEdgesFromFrame(rect, manual, activeMode, { forceClearManual: true })}
                       >
-                        自动取色四边
+                        自动取色四边（{MODE_LABEL[activeMode]}）
                       </button>
                       {edHint && <p className="pk-hint">{edHint}</p>}
                     </>
@@ -1080,9 +1229,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
             <div className="pk-ed-banner">
               {onShot
                 ? shotWaiting
-                  ? `吸管取色中（${EDGE_LABEL[eyedrop]}）· 截一张这个页面的图，粘贴到这里或拖进来 · Esc 取消`
-                  : `吸管取色中（${EDGE_LABEL[eyedrop]}）· 在截图上点一下取色 · Esc 取消`
-                : `吸管取色中（${EDGE_LABEL[eyedrop]}）· 在左侧页面或右侧预览卡上点一下 · Esc 取消`}
+                  ? `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 截一张这个页面的图，粘贴到这里或拖进来 · Esc 取消`
+                  : `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 在截图上点一下取色 · Esc 取消`
+                : `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 在左侧页面或右侧预览卡上点一下 · Esc 取消`}
             </div>
             {onShot && (
               <div className="pk-ed-tools">
