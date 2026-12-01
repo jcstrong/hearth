@@ -165,3 +165,50 @@ func TestWidgetScaffoldTool(t *testing.T) {
 		t.Fatalf("want an invalid_size tool error, got %s", text(t, res))
 	}
 }
+
+// The initialize response carries the instructions: what Hearth is and the
+// order of work, task_open first.
+func TestServerInstructions(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := service.New(service.Deps{Store: st, Tailnet: &memTailnet{raw: "{}"}, Prober: prober{}})
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	ins, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the client received at initialize: the instructions and the tools.
+	init := cs.InitializeResult()
+	if init == nil || !strings.Contains(init.Instructions, "task_open") {
+		t.Fatalf("initialize instructions lack the task flow: %+v", init)
+	}
+	for _, want := range []string{"task_open", "task_check", "widget_scaffold"} {
+		found := false
+		for _, tl := range ins.Tools {
+			found = found || tl.Name == want
+		}
+		if !found {
+			t.Errorf("tools list lacks %s", want)
+		}
+	}
+	if !strings.Contains(serverInstructions, "task_open") ||
+		!strings.Contains(serverInstructions, "Never create a new app") ||
+		!strings.Contains(serverInstructions, "Never handle API keys") {
+		t.Errorf("instructions lack the ground rules: %.200s", serverInstructions)
+	}
+}

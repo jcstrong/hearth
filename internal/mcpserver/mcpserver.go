@@ -29,10 +29,22 @@ func Static(svc *service.Services) Provider {
 // are not ordered; Run adds that for the stdio server.
 func New(get Provider) *mcp.Server { return newServer(get, nil) }
 
+// serverInstructions is the initialize-response instructions: what Hearth
+// is and the order of work, so an agent that has never seen Hearth starts
+// with task_open instead of reading the whole agent-docs.
+const serverInstructions = `Hearth is the home screen for the user's machine: the apps on it, and the widgets and previews on their cards.
+Before making or changing a widget or preview page, call task_open with the app_id, the task (widget | preview | adapt) and the size (s|m|l|xl): it returns the app's live facts, the data-channel rules and the steps as ready-to-run commands. Follow them.
+Start every page from widget_scaffold - it passes every lint check of the size.
+A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key and a browser measurement are the user's to supply, never retry those yourself.
+Never create a new app just to attach a widget; use widget_set on the existing app_id.
+Never handle API keys: the server injects them; the user fills them in Hearth Settings.
+On error, do what fix_hint says; do not retry in a loop.`
+
 // newServer builds the server. A gate makes its calls run one at a time, in
 // wire order; the transport has to be wrapped with the same gate.
 func newServer(get Provider, gate *callGate) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "hearth", Version: version.Version}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "hearth", Version: version.Version},
+		&mcp.ServerOptions{Instructions: serverInstructions})
 	if gate != nil {
 		srv.AddReceivingMiddleware(gate.middleware)
 	}
