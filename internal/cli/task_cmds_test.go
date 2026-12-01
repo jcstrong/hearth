@@ -171,3 +171,65 @@ func TestWidgetScaffoldCmd(t *testing.T) {
 		t.Fatalf("scaffold should carry the integration path:\n%.300s", out)
 	}
 }
+
+var agentDocTopicNames = []string{"publish", "notify", "layout", "widgets", "checks", "preview", "official", "tasks", "integrations"}
+
+// Without --topic the whole document comes out; with one, only that section
+// (plus the footer), and the checklist defers to task check.
+func TestAgentDocsTopics(t *testing.T) {
+	full, err := run(t, "agent-docs", "--data-dir", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, topic := range agentDocTopicNames {
+		heading := map[string]string{
+			"publish": "## Publishing web apps", "notify": "## Sending notifications",
+			"layout": "## Decorating the home screen", "widgets": "## Size pages on the home screen",
+			"checks": "## Checks on a page Hearth hosts", "preview": "## The interactive preview",
+			"official": "## Official apps", "tasks": "## Agent tasks", "integrations": "## Integrations",
+		}[topic]
+		if !strings.Contains(full, heading) {
+			t.Errorf("full docs lack the %s heading", topic)
+		}
+		out, err := run(t, "agent-docs", "--topic", topic, "--data-dir", t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, heading) {
+			t.Errorf("--topic %s lacks its own heading %q", topic, heading)
+		}
+		for _, other := range agentDocTopicNames {
+			if other == topic {
+				continue
+			}
+			otherHeading := map[string]string{
+				"publish": "## Publishing web apps", "notify": "## Sending notifications",
+				"layout": "## Decorating the home screen", "widgets": "## Size pages on the home screen",
+				"checks": "## Checks on a page Hearth hosts", "preview": "## The interactive preview",
+				"official": "## Official apps", "tasks": "## Agent tasks", "integrations": "## Integrations",
+			}[other]
+			if strings.Contains(out, otherHeading) {
+				t.Errorf("--topic %s leaks %q", topic, otherHeading)
+			}
+		}
+	}
+	// An unknown topic degrades to the whole document.
+	out, err := run(t, "agent-docs", "--topic", "nope", "--data-dir", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "## Publishing web apps") || !strings.Contains(out, "## Integrations") {
+		t.Error("unknown topic should print everything")
+	}
+	// The checklist is task check's now, not a curl one-liner.
+	checks, err := run(t, "agent-docs", "--topic", "checks", "--data-dir", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(checks, "hearth task check <app_id> <name>") {
+		t.Errorf("checklist should defer to task check:\n%.200s", checks)
+	}
+	if strings.Contains(checks, `curl -sf "<preview_url>"`) {
+		t.Error("checklist still tells the agent to curl the preview address")
+	}
+}
