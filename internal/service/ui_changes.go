@@ -345,6 +345,10 @@ func (s *UIService) restoreSnapshot(ctx context.Context, tx *store.Tx, a Actor, 
 		if f.RemoteURL != nil {
 			next.RemoteURL = *f.RemoteURL
 		}
+		// Snapshots older than the code directory carry no key for it.
+		if f.Workdir != nil {
+			next.Workdir = *f.Workdir
+		}
 		// Snapshots older than the preview settings carry neither key.
 		if f.PreviewURL != nil {
 			next.PreviewURL = *f.PreviewURL

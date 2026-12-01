@@ -205,7 +205,7 @@ func TestAppMetaPut(t *testing.T) {
 	}
 	err := st.WithTx(ctx, func(tx *Tx) error {
 		return tx.PutAppMeta(ctx, "a", AppMeta{
-			Name: "A2", Description: "d", URL: "http://h/", IconDef: `{"src":"lib:immich"}`,
+			Name: "A2", Description: "d", URL: "http://h/", Workdir: "/home/user/apps/a", IconDef: `{"src":"lib:immich"}`,
 			Widgets: `[{"name":"today","sizes":["m"],"refresh":0}]`, Integrations: `[{"name":"api"}]`,
 			PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait",
 		}, 9)
@@ -217,28 +217,28 @@ func TestAppMetaPut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := AppMeta{Name: "A2", Description: "d", URL: "http://h/", IconDef: `{"src":"lib:immich"}`,
+	want := AppMeta{Name: "A2", Description: "d", URL: "http://h/", Workdir: "/home/user/apps/a", IconDef: `{"src":"lib:immich"}`,
 		Widgets: `[{"name":"today","sizes":["m"],"refresh":0}]`, Integrations: `[{"name":"api"}]`,
 		PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait"}
 	if m != want {
 		t.Fatalf("got %+v, want %+v", m, want)
 	}
-	// The app row carries the same two columns, for the home-screen shape.
-	if a, err := st.GetApp(ctx, "a"); err != nil || a.PreviewURL != "http://h/mobile/" || a.PreviewOrientation != "portrait" {
-		t.Fatalf("app preview settings = %q / %q, err = %v", a.PreviewURL, a.PreviewOrientation, err)
+	// The app row carries the same columns, for the home-screen shape and the agent context.
+	if a, err := st.GetApp(ctx, "a"); err != nil || a.PreviewURL != "http://h/mobile/" || a.PreviewOrientation != "portrait" || a.Workdir != "/home/user/apps/a" {
+		t.Fatalf("app preview settings / workdir = %q / %q / %q, err = %v", a.PreviewURL, a.PreviewOrientation, a.Workdir, err)
 	}
 	// empty widgets / integrations normalize to '[]'; the preview settings are
-	// written back as given, "" included
+	// written back as given, "" included; an empty workdir is NULL again
 	if err := st.WithTx(ctx, func(tx *Tx) error { return tx.PutAppMeta(ctx, "a", AppMeta{Name: "A"}, 10) }); err != nil {
 		t.Fatal(err)
 	}
 	m, _ = st.Reads().AppMeta(ctx, "a")
-	if m.Widgets != "[]" || m.Integrations != "[]" || m.IconDef != "" || m.PreviewURL != "" || m.PreviewOrientation != "" {
+	if m.Widgets != "[]" || m.Integrations != "[]" || m.IconDef != "" || m.Workdir != "" || m.PreviewURL != "" || m.PreviewOrientation != "" {
 		t.Fatalf("normalized meta = %+v", m)
 	}
 	var nulls int
-	if err := st.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM apps WHERE id = 'a' AND (preview_url IS NULL OR preview_orientation IS NULL)`).Scan(&nulls); err != nil || nulls != 0 {
-		t.Fatalf("rows with NULL preview columns = %d, err = %v", nulls, err)
+	if err := st.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM apps WHERE id = 'a' AND (preview_url IS NULL OR preview_orientation IS NULL OR workdir IS NOT NULL)`).Scan(&nulls); err != nil || nulls != 0 {
+		t.Fatalf("rows with NULL preview columns or a workdir = %d, err = %v", nulls, err)
 	}
 	if err := st.WithTx(ctx, func(tx *Tx) error { return tx.PutAppMeta(ctx, "missing", AppMeta{Name: "x"}, 1) }); err != ErrNotFound {
 		t.Fatalf("missing app err = %v, want ErrNotFound", err)

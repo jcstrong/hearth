@@ -227,6 +227,7 @@ type AppMetaPatch struct {
 	URL          *string        `json:"url,omitempty"`        // links only
 	LocalURL     *string        `json:"local_url,omitempty"`  // links / discovered apps
 	RemoteURL    *string        `json:"remote_url,omitempty"` // links / discovered apps
+	Workdir      *string        `json:"workdir,omitempty"`    // the code directory on this machine; "" clears it (workdir.go)
 	Icon         *IconPatch     `json:"icon,omitempty"`
 	Widgets      *[]WidgetDecl  `json:"widgets,omitempty"`      // replace all; service & static only
 	Integrations *[]Integration `json:"integrations,omitempty"` // replace all
@@ -808,8 +809,8 @@ func (s *AppService) AddLink(ctx context.Context, a Actor, req NewLinkApp) (App,
 
 // appSnap is the superset snapshot of the change target app:<id> (D5). The
 // "icon" key keeps the M3 appearance shape so both change kinds share it.
-// The preview settings were added later: a snapshot taken before they existed
-// simply has no key for them.
+// The preview settings and the code directory were added later: a snapshot
+// taken before they existed simply has no key for them.
 type appSnap struct {
 	Name         string        `json:"name"`
 	Icon         IconDef       `json:"icon"`
@@ -817,6 +818,7 @@ type appSnap struct {
 	URL          string        `json:"url"`
 	LocalURL     string        `json:"local_url,omitempty"`
 	RemoteURL    string        `json:"remote_url,omitempty"`
+	Workdir      string        `json:"workdir"`
 	Widgets      []WidgetDecl  `json:"widgets"`
 	Integrations []Integration `json:"integrations"`
 
@@ -827,10 +829,19 @@ type appSnap struct {
 func appSnapOf(m store.AppMeta) appSnap {
 	return appSnap{
 		Name: m.Name, Icon: IconDef{}, Description: m.Description, URL: m.URL,
-		LocalURL: m.LocalURL, RemoteURL: m.RemoteURL,
+		LocalURL: m.LocalURL, RemoteURL: m.RemoteURL, Workdir: m.Workdir,
 		Widgets: parseWidgets(m.Widgets), Integrations: parseIntegrations(m.Integrations),
 		PreviewURL: m.PreviewURL, PreviewOrientation: m.PreviewOrientation,
 	}
+}
+
+// sameExcept tells whether the two snapshots agree on every field but the
+// name and the code directory.
+func (a appSnap) sameExcept(b appSnap) bool {
+	return a.Icon == b.Icon && a.Description == b.Description && a.URL == b.URL &&
+		a.LocalURL == b.LocalURL && a.RemoteURL == b.RemoteURL &&
+		a.PreviewURL == b.PreviewURL && a.PreviewOrientation == b.PreviewOrientation &&
+		reflect.DeepEqual(a.Widgets, b.Widgets) && reflect.DeepEqual(a.Integrations, b.Integrations)
 }
 
 // appSnapFields parses a snapshot and tells which keys were present, so a
@@ -842,6 +853,7 @@ type appSnapFields struct {
 	URL          *string        `json:"url"`
 	LocalURL     *string        `json:"local_url"`
 	RemoteURL    *string        `json:"remote_url"`
+	Workdir      *string        `json:"workdir"`
 	Widgets      *[]WidgetDecl  `json:"widgets"`
 	Integrations *[]Integration `json:"integrations"`
 
@@ -907,9 +919,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	if err := a.validate(); err != nil {
 		return zero, err
 	}
-	if p.Name == nil && p.Description == nil && p.URL == nil && p.LocalURL == nil && p.RemoteURL == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
+	if p.Name == nil && p.Description == nil && p.URL == nil && p.LocalURL == nil && p.RemoteURL == nil && p.Workdir == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
 		p.PreviewURL == nil && p.PreviewOrientation == nil {
-		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, icon, widgets, integrations, preview_url and/or preview_orientation")
+		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, workdir, icon, widgets, integrations, preview_url and/or preview_orientation")
 	}
 	var name *string
 	if p.Name != nil {
@@ -918,6 +930,19 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return zero, herr.New("invalid_name", "name must be 1–40 characters", "pass a short display name")
 		}
 		name = &n
+	}
+	// The code directory is looked at before the transaction opens, like the
+	// preview address: a disk that does not answer is not waited for on the
+	// connection the write holds.
+	var workdir *string
+	var workdirWarn string
+	if p.Workdir != nil {
+		v, err := normalizeWorkdir(*p.Workdir)
+		if err != nil {
+			return zero, err
+		}
+		workdir = &v
+		workdirWarn = workdirWarning(v)
 	}
 	var previewURL, previewOrientation *string
 	if p.PreviewURL != nil {
@@ -981,6 +1006,8 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		nextLocalURL string
 		// Some replaced declaration changed its embed url under a crop.
 		cropsDropped bool
+		// This write changes the code directory to one that is not on the disk.
+		workdirChanged bool
 	)
 	err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		var err error
@@ -988,6 +1015,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return err
 		}
 		kind := appKind(app)
+		if workdir != nil && kind == "builtin" {
+			return herr.New("app_kind_mismatch", "workdir does not apply to official apps", "an official app's pages ship inside Hearth; leave workdir out")
+		}
 		if p.URL != nil {
 			if kind != "link" {
 				return herr.New("app_kind_mismatch", "url only applies to link apps", "only a link app has its own open address")
@@ -1052,6 +1082,10 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 		if p.URL != nil {
 			next.URL = *p.URL
+		}
+		if workdir != nil {
+			next.Workdir = *workdir
+			workdirChanged = *workdir != cur.Workdir
 		}
 		if localURLVal != nil {
 			next.LocalURL = *localURLVal
@@ -1159,13 +1193,11 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			}
 		}
 		summary := "修改 " + cur.Name + " 的信息"
-		if before.Name != after.Name && before.Icon == after.Icon &&
-			before.Description == after.Description && before.URL == after.URL &&
-			before.LocalURL == after.LocalURL && before.RemoteURL == after.RemoteURL &&
-			before.PreviewURL == after.PreviewURL && before.PreviewOrientation == after.PreviewOrientation &&
-			reflect.DeepEqual(before.Widgets, after.Widgets) &&
-			reflect.DeepEqual(before.Integrations, after.Integrations) {
+		switch {
+		case before.sameExcept(after) && before.Name != after.Name && before.Workdir == after.Workdir:
 			summary = fmt.Sprintf("把 %s 改名为 %s", before.Name, after.Name)
+		case before.sameExcept(after) && before.Workdir != after.Workdir && before.Name == after.Name:
+			summary = workdirSummary(before.Name, before.Workdir, after.Workdir)
 		}
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
 			kind: "app", target: "app:" + appID, summary: summary,
@@ -1210,6 +1242,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	}
 	if cropsDropped {
 		warns = append(warns, embedURLChangedWarning)
+	}
+	if workdirChanged && workdirWarn != "" {
+		warns = append(warns, workdirWarn)
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

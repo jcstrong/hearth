@@ -14,6 +14,7 @@ type AppMeta struct {
 	URL          string
 	LocalURL     string
 	RemoteURL    string
+	Workdir      string
 	IconDef      string
 	Widgets      string
 	Integrations string
@@ -39,23 +40,24 @@ func (t *Tx) InsertApp(ctx context.Context, a App) error { return insertApp(ctx,
 // AppMeta returns the metadata of one non-deleted app; ErrNotFound otherwise.
 func (r Reads) AppMeta(ctx context.Context, id string) (AppMeta, error) {
 	var m AppMeta
-	var desc, u, lu, ru, iconDef, widgets, integrations sql.NullString
+	var desc, u, lu, ru, workdir, iconDef, widgets, integrations sql.NullString
 	err := r.q.QueryRowContext(ctx,
-		`SELECT name, description, url, local_url, remote_url, icon_def, widgets, integrations, preview_url, preview_orientation FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
-		Scan(&m.Name, &desc, &u, &lu, &ru, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation)
+		`SELECT name, description, url, local_url, remote_url, workdir, icon_def, widgets, integrations, preview_url, preview_orientation FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
+		Scan(&m.Name, &desc, &u, &lu, &ru, &workdir, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation)
 	if isNoRows(err) {
 		return AppMeta{}, ErrNotFound
 	}
 	if err != nil {
 		return AppMeta{}, fmt.Errorf("get app meta %q: %w", id, err)
 	}
-	m.Description, m.URL, m.LocalURL, m.RemoteURL, m.IconDef, m.Widgets, m.Integrations = desc.String, u.String, lu.String, ru.String, iconDef.String, widgets.String, integrations.String
+	m.Description, m.URL, m.LocalURL, m.RemoteURL, m.Workdir, m.IconDef, m.Widgets, m.Integrations = desc.String, u.String, lu.String, ru.String, workdir.String, iconDef.String, widgets.String, integrations.String
 	return m, nil
 }
 
 // PutAppMeta writes the metadata columns and bumps updated_at (seconds).
-// IconDef "" is stored as NULL; Widgets / Integrations "" is stored as '[]';
-// the preview columns are stored as given, "" included.
+// Description, URL, LocalURL, RemoteURL, Workdir and IconDef "" are stored as
+// NULL; Widgets / Integrations "" is stored as '[]'; the preview columns are
+// stored as given, "" included.
 // It returns ErrNotFound for an unknown or deleted app.
 func (t *Tx) PutAppMeta(ctx context.Context, id string, m AppMeta, now int64) error {
 	widgets := m.Widgets
@@ -67,9 +69,9 @@ func (t *Tx) PutAppMeta(ctx context.Context, id string, m AppMeta, now int64) er
 		integrations = "[]"
 	}
 	res, err := t.q.ExecContext(ctx,
-		`UPDATE apps SET name = ?, description = ?, url = ?, local_url = ?, remote_url = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, updated_at = ?
+		`UPDATE apps SET name = ?, description = ?, url = ?, local_url = ?, remote_url = ?, workdir = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, updated_at = ?
 		 WHERE id = ? AND deleted_at IS NULL`,
-		m.Name, nullString(m.Description), nullString(m.URL), nullString(m.LocalURL), nullString(m.RemoteURL), nullString(m.IconDef), widgets, integrations,
+		m.Name, nullString(m.Description), nullString(m.URL), nullString(m.LocalURL), nullString(m.RemoteURL), nullString(m.Workdir), nullString(m.IconDef), widgets, integrations,
 		m.PreviewURL, m.PreviewOrientation, now, id)
 	if err != nil {
 		return fmt.Errorf("put app meta %q: %w", id, err)

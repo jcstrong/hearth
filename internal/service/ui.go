@@ -116,8 +116,8 @@ type WriteResult[T any] struct {
 // would add — its kind, target and summary, and the target before and after
 // — or that there would be nothing to record. The after is every field the
 // write would store, exactly as the record keeps it for a revert: for an app
-// its name, icon, description, address, widgets, integrations and preview
-// settings (the integrations carry their key_hint, never a key). Each
+// its name, icon, description, address, code directory, widgets, integrations
+// and preview settings (the integrations carry their key_hint, never a key). Each
 // write's result is its own — the app, the theme, a layout — and may be the
 // target as it stands; the plan is the one place where "what would this
 // write" is answered whole.
