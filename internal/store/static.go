@@ -52,9 +52,9 @@ func insertStaticVersion(ctx context.Context, db execer, v StaticVersionRow) err
 
 // AddStaticVersion records a new version of an existing static app and points
 // apps.static_version at it, all in one transaction. widgets and integrations
-// (raw JSON) are written only when non-nil. It returns ErrNotFound for an
-// unknown or deleted app.
-func (s *Store) AddStaticVersion(ctx context.Context, appID string, v StaticVersionRow, widgets, integrations *string, now int64) error {
+// (raw JSON) and the code directory (workdir; "" clears it) are written only
+// when non-nil. It returns ErrNotFound for an unknown or deleted app.
+func (s *Store) AddStaticVersion(ctx context.Context, appID string, v StaticVersionRow, widgets, integrations, workdir *string, now int64) error {
 	return s.WithTx(ctx, func(tx *Tx) error {
 		// the app is updated first: a missing or deleted id must surface as
 		// ErrNotFound, not as a foreign-key failure on the version row
@@ -75,6 +75,10 @@ func (s *Store) AddStaticVersion(ctx context.Context, appID string, v StaticVers
 			}
 			set += `, integrations = ?`
 			args = append(args, i)
+		}
+		if workdir != nil {
+			set += `, workdir = ?`
+			args = append(args, nullString(*workdir))
 		}
 		args = append(args, appID)
 		res, err := tx.q.ExecContext(ctx, `UPDATE apps SET `+set+` WHERE id = ? AND deleted_at IS NULL`, args...)

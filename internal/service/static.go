@@ -235,10 +235,23 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 		cur = rows[0].Version
 	}
 	v := cur + 1
+	// A code directory given with the new version replaces the stored one,
+	// like widgets and integrations; left out, the app keeps it.
+	var workdir *string
+	if req.Workdir != "" {
+		w, err := normalizeWorkdir(req.Workdir)
+		if err != nil {
+			return nil, err
+		}
+		workdir = &w
+	}
 	res := &PublishResult{DryRun: req.DryRun, App: a}
 	res.App.NotifyKey = ""
 	if req.DryRun {
 		res.App.StaticVersion = v
+		if workdir != nil {
+			res.App.Workdir = *workdir
+		}
 		res.Notes = append(res.Notes, fmt.Sprintf("静态页面版本 %d（notify key 不变）", v))
 		return res, nil
 	}
@@ -266,11 +279,14 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	vrow := store.StaticVersionRow{
 		AppID: a.ID, Version: v, Entry: ins.Entry, Files: ins.Files, Bytes: ins.Bytes, CreatedAt: now.UnixMilli(),
 	}
-	if err := s.d.Store.AddStaticVersion(ctx, a.ID, vrow, widgets, integrations, now.Unix()); err != nil {
+	if err := s.d.Store.AddStaticVersion(ctx, a.ID, vrow, widgets, integrations, workdir, now.Unix()); err != nil {
 		_ = os.RemoveAll(vdir)
 		return nil, storeErr(err, "failed to save the static version")
 	}
 	res.App.StaticVersion = v
+	if workdir != nil {
+		res.App.Workdir = *workdir
+	}
 	// Keep the newest 3 versions; older directories and rows go away.
 	if rows, err := s.d.Store.Reads().StaticVersions(ctx, a.ID); err != nil {
 		slog.Warn("static: cannot list versions for pruning", "app", a.ID, "err", err.Error())

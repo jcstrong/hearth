@@ -374,6 +374,58 @@ func TestPublishStaticDryRun(t *testing.T) {
 	}
 }
 
+// TestRepublishStaticWorkdir: a code directory given when a static app is
+// published again replaces the stored one — it used to be dropped — and one
+// left out keeps it; a dry run shows what the version would store.
+func TestRepublishStaticWorkdir(t *testing.T) {
+	svc, _, st, _ := newStaticSvc(t, fakeProber{}, [2]int{})
+	dir := siteDir(t, map[string]string{"index.html": "v1"})
+	if _, err := svc.Apps.Publish(bg, PublishRequest{Name: "daily", StaticPath: dir, NoExpose: true, Workdir: "/home/user/src/daily"}); err != nil {
+		t.Fatal(err)
+	}
+	app := func() store.App {
+		t.Helper()
+		a, err := st.GetApp(bg, "daily")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if app().Workdir != "/home/user/src/daily" {
+		t.Fatalf("stored %q", app().Workdir)
+	}
+
+	// given again: replaced, and the result says so
+	res, err := svc.Apps.Publish(bg, PublishRequest{ID: "daily", Name: "daily", StaticPath: dir, NoExpose: true, Workdir: "/home/user/apps/daily"})
+	if err != nil || res.App.Workdir != "/home/user/apps/daily" || res.App.StaticVersion != 2 || app().Workdir != "/home/user/apps/daily" {
+		t.Fatalf("republish = %+v, stored %q, err = %v", res.App, app().Workdir, err)
+	}
+
+	// left out: kept
+	if res, err = svc.Apps.Publish(bg, PublishRequest{ID: "daily", Name: "daily", StaticPath: dir, NoExpose: true}); err != nil || res.App.StaticVersion != 3 || app().Workdir != "/home/user/apps/daily" {
+		t.Fatalf("republish without one = %+v, stored %q, err = %v", res.App, app().Workdir, err)
+	}
+
+	// a dry run shows the directory the version would store and writes nothing
+	if home, herr := os.UserHomeDir(); herr == nil {
+		want := filepath.Join(home, "apps/daily")
+		if res, err = svc.Apps.Publish(bg, PublishRequest{ID: "daily", Name: "daily", StaticPath: dir, NoExpose: true, Workdir: "~/apps/daily", DryRun: true}); err != nil || res.App.StaticVersion != 4 || res.App.Workdir != want {
+			t.Fatalf("dry-run republish = %+v, err = %v", res.App, err)
+		}
+		if app().StaticVersion != 3 || app().Workdir != "/home/user/apps/daily" {
+			t.Fatalf("the dry run wrote version %d, workdir %q", app().StaticVersion, app().Workdir)
+		}
+	}
+
+	// a relative one is refused, before a version is installed
+	if _, err := svc.Apps.Publish(bg, PublishRequest{ID: "daily", Name: "daily", StaticPath: dir, NoExpose: true, Workdir: "apps/daily"}); errCode(err) != "invalid_workdir" {
+		t.Fatalf("a relative code directory: %s (%v)", errCode(err), err)
+	}
+	if app().StaticVersion != 3 {
+		t.Fatalf("version %d after the refused publish", app().StaticVersion)
+	}
+}
+
 func TestPublishServiceWritesKind(t *testing.T) {
 	// a local variant of newSvc with distinct notify keys (apps.notify_key is
 	// UNIQUE and this test publishes two apps)
