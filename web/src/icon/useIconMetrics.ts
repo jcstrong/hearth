@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { measureIcon, type IconMetrics } from './measure'
 
-const CACHE_KEY = 'hearth.icon-metrics.v1'
+// v2: entries of v1 predate `tile` and would keep plating a dark tile
+const CACHE_KEY = 'hearth.icon-metrics.v2'
 const CACHE_LIMIT = 300
 
 type Cached = IconMetrics & { t: number }
@@ -43,7 +44,7 @@ export const measurable = (src?: string): src is string =>
   !!src && (/^data:image\//i.test(src) || /^https?:\/\//i.test(src) || /^\/(?!\/)/.test(src))
 
 function strip(c: Cached): IconMetrics {
-  return { empty: c.empty, scale: c.scale, cx: c.cx, cy: c.cy, dark: c.dark }
+  return { empty: c.empty, scale: c.scale, cx: c.cx, cy: c.cy, dark: c.dark, tile: c.tile }
 }
 
 /**

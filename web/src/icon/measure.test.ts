@@ -6,6 +6,7 @@ import {
   measureIcon,
   meanLuminance,
   metricsTransform,
+  opaqueCoverage,
   relativeLuminance,
   type BBox,
 } from './measure'
@@ -108,12 +109,45 @@ test('measureIcon marks dark logos and empty content', () => {
   assert.equal(empty.dark, false)
 })
 
+test('measureIcon tells a tile from a dark logo', () => {
+  // a dark rounded tile (Plex): opaque everywhere but the four corners
+  const corner = 8
+  const tile = px((x, y) => {
+    const cx = x < W / 2 ? x : W - 1 - x
+    const cy = y < H / 2 ? y : H - 1 - y
+    return cx + cy >= corner ? [40, 42, 45, 255] : null
+  })
+  const m = measureIcon(tile, W, H)
+  assert.equal(m.dark, true)
+  assert.equal(m.tile, true)
+  // a dark logo on transparency (GitHub, Ollama): a glyph well inside the frame
+  const logo = px(rect(12, 12, 51, 51, [0, 0, 0, 255]))
+  const l = measureIcon(logo, W, H)
+  assert.equal(l.dark, true)
+  assert.equal(l.tile, false)
+  // a light tile is a tile too (the plate never applied to it anyway)
+  assert.equal(measureIcon(px(opaque(255, 255, 255)), W, H).tile, true)
+  assert.equal(measureIcon(px(() => null), W, H).tile, false)
+})
+
+test('opaqueCoverage counts the opaque share of the canvas', () => {
+  assert.equal(opaqueCoverage(px(() => null), W, H), 0)
+  assert.equal(opaqueCoverage(px(opaque(0, 0, 0)), W, H), 1)
+  // alpha 129 counts, alpha 128 does not (threshold is > 128)
+  const faint = px((x) => (x === 0 ? [0, 0, 0, 129] : [0, 0, 0, 128]))
+  assert.ok(Math.abs(opaqueCoverage(faint, W, H) - H / (W * H)) < 1e-12)
+  // 58×58 opaque pixels out of 64×64 stay below the 90% a tile needs
+  const cover = opaqueCoverage(px(rect(3, 3, 60, 60)), W, H)
+  assert.ok(cover > 0.82 && cover < 0.83)
+  assert.ok(cover < 0.9)
+})
+
 test('metricsTransform builds the centering transform', () => {
   assert.equal(metricsTransform(null), undefined)
-  assert.equal(metricsTransform({ empty: true, scale: 1, cx: 0.5, cy: 0.5, dark: false }), undefined)
-  assert.equal(metricsTransform({ empty: false, scale: 1, cx: 0.5, cy: 0.5, dark: false }), undefined)
-  const offCentre = { empty: false, scale: 1.6, cx: 0.25, cy: 0.125, dark: false }
+  assert.equal(metricsTransform({ empty: true, scale: 1, cx: 0.5, cy: 0.5, dark: false, tile: false }), undefined)
+  assert.equal(metricsTransform({ empty: false, scale: 1, cx: 0.5, cy: 0.5, dark: false, tile: false }), undefined)
+  const offCentre = { empty: false, scale: 1.6, cx: 0.25, cy: 0.125, dark: false, tile: false }
   assert.equal(metricsTransform(offCentre), 'translate(40.00%, 60.00%) scale(1.6000)')
-  const centred = { empty: false, scale: 0.8, cx: 0.5, cy: 0.5, dark: true }
+  const centred = { empty: false, scale: 0.8, cx: 0.5, cy: 0.5, dark: true, tile: false }
   assert.equal(metricsTransform(centred), 'translate(0.00%, 0.00%) scale(0.8000)')
 })

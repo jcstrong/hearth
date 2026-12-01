@@ -11,8 +11,9 @@ import './icon.css'
 // first-letter glyph in the colours the server computed (styles/tile.css
 // reads them from the --mg-* variables). Image content is measured on a
 // canvas and normalized to 80% of the box; a dark logo in a dark look (dark or
-// night) gets a plate behind it; the mono icon style prefers an explicit mono
-// asset via mask-image and falls back to the sandbox grayscale filter (in CSS).
+// night) gets a plate behind it, unless it is a tile that paints its own
+// background; the mono icon style prefers an explicit mono asset via
+// mask-image and falls back to the sandbox grayscale filter (in CSS).
 // The icon of an official app is none of these files: it is drawn here, from
 // the theme's tokens.
 export function AppIcon({ icon }: { icon: IconMeta }) {
@@ -46,7 +47,9 @@ export function AppIcon({ icon }: { icon: IconMeta }) {
   }
 
   if (src && !broken) {
-    const plate = dark && !icon.dark && metrics?.dark === true
+    // The plate is for a dark logo that would sink into a dark card; a tile
+    // (Plex, Hoppscotch) carries its own background and shows as it is.
+    const plate = dark && !icon.dark && metrics?.dark === true && !metrics.tile
     return (
       <span className={plate ? 'appicon-box plate' : 'appicon-box'} aria-hidden="true">
         <img

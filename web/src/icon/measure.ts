@@ -5,7 +5,9 @@
 // Rules: the icon is drawn on a 64×64 canvas; the bounding box of pixels with
 // alpha > 24 gives the content frame; the content is scaled so its larger
 // side fills 80% of the box, the scale clamped to 0.6–1.6; a mean relative
-// luminance (alpha > 128) below 0.12 marks a dark logo.
+// luminance (alpha > 128) below 0.12 marks a dark logo; opaque pixels
+// covering at least 90% of the canvas mark a tile, a picture that paints its
+// own background.
 
 export interface IconMetrics {
   /** no visible content: nothing to normalize */
@@ -17,6 +19,8 @@ export interface IconMetrics {
   cy: number
   /** mean relative luminance of opaque pixels below 0.12 */
   dark: boolean
+  /** opaque pixels cover the canvas: the picture paints its own background */
+  tile: boolean
 }
 
 /** Inclusive bounding box in pixel coordinates. */
@@ -32,6 +36,8 @@ const CONTENT_TARGET = 0.8
 export const MIN_SCALE = 0.6
 export const MAX_SCALE = 1.6
 export const DARK_LOGO_LUMINANCE = 0.12
+/** share of the canvas that opaque pixels must cover for the picture to be a tile */
+export const TILE_COVERAGE = 0.9
 
 /** Bounding box of pixels with alpha above the threshold. */
 export function boundingBox(
@@ -89,19 +95,36 @@ export function meanLuminance(
   return n > 0 ? sum / n : null
 }
 
+/** Share of the canvas covered by pixels with alpha above the threshold. */
+export function opaqueCoverage(
+  pixels: Uint8ClampedArray,
+  w: number,
+  h: number,
+  alphaThreshold = 128,
+): number {
+  let n = 0
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (pixels[(y * w + x) * 4 + 3] > alphaThreshold) n++
+    }
+  }
+  return n / (w * h)
+}
+
 /** Measures drawn pixels and derives the normalization metrics. */
 export function measureIcon(pixels: Uint8ClampedArray, w: number, h: number): IconMetrics {
   const lum = meanLuminance(pixels, w, h)
   const dark = lum !== null && lum < DARK_LOGO_LUMINANCE
+  const tile = opaqueCoverage(pixels, w, h) >= TILE_COVERAGE
   const box = boundingBox(pixels, w, h)
-  if (!box) return { empty: true, scale: 1, cx: 0.5, cy: 0.5, dark }
+  if (!box) return { empty: true, scale: 1, cx: 0.5, cy: 0.5, dark, tile }
   const fw = (box.x1 - box.x0 + 1) / w
   const fh = (box.y1 - box.y0 + 1) / h
   const fill = Math.max(fw, fh)
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, CONTENT_TARGET / fill))
   const cx = (box.x0 + box.x1 + 1) / 2 / w
   const cy = (box.y0 + box.y1 + 1) / 2 / h
-  return { empty: false, scale, cx, cy, dark }
+  return { empty: false, scale, cx, cy, dark, tile }
 }
 
 /**
