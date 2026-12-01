@@ -5,8 +5,10 @@
 .wf{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--r) - 1px)}
 .wf-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none}
 .wf-cover{position:absolute;inset:0}
-.wf-skel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:var(--pad)}
+.wf-skel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:var(--pad);pointer-events:none;opacity:0;animation:wf-skel-in .16s ease-out .24s forwards}
 .wf-skel i{display:block;height:12px;border-radius:4px;background:var(--card-2)}
 .wf-skel i:nth-child(1){width:40%}
 .wf-skel i:nth-child(2){width:65%;height:28px}
 .wf-skel i:nth-child(3){width:55%}
+@keyframes wf-skel-in{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wf-skel{animation:wf-skel-in .01ms linear .24s forwards}}

@@ -194,6 +194,7 @@ function Magnified({
               device={region.device}
               mode={region.mode}
               themeVersion={region.themeVersion}
+              eager
             />
           </div>
         ) : (

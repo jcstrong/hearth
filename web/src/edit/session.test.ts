@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appKey, removeFromDraft, resize } from '../grid/order'
-import type { Layout, LayoutDraft, LayoutId, LayoutItem, Size } from '../lib/types'
+import { pack } from '../grid/pack'
+import type { Grid, Layout, LayoutDraft, LayoutId, LayoutItem, Size } from '../lib/types'
 import { restoreSnapshotAndRefresh } from '../panels/revert'
 import { enterEdit, getState, handleServerEvent, resetState, setState, updateDraft } from '../state/store'
 import {
@@ -12,6 +13,7 @@ import {
   conflictActor,
   confirmDiscard,
   editGeneration,
+  firstFreeAfter,
   getSession,
   insertionIndexAfter,
   installSession,
@@ -28,6 +30,7 @@ import {
   sameDraft,
   saveRequest,
   shiftIndex,
+  spotAfter,
   suspendHistory,
   switchLayoutWhileEditing,
   undo,
@@ -112,6 +115,117 @@ test('insertionIndexAfter', () => {
   assert.equal(insertionIndexAfter(items, appKey('zz')), 3)
   assert.equal(insertionIndexAfter(items, null), 3)
   assert.equal(insertionIndexAfter([], undefined), 0)
+})
+
+// ---- where a block added after the selected one is shown ----
+
+const BANDS: Grid = { cols: 12, band_rows: 6 }
+const COLUMNS: Grid = { cols: 4, band_rows: 0 }
+/** A block with a stored position, as a drag leaves every block. */
+const at = (id: string, x: number, y: number, size: Size = 'icon'): LayoutItem => ({ ...app(id, size), x, y })
+const cell = (p: { x: number; y: number }): [number, number] => [p.x, p.y]
+/** `before` with a block inserted right after `after`. */
+const added = (before: LayoutItem[], after: string, it: LayoutItem): LayoutItem[] => {
+  const i = before.findIndex((x) => x.key === after)
+  return [...before.slice(0, i + 1), it, ...before.slice(i + 1)]
+}
+/** `items` with the block `key` stored at (x, y), as addFromLibrary stores a spot. */
+const placed = (items: LayoutItem[], key: string, x: number, y: number): LayoutItem[] =>
+  items.map((it) => (it.key === key ? { ...it, x, y } : it))
+
+test('spotAfter: on a board with stored positions the new block goes right after the selected one', () => {
+  // Six blocks dragged into place, three flowing behind them (the 162 board of 2026-12-01).
+  const before = [
+    at('system', 0, 0, 'l'),
+    at('containers', 4, 0, 'm'),
+    at('gd', 3, 4, 'm'),
+    at('immich', 0, 4),
+    at('alist', 4, 2),
+    at('plex', 5, 2),
+    app('x'),
+    app('y'),
+    app('z'),
+  ]
+  const next = added(before, appKey('plex'), app('new'))
+  // The order alone drops it into the first hole of the board, above Plex.
+  assert.deepEqual(cell(pack(next, BANDS, false)[6]), [8, 0])
+  assert.deepEqual(spotAfter(before, appKey('plex'), next, appKey('new'), BANDS, false), { x: 6, y: 2 })
+
+  // Several adds line up: the block added after the new one follows it.
+  const first = placed(next, appKey('new'), 6, 2)
+  const next2 = added(first, appKey('new'), app('new2'))
+  assert.deepEqual(spotAfter(first, appKey('new'), next2, appKey('new2'), BANDS, false), { x: 7, y: 2 })
+
+  // A bigger block takes the first spot after it that holds it: beside a 4 × 2 Plex.
+  const wide = before.map((it) => (it.key === appKey('plex') ? at('plex', 5, 2, 'm') : it))
+  assert.deepEqual(spotAfter(wide, appKey('plex'), added(wide, appKey('plex'), spacer('spacer:1', 's')), 'spacer:1', BANDS, false), {
+    x: 9,
+    y: 2,
+  })
+
+  // A hole before the selected block is not "after" it.
+  const holed = [at('a', 4, 0), at('b', 9, 0), app('c')]
+  const into = added(holed, appKey('b'), app('new'))
+  assert.deepEqual(cell(pack(into, BANDS, false)[2]), [0, 0], 'the flow fills the hole first')
+  assert.deepEqual(spotAfter(holed, appKey('b'), into, appKey('new'), BANDS, false), { x: 10, y: 0 })
+})
+
+test('spotAfter: a board that flows needs no position, and neither does an add without a selected block', () => {
+  const flow = [app('a'), app('b'), app('c')]
+  const into = added(flow, appKey('b'), app('new'))
+  assert.equal(spotAfter(flow, appKey('b'), into, appKey('new'), BANDS, false), null, 'the flow shows it right behind b')
+  assert.deepEqual(pack(into, BANDS, false).map(cell), [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+  ])
+  assert.equal(spotAfter(flow, null, into, appKey('new'), BANDS, false), null)
+  assert.equal(spotAfter(flow, appKey('zz'), into, appKey('new'), BANDS, false), null)
+  assert.equal(spotAfter(flow, appKey('b'), flow, appKey('new'), BANDS, false), null, 'the block is not in the new list')
+
+  // One stored block among flowing ones: the new block is shown behind it, the rest flows on.
+  const mixed = [at('a', 2, 2), app('b'), app('c')]
+  const behind = added(mixed, appKey('a'), app('new'))
+  assert.deepEqual(spotAfter(mixed, appKey('a'), behind, appKey('new'), BANDS, false), { x: 3, y: 2 })
+  assert.deepEqual(pack(placed(behind, appKey('new'), 3, 2), BANDS, false).map(cell), [
+    [2, 2],
+    [3, 2],
+    [0, 0],
+    [1, 0],
+  ])
+
+  // A hole too small for the selected block but big enough for the new one is skipped as well.
+  const holed = [at('a', 1, 0), app('anchor', 'm')]
+  const beside = added(holed, appKey('anchor'), app('new'))
+  assert.deepEqual(cell(pack(beside, BANDS, false)[2]), [0, 0], 'the flow fills the hole first')
+  assert.deepEqual(spotAfter(holed, appKey('anchor'), beside, appKey('new'), BANDS, false), { x: 6, y: 0 })
+})
+
+test('firstFreeAfter: reads on from the cell given, down the vertical flow and sideways through the bands', () => {
+  const vertical = pack(
+    [at('a', 0, 0), at('b', 1, 0), at('c', 2, 0), at('d', 3, 0), at('e', 0, 1), at('f', 1, 1), at('g', 2, 1), at('h', 3, 1)],
+    COLUMNS,
+    false,
+  )
+  assert.deepEqual(firstFreeAfter(vertical, COLUMNS, 3, 1, 1, 1), { x: 0, y: 2 }, 'a full board grows a row')
+  assert.deepEqual(firstFreeAfter(vertical, COLUMNS, 2, 0, 2, 2), { x: 0, y: 2 }, 'nothing after the cell holds 2 × 2')
+  assert.deepEqual(firstFreeAfter(vertical, COLUMNS, -5, -5, 1, 1), { x: 0, y: 2 }, 'negative cells count as the origin')
+  assert.deepEqual(firstFreeAfter([], COLUMNS, 0, 0, 1, 1), { x: 0, y: 0 }, 'nothing placed: the first cell')
+
+  const corner = pack([at('p', 10, 5), at('q', 11, 5)], BANDS, false)
+  assert.deepEqual(firstFreeAfter(corner, BANDS, 11, 4, 1, 1), { x: 11, y: 4 }, 'the next free cell of the row')
+  assert.deepEqual(firstFreeAfter(corner, BANDS, 11, 4, 2, 2), { x: 12, y: 0 }, 'the next band when this one has no room left')
+  assert.deepEqual(firstFreeAfter(corner, BANDS, 11, 5, 1, 1), { x: 12, y: 0 }, 'below the last row is the next band')
+  assert.deepEqual(firstFreeAfter(corner, BANDS, 0, 0, 1, 1), { x: 0, y: 0 }, 'from the origin it is pack\'s own scan')
+
+  // The strip at the band's right edge: from there a block may reach into the next band.
+  const block = [{ key: 'k', x: 8, y: 3, w: 3, h: 3 }]
+  assert.deepEqual(firstFreeAfter(block, BANDS, 8, 3, 1, 1), { x: 11, y: 3 })
+  assert.deepEqual(firstFreeAfter(block, BANDS, 8, 3, 2, 2), { x: 0, y: 4 }, 'the row below reads before the edge of this one')
+  assert.deepEqual(firstFreeAfter(block, BANDS, 8, 4, 2, 2), { x: 11, y: 4 }, 'straddling into the next band')
+  assert.deepEqual(firstFreeAfter(block, BANDS, 8, 5, 2, 2), { x: 12, y: 0 }, 'rows above the cell given are left out')
+  assert.deepEqual(firstFreeAfter([], BANDS, 11, 5, 2, 2), { x: 12, y: 0 })
 })
 
 test('reinsert puts a removed block back with its size', () => {

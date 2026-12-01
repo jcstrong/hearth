@@ -31,6 +31,8 @@ export interface RegionFrameProps {
   device: Device
   mode: Mode
   themeVersion: number
+  /** Mount the iframe on the first paint without waiting for IntersectionObserver (e.g. in the preview dialog). */
+  eager?: boolean
 }
 
 /**
@@ -63,10 +65,11 @@ export function useRegionParams(): { device: Device; mode: Mode; themeVersion: n
  * mock mode the document comes from window.__hearthMockWidget as srcdoc, so no
  * request is made (batch plan E6).
  */
-export function RegionFrame({ appId, appName, decl, size, device, mode, themeVersion }: RegionFrameProps) {
+export function RegionFrame({ appId, appName, decl, size, device, mode, themeVersion, eager = false }: RegionFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { inView, active } = useVisible(box)
+  const mounted = eager || inView
   const deviceClass = useStore((s) => s.device.cls)
   const delay = refreshDelayMs(decl)
   const [tick, setTick] = useState(0)
@@ -110,7 +113,7 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
   // key is what the iframe really loads — never a string it does not show, so
   // a mock-mode tick that reloads nothing shows no skeleton.
   const reloadKey = frameReloadKey(srcDoc, src)
-  useEffect(() => setLoaded(false), [reloadKey, inView])
+  useEffect(() => setLoaded(false), [reloadKey, mounted])
 
   // Listen for `hearth:widget-report` messages from this iframe's kit.js and
   // report measurements with first-per-load immediacy + 60s per-widget throttle.
@@ -122,7 +125,7 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
   useEffect(() => {
     gateRef.current = initialGateState()
     pendingRef.current = null
-    if (!inView) return
+    if (!mounted) return
 
     const key = widgetReportKey(appId, widgetName, size)
     const clearTimer = (): void => {
@@ -183,20 +186,20 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
       clearTimer()
       pendingRef.current = null
     }
-  }, [appId, widgetName, size, declaredSizes, deviceClass, reloadKey, inView])
+  }, [appId, widgetName, size, declaredSizes, deviceClass, reloadKey, mounted])
 
   const canvasStyle = scaled ? canvasFrameStyle(size, boxSize) : null
 
   return (
     <div className="wf" ref={box}>
-      {inView && (
+      {mounted && (
         <iframe
           ref={iframeRef}
           className="wf-frame"
           style={{ colorScheme: mode, ...canvasStyle }}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
-          loading="lazy"
+          loading={eager ? undefined : 'lazy'}
           title={appName}
           tabIndex={-1}
           src={srcDoc === undefined ? src : undefined}

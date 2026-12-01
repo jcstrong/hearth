@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appKey } from '../grid/order'
+import { pack } from '../grid/pack'
 import { api } from '../lib/api'
 import { mockRequest, reset as resetMock } from '../lib/mock'
 import type { Candidate, HomeApp, IconMeta, LayoutItem } from '../lib/types'
-import { enterEdit, getState, resetState, setState } from '../state/store'
+import { enterEdit, getState, resetState, setState, setUI } from '../state/store'
 import { addFromLibrary, installSession, removeBlock, undo } from './session'
 import {
   FRESH_MS,
@@ -374,6 +375,56 @@ describe('addFromLibrary against the mock', () => {
     } finally {
       stop()
     }
+  })
+
+  test('after a block with a stored position the new block is shown right behind it', async () => {
+    const layout = await api.layout('desktop-horizontal')
+    // A board that was dragged: every block keeps its place, so nothing makes room for a new one.
+    const items: LayoutItem[] = [
+      { key: appKey('system'), kind: 'app', app_id: 'system', size: 'l', x: 0, y: 0 },
+      { key: appKey('containers'), kind: 'app', app_id: 'containers', size: 'm', x: 4, y: 0 },
+      { key: appKey('alist'), kind: 'app', app_id: 'alist', size: 'icon', x: 4, y: 2 },
+      { key: appKey('plex'), kind: 'app', app_id: 'plex', size: 'icon', x: 5, y: 2 },
+    ]
+    setState({ boot: 'ready', layout: { ...layout, items, hidden: [] }, apps: await api.homeApps() })
+    assert.ok(enterEdit())
+    const shown = (): string => {
+      const { items: draft } = getState().edit!.draft
+      return pack(draft, layout.grid, false)
+        .slice()
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map((p) => p.key)
+        .join(' ')
+    }
+
+    // The panel says「添加到「plex」之后」; the order alone would show it above Plex, at (8, 0).
+    setUI({ focusKey: appKey('plex') })
+    addFromLibrary({ kind: 'app', appId: 'jjz' })
+    let draft = getState().edit!.draft
+    const first = draft.items.find((i) => i.app_id === 'jjz' && i.x !== undefined)!
+    assert.deepEqual([first.x, first.y], [6, 2])
+    assert.equal(shown(), 'app:system app:containers app:alist app:plex ' + first.key)
+
+    // The next add goes after the one just added, and so they line up.
+    addFromLibrary({ kind: 'app', appId: 'jjz' })
+    draft = getState().edit!.draft
+    const second = draft.items.at(-1)!
+    assert.deepEqual([second.x, second.y], [7, 2])
+    assert.equal(getState().ui.focusKey, second.key)
+
+    // A spacer takes the first spot after the selected block that holds it, right in the order.
+    setUI({ focusKey: appKey('alist') })
+    addFromLibrary({ kind: 'spacer', size: 's' })
+    const block = getState().edit!.draft.items.find((i) => i.kind === 'spacer')!
+    assert.deepEqual([block.x, block.y, block.size], [8, 2, 's'])
+    assert.equal(getState().edit!.draft.items[3], block)
+
+    // Without a selected block the new one flows, as before.
+    setUI({ focusKey: null })
+    addFromLibrary({ kind: 'app', appId: 'immich' })
+    const last = getState().edit!.draft.items.at(-1)!
+    assert.equal(last.x, undefined)
+    assert.equal(last.y, undefined)
   })
 })
 

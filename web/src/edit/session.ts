@@ -1,8 +1,12 @@
 import { useSyncExternalStore } from 'react'
+import { gridFor } from '../grid/device'
 import { addInstanceToDraft, addSpacer, newSpacerKey, removeFromDraft } from '../grid/order'
+import { pack } from '../grid/pack'
+import { dims } from '../grid/sizes'
+import { getBoardGeometry } from '../home/geometry'
 import { tileElement } from '../home/keyboard'
 import { ApiError, api } from '../lib/api'
-import type { Layout, LayoutDraft, LayoutId, LayoutItem, SaveLayoutReq, Size } from '../lib/types'
+import type { Grid, Layout, LayoutDraft, LayoutId, LayoutItem, Placement, SaveLayoutReq, Size } from '../lib/types'
 import { actorLabel } from '../panels/format'
 import {
   exitEdit,
@@ -98,6 +102,106 @@ export function saveRequest(draft: LayoutDraft, baseVersion: number, knownApps: 
 export function insertionIndexAfter(items: readonly LayoutItem[], key: string | null | undefined): number {
   const i = key ? items.findIndex((it) => it.key === key) : -1
   return i < 0 ? items.length : i + 1
+}
+
+/** True when cell (ax, ay) comes before (bx, by) in the board's reading order: band, then row, then column. */
+function readsBefore(ax: number, ay: number, bx: number, by: number, cols: number): boolean {
+  const ba = Math.floor(ax / cols)
+  const bb = Math.floor(bx / cols)
+  return ba !== bb ? ba < bb : ay !== by ? ay < by : ax < bx
+}
+
+// Same stride as pack's cell keys; x is always below it.
+const ROW_STRIDE = 1048576
+
+/**
+ * The first free rectangle of `w` × `h` cells that starts at or after cell
+ * (x0, y0) in reading order, among the cells `taken` covers. The scan is
+ * pack's own: band by band, in a band row by row, and last the strip at the
+ * band's right edge from where a block may reach into the next band. The
+ * board has no last row (or band), so there always is such a rectangle; null
+ * only if the loops run out, which they cannot.
+ */
+export function firstFreeAfter(
+  taken: readonly Placement[],
+  grid: Grid,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+): { x: number; y: number } | null {
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const rows = grid.band_rows
+  const width = Math.min(w, cols)
+  const height = rows > 0 ? Math.min(h, rows) : h
+  if (x0 < 0) x0 = 0
+  if (y0 < 0) y0 = 0
+  const occupied = new Set<number>()
+  for (const p of taken) {
+    for (let dy = 0; dy < p.h; dy++) for (let dx = 0; dx < p.w; dx++) occupied.add((p.y + dy) * ROW_STRIDE + p.x + dx)
+  }
+  const fits = (x: number, y: number): boolean => {
+    for (let dy = 0; dy < height; dy++) for (let dx = 0; dx < width; dx++) if (occupied.has((y + dy) * ROW_STRIDE + x + dx)) return false
+    return true
+  }
+  if (rows === 0) {
+    const last = taken.reduce((m, p) => Math.max(m, p.y + p.h), y0)
+    for (let y = y0; y <= last; y++) {
+      for (let x = y === y0 ? x0 : 0; x + width <= cols; x++) if (fits(x, y)) return { x, y }
+    }
+    return null
+  }
+  const band0 = Math.floor(x0 / cols)
+  // The first band nobody reaches is free all over.
+  const last = taken.reduce((m, p) => Math.max(m, Math.floor((p.x + p.w - 1) / cols)), band0) + 1
+  for (let band = band0; band <= last; band++) {
+    const base = band * cols
+    const fromY = band === band0 ? y0 : 0
+    for (let y = fromY; y + height <= rows; y++) {
+      for (let x = band === band0 && y === fromY ? x0 : base; x + width <= base + cols; x++) if (fits(x, y)) return { x, y }
+    }
+    for (let y = fromY; y + height <= rows; y++) {
+      for (let x = base + cols - width + 1; x < base + cols; x++) if (fits(x, y)) return { x, y }
+    }
+  }
+  return null
+}
+
+/**
+ * Whether a block just added after the block `after` needs a position of its
+ * own. `next` is `before` with the new block `key` inserted right after it,
+ * the way the library does it. On a board that flows, the blocks after the
+ * new one make room and it is shown right there. Blocks with a stored
+ * position do not move, though, and every board that was dragged once is
+ * all stored positions: the new block then falls into the first hole of the
+ * whole board, wherever that is. In that case this is the first free spot
+ * at or after `after` in reading order, where the panel said the block would
+ * go. Null when the flow already shows it there, and when `after` is not on
+ * the board (the block goes to the end then, as before).
+ */
+export function spotAfter(
+  before: readonly LayoutItem[],
+  after: string | null | undefined,
+  next: readonly LayoutItem[],
+  key: string,
+  grid: Grid,
+  phone: boolean,
+): { x: number; y: number } | null {
+  const a = after ? before.findIndex((it) => it.key === after) : -1
+  const i = next.findIndex((it) => it.key === key)
+  if (a < 0 || i < 0) return null
+  const shown = pack(before, grid, phone)
+  const anchor = shown[a]
+  const flow = pack(next, grid, phone)[i]
+  if (!readsBefore(flow.x, flow.y, anchor.x, anchor.y, grid.cols < 1 ? 1 : grid.cols)) return null
+  const [w, h] = dims(next[i].size, phone)
+  return firstFreeAfter(shown, grid, anchor.x, anchor.y, w, h)
+}
+
+/** `d` with the block `key` at (x, y); the same draft without a position. */
+function withPosition(d: LayoutDraft, key: string, spot: { x: number; y: number } | null): LayoutDraft {
+  if (!spot) return d
+  return { ...d, items: d.items.map((it) => (it.key === key ? { ...it, x: spot.x, y: spot.y } : it)) }
 }
 
 /**
@@ -497,24 +601,37 @@ export function removeBlock(key: string): void {
 
 export type LibraryEntry = { kind: 'app'; appId: string } | { kind: 'spacer'; size: Extract<Size, 'icon' | 's'> }
 
+/** The grid the board on screen is packed with, as Board and useDrag derive it. */
+function boardGrid(layout: Layout): Grid {
+  const base = gridFor(layout, getState().device.cls)
+  const rows = getBoardGeometry().bandRows
+  return rows > 0 ? { ...base, band_rows: rows } : base
+}
+
 /**
  * Adds another instance of an app (the key is app:<id>, or
  * app:<id>#<suffix> when that is taken, and the app leaves hidden), or a
  * spacer, after the focused block (or at the end) and focuses the new block.
+ * The new block is shown right after the focused one: where the blocks with
+ * a stored position would leave the flow no room there, it gets the first
+ * free spot after it (spotAfter).
  */
 export function addFromLibrary(entry: LibraryEntry): void {
-  const { edit, ui } = getState()
+  const { edit, ui, layout } = getState()
   if (!edit) return
   const index = insertionIndexAfter(edit.draft.items, ui.focusKey)
   let key: string
+  let next: LayoutDraft
   if (entry.kind === 'app') {
     const added = addInstanceToDraft(edit.draft, entry.appId, index)
-    updateDraft(() => added.draft)
+    next = added.draft
     key = added.key
   } else {
     key = newSpacerKey()
-    updateDraft((d) => ({ ...d, items: addSpacer(d.items, key, entry.size, index) }))
+    next = { ...edit.draft, items: addSpacer(edit.draft.items, key, entry.size, index) }
   }
+  const spot = layout ? spotAfter(edit.draft.items, ui.focusKey, next.items, key, boardGrid(layout), layout.device === 'phone') : null
+  updateDraft(() => withPosition(next, key, spot))
   setUI({ focusKey: key })
   announce(entry.kind === 'app' ? `已添加${blockName({ key, kind: 'app', app_id: entry.appId, size: 'icon' })}` : '已添加留白块')
   requestAnimationFrame(() => tileElement(key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
