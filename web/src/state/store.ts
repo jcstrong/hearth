@@ -5,6 +5,7 @@ import { connectEvents, type ConnState } from '../lib/sse'
 import type {
   Candidate,
   Change,
+  DeletedApp,
   Diagnostics,
   HerrError,
   HomeApp,
@@ -128,6 +129,8 @@ export interface AppState {
   /** Unread notifications (the bell's number). */
   unread: number
   candidates: Candidate[] | null
+  /** 「添加应用 › 已删除」里的应用，最近删除的在前；与 candidates 一样只在面板打开时拉取，此前为 null。 */
+  deleted: DeletedApp[] | null
   /** Snapshots of the home screen, newest first. Loaded when the change log is opened; null until then. */
   snapshots: Snapshot[] | null
   /** What kind of screen the page is on. App.tsx is the one place that classifies it. */
@@ -156,6 +159,7 @@ function initialState(): AppState {
     recent: null,
     unread: 0,
     candidates: null,
+    deleted: null,
     snapshots: null,
     device: DEFAULT_DEVICE,
     connection: 'open',
@@ -461,6 +465,13 @@ export async function refreshCandidates(): Promise<void> {
     warn('refresh candidates', e)
   }
 }
+export async function refreshDeleted(): Promise<void> {
+  try {
+    setState({ deleted: await api.deletedApps() })
+  } catch (e) {
+    warn('refresh deleted apps', e)
+  }
+}
 export async function refreshSnapshots(): Promise<void> {
   try {
     setState({ snapshots: await api.snapshots() })
@@ -545,6 +556,8 @@ export function handleServerEvent(e: ServerEvent): void {
       void refreshApps()
       void refreshChanges()
       if (state.layout) void loadLayout(state.layout.id)
+      // An app deleted, restored, or stored deleted from a candidate, is a change here too.
+      if (state.ui.panel === 'library') void refreshDeleted()
       break
     case 'notifications.changed':
       setState({ unread: e.data.unread })
@@ -553,7 +566,10 @@ export function handleServerEvent(e: ServerEvent): void {
       if (state.ui.bell) void refreshRecent()
       break
     case 'candidates.changed':
-      if (state.ui.panel === 'library') void refreshCandidates()
+      if (state.ui.panel === 'library') {
+        void refreshCandidates()
+        void refreshDeleted()
+      }
       break
     case 'snapshots.changed':
       if (state.ui.panel === 'snapshots') void refreshSnapshots()

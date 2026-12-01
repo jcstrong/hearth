@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appKey } from '../grid/order'
 import { pack } from '../grid/pack'
-import { api } from '../lib/api'
+import { ApiError, api } from '../lib/api'
 import { mockRequest, reset as resetMock } from '../lib/mock'
-import type { Candidate, HomeApp, IconMeta, LayoutItem } from '../lib/types'
+import type { Candidate, DeletedApp, HomeApp, IconMeta, LayoutItem } from '../lib/types'
 import { enterEdit, getState, resetState, setState, setUI } from '../state/store'
 import { addFromLibrary, installSession, removeBlock, undo } from './session'
 import {
@@ -268,6 +268,23 @@ test('newFoundCount counts only candidates without app_id', () => {
   )
 })
 
+test('buildSections: the deleted apps are a section of their own, in the order given, each with its source', () => {
+  const gone = (id: string, name: string, extra: Partial<HomeApp> = {}): DeletedApp => ({ ...found(id, name, extra), deleted_at: 5 })
+  const deleted: DeletedApp[] = [gone('immich', 'Immich', { container: 'immich_server' }), { ...app('notes', 'Notes', 'link'), source: 'manual', deleted_at: 4 }]
+  const s = buildSections([app('jjz', '进京证管家')], [], [], undefined, deleted)
+  assert.deepEqual(
+    s.deleted.map((e) => [e.app.id, e.app.deleted_at, e.source.tag, e.source.meta]),
+    [
+      ['immich', 5, 'Docker', 'immich_server'],
+      ['notes', 4, '手动添加', ''],
+    ],
+  )
+  // And nowhere else: a deleted app is not on the board, whatever the draft says.
+  assert.deepEqual(s.mine.map((e) => e.app.id), ['jjz'])
+  assert.deepEqual(buildSections([], [], [], new Set(['immich']), deleted).ports, [])
+  assert.deepEqual(buildSections([], []).deleted, [], 'nothing deleted: empty, not missing')
+})
+
 // ---- addFromLibrary against the real store and the mock ----
 
 describe('addFromLibrary against the mock', () => {
@@ -375,6 +392,82 @@ describe('addFromLibrary against the mock', () => {
     } finally {
       stop()
     }
+  })
+
+  test('a deleted app is under 已删除 with its service gone from 发现, and comes back on the board', async () => {
+    setState({
+      boot: 'ready',
+      layout: await api.layout('desktop-horizontal'),
+      apps: await api.homeApps(),
+      candidates: await api.candidates(),
+      deleted: await api.deletedApps(),
+    })
+    assert.ok(enterEdit())
+    const stop = installSession()
+    try {
+      const sections = () =>
+        buildSections(getState().apps, getState().candidates ?? [], [], appsOnBoard(getState().edit!.draft.items), getState().deleted ?? [])
+      const reload = async (): Promise<void> =>
+        setState({ apps: await api.homeApps(), candidates: await api.candidates(), deleted: await api.deletedApps() })
+
+      // jellyfin is the seed's app with a candidate linked to it.
+      assert.ok(getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096' && c.app_id === 'jellyfin'))
+      assert.deepEqual(sections().deleted, [])
+
+      await api.deleteApp('jellyfin')
+      await reload()
+      let s = sections()
+      assert.deepEqual(
+        s.deleted.map((e) => e.app.id),
+        ['jellyfin'],
+      )
+      assert.ok(!getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096'), 'the service is not found under 发现')
+      assert.ok(!s.mine.some((e) => e.app.id === 'jellyfin'))
+
+      // What a click under 已删除 does: the app comes back as it was and goes on the board.
+      await api.restoreApp('jellyfin')
+      await reload()
+      addFromLibrary({ kind: 'app', appId: 'jellyfin' })
+      s = sections()
+      assert.deepEqual(s.deleted, [])
+      assert.ok(getState().edit!.draft.items.some((i) => i.app_id === 'jellyfin'), 'back on the board')
+      assert.ok(getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096' && c.app_id === 'jellyfin'))
+      assert.ok(s.mine.some((e) => e.app.id === 'jellyfin'))
+      // Restoring what is not deleted is refused.
+      await assert.rejects(api.restoreApp('jellyfin'), (e: unknown) => e instanceof ApiError && e.code === 'app_not_found')
+    } finally {
+      stop()
+    }
+  })
+
+  test('deleting a candidate moves it under 已删除, and adopting it again brings the stored app back', async () => {
+    setState({
+      boot: 'ready',
+      layout: await api.layout('desktop-horizontal'),
+      apps: await api.homeApps(),
+      candidates: await api.candidates(),
+      deleted: await api.deletedApps(),
+    })
+    const before = getState().apps.length
+    assert.ok(getState().candidates!.some((c) => c.id === 'port:5199' && !c.app_id))
+
+    const entry = await api.deleteCandidate('port:5199')
+    assert.deepEqual([entry.id, entry.name, entry.source, entry.lan_port], ['demo', 'Demo', 'discovered', undefined])
+    assert.ok(entry.deleted_at > 0)
+    assert.equal((await api.homeApps()).length, before, 'no app was created')
+    assert.ok(!(await api.candidates()).some((c) => c.id === 'port:5199'), 'gone from 发现')
+    assert.deepEqual(
+      (await api.deletedApps()).map((d) => d.id),
+      ['demo'],
+    )
+    await assert.rejects(api.deleteCandidate('port:5199'), (e: unknown) => e instanceof ApiError && e.code === 'candidate_deleted')
+
+    // The stored app, not a second one.
+    const back = await api.adoptCandidate('port:5199')
+    assert.equal(back.id, 'demo')
+    assert.deepEqual(await api.deletedApps(), [])
+    assert.equal((await api.candidates()).find((c) => c.id === 'port:5199')?.app_id, 'demo')
+    await assert.rejects(api.deleteCandidate('port:5199'), (e: unknown) => e instanceof ApiError && e.code === 'candidate_adopted')
   })
 
   test('after a block with a stored position the new block is shown right behind it', async () => {

@@ -267,6 +267,7 @@ test('V1 events: what each one refetches', async () => {
     'GET /api/settings': { status: 200, body: { display_name: 'x', favicon: '', favicon_href: '/logo.svg', hostname: 'h', version: 1 } },
     'GET /api/notifications/recent': { status: 200, body: { items: [], unread: 5, seen_id: 0, outlet: { configured: false } } },
     'GET /api/candidates': { status: 200, body: [] },
+    'GET /api/deleted-apps': { status: 200, body: [] },
     'GET /api/changes': { status: 200, body: [] },
   })
   const change = (kind: 'settings' | 'theme') => ({
@@ -307,8 +308,14 @@ test('V1 events: what each one refetches', async () => {
     setUI({ panel: 'library' })
     handleServerEvent({ type: 'candidates.changed', data: { count: 4 } })
     await settle()
-    assert.deepEqual(f.calls, ['GET /api/candidates'])
+    // A candidate put under 已删除 is a change of both lists.
+    assert.deepEqual(f.calls, ['GET /api/candidates', 'GET /api/deleted-apps'])
     assert.deepEqual(getState().candidates, [])
+    assert.deepEqual(getState().deleted, [])
+    f.calls.length = 0
+    handleServerEvent({ type: 'apps.changed', data: {} })
+    await settle()
+    assert.deepEqual(f.calls.sort(), ['GET /api/changes', 'GET /api/deleted-apps', 'GET /api/ui/apps'], 'library open: the deleted list follows the apps')
   } finally {
     f.restore()
   }

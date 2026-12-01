@@ -6,7 +6,7 @@ import { CloseIcon } from '../home/icons'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
 import { appSource, sourceLine } from '../lib/source'
-import type { Candidate, HomeApp } from '../lib/types'
+import type { Candidate, DeletedApp, HomeApp } from '../lib/types'
 import { toastError } from '../panels/revert'
 import {
   closeLibraryMenu,
@@ -14,6 +14,7 @@ import {
   openSettings,
   refreshApps,
   refreshCandidates,
+  refreshDeleted,
   setState,
   setUI,
   showToast,
@@ -37,18 +38,20 @@ import './edit.css'
 import './add.css'
 
 // 「添加应用」, the panel of edit mode, on the design of the settings sample:
-// the two discovery groups first, then 我的应用, 官方, and the two spacer
-// sizes. Every entry of the first three says where it came from, in the same
-// words: a tag (端口, Docker, 手动添加, Agent 添加, 发布) and, for what was
-// found on this machine, the container or the process and port. Under 发现
-// an entry is a candidate nobody has adopted, or an app taken off the board
-// that is back where it was found; under 我的应用 what was adopted just now
-// comes first. A click adds the entry after the selected block, or at the
-// end; the added block becomes the selected one, so several adds line up in
-// order. A right click opens the entry's menu. The panel either stands beside
-// the home screen, which then leaves room for it, or takes the whole screen
-// (App.tsx decides and the stylesheet places it); nothing of the board is
-// ever covered by it.
+// the two discovery groups first, then 我的应用, 官方, the two spacer sizes
+// and, when something was deleted, 已删除. Every entry of the first three
+// says where it came from, in the same words: a tag (端口, Docker, 手动添加,
+// Agent 添加, 发布) and, for what was found on this machine, the container or
+// the process and port. Under 发现 an entry is a candidate nobody has adopted,
+// or an app taken off the board that is back where it was found; under 我的应用
+// what was adopted just now comes first. A click adds the entry after the
+// selected block, or at the end; the added block becomes the selected one, so
+// several adds line up in order. A right click opens the entry's menu, which
+// under 发现 also has 删除应用: a candidate goes under 已删除 from there (an
+// app that was adopted is asked first), and a click under 已删除 brings the
+// app back and places it. The panel either stands beside the home screen,
+// which then leaves room for it, or takes the whole screen (App.tsx decides
+// and the stylesheet places it); nothing of the board is ever covered by it.
 
 /** A candidate becomes an app first (a link app is created), then is placed like one. */
 function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise<void> } {
@@ -69,6 +72,28 @@ function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise
     }
   }
   return { adopting, adopt }
+}
+
+/** Brings an app back from「已删除」and places it; the app list reloads first, so the block has its app. */
+async function restoreDeleted(app: DeletedApp): Promise<void> {
+  await api.restoreApp(app.id)
+  await refreshApps()
+  addFromLibrary({ kind: 'app', appId: app.id })
+  void refreshDeleted()
+  void refreshCandidates()
+  showToast(`已恢复「${app.name}」`)
+}
+
+/** A candidate is not an app yet: deleting it only moves it under「已删除」, nothing of it is lost. */
+async function removeCandidate(c: Candidate): Promise<void> {
+  closeLibraryMenu()
+  try {
+    await api.deleteCandidate(c.id)
+    await Promise.all([refreshCandidates(), refreshDeleted()])
+    showToast(`已删除「${c.name}」，可在「已删除」里恢复`)
+  } catch (e) {
+    toastError(e)
+  }
 }
 
 export function LibraryPanel() {
@@ -148,13 +173,16 @@ function Library() {
   const focusKey = useStore((s) => s.ui.focusKey)
   const apps = useStore((s) => s.apps)
   const candidates = useStore((s) => s.candidates)
+  const deleted = useStore((s) => s.deleted)
   const ref = useRef<HTMLElement>(null)
   const [scanning, setScanning] = useState(false)
+  const [restoring, setRestoring] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<LibrarySectionId>>(() => readCollapsedSections())
   const { adopting, adopt } = useAdopt()
 
   useEffect(() => {
     void refreshCandidates()
+    void refreshDeleted()
   }, [])
 
   // The board being edited decides what is on it: an app taken off it while
@@ -163,7 +191,10 @@ function Library() {
   const onBoard = useMemo(() => appsOnBoard(items ?? []), [items])
   // The adoptions are not store state: the app list changes right after one,
   // and that is what makes this run again with the app on top of 我的应用.
-  const sections = useMemo(() => buildSections(apps, candidates ?? [], freshAdoptions(), onBoard), [apps, candidates, onBoard])
+  const sections = useMemo(
+    () => buildSections(apps, candidates ?? [], freshAdoptions(), onBoard, deleted ?? []),
+    [apps, candidates, deleted, onBoard],
+  )
 
   const anchor = useMemo(() => {
     const it = focusKey ? items?.find((x) => x.key === focusKey) : undefined
@@ -209,6 +240,18 @@ function Library() {
   const pick = (entry: FoundEntry): void => {
     if (entry.kind === 'candidate') void adopt(entry.candidate)
     else addFromLibrary({ kind: 'app', appId: entry.app.id })
+  }
+
+  /** A click under 已删除: the app comes back and goes on the board. */
+  const pickDeleted = async (app: DeletedApp): Promise<void> => {
+    setRestoring(app.id)
+    try {
+      await restoreDeleted(app)
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setRestoring(null)
+    }
   }
 
   const section = (id: LibrarySectionId, title: string, count: number | null, right: ReactNode, body: ReactNode) => {
@@ -361,36 +404,105 @@ function Library() {
             </button>
           </div>,
         )}
+
+        {sections.deleted.length > 0 &&
+          section(
+            'deleted',
+            '已删除',
+            sections.deleted.length,
+            null,
+            <div className="add-grid">
+              {sections.deleted.map(({ app, source }) => (
+                <Cell
+                  key={app.id}
+                  id={app.id}
+                  icon={app.icon}
+                  name={app.name}
+                  tag={source.tag}
+                  meta={source.meta}
+                  busy={restoring === app.id}
+                  onPick={() => void pickDeleted(app)}
+                />
+              ))}
+            </div>,
+          )}
       </div>
     </aside>
   )
 }
 
-/** The menu of one entry of the panel: different entries for a candidate and for an app. */
+/** The menu of one entry of the panel: different entries for a candidate, an app and a deleted app. */
 export function LibraryMenu() {
   const menu = useStore((s) => s.ui.libraryMenu)
   const apps = useStore((s) => s.apps)
   const candidates = useStore((s) => s.candidates)
+  const deleted = useStore((s) => s.deleted)
+  const items = useStore((s) => s.edit?.draft.items)
   const editing = useStore((s) => s.edit !== null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const candidate = menu ? candidates?.find((c) => c.id === menu.id) : undefined
   const app = menu && !candidate ? apps.find((a) => a.id === menu.id) : undefined
+  const trashed = menu && !candidate && !app ? deleted?.find((d) => d.id === menu.id) : undefined
   // The entry is gone (adopted elsewhere, deleted) or editing ended: nothing to act on.
-  const missing = menu !== null && (!editing || (!candidate && !app))
+  const missing = menu !== null && (!editing || (!candidate && !app && !trashed))
   useEffect(() => {
     if (missing) closeLibraryMenu()
   }, [missing])
+  // The question to delete is about one entry: it is not carried over to the next.
+  const menuId = menu?.id
+  useEffect(() => {
+    setConfirmDelete(false)
+  }, [menuId])
+
+  // An adopted app is under 发现, and not under 我的应用, while it has no block on the board being edited.
+  const onBoard = useMemo(() => appsOnBoard(items ?? []), [items])
+  const found = app !== undefined && app.source === 'discovered' && !onBoard.has(app.id)
 
   if (!menu || missing) return null
   const close: MenuClose = (restoreFocus, opener) => {
     closeLibraryMenu()
     if (restoreFocus) refocus(opener)
   }
+  if (confirmDelete && app) {
+    return (
+      <MenuShell x={menu.x} y={menu.y} label={app.name} close={close}>
+        <MenuHead icon={app.icon} name={app.name} detail={sourceLine(appSource(app))} />
+        <hr />
+        <p className="note">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件。之后可在「已删除」里恢复，组件与集成的密钥不会一起恢复。</p>
+        <button type="button" role="menuitem" className="mi" onClick={() => setConfirmDelete(false)}>
+          取消
+        </button>
+        <button type="button" role="menuitem" className="mi danger" onClick={() => void deleteFoundApp(app)}>
+          删除
+        </button>
+      </MenuShell>
+    )
+  }
   return (
-    <MenuShell x={menu.x} y={menu.y} label={candidate?.name ?? app?.name ?? ''} close={close}>
-      {candidate ? <CandidateEntries c={candidate} /> : app ? <AppEntries app={app} /> : null}
+    <MenuShell x={menu.x} y={menu.y} label={candidate?.name ?? app?.name ?? trashed?.name ?? ''} close={close}>
+      {candidate ? (
+        <CandidateEntries c={candidate} />
+      ) : app ? (
+        <AppEntries app={app} onAskDelete={found ? () => setConfirmDelete(true) : undefined} />
+      ) : trashed ? (
+        <DeletedEntries app={trashed} />
+      ) : null}
     </MenuShell>
   )
+}
+
+/** An adopted app under 发现 is deleted like one in settings, after its question was answered: it goes under 已删除. */
+async function deleteFoundApp(app: HomeApp): Promise<void> {
+  closeLibraryMenu()
+  try {
+    await api.deleteApp(app.id)
+    await Promise.all([refreshApps(), refreshDeleted()])
+    void refreshCandidates()
+    showToast(`已删除「${app.name}」，可在「已删除」里恢复`)
+  } catch (e) {
+    toastError(e)
+  }
 }
 
 function MenuHead({ icon, name, detail }: { icon: HomeApp['icon']; name: string; detail: string }) {
@@ -422,7 +534,7 @@ function localHost(c: Pick<Candidate, 'local_url' | 'port'>): string {
   }
 }
 
-/** A candidate is not an app yet: it can be looked at, adopted, or have its address copied. */
+/** A candidate is not an app yet: it can be looked at, adopted, have its address copied, or be put under 已删除. */
 function CandidateEntries({ c }: { c: Candidate }) {
   const { adopting, adopt } = useAdopt()
   const address = candidateAddress(c)
@@ -459,12 +571,44 @@ function CandidateEntries({ c }: { c: Candidate }) {
           复制地址<span className="r">:{c.port}</span>
         </button>
       )}
+      <hr />
+      <button type="button" role="menuitem" className="mi danger" onClick={() => void removeCandidate(c)}>
+        删除应用
+      </button>
     </>
   )
 }
 
-/** An app (one of mine, an official one, or one back under 发现) is placed, opened in settings, or has its id copied. */
-function AppEntries({ app }: { app: HomeApp }) {
+/** A deleted app comes back onto the board, or has its id copied. */
+function DeletedEntries({ app }: { app: DeletedApp }) {
+  return (
+    <>
+      <MenuHead icon={app.icon} name={app.name} detail={sourceLine(appSource(app))} />
+      <hr />
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        onClick={() => {
+          closeLibraryMenu()
+          void restoreDeleted(app).catch(toastError)
+        }}
+      >
+        恢复并添加到主屏
+      </button>
+      <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
+        复制 App ID<span className="r">{app.id}</span>
+      </button>
+    </>
+  )
+}
+
+/**
+ * An app (one of mine, an official one, or one back under 发现) is placed,
+ * opened in settings, or has its id copied. Under 发现 it can also be
+ * deleted, after the question `onAskDelete` opens; an official app never.
+ */
+function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => void }) {
   return (
     <>
       <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : sourceLine(appSource(app))} />
@@ -495,6 +639,14 @@ function AppEntries({ app }: { app: HomeApp }) {
       <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
         复制 App ID<span className="r">{app.id}</span>
       </button>
+      {onAskDelete && (
+        <>
+          <hr />
+          <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
+            删除应用
+          </button>
+        </>
+      )}
     </>
   )
 }

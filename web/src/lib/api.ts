@@ -6,6 +6,7 @@ import type {
   Candidate,
   Change,
   ChangeQuery,
+  DeletedApp,
   DeliveryResult,
   Diagnostics,
   DndState,
@@ -227,6 +228,15 @@ export const api = {
   candidates: () => request<Candidate[]>('GET', '/api/candidates'),
   adoptCandidate: (id: string) => request<HomeApp>('POST', `/api/candidates/${enc(id)}/adopt`),
   scan: () => request<ScanResult>('POST', '/api/discovery/scan'),
+  /** 把一个发现的候选移到「已删除」；应答是它在那里的那一条。 */
+  deleteCandidate: (id: string) =>
+    request<DeletedApp>('DELETE', `/api/candidates/${enc(id)}`).then((d) => ({ ...normalizeHomeApp(d), deleted_at: d.deleted_at })),
+  // ---- 已删除 ----
+  /** 「添加应用 › 已删除」里的应用，最近删除的在前。 */
+  deletedApps: () =>
+    request<DeletedApp[]>('GET', '/api/deleted-apps').then((ds) => ds.map((d) => ({ ...normalizeHomeApp(d), deleted_at: d.deleted_at }))),
+  /** 把应用从「已删除」放回来；应答是它在家屏上的样子。 */
+  restoreApp: (id: string) => appOf(request<HomeApp>('POST', `/api/apps/${enc(id)}/restore`)),
 
   recentNotifications: (limit = 20) =>
     request<RecentNotifications>('GET', `/api/notifications/recent${query({ limit })}`),

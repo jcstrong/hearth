@@ -225,6 +225,11 @@ export interface HomeApp {
   /** 指纹识别出的服务在图标库里的 slug */
   icon_slug?: string
 }
+/** 「添加应用 › 已删除」里的一条：应用在家屏上的样子（没有访问端口），加上删除的时间。 */
+export interface DeletedApp extends HomeApp {
+  /** 毫秒 */
+  deleted_at: number
+}
 export interface AppearancePatch {
   name?: string
   /** A field set to "" clears it. */

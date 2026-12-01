@@ -86,6 +86,8 @@ export interface V1Data {
   diag: 'ok' | 'warn' | 'bad'
   /** Ids of deleted apps: a new id must not reuse them. */
   deleted_ids: string[]
+  /** The apps under「添加应用 › 已删除」, the most recent first; absent in a db saved before the trash existed. */
+  deleted_apps?: { app: MockApp; deleted_at: number }[]
 }
 
 // ------------------------------------------------------------- app seeds

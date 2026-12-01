@@ -81,7 +81,9 @@ import type {
   AppearancePatch,
   AppMetaPatch,
   AppPosition,
+  Candidate,
   Change,
+  DeletedApp,
   Device,
   DND,
   Grid,
@@ -1423,62 +1425,119 @@ function notifyTest(id: string): NotifyResult {
   })
 }
 
-/** DELETE /api/apps/{id}: any kind except builtin; its candidates return to discovery. */
+/** The apps under「已删除」, the most recent first. */
+function trash(): NonNullable<V1Data['deleted_apps']> {
+  if (!db.deleted_apps) db.deleted_apps = []
+  return db.deleted_apps
+}
+
+/** A deleted app as「已删除」lists it: the home-screen shape without an access port, and when it was deleted. */
+function deletedView(t: NonNullable<V1Data['deleted_apps']>[number]): DeletedApp {
+  const view = homeAppView(t.app, 0, t.app.icon, t.app.name)
+  const { lan_port: _port, ...rest } = view
+  return { ...rest, deleted_at: t.deleted_at }
+}
+
+/** An app leaves the live list for 已删除; its candidates stay linked, so they leave 发现 with it. */
+function moveToTrash(a: MockApp): void {
+  db.apps = db.apps.filter((x) => x.id !== a.id)
+  db.deleted_ids.push(a.id)
+  trash().unshift({ app: a, deleted_at: Date.now() })
+  queue('apps.changed', {})
+  if (db.candidates.some((c) => c.app_id === a.id)) queue('candidates.changed', { count: db.candidates.length })
+}
+
+/** Takes an app out of 已删除, where it was; undefined when it is not there. */
+function takeFromTrash(id: string): MockApp | undefined {
+  const t = trash().find((x) => x.app.id === id)
+  if (!t) return undefined
+  db.deleted_apps = trash().filter((x) => x !== t)
+  return t.app
+}
+
+/** An app comes back from 已删除 exactly as it was. */
+function restoreApp(id: string): HomeApp {
+  return apply(() => {
+    const a = takeFromTrash(id) ?? appNotFound(id)
+    db.apps.push(a)
+    queue('apps.changed', {})
+    queue('candidates.changed', { count: db.candidates.length })
+    return requireApp(id)
+  })
+}
+
+/** DELETE /api/apps/{id}: any kind except builtin; it goes under 已删除 and keeps its candidates. */
 function deleteApp(id: string): { app: HomeApp } {
   return apply(() => {
     const a = requireMockApp(id)
     if (a.kind === 'builtin') fail(409, 'app_builtin', `${a.name} 是官方应用，不能删除`, 'official apps can be removed from the home screen but not deleted')
     const view = requireApp(id)
-    db.apps = db.apps.filter((x) => x.id !== id)
     for (const k of [...integrationSecrets.keys()]) {
       if (k.startsWith(`${id}\x00`)) integrationSecrets.delete(k)
     }
-    db.deleted_ids.push(id)
-    let freed = false
-    for (const c of db.candidates) {
-      if (c.app_id === id) {
-        delete c.app_id
-        freed = true
-      }
-    }
-    queue('apps.changed', {})
-    if (freed) queue('candidates.changed', { count: db.candidates.length })
+    moveToTrash(a)
     return { app: view }
   })
 }
 
 // ----------------------------------------------------------- discovery
 
+/** GET /api/candidates: a candidate linked to a deleted app is under 已删除 with it. */
 function candidateList() {
-  return [...db.candidates].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  return db.candidates.filter((c) => !c.app_id || alive(c.app_id)).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+}
+
+/** The link app a candidate becomes, adopted or deleted. */
+function appFromCandidate(c: Candidate, owner: string): MockApp {
+  const id = newAppId(c.name, idTaken, () => `app-${c.port}`)
+  return {
+    id,
+    name: c.name,
+    url: c.url,
+    local_url: c.local_url,
+    remote_url: c.remote_url,
+    icon: c.icon,
+    kind: 'link',
+    source: 'discovered',
+    widgets: [],
+    integrations: [],
+    container: c.container,
+    image: c.image,
+    process: c.process,
+    owner,
+    created_at: Date.now(),
+  }
 }
 
 function adopt(owner: string, cid: string): HomeApp {
   return apply(() => {
     const c = db.candidates.find((x) => x.id === cid) ?? fail(404, 'candidate_not_found', `没有候选 ${cid}`, 'call candidates_list (or hearth discover list)')
     if (c.app_id && alive(c.app_id)) fail(409, 'candidate_adopted', `${c.name} 已经添加过`, `already added as app "${c.app_id}"`)
-    const id = newAppId(c.name, idTaken, () => `app-${c.port}`)
-    db.apps.push({
-      id,
-      name: c.name,
-      url: c.url,
-      local_url: c.local_url,
-      remote_url: c.remote_url,
-      icon: c.icon,
-      kind: 'link',
-      source: 'discovered',
-      widgets: [],
-      integrations: [],
-      container: c.container,
-      image: c.image,
-      process: c.process,
-      owner,
-      created_at: Date.now(),
-    })
-    c.app_id = id
+    // The app was deleted: adopting the service again brings it back as it was.
+    const back = c.app_id ? takeFromTrash(c.app_id) : undefined
+    const a = back ?? appFromCandidate(c, owner)
+    db.apps.push(a)
+    c.app_id = a.id
     queue('apps.changed', {})
     queue('candidates.changed', { count: db.candidates.length })
-    return requireApp(id)
+    return requireApp(a.id)
+  })
+}
+
+/** DELETE /api/candidates/{id}: the app it would have become is stored under 已删除 and linked to it. */
+function deleteCandidate(cid: string): DeletedApp {
+  return apply(() => {
+    const c = db.candidates.find((x) => x.id === cid) ?? fail(404, 'candidate_not_found', `没有候选 ${cid}`, 'call candidates_list (or hearth discover list)')
+    if (c.app_id && alive(c.app_id)) fail(409, 'candidate_adopted', `${c.name} 已经添加过`, `delete the app "${c.app_id}" instead`)
+    if (c.app_id) fail(409, 'candidate_deleted', `${c.name} 已删除`, `restore the app "${c.app_id}" to find it again`)
+    const a = appFromCandidate(c, 'user')
+    c.app_id = a.id
+    db.deleted_ids.push(a.id)
+    const t = { app: a, deleted_at: Date.now() }
+    trash().unshift(t)
+    queue('apps.changed', {})
+    queue('candidates.changed', { count: db.candidates.length })
+    return deletedView(t)
   })
 }
 
@@ -1821,8 +1880,11 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/notify-key$/, run: (m) => rotateKey(param(m)) },
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/notify-test$/, run: (m) => notifyTest(param(m)) },
   { method: 'DELETE', re: /^\/api\/apps\/([^/]+)$/, run: (m) => deleteApp(param(m)) },
+  { method: 'GET', re: /^\/api\/deleted-apps$/, run: () => trash().map(deletedView) },
+  { method: 'POST', re: /^\/api\/apps\/([^/]+)\/restore$/, run: (m) => restoreApp(param(m)) },
   { method: 'GET', re: /^\/api\/candidates$/, run: () => candidateList() },
   { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/adopt$/, run: (m) => created(adopt('user', param(m))) },
+  { method: 'DELETE', re: /^\/api\/candidates\/([^/]+)$/, run: (m) => deleteCandidate(param(m)) },
   {
     method: 'GET',
     re: /^\/api\/candidates\/([^/]+)\/icon$/,

@@ -1,5 +1,5 @@
 import { appSource, type SourceInfo } from '../lib/source'
-import type { Candidate, HomeApp, LayoutItem } from '../lib/types'
+import type { Candidate, DeletedApp, HomeApp, LayoutItem } from '../lib/types'
 
 // Pure helpers of the「添加应用」panel. The panel decides what a click does;
 // these only sort, filter and describe the data, and remember what was
@@ -27,6 +27,12 @@ export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; m
   | { kind: 'app'; app: HomeApp }
 )
 
+/** One entry of「已删除」: an app a delete left, with where it came from as its cell shows it. */
+export interface DeletedEntry {
+  app: DeletedApp
+  source: SourceInfo
+}
+
 export interface AddSections {
   /** Builtin apps (「官方」); the section is not rendered when empty. */
   official: HomeApp[]
@@ -36,6 +42,8 @@ export interface AddSections {
   ports: FoundEntry[]
   /** 「发现 · Docker」: the same for what Docker runs. */
   docker: FoundEntry[]
+  /** 「已删除」: the apps a delete left, the most recent first, as the server lists them. */
+  deleted: DeletedEntry[]
 }
 
 /**
@@ -51,12 +59,17 @@ export interface AddSections {
  * from. Nothing is deleted, so what was set up for it (widgets, the icon, its
  * notifications) is all there when it goes back. Without the set every app
  * counts as on the board.
+ *
+ * `deleted` is what the server lists under「已删除」: each entry carries its
+ * source in the same words as above, in the order given (the most recently
+ * deleted first).
  */
 export function buildSections(
   apps: readonly HomeApp[],
   candidates: readonly Candidate[],
   fresh: readonly string[] = [],
   onBoard?: ReadonlySet<string>,
+  deleted: readonly DeletedApp[] = [],
 ): AddSections {
   const rank = new Map(fresh.map((id, i) => [id, i]))
   const mine: MineEntry[] = []
@@ -91,6 +104,7 @@ export function buildSections(
     mine,
     ports: found(false),
     docker: found(true),
+    deleted: deleted.map((app) => ({ app, source: appSource(app) })),
   }
 }
 
@@ -149,11 +163,11 @@ export function candidateAddress(c: Pick<Candidate, 'local_url' | 'url'>): strin
 
 // ---- collapsed state of sections ---------------------------------------------
 
-export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer'
+export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer' | 'deleted'
 
 export const LIBRARY_COLLAPSED_KEY = 'hearth.library.collapsed'
 
-const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer'])
+const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer', 'deleted'])
 
 function defaultStorage(): Storage | undefined {
   try {
