@@ -47,6 +47,13 @@ const real: PushClient = {
     const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
     await navigator.serviceWorker.ready
     const held = await reg.pushManager.getSubscription()
+    // A subscription made with another key can never be used: the server signs
+    // with the key it holds now, and the push service refuses the two that do
+    // not match. Such a one is dropped and made again with the key at hand.
+    if (held && !madeWith(held, publicKey)) {
+      await held.unsubscribe()
+      return of(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) }))
+    }
     return of(held ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) })))
   },
 
@@ -60,6 +67,22 @@ const real: PushClient = {
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null
   return (await navigator.serviceWorker.getRegistration('/')) ?? null
+}
+
+/**
+ * Whether the browser says the subscription was made with this key. A browser
+ * that does not say is left alone: a subscription that works is better than
+ * one that was thrown away and made again for nothing.
+ */
+function madeWith(held: PushSubscription, publicKey: string): boolean {
+  const key = held.options?.applicationServerKey
+  if (!key) return true
+  const bytes = ArrayBuffer.isView(key)
+    ? new Uint8Array(key.buffer, key.byteOffset, key.byteLength)
+    : new Uint8Array(key)
+  const mine = base64UrlToBytes(publicKey)
+  if (bytes.length !== mine.length) return false
+  return bytes.every((b, i) => b === mine[i])
 }
 
 function of(sub: PushSubscription | null | undefined): BrowserSubscription | null {

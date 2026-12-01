@@ -16,6 +16,7 @@ import {
   pushFootnote,
   subscriptionMeta,
   subscriptionStatus,
+  staleSubscription,
   validName,
   type DeviceState,
 } from '../notify/push'
@@ -186,7 +187,18 @@ export function PushSection() {
     if (client.env().permission === 'default') showToast('浏览器会弹窗询问是否允许通知，允许后即订阅')
     setBusy(true)
     try {
-      const sub = await client.subscribe(info.public_key)
+      // The key is fetched again here: a page that was left open while the
+      // server made a new key would subscribe with the old one, and the push
+      // service would refuse every push that followed.
+      const fresh = await api.pushInfo()
+      if (held && staleSubscription(held, info.public_key, fresh.public_key)) {
+        // The subscription the browser holds was made with a key the server
+        // no longer has: it is dropped, and its row with it.
+        await client.unsubscribe(held)
+        if (own) await api.removePush(own.id)
+        setHeld(null)
+      }
+      const sub = await client.subscribe(fresh.public_key)
       decided()
       if (!sub) return
       const next = await api.savePush({

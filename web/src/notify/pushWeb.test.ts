@@ -4,11 +4,14 @@ import assert from 'node:assert/strict'
 // The browser side of Web Push, against stand-ins for the service worker
 // container, the permission and the subscription.
 import { pushClient, rememberOwnId, savedOwnId } from './pushWeb'
+import { base64UrlToBytes } from './push'
 
 interface FakeSub {
   endpoint: string
   toJSON: () => { endpoint: string; keys: { p256dh: string; auth: string } }
   unsubscribe: () => Promise<void>
+  /** What the browser says about the key the subscription was made with. */
+  options?: { applicationServerKey?: BufferSource }
 }
 
 interface State {
@@ -31,12 +34,13 @@ interface SubscribeOptions {
   applicationServerKey?: BufferSource | string | null
 }
 
-const sub = (endpoint: string): FakeSub => ({
+const sub = (endpoint: string, key?: string): FakeSub => ({
   endpoint,
   toJSON: () => ({ endpoint, keys: { p256dh: 'p256-' + endpoint, auth: 'auth-' + endpoint } }),
   unsubscribe: async () => {
     state.held = null
   },
+  ...(key ? { options: { applicationServerKey: base64UrlToBytes(key) } } : {}),
 })
 
 let state: State
@@ -187,10 +191,27 @@ test('subscribe: asks for the permission first, and stops when it is not given',
 
 test('subscribe: a subscription the browser holds already is used, not made again', async (t) => {
   const s = browser(t, { held: sub('https://web.push.apple.com/kept-4321') })
-  const kept = await pushClient().subscribe('BAll1uYIemBaxLNRZ')
+  const kept = await pushClient().subscribe('BAll1uYemBaxLNRZ')
   assert.equal(kept?.endpoint, 'https://web.push.apple.com/kept-4321')
   assert.deepEqual(s.subscriptions, [])
   assert.deepEqual(s.registrations, [{ url: '/sw.js', scope: '/' }], 'the service worker is still there to show pushes')
+})
+
+test('subscribe: a subscription made with another key is dropped and made again', async (t) => {
+  // The server signs with the key it holds now; the push service refuses a
+  // subscription that was made with another one.
+  const s = browser(t, { held: sub('https://web.push.apple.com/stale-1', 'AAAAAAAAAAAAAAAA') })
+  const made = await pushClient().subscribe('BAll1uYemBaxLNRZ')
+  assert.equal(made?.endpoint, 'https://web.push.apple.com/new-1234', 'a subscription with the key at hand is made')
+  assert.equal(s.subscriptions.length, 1, 'the browser was asked to subscribe again')
+  assert.deepEqual(s.registrations, [{ url: '/sw.js', scope: '/' }])
+})
+
+test('subscribe: a subscription made with the key at hand is kept', async (t) => {
+  const s = browser(t, { held: sub('https://web.push.apple.com/kept-4321', 'BAll1uYemBaxLNRZ') })
+  const kept = await pushClient().subscribe('BAll1uYemBaxLNRZ')
+  assert.equal(kept?.endpoint, 'https://web.push.apple.com/kept-4321')
+  assert.deepEqual(s.subscriptions, [], 'nothing is subscribed again')
 })
 
 test('unsubscribe: only the subscription this browser holds', async (t) => {

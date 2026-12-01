@@ -275,9 +275,25 @@ export function formatPushError(raw: string): string {
   }
   const answeredPrefix = 'push service answered HTTP '
   if (s.startsWith(answeredPrefix)) {
+    // The browser subscribed with another key: the server signs with the key
+    // it holds now, and the push service refuses the two that do not match.
+    if (s.includes('VapidPkHashMismatch')) {
+      return '这个浏览器拿的是旧的推送密钥，请把「此设备接收推送」关掉再打开，让它用现在的密钥重新订阅'
+    }
     return `推送服务返回 HTTP ${s.slice(answeredPrefix.length)}`
   }
   return s
+}
+
+/**
+ * Whether the subscription this browser holds was made with a key the server
+ * does not have now. The server makes a new key when its data directory is
+ * wiped, and the push service refuses a subscription whose key does not match
+ * the one the server signs with, so such a subscription can never deliver
+ * anything and has to be made again.
+ */
+export function staleSubscription(held: { endpoint: string } | null, pageKey: string, serverKey: string): boolean {
+  return held !== null && pageKey !== serverKey
 }
 
 /** The line under a device's name: how it subscribed, unless that only repeats the name. */

@@ -26,6 +26,7 @@ import {
   pushFootnote,
   subscriptionMeta,
   subscriptionStatus,
+  staleSubscription,
   validName,
   validPushProxy,
   withoutDeepLink,
@@ -338,5 +339,16 @@ test('formatPushError: translates unreached routes and HTTP answers while keepin
     '经推送代理 http://192.168.1.2:8080 连接失败（proxyconnect tcp）；随后直连推送服务失败（未走代理：dial tcp: i/o timeout）。请检查推送代理及服务器网络是否可达',
   )
   assert.equal(formatPushError('push service answered HTTP 403: forbidden'), '推送服务返回 HTTP 403: forbidden')
+  assert.equal(
+    formatPushError('push service answered HTTP 400: {"reason":"VapidPkHashMismatch"}'),
+    '这个浏览器拿的是旧的推送密钥，请把「此设备接收推送」关掉再打开，让它用现在的密钥重新订阅',
+  )
   assert.equal(formatPushError('something else'), 'something else')
+})
+
+test('staleSubscription: the subscription of a page whose key the server no longer has', () => {
+  const held = { endpoint: 'https://web.push.apple.com/old-1' }
+  assert.equal(staleSubscription(held, 'same-key', 'same-key'), false, 'the key is the one the server has')
+  assert.equal(staleSubscription(held, 'old-key', 'new-key'), true, 'the server made a new key since the page was loaded')
+  assert.equal(staleSubscription(null, 'old-key', 'new-key'), false, 'a browser that holds nothing has nothing stale')
 })
