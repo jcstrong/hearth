@@ -80,6 +80,21 @@ type WidgetCropCorners struct {
 	SE string `json:"se,omitempty"`
 }
 
+// WidgetCropScheme holds the edge and corner colours sampled or picked for one
+// system colour scheme (light or dark).
+type WidgetCropScheme struct {
+	Edges   *WidgetCropEdges   `json:"edges,omitempty"`
+	Corners *WidgetCropCorners `json:"corners,omitempty"`
+	Source  string             `json:"source,omitempty"` // auto | manual
+}
+
+// WidgetCropSchemes stores separate margin edge colour schemes for light and
+// dark system appearances.
+type WidgetCropSchemes struct {
+	Light *WidgetCropScheme `json:"light,omitempty"`
+	Dark  *WidgetCropScheme `json:"dark,omitempty"`
+}
+
 // WidgetCrop is a user-selected rectangle on an embedded target page.
 type WidgetCrop struct {
 	RefWidth  int                `json:"ref_width"`
@@ -92,6 +107,7 @@ type WidgetCrop struct {
 	Fill      string             `json:"fill,omitempty"`
 	Edges     *WidgetCropEdges   `json:"edges,omitempty"`
 	Corners   *WidgetCropCorners `json:"corners,omitempty"`
+	Schemes   *WidgetCropSchemes `json:"schemes,omitempty"`
 }
 
 // WidgetEmbed configures source="embed": an existing web page with optional
@@ -510,21 +526,48 @@ func validateCrop(c *WidgetCrop) error {
 	if c.Fill != "" && c.Fill != "edge" && c.Fill != "card" {
 		return herr.New("invalid_widget", fmt.Sprintf("invalid crop fill %q", c.Fill), "use edge or card")
 	}
-	if c.Edges != nil {
+	if err := validateCropEdgesAndCorners(c.Edges, c.Corners); err != nil {
+		return err
+	}
+	if c.Schemes != nil {
+		for _, pair := range []struct {
+			mode   string
+			scheme *WidgetCropScheme
+		}{{"light", c.Schemes.Light}, {"dark", c.Schemes.Dark}} {
+			if err := validateCropScheme(pair.mode, pair.scheme); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validateCropScheme(mode string, s *WidgetCropScheme) error {
+	if s == nil {
+		return nil
+	}
+	if s.Source != "" && s.Source != "auto" && s.Source != "manual" {
+		return herr.New("invalid_widget", fmt.Sprintf("invalid crop scheme %s source %q", mode, s.Source), "use auto or manual")
+	}
+	return validateCropEdgesAndCorners(s.Edges, s.Corners)
+}
+
+func validateCropEdgesAndCorners(edges *WidgetCropEdges, corners *WidgetCropCorners) error {
+	if edges != nil {
 		for _, pair := range []struct {
 			name string
 			edge *WidgetCropEdge
-		}{{"n", c.Edges.N}, {"s", c.Edges.S}, {"w", c.Edges.W}, {"e", c.Edges.E}} {
+		}{{"n", edges.N}, {"s", edges.S}, {"w", edges.W}, {"e", edges.E}} {
 			if err := validateCropEdge(pair.name, pair.edge); err != nil {
 				return err
 			}
 		}
 	}
-	if c.Corners != nil {
+	if corners != nil {
 		for _, pair := range []struct {
 			name string
 			col  string
-		}{{"nw", c.Corners.NW}, {"ne", c.Corners.NE}, {"sw", c.Corners.SW}, {"se", c.Corners.SE}} {
+		}{{"nw", corners.NW}, {"ne", corners.NE}, {"sw", corners.SW}, {"se", corners.SE}} {
 			if pair.col != "" && !validHexColor(pair.col) {
 				return herr.New("invalid_widget", fmt.Sprintf("invalid crop corner %s color %q", pair.name, pair.col), "use #RRGGBB hex colors")
 			}

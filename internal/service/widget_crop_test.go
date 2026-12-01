@@ -573,6 +573,8 @@ func TestValidateWidgetCrops(t *testing.T) {
 		{"invalid crop edge color", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Edges: &WidgetCropEdges{S: &WidgetCropEdge{Kind: "flat", C: "red"}}}}, "invalid_widget", "invalid flat crop edge s"},
 		{"invalid crop grad stops", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Edges: &WidgetCropEdges{W: &WidgetCropEdge{Kind: "grad", Stops: []WidgetCropStop{{P: 0, C: "#FFFFFF"}}}}}}, "invalid_widget", "invalid gradient crop edge w stops"},
 		{"invalid crop corner color", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Corners: &WidgetCropCorners{NW: "#123"}}}, "invalid_widget", "invalid crop corner nw color"},
+		{"invalid crop scheme source", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Schemes: &WidgetCropSchemes{Light: &WidgetCropScheme{Source: "derived"}}}}, "invalid_widget", "invalid crop scheme light source"},
+		{"invalid crop scheme edge", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Schemes: &WidgetCropSchemes{Dark: &WidgetCropScheme{Source: "manual", Edges: &WidgetCropEdges{N: &WidgetCropEdge{Kind: "flat", C: "bad"}}}}}}, "invalid_widget", "invalid flat crop edge n"},
 	}
 	for _, tc := range cases {
 		ws := []WidgetDecl{{Name: "w", Source: WidgetSourceEmbed, Sizes: []uikit.Size{uikit.SizeM}, Embed: &WidgetEmbed{URL: pageURL, Crops: tc.crops}}}
@@ -592,6 +594,18 @@ func TestValidateWidgetCrops(t *testing.T) {
 					S: &WidgetCropEdge{Kind: "grad", Stops: []WidgetCropStop{{P: 0, C: "#1E1B4B"}, {P: 1, C: "#312E81"}}},
 				},
 				Corners: &WidgetCropCorners{NW: "#1E1B4B", NE: "#312E81"},
+				Schemes: &WidgetCropSchemes{
+					Light: &WidgetCropScheme{
+						Source:  "auto",
+						Edges:   &WidgetCropEdges{N: &WidgetCropEdge{Kind: "flat", C: "#EEEEFF"}},
+						Corners: &WidgetCropCorners{NW: "#EEEEFF"},
+					},
+					Dark: &WidgetCropScheme{
+						Source:  "manual",
+						Edges:   &WidgetCropEdges{N: &WidgetCropEdge{Kind: "flat", C: "#0F1217"}},
+						Corners: &WidgetCropCorners{NW: "#0F1217"},
+					},
+				},
 			},
 		}}}}
 	if err := validateWidgets("link", ws); err != nil {
