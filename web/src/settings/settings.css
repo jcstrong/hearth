@@ -157,8 +157,10 @@ textarea.st-inp{line-height:1.45;min-height:58px;resize:vertical}
 .st-icon-edit{display:flex;align-items:center;gap:10px;min-width:0}
 .st-icon-edit .btn{margin-left:auto}
 .st-fav{width:36px;height:36px;display:grid;place-items:center;flex:none}
-.st-fav svg{width:28px;height:28px}
-.st-fav img{width:28px;height:28px;object-fit:contain}
+/* Only the favicon preview's own picture: an AppIcon in this box sizes its
+   picture itself (its plate has padding, and 28px would hang over it). */
+.st-fav>svg{width:28px;height:28px}
+.st-fav>img{width:28px;height:28px;object-fit:contain}
 
 /* ---- text kept from the earlier pages ---- */
 .st-note{margin-top:6px;font-size:12px;line-height:1.5;color:var(--t3)}
