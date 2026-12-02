@@ -63,3 +63,183 @@
   color: var(--t2);
   cursor: pointer;
 }
+
+/* ---- 地址轨道（单行横向手风琴） ---- */
+.addr-frow {
+  align-items: flex-start;
+  min-height: 44px;
+}
+.addr-frow > .st-lb {
+  line-height: 34px;
+}
+.addr-rail {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: 34px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card-2);
+}
+.addr-rail::-webkit-scrollbar {
+  display: none;
+}
+.addr-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  color: var(--t2);
+  transition: background .15s, color .15s, flex .2s;
+}
+.addr-item.on {
+  flex: 1 1 196px;
+  min-width: 172px;
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--shadow);
+}
+.addr-item.editing {
+  flex: 0 0 100%;
+  min-width: 100%;
+}
+.addr-item:not(.on):hover {
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  color: var(--t1);
+}
+.addr-kind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.addr-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 65%, transparent);
+}
+.addr-item.on .addr-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 15%, transparent);
+}
+.addr-item.empty .addr-dot {
+  background: color-mix(in srgb, var(--t3) 45%, transparent);
+  box-shadow: none;
+}
+.addr-item.unusable .addr-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--t3);
+}
+.addr-url {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  color: var(--t2);
+  font: 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  direction: ltr;
+}
+.addr-url:hover {
+  color: var(--t1);
+}
+.addr-item.unusable .addr-url {
+  color: var(--t3);
+}
+.addr-item.unusable .addr-url:hover {
+  color: var(--t2);
+}
+.addr-empty {
+  flex: 1;
+  min-width: 48px;
+  padding-left: 2px;
+  color: var(--t3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.addr-input {
+  flex: 1;
+  min-width: 90px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--card);
+  color: var(--t1);
+  font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.addr-input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.addr-copy,
+.addr-tool {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 1px;
+  flex: none;
+  border-radius: 6px;
+  color: var(--t3);
+}
+.addr-copy:hover,
+.addr-tool:hover {
+  background: var(--card-2);
+  color: var(--t1);
+}
+.addr-copy svg,
+.addr-tool svg {
+  width: 13px;
+  height: 13px;
+}
+.addr-item:not(.on) .addr-copy,
+.addr-item:not(.on) .addr-tool {
+  opacity: .55;
+}
+.addr-item:not(.on):hover .addr-copy,
+.addr-item:not(.on):hover .addr-tool,
+.addr-copy:focus-visible,
+.addr-tool:focus-visible {
+  opacity: 1;
+}
+.addr-expose {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.addr-expose-note {
+  font-size: 11.5px;
+  color: var(--t3);
+}
+:root[data-device="phone"] .addr-frow,
+:root[data-narrow] .addr-frow {
+  gap: 5px;
+}
+:root[data-device="phone"] .addr-frow > .st-lb,
+:root[data-narrow] .addr-frow > .st-lb {
+  line-height: 1.4;
+}
+:root[data-device="phone"] .addr-rail,
+:root[data-narrow] .addr-rail {
+  max-width: 100%;
+}

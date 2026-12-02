@@ -270,6 +270,27 @@ func TestSetMeta(t *testing.T) {
 	if err != nil || gotA.LocalURL != lu || gotA.RemoteURL != ru {
 		t.Fatalf("⑥ stored = %+v err = %v", gotA, err)
 	}
+	// Editing local_url when url tracked local_url keeps url in sync; clearing local_url falls back to remote_url.
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{URL: &lu}, false); err != nil {
+		t.Fatal(err)
+	}
+	lu2 := "http://192.168.31.200:8123/"
+	res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{LocalURL: &lu2}, false)
+	if err != nil || res.Result.URL != lu2 || res.Result.LocalURL != lu2 {
+		t.Fatalf("⑥ sync url on local_url edit: %+v err=%v", res.Result, err)
+	}
+	empty := ""
+	res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{LocalURL: &empty}, false)
+	if err != nil || res.Result.LocalURL != "" || res.Result.URL != ru {
+		t.Fatalf("⑥ fallback url on local_url clear: %+v err=%v", res.Result, err)
+	}
+	// Clearing url is allowed while remote_url remains, but rejected when no address remains.
+	if res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{URL: &empty}, false); err != nil || res.Result.URL != "" {
+		t.Fatalf("⑥ clear url with remote_url present: %+v err=%v", res.Result, err)
+	}
+	if _, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{URL: &empty, RemoteURL: &empty}, false); errCode(err) != "invalid_url" {
+		t.Fatalf("⑥ clear last url code = %s", errCode(err))
+	}
 
 	// ⑥ revert restores widgets
 	res, err = svc.UI.SetMeta(ctx, ActorUser, "demo", AppMetaPatch{Widgets: &one}, false)

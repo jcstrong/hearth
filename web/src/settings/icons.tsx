@@ -98,6 +98,12 @@ export const PlusIcon = (): ReactNode => (
     <path d="M12 5.5v13M5.5 12h13" />
   </Svg>
 )
+export const PencilIcon = (): ReactNode => (
+  <Svg>
+    <path d="M16.5 4.5 19.5 7.5 8 19H5v-3z" />
+    <path d="M14 7 17 10" />
+  </Svg>
+)
 export const MoreIcon = (): ReactNode => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <circle cx="6" cy="12" r="1.6" />

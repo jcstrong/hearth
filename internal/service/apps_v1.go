@@ -821,22 +821,7 @@ func (s *AppService) AddLink(ctx context.Context, a Actor, req NewLinkApp) (App,
 				return storeErr(err, "failed to save the icon")
 			}
 		}
-		if localURL == "" {
-			return nil
-		}
-		// The access port, stored with the app like Publish does.
-		rows, err := tx.Reads.LiveLanProxies(ctx)
-		if err != nil {
-			return storeErr(err, "failed to read the access ports")
-		}
-		exp, err := s.d.newLanExposure(ctx, id, strings.TrimSuffix(localURL, "/"), now, rows)
-		if err != nil {
-			return err
-		}
-		if err := tx.InsertExposure(ctx, *exp); err != nil {
-			return storeErr(err, "failed to save the access port")
-		}
-		return nil
+		return s.d.giveAccessPort(ctx, tx, id, app, now)
 	})
 	if err != nil {
 		return App{}, err
@@ -1056,13 +1041,18 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		if workdir != nil && kind == "builtin" {
 			return herr.New("app_kind_mismatch", "workdir does not apply to official apps", "an official app's pages ship inside Hearth; leave workdir out")
 		}
+		var urlVal *string
 		if p.URL != nil {
 			if kind != "link" {
 				return herr.New("app_kind_mismatch", "url only applies to link apps", "only a link app has its own open address")
 			}
-			if err := validateLinkURL(*p.URL); err != nil {
-				return err
+			v := strings.TrimSpace(*p.URL)
+			if v != "" {
+				if err := validateLinkURL(v); err != nil {
+					return err
+				}
 			}
+			urlVal = &v
 		}
 		var localURLVal, remoteURLVal *string
 		if p.LocalURL != nil {
@@ -1118,8 +1108,8 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		if p.Description != nil {
 			next.Description = *p.Description
 		}
-		if p.URL != nil {
-			next.URL = *p.URL
+		if urlVal != nil {
+			next.URL = *urlVal
 		}
 		if workdir != nil {
 			next.Workdir = *workdir
@@ -1131,6 +1121,42 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 		if remoteURLVal != nil {
 			next.RemoteURL = *remoteURLVal
+		}
+		// A link whose primary address changed gets the local_url that goes with
+		// the new one, in the same write, unless local_url was set explicitly.
+		// Only clear an existing local_url when it pointed to this machine and
+		// the link moved away, so a user-entered LAN IP on another host is kept.
+		if urlVal != nil && localURLVal == nil {
+			if lu, ok := s.d.linkLocalURL(App{URL: next.URL, Source: app.Source}); ok {
+				if lu != "" {
+					next.LocalURL = lu
+					nextLocalURL, syncLocal = lu, true
+				} else if _, wasLocal := s.d.linkOrigin(cur.LocalURL); wasLocal {
+					next.LocalURL = ""
+					nextLocalURL, syncLocal = "", true
+				}
+			}
+		}
+		// Keep link.URL in sync when local_url or remote_url is edited directly
+		// so open/preview targets do not cling to a stale URL.
+		if kind == "link" && urlVal == nil {
+			if localURLVal != nil && cur.URL != "" && cur.URL == cur.LocalURL {
+				next.URL = next.LocalURL
+			}
+			if remoteURLVal != nil && cur.URL != "" && cur.URL == cur.RemoteURL {
+				next.URL = next.RemoteURL
+			}
+			if next.URL == "" {
+				switch {
+				case next.LocalURL != "" && !isLoopbackOrigin(next.LocalURL):
+					next.URL = next.LocalURL
+				case next.RemoteURL != "":
+					next.URL = next.RemoteURL
+				}
+			}
+		}
+		if urlVal != nil && next.URL == "" && next.LocalURL == "" && next.RemoteURL == "" {
+			return validateLinkURL("")
 		}
 		if previewURL != nil {
 			next.PreviewURL = *previewURL
@@ -1222,14 +1248,6 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 				return tx.SetAppLocalURL(ctx, appID, nextLocalURL, now)
 			}
 			return nil
-		}
-		// A link whose address changed gets the local_url that goes with the
-		// new one, in the same write, unless local_url was set explicitly.
-		if p.URL != nil && p.LocalURL == nil {
-			if lu, ok := s.d.linkLocalURL(App{URL: *p.URL, Source: app.Source}); ok {
-				next.LocalURL = lu
-				nextLocalURL, syncLocal = lu, true
-			}
 		}
 		summary := "修改 " + cur.Name + " 的信息"
 		switch {
