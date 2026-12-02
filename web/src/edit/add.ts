@@ -22,7 +22,7 @@ export interface MineEntry {
  * from discovery and then taken off the board, so it is listed where it was
  * found until it goes back: a click places it, nothing is adopted again.
  */
-export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null } & (
+export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null; candidateId?: string; other?: boolean } & (
   | { kind: 'candidate'; candidate: Candidate }
   | { kind: 'app'; app: HomeApp }
 )
@@ -42,6 +42,8 @@ export interface AddSections {
   ports: FoundEntry[]
   /** 「发现 · Docker」: the same for what Docker runs. */
   docker: FoundEntry[]
+  /** 「发现 · 其他」: non-HTML live HTTP services and candidates suppressed by the user, by name. */
+  other: FoundEntry[]
   /** 「已删除」: the apps a delete left, the most recent first, as the server lists them. */
   deleted: DeletedEntry[]
 }
@@ -87,23 +89,57 @@ export function buildSections(
     if (rb === undefined) return -1
     return ra - rb
   })
-  const found = (docker: boolean): FoundEntry[] => {
-    const entries: FoundEntry[] = candidates
-      .filter((c) => !c.app_id && c.source === (docker ? 'docker' : 'port'))
-      .map((c) => ({ kind: 'candidate', id: c.id, name: c.name, candidate: c, tag: candidateTag(c), meta: candidateMeta(c) }))
-    for (const app of back) {
-      const s = appSource(app)
-      const fromDocker = s.tag === 'Docker'
-      if (fromDocker !== docker) continue
-      entries.push({ kind: 'app', id: app.id, name: app.name, app, tag: fromDocker ? 'Docker' : '端口', meta: s.meta })
-    }
-    return entries.sort(byName)
+  const byAppId = new Map<string, Candidate>()
+  for (const c of candidates) {
+    if (c.app_id) byAppId.set(c.app_id, c)
   }
+  const ports: FoundEntry[] = []
+  const docker: FoundEntry[] = []
+  const other: FoundEntry[] = []
+  for (const c of candidates) {
+    if (c.app_id) continue
+    const entry: FoundEntry = {
+      kind: 'candidate',
+      id: c.id,
+      name: c.name,
+      candidate: c,
+      candidateId: c.id,
+      other: Boolean(c.other),
+      tag: candidateTag(c),
+      meta: candidateMeta(c),
+    }
+    if (c.other) other.push(entry)
+    else if (c.source === 'docker') docker.push(entry)
+    else ports.push(entry)
+  }
+  for (const app of back) {
+    const s = appSource(app)
+    const fromDocker = s.tag === 'Docker'
+    const cand = byAppId.get(app.id)
+    const inOther = Boolean(cand?.other)
+    const entry: FoundEntry = {
+      kind: 'app',
+      id: app.id,
+      name: app.name,
+      app,
+      candidateId: cand?.id,
+      other: inOther,
+      tag: fromDocker ? 'Docker' : '端口',
+      meta: s.meta,
+    }
+    if (inOther) other.push(entry)
+    else if (fromDocker) docker.push(entry)
+    else ports.push(entry)
+  }
+  ports.sort(byName)
+  docker.sort(byName)
+  other.sort(byName)
   return {
     official: apps.filter((a) => a.kind === 'builtin').sort(byName),
     mine,
-    ports: found(false),
-    docker: found(true),
+    ports,
+    docker,
+    other,
     deleted: deleted.map((app) => ({ app, source: appSource(app) })),
   }
 }
@@ -124,9 +160,9 @@ export function candidateMeta(c: Candidate): string | null {
   return c.process ? `${c.process} :${c.port}` : `:${c.port}`
 }
 
-/** How many of the scanned candidates nobody has adopted yet. */
+/** How many of the scanned candidates nobody has adopted yet (excluding「发现 · 其他」). */
 export function newFoundCount(candidates: readonly Candidate[]): number {
-  return candidates.filter((c) => !c.app_id).length
+  return candidates.filter((c) => !c.app_id && !c.other).length
 }
 
 // ---- what was adopted just now ------------------------------------------------
@@ -163,11 +199,13 @@ export function candidateAddress(c: Pick<Candidate, 'local_url' | 'url'>): strin
 
 // ---- collapsed state of sections ---------------------------------------------
 
-export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer' | 'deleted'
+export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer' | 'other' | 'deleted'
 
 export const LIBRARY_COLLAPSED_KEY = 'hearth.library.collapsed'
 
-const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer', 'deleted'])
+const DEFAULT_COLLAPSED: readonly LibrarySectionId[] = ['other']
+
+const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer', 'other', 'deleted'])
 
 function defaultStorage(): Storage | undefined {
   try {
@@ -177,14 +215,14 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
-/** Reads the collapsed section IDs from storage, ignoring malformed or unknown entries. */
+/** Reads the collapsed section IDs from storage, defaulting to `['other']` when unset or malformed. */
 export function readCollapsedSections(storage: Pick<Storage, 'getItem'> | undefined = defaultStorage()): Set<LibrarySectionId> {
-  if (!storage) return new Set()
+  if (!storage) return new Set(DEFAULT_COLLAPSED)
   try {
     const raw = storage.getItem(LIBRARY_COLLAPSED_KEY)
-    if (!raw) return new Set()
+    if (!raw) return new Set(DEFAULT_COLLAPSED)
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return new Set()
+    if (!Array.isArray(parsed)) return new Set(DEFAULT_COLLAPSED)
     const out = new Set<LibrarySectionId>()
     for (const item of parsed) {
       if (typeof item === 'string' && VALID_SECTIONS.has(item)) {
@@ -193,7 +231,7 @@ export function readCollapsedSections(storage: Pick<Storage, 'getItem'> | undefi
     }
     return out
   } catch {
-    return new Set()
+    return new Set(DEFAULT_COLLAPSED)
   }
 }
 

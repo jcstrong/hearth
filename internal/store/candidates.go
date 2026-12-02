@@ -20,23 +20,26 @@ type CandidateRow struct {
 	IconSlug, URL, LocalURL, RemoteURL, AppID string
 	FirstSeen, LastSeen int64
 	Gone                bool
+	NonHTML             bool
+	Visibility          string // "", "other", "normal"
 }
 
-const candidateColumns = `id, source, port, bind, bind_ip, name, title, process, container, image, icon_slug, url, local_url, remote_url, app_id, first_seen, last_seen, gone, alt_ports`
+const candidateColumns = `id, source, port, bind, bind_ip, name, title, process, container, image, icon_slug, url, local_url, remote_url, app_id, first_seen, last_seen, gone, alt_ports, non_html, visibility`
 
 func scanCandidate(r rowScanner) (CandidateRow, error) {
 	var c CandidateRow
 	var bindIP, title, process, container, image, iconSlug, u, remote, appID sql.NullString
 	var altPorts sql.NullString
-	var gone int
+	var gone, nonHTML int
 	err := r.Scan(&c.ID, &c.Source, &c.Port, &c.Bind, &bindIP, &c.Name, &title, &process, &container, &image,
-		&iconSlug, &u, &c.LocalURL, &remote, &appID, &c.FirstSeen, &c.LastSeen, &gone, &altPorts)
+		&iconSlug, &u, &c.LocalURL, &remote, &appID, &c.FirstSeen, &c.LastSeen, &gone, &altPorts, &nonHTML, &c.Visibility)
 	if err != nil {
 		return c, err
 	}
 	c.BindIP, c.Title, c.Process, c.Container, c.Image = bindIP.String, title.String, process.String, container.String, image.String
 	c.IconSlug, c.URL, c.RemoteURL, c.AppID = iconSlug.String, u.String, remote.String, appID.String
 	c.Gone = gone != 0
+	c.NonHTML = nonHTML != 0
 	c.AltPorts = decodePorts(altPorts.String)
 	return c, nil
 }
@@ -72,22 +75,27 @@ func decodePorts(raw string) []int {
 func (s *Store) UpsertCandidates(ctx context.Context, scanAt int64, rows []CandidateRow) error {
 	return s.WithTx(ctx, func(tx *Tx) error {
 		for _, c := range rows {
+			nonHTML := 0
+			if c.NonHTML {
+				nonHTML = 1
+			}
 			if _, err := tx.q.ExecContext(ctx, `
 				INSERT INTO candidates (id, source, port, bind, bind_ip, name, title, process, container, image,
-				                        icon_slug, url, local_url, remote_url, app_id, first_seen, last_seen, gone, alt_ports)
-				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
+				                        icon_slug, url, local_url, remote_url, app_id, first_seen, last_seen, gone, alt_ports, non_html)
+				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
 				ON CONFLICT(id) DO UPDATE SET
 					source = excluded.source, port = excluded.port, bind = excluded.bind,
 					bind_ip = excluded.bind_ip, name = excluded.name, title = excluded.title,
 					process = excluded.process, container = excluded.container, image = excluded.image,
 					icon_slug = excluded.icon_slug, url = excluded.url, local_url = excluded.local_url,
 					remote_url = excluded.remote_url, alt_ports = excluded.alt_ports,
+					non_html = excluded.non_html,
 					app_id = COALESCE(excluded.app_id, candidates.app_id),
 					last_seen = excluded.last_seen, gone = 0`,
 				c.ID, c.Source, c.Port, c.Bind, nullString(c.BindIP), c.Name, nullString(c.Title),
 				nullString(c.Process), nullString(c.Container), nullString(c.Image), nullString(c.IconSlug),
 				nullString(c.URL), c.LocalURL, nullString(c.RemoteURL), nullString(c.AppID), scanAt, scanAt,
-				encodePorts(c.AltPorts)); err != nil {
+				encodePorts(c.AltPorts), nonHTML); err != nil {
 				return fmt.Errorf("upsert candidate %q: %w", c.ID, err)
 			}
 		}
@@ -145,11 +153,11 @@ func (r Reads) GetCandidate(ctx context.Context, id string) (CandidateRow, error
 }
 
 // DeleteStaleCandidates physically removes candidates that have been gone
-// since before the given time (ms) and were never adopted; an adopted one
-// stays so its app keeps the link. It returns how many rows went away.
+// since before the given time (ms), were never adopted, and carry no explicit
+// visibility override ("other" / "normal"). It returns how many rows went away.
 func (s *Store) DeleteStaleCandidates(ctx context.Context, before int64) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM candidates WHERE gone = 1 AND app_id IS NULL AND last_seen < ?`, before)
+		`DELETE FROM candidates WHERE gone = 1 AND app_id IS NULL AND visibility = '' AND last_seen < ?`, before)
 	if err != nil {
 		return 0, fmt.Errorf("delete stale candidates: %w", err)
 	}
@@ -158,6 +166,23 @@ func (s *Store) DeleteStaleCandidates(ctx context.Context, before int64) (int64,
 		return 0, fmt.Errorf("delete stale candidates: %w", err)
 	}
 	return n, nil
+}
+
+// SetCandidateVisibility updates the user's discovery override for a candidate
+// ("other" for 禁止发现, "normal" for 恢复, or "" for auto).
+func (s *Store) SetCandidateVisibility(ctx context.Context, id, visibility string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE candidates SET visibility = ? WHERE id = ?`, visibility, id)
+	if err != nil {
+		return fmt.Errorf("set candidate visibility %q: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("set candidate visibility %q: %w", id, err)
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SetCandidateApp links a candidate to the app an adopt created.

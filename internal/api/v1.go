@@ -51,6 +51,8 @@ func (h *handler) registerV1(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/candidates", h.listCandidates)
 	mux.HandleFunc("POST /api/discovery/scan", h.scan)
 	mux.HandleFunc("POST /api/candidates/{id}/adopt", h.adoptCandidate)
+	mux.HandleFunc("POST /api/candidates/{id}/suppress", h.suppressCandidate)
+	mux.HandleFunc("POST /api/candidates/{id}/restore", h.restoreCandidate)
 	mux.HandleFunc("GET /api/candidates/{id}/icon", h.candidateIcon)
 	mux.HandleFunc("DELETE /api/candidates/{id}", h.deleteCandidate)
 	// notifications
@@ -346,6 +348,16 @@ func (h *handler) adoptCandidate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.homeAppBody(w, r, app.ID, http.StatusCreated)
+}
+
+func (h *handler) suppressCandidate(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.Discovery.SuppressCandidate(r.Context(), r.PathValue("id"))
+	h.reply(w, out, err)
+}
+
+func (h *handler) restoreCandidate(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.Discovery.RestoreCandidate(r.Context(), r.PathValue("id"))
+	h.reply(w, out, err)
 }
 
 func (h *handler) candidateIcon(w http.ResponseWriter, r *http.Request) {

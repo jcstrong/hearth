@@ -480,6 +480,8 @@ export interface Candidate {
   remote_url?: string
   icon: IconMeta
   app_id?: string
+  /** 归入「发现 · 其他」：根路径非网页的活跃 HTTP 服务，或用户主动禁止发现的候选 */
+  other?: boolean
   first_seen: number
   last_seen: number
 }

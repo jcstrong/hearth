@@ -180,7 +180,7 @@ func TestMigration0011(t *testing.T) {
 	}
 	defer st.Close()
 	versions, err := st.AppliedMigrations(ctx)
-	if err != nil || len(versions) != 13 || versions[10] != "0011" {
+	if err != nil || len(versions) != 14 || versions[10] != "0011" {
 		t.Fatalf("applied = %v, err = %v, want 0001 … 0011 and the rest", versions, err)
 	}
 	a, err := st.GetApp(ctx, "old")

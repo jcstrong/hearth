@@ -1524,6 +1524,15 @@ function adopt(owner: string, cid: string): HomeApp {
   })
 }
 
+function setCandidateOther(cid: string, other: boolean): Candidate {
+  return apply(() => {
+    const c = db.candidates.find((x) => x.id === cid) ?? fail(404, 'candidate_not_found', `没有候选 ${cid}`, 'call candidates_list (or hearth discover list)')
+    c.other = other || undefined
+    queue('candidates.changed', { count: db.candidates.length })
+    return { ...c }
+  })
+}
+
 /** DELETE /api/candidates/{id}: the app it would have become is stored under 已删除 and linked to it. */
 function deleteCandidate(cid: string): DeletedApp {
   return apply(() => {
@@ -1884,6 +1893,8 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/restore$/, run: (m) => restoreApp(param(m)) },
   { method: 'GET', re: /^\/api\/candidates$/, run: () => candidateList() },
   { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/adopt$/, run: (m) => created(adopt('user', param(m))) },
+  { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/suppress$/, run: (m) => setCandidateOther(param(m), true) },
+  { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/restore$/, run: (m) => setCandidateOther(param(m), false) },
   { method: 'DELETE', re: /^\/api\/candidates\/([^/]+)$/, run: (m) => deleteCandidate(param(m)) },
   {
     method: 'GET',

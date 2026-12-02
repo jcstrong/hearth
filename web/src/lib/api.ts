@@ -227,6 +227,8 @@ export const api = {
 
   candidates: () => request<Candidate[]>('GET', '/api/candidates'),
   adoptCandidate: (id: string) => request<HomeApp>('POST', `/api/candidates/${enc(id)}/adopt`),
+  suppressCandidate: (id: string) => request<Candidate>('POST', `/api/candidates/${enc(id)}/suppress`),
+  restoreCandidate: (id: string) => request<Candidate>('POST', `/api/candidates/${enc(id)}/restore`),
   scan: () => request<ScanResult>('POST', '/api/discovery/scan'),
   /** 把一个发现的候选移到「已删除」；应答是它在那里的那一条。 */
   deleteCandidate: (id: string) =>

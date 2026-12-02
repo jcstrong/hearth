@@ -528,20 +528,51 @@ test('collapsed sections: read, write, toggle, and malformed storage', () => {
     setItem: (k: string, v: string) => void mem.set(k, v),
   }
 
-  assert.deepEqual([...readCollapsedSections(storage)], [])
+  // 「发现 · 其他」defaults to collapsed when storage is unset.
+  assert.deepEqual([...readCollapsedSections(storage)], ['other'])
 
   let cur = toggleCollapsedSection(readCollapsedSections(storage), 'ports')
   cur = toggleCollapsedSection(cur, 'mine')
   writeCollapsedSections(cur, storage)
-  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['mine', 'ports'])
+  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['mine', 'other', 'ports'])
 
   cur = toggleCollapsedSection(readCollapsedSections(storage), 'ports')
+  cur = toggleCollapsedSection(cur, 'other')
   writeCollapsedSections(cur, storage)
   assert.deepEqual([...readCollapsedSections(storage)], ['mine'])
 
-  // Malformed JSON and unknown section IDs are safely ignored.
+  // Malformed JSON falls back to the default; unknown section IDs are safely ignored.
   mem.set(LIBRARY_COLLAPSED_KEY, '{not-json')
-  assert.deepEqual([...readCollapsedSections(storage)], [])
+  assert.deepEqual([...readCollapsedSections(storage)], ['other'])
   mem.set(LIBRARY_COLLAPSED_KEY, JSON.stringify(['official', 'bogus', 123, 'docker']))
   assert.deepEqual([...readCollapsedSections(storage)].sort(), ['docker', 'official'] as LibrarySectionId[])
+})
+
+test('buildSections: other candidates and off-board apps linked to other candidates land in 发现 · 其他', () => {
+  const apps = [
+    found('mihomo', 'MetaCubeXD', { process: 'mihomo', local_url: 'http://192.168.1.10:9090/ui/' }),
+    found('web', 'Web App', { process: 'nginx', local_url: 'http://192.168.1.10:8080/' }),
+  ]
+  const cands = [
+    cand({ id: 'port:9090', source: 'port', port: 9090, name: 'mihomo', process: 'mihomo', local_url: 'http://192.168.1.10:9090/', app_id: 'mihomo', other: true }),
+    cand({ id: 'port:9091', source: 'port', port: 9091, name: 'api', process: 'api', local_url: 'http://192.168.1.10:9091/', other: true }),
+    cand({ id: 'port:8080', source: 'port', port: 8080, name: 'Web App', process: 'nginx', local_url: 'http://192.168.1.10:8080/', app_id: 'web' }),
+    cand({ id: 'port:3000', source: 'port', port: 3000, name: 'Grafana', process: 'grafana', local_url: 'http://192.168.1.10:3000/' }),
+  ]
+  const s = buildSections(apps, cands, [], new Set())
+  assert.deepEqual(
+    s.other.map((e) => [e.kind, e.id, e.candidateId]),
+    [
+      ['candidate', 'port:9091', 'port:9091'],
+      ['app', 'mihomo', 'port:9090'],
+    ],
+  )
+  assert.deepEqual(
+    s.ports.map((e) => [e.kind, e.id, e.candidateId]),
+    [
+      ['candidate', 'port:3000', 'port:3000'],
+      ['app', 'web', 'port:8080'],
+    ],
+  )
+  assert.equal(newFoundCount(cands), 1, 'other candidates do not inflate the new-found count')
 })

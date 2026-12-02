@@ -33,8 +33,8 @@ func TestMigrationsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 13 || got[0] != "0001" || got[1] != "0002" || got[2] != "0003" || got[3] != "0004" || got[4] != "0005" || got[5] != "0006" || got[6] != "0007" || got[7] != "0008" || got[8] != "0009" || got[9] != "0010" || got[10] != "0011" || got[11] != "0012" || got[12] != "0013" {
-			t.Fatalf("open #%d: applied = %v, want [0001 … 0013]", i+1, got)
+		if len(got) != 14 || got[0] != "0001" || got[1] != "0002" || got[2] != "0003" || got[3] != "0004" || got[4] != "0005" || got[5] != "0006" || got[6] != "0007" || got[7] != "0008" || got[8] != "0009" || got[9] != "0010" || got[10] != "0011" || got[11] != "0012" || got[12] != "0013" || got[13] != "0014" {
+			t.Fatalf("open #%d: applied = %v, want [0001 … 0014]", i+1, got)
 		}
 		_ = st.Close()
 	}

@@ -238,17 +238,20 @@ func findByID(rows []store.CandidateRow, id string) store.CandidateRow {
 
 func TestBuildCandidates(t *testing.T) {
 	rows := buildCandidates(scanFixture(t))
-	if len(rows) != 3 {
-		t.Fatalf("rows = %+v, want exactly 3", rows)
+	if len(rows) != 4 {
+		t.Fatalf("rows = %+v, want exactly 4 (3 web pages + 1 non-HTML HTTP in other)", rows)
 	}
 	gotIDs := map[string]bool{}
 	for _, r := range rows {
 		gotIDs[r.ID] = true
 	}
-	for _, id := range []string{"port:18789", "docker:immich_server:2283", "docker:jellyfin:8096"} {
+	for _, id := range []string{"port:18789", "port:8080", "docker:immich_server:2283", "docker:jellyfin:8096"} {
 		if !gotIDs[id] {
 			t.Fatalf("rows = %+v, missing %s", rows, id)
 		}
+	}
+	if api8080 := findByID(rows, "port:8080"); !api8080.NonHTML {
+		t.Fatalf("port:8080 should be marked NonHTML: %+v", api8080)
 	}
 	oc := findByID(rows, "port:18789")
 	if oc.Source != "port" || oc.Bind != "loopback" || oc.Name != "OpenClaw Gateway" || oc.Process != "node" ||
@@ -303,7 +306,7 @@ func TestScanUpsert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.ScannedAt != now || len(res.Candidates) != 3 {
+	if res.ScannedAt != now || len(res.Candidates) != 4 {
 		t.Fatalf("scan 1 = %+v", res)
 	}
 	rows, err := st.Reads().ListCandidates(bg)
@@ -335,7 +338,7 @@ func TestScanUpsert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res2.Candidates) != 2 || res2.ScannedAt != now {
+	if len(res2.Candidates) != 3 || res2.ScannedAt != now {
 		t.Fatalf("scan 2 = %+v", res2.Candidates)
 	}
 	if r, err := st.Reads().GetCandidate(bg, "port:18789"); err != nil || !r.Gone {
@@ -923,8 +926,15 @@ func TestScanFallsBackToLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Candidates) != 1 || res.Candidates[0].ID != "port:8096" {
-		t.Fatalf("candidates = %+v, want only the loopback service behind the tailnet listener", res.Candidates)
+	if len(res.Candidates) != 2 {
+		t.Fatalf("candidates = %+v, want port:8096 (normal) and port:8081 (other)", res.Candidates)
+	}
+	byID := map[string]Candidate{}
+	for _, c := range res.Candidates {
+		byID[c.ID] = c
+	}
+	if byID["port:8096"].Other || !byID["port:8081"].Other {
+		t.Fatalf("other flags: 8096=%v 8081=%v", byID["port:8096"].Other, byID["port:8081"].Other)
 	}
 	row, err := st.Reads().GetCandidate(bg, "port:8096")
 	if err != nil {
@@ -933,10 +943,9 @@ func TestScanFallsBackToLoopback(t *testing.T) {
 	if row.Bind != "loopback" || row.BindIP != "" || row.LocalURL != "http://127.0.0.1:8096/" || row.URL != "" || row.Process != "jellyfin" || row.Name != "Media Server" {
 		t.Fatalf("the candidate must be the loopback service (loopback-only, so no outside url): %+v", row)
 	}
-	// The LAN-bound JSON API is asked for the root and then, as every root
-	// that answers HTTP without a page is, for the pages under
-	// discover.SubPaths; never through loopback, where it has no socket.
-	for host, n := range map[string]int{"100.64.0.1:8096": 1, "127.0.0.1:8096": 1, "192.168.1.10:8081": 1 + len(discover.SubPaths), "127.0.0.1:8081": 0} {
+	// The LAN-bound JSON API is probed once at root (and lands in 发现 · 其他);
+	// never through loopback, where it has no socket.
+	for host, n := range map[string]int{"100.64.0.1:8096": 1, "127.0.0.1:8096": 1, "192.168.1.10:8081": 1, "127.0.0.1:8081": 0} {
 		if probes[host] != n {
 			t.Errorf("probed %s %d times, want %d", host, probes[host], n)
 		}
@@ -1021,7 +1030,7 @@ func TestBuildCandidatesMergesPorts(t *testing.T) {
 		"port:3004 name=App Two alt=[] app=",
 		"port:3005 name=Grafana alt=[] app=",
 		"port:3006 name=Grafana alt=[] app=",
-		"docker:jellyfin:8096 name=Jellyfin alt=[] app=",
+		"docker:jellyfin:8096 name=Jellyfin alt=[8920] app=",
 		"docker:plex:32400 name=Plex alt=[32469] app=plex-alt",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

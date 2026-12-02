@@ -96,6 +96,45 @@ async function removeCandidate(c: Candidate): Promise<void> {
   }
 }
 
+/**
+ * Opens「应用设置」for an unadopted candidate: adopts it without placing it on
+ * the board, so edits persist across rescans while it stays under「发现」.
+ */
+async function openCandidateSettings(c: Candidate): Promise<void> {
+  closeLibraryMenu()
+  try {
+    const app = await api.adoptCandidate(c.id)
+    await Promise.all([refreshApps(), refreshCandidates()])
+    openSettings({ page: 'app', appId: app.id }, { selector: `.add-it[data-add="${CSS.escape(app.id)}"]` })
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** Moves a discovered entry into「发现 · 其他」("禁止发现"). */
+async function suppressDiscovery(candidateId: string, name: string): Promise<void> {
+  closeLibraryMenu()
+  try {
+    await api.suppressCandidate(candidateId)
+    await refreshCandidates()
+    showToast(`已将「${name}」移入「发现 · 其他」`)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** Moves an entry from「发现 · 其他」back into「发现」. */
+async function restoreDiscovery(candidateId: string, name: string): Promise<void> {
+  closeLibraryMenu()
+  try {
+    await api.restoreCandidate(candidateId)
+    await refreshCandidates()
+    showToast(`已将「${name}」恢复到「发现」`)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
 export function LibraryPanel() {
   const open = useStore((s) => s.ui.panel === 'library')
   const editing = useStore((s) => s.edit !== null)
@@ -405,6 +444,19 @@ function Library() {
           </div>,
         )}
 
+        {sections.other.length > 0 &&
+          section(
+            'other',
+            '发现 · 其他',
+            sections.other.length,
+            null,
+            <div className="add-grid">
+              {sections.other.map((entry) => (
+                <FoundCell key={entry.id} entry={entry} busy={adopting === entry.id} onPick={() => pick(entry)} />
+              ))}
+            </div>,
+          )}
+
         {sections.deleted.length > 0 &&
           section(
             'deleted',
@@ -458,6 +510,7 @@ export function LibraryMenu() {
   // An adopted app is under 发现, and not under 我的应用, while it has no block on the board being edited.
   const onBoard = useMemo(() => appsOnBoard(items ?? []), [items])
   const found = app !== undefined && app.source === 'discovered' && !onBoard.has(app.id)
+  const linkedCandidate = found ? candidates?.find((c) => c.app_id === app.id) : undefined
 
   if (!menu || missing) return null
   const close: MenuClose = (restoreFocus, opener) => {
@@ -484,7 +537,7 @@ export function LibraryMenu() {
       {candidate ? (
         <CandidateEntries c={candidate} />
       ) : app ? (
-        <AppEntries app={app} onAskDelete={found ? () => setConfirmDelete(true) : undefined} />
+        <AppEntries app={app} onAskDelete={found ? () => setConfirmDelete(true) : undefined} candidate={linkedCandidate} />
       ) : trashed ? (
         <DeletedEntries app={trashed} />
       ) : null}
@@ -534,7 +587,7 @@ function localHost(c: Pick<Candidate, 'local_url' | 'port'>): string {
   }
 }
 
-/** A candidate is not an app yet: it can be looked at, adopted, have its address copied, or be put under 已删除. */
+/** A candidate is not an app yet: it can be looked at, adopted, configured, suppressed/restored, have its address copied, or be put under 已删除. */
 function CandidateEntries({ c }: { c: Candidate }) {
   const { adopting, adopt } = useAdopt()
   const address = candidateAddress(c)
@@ -566,12 +619,25 @@ function CandidateEntries({ c }: { c: Candidate }) {
       >
         采纳并添加到主屏
       </button>
+      <button type="button" role="menuitem" className="mi" onClick={() => void openCandidateSettings(c)}>
+        应用设置…
+      </button>
+      {c.other && (
+        <button type="button" role="menuitem" className="mi" onClick={() => void restoreDiscovery(c.id, c.name)}>
+          恢复
+        </button>
+      )}
       {address && (
         <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(address, '地址')}>
           复制地址<span className="r">:{c.port}</span>
         </button>
       )}
       <hr />
+      {!c.other && (
+        <button type="button" role="menuitem" className="mi" onClick={() => void suppressDiscovery(c.id, c.name)}>
+          禁止发现
+        </button>
+      )}
       <button type="button" role="menuitem" className="mi danger" onClick={() => void removeCandidate(c)}>
         删除应用
       </button>
@@ -608,7 +674,9 @@ function DeletedEntries({ app }: { app: DeletedApp }) {
  * opened in settings, or has its id copied. Under 发现 it can also be
  * deleted, after the question `onAskDelete` opens; an official app never.
  */
-function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => void }) {
+function AppEntries({ app, onAskDelete, candidate }: { app: HomeApp; onAskDelete?: () => void; candidate?: Candidate }) {
+  const canSuppress = candidate !== undefined && !candidate.other
+  const canRestore = candidate !== undefined && Boolean(candidate.other)
   return (
     <>
       <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : sourceLine(appSource(app))} />
@@ -636,15 +704,27 @@ function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => vo
       >
         应用设置…
       </button>
+      {canRestore && (
+        <button type="button" role="menuitem" className="mi" onClick={() => void restoreDiscovery(candidate.id, app.name)}>
+          恢复
+        </button>
+      )}
       <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
         复制 App ID<span className="r">{app.id}</span>
       </button>
-      {onAskDelete && (
+      {(canSuppress || onAskDelete) && (
         <>
           <hr />
-          <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
-            删除应用
-          </button>
+          {canSuppress && (
+            <button type="button" role="menuitem" className="mi" onClick={() => void suppressDiscovery(candidate.id, app.name)}>
+              禁止发现
+            </button>
+          )}
+          {onAskDelete && (
+            <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
+              删除应用
+            </button>
+          )}
         </>
       )}
     </>

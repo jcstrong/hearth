@@ -38,6 +38,7 @@ type Candidate struct {
 	RemoteURL string   `json:"remote_url,omitempty"`
 	Icon      IconMeta `json:"icon"`
 	AppID     string   `json:"app_id,omitempty"`
+	Other     bool     `json:"other,omitempty"`
 	FirstSeen int64    `json:"first_seen"`
 	LastSeen  int64    `json:"last_seen"`
 }
@@ -271,9 +272,10 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		port := s.d.appLocalPort(a)
-		url := withPath(manual[port], s.d.appPagePath(a))
+		path := s.d.appPagePath(a)
+		url := withPath(manual[port], path)
 		if fb := fallback[port]; fb != "" {
-			url = fb
+			url = withPath(fb, path)
 		}
 		switch {
 		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || strings.HasPrefix(a.RemoteURL, "https://")):
@@ -326,10 +328,9 @@ const loopbackHost = "127.0.0.1"
 // at the address it is bound to; when that does not answer with a web page
 // and the port also has a loopback socket, it is probed again on 127.0.0.1
 // (tailscale serve holds the same port on the tailnet address in front of a
-// loopback service). A root that answered HTTP but not with a page is asked
-// for the pages under discover.SubPaths. Only ports that answered with a
-// page land in out, viaLoop marks those that did so through the fallback,
-// and Probe.Path says which path answered.
+// loopback service). Ports that answered HTTP (200..499) land in out: those
+// with HTML become normal candidates and non-HTML ones land under「发现 · 其他」.
+// viaLoop marks those that answered through the loopback fallback.
 func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, out map[int]discover.Probe, viaLoop map[int]bool) {
 	var (
 		mu  sync.Mutex
@@ -353,13 +354,13 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 			asked := host
 			p, err := src.Probe(ctx, "http://"+hostPort(asked, port)+"/")
 			if !answersAsPage(p, err) && tg.loopback && host != loopbackHost {
-				asked = loopbackHost
-				p, err = src.Probe(ctx, "http://"+hostPort(asked, port)+"/")
+				lp, lerr := src.Probe(ctx, "http://"+hostPort(loopbackHost, port)+"/")
+				if answersAsPage(lp, lerr) || (!answersAsHTTP(p, err) && answersAsHTTP(lp, lerr)) {
+					asked = loopbackHost
+					p, err = lp, lerr
+				}
 			}
-			if !answersAsPage(p, err) {
-				p, err = askSubPaths(ctx, src, asked, port, p, err)
-			}
-			if !answersAsPage(p, err) {
+			if !answersAsHTTP(p, err) {
 				return
 			}
 			mu.Lock()
@@ -371,26 +372,6 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 		}(port, tg)
 	}
 	wg.Wait()
-}
-
-// askSubPaths asks, under the port on host, for the pages in discover.SubPaths
-// once its root answered HTTP without a web page, and returns the first that
-// answered with one, its Path set; otherwise the root's own outcome. A root
-// that did not answer HTTP (nothing there speaks it, a timeout, a 5xx) is not
-// asked further: a page under another path is not what is missing.
-func askSubPaths(ctx context.Context, src discover.Source, host string, port int, root discover.Probe, rootErr error) (discover.Probe, error) {
-	if rootErr != nil || root.HTML || root.Status < 200 || root.Status > 499 {
-		return root, rootErr
-	}
-	base := "http://" + hostPort(host, port)
-	for _, sub := range discover.SubPaths {
-		p, err := src.Probe(ctx, base+sub)
-		if answersAsPage(p, err) {
-			p.Path = sub
-			return p, nil
-		}
-	}
-	return root, rootErr
 }
 
 // withPath gives address the page at path in place of whatever path it has;
@@ -408,9 +389,9 @@ func withPath(address, path string) string {
 }
 
 // appPagePath is the path of the page an app opens on its own service, "/"
-// when its local address has none: a service found under one of
-// discover.SubPaths (a mihomo controller's dashboard under /ui/) keeps that
-// path in every address built for it.
+// when its local address has none: a service whose local address points to a
+// sub-path (e.g. a mihomo controller's dashboard under /ui/) keeps that path
+// in every address built for it.
 func (d Deps) appPagePath(a App) string {
 	u, err := url.Parse(a.LocalURL)
 	if err != nil || !strings.HasPrefix(u.Path, "/") {
@@ -419,10 +400,17 @@ func (d Deps) appPagePath(a App) string {
 	return u.Path
 }
 
-// answersAsPage reports whether a probe result can become a candidate: a web
-// page answered with a 2xx, 3xx or 4xx status.
+// answersAsPage reports whether a probe result answered with a web page:
+// HTML with a 2xx, 3xx or 4xx status.
 func answersAsPage(p discover.Probe, err error) bool {
 	return err == nil && p.HTML && p.Status >= 200 && p.Status <= 499
+}
+
+// answersAsHTTP reports whether a probe result answered HTTP (2xx, 3xx or 4xx),
+// regardless of whether the root returned HTML. Non-HTML live HTTP services
+// become candidates under「发现 · 其他」instead of being dropped.
+func answersAsHTTP(p discover.Probe, err error) bool {
+	return err == nil && p.Status >= 200 && p.Status <= 499
 }
 
 // remoteFromServe maps local port → tailnet address from the tailscale serve
@@ -641,8 +629,8 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 	for _, p := range order {
 		pi := ports[p]
 		pr, ok := in.probes[p]
-		if !ok || !answersAsPage(pr, nil) {
-			continue // only answering web pages become candidates
+		if !ok || !answersAsHTTP(pr, nil) {
+			continue // only live HTTP ports become candidates
 		}
 		// A page that answered through the loopback fallback belongs to the
 		// service behind 127.0.0.1, whatever else holds the bound address.
@@ -653,6 +641,7 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 		d := draft{row: store.CandidateRow{
 			Port: p, Bind: string(bind), BindIP: ip,
 			Title: pr.Title, FirstSeen: in.scanAt, LastSeen: in.scanAt,
+			NonHTML: !pr.HTML,
 		}}
 		row := &d.row
 		if pi.cont != nil {
@@ -688,6 +677,8 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 			row.Name = row.Process
 		default:
 			row.Name = fmt.Sprintf("端口 %d", p)
+			// Unnamed "端口 N" services also default into「发现 · 其他」.
+			row.NonHTML = true
 		}
 		row.IconSlug = d.slug
 
@@ -781,9 +772,22 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 			groups[key] = &group{primary: i}
 			continue
 		}
-		folded[i] = true
 		head := &ds[g.primary].row
+		if head.NonHTML && !d.row.NonHTML {
+			// Prefer an HTML port as the primary candidate for the service.
+			folded[g.primary] = true
+			g.alts = append(g.alts, head.Port)
+			sort.Ints(g.alts)
+			d.row.AltPorts = append([]int(nil), g.alts...)
+			if d.row.AppID == "" {
+				d.row.AppID = head.AppID
+			}
+			g.primary = i
+			continue
+		}
+		folded[i] = true
 		g.alts = append(g.alts, d.row.Port)
+		sort.Ints(g.alts)
 		head.AltPorts = append([]int(nil), g.alts...)
 		if head.AppID == "" {
 			head.AppID = d.row.AppID
@@ -1078,6 +1082,27 @@ func candidateIconPath(id string) string {
 	return b.String()
 }
 
+func (s *DiscoveryService) candidateView(ctx context.Context, r store.CandidateRow) (Candidate, error) {
+	c := Candidate{
+		ID: r.ID, Source: r.Source, Port: r.Port, AltPorts: r.AltPorts, Bind: r.Bind, Name: r.Name,
+		Title: r.Title, Process: r.Process, Container: r.Container, Image: r.Image,
+		URL: r.URL, LocalURL: r.LocalURL, RemoteURL: r.RemoteURL, AppID: r.AppID,
+		Other:     r.Visibility == "other" || (r.Visibility == "" && r.NonHTML),
+		FirstSeen: r.FirstSeen, LastSeen: r.LastSeen,
+	}
+	meta, err := s.d.Icons.Meta(ctx, candidateApp(r))
+	if err != nil {
+		return Candidate{}, herr.Wrap(err, "icon_error", "failed to resolve the icon of candidate "+r.ID, "")
+	}
+	// Images the pipeline resolved through /api/apps/... are served from
+	// the candidate's own endpoint instead.
+	if strings.HasPrefix(meta.Src, "/api/apps/") {
+		meta.Src = "/api/candidates/" + candidateIconPath(r.ID) + "/icon"
+	}
+	c.Icon = meta
+	return c, nil
+}
+
 // Candidates lists the live candidates, ordered by name (GET /api/candidates).
 func (s *DiscoveryService) Candidates(ctx context.Context) ([]Candidate, error) {
 	rows, err := s.d.Store.Reads().ListCandidates(ctx)
@@ -1086,25 +1111,37 @@ func (s *DiscoveryService) Candidates(ctx context.Context) ([]Candidate, error) 
 	}
 	out := make([]Candidate, 0, len(rows))
 	for _, r := range rows {
-		c := Candidate{
-			ID: r.ID, Source: r.Source, Port: r.Port, AltPorts: r.AltPorts, Bind: r.Bind, Name: r.Name,
-			Title: r.Title, Process: r.Process, Container: r.Container, Image: r.Image,
-			URL: r.URL, LocalURL: r.LocalURL, RemoteURL: r.RemoteURL, AppID: r.AppID,
-			FirstSeen: r.FirstSeen, LastSeen: r.LastSeen,
-		}
-		meta, err := s.d.Icons.Meta(ctx, candidateApp(r))
+		c, err := s.candidateView(ctx, r)
 		if err != nil {
-			return nil, herr.Wrap(err, "icon_error", "failed to resolve the icon of candidate "+r.ID, "")
+			return nil, err
 		}
-		// Images the pipeline resolved through /api/apps/... are served from
-		// the candidate's own endpoint instead.
-		if strings.HasPrefix(meta.Src, "/api/apps/") {
-			meta.Src = "/api/candidates/" + candidateIconPath(r.ID) + "/icon"
-		}
-		c.Icon = meta
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// SuppressCandidate moves a candidate into「发现 · 其他」("禁止发现").
+func (s *DiscoveryService) SuppressCandidate(ctx context.Context, id string) (Candidate, error) {
+	return s.setCandidateVisibility(ctx, id, "other")
+}
+
+// RestoreCandidate moves a candidate back from「发现 · 其他」into「发现」.
+func (s *DiscoveryService) RestoreCandidate(ctx context.Context, id string) (Candidate, error) {
+	return s.setCandidateVisibility(ctx, id, "normal")
+}
+
+func (s *DiscoveryService) setCandidateVisibility(ctx context.Context, id, visibility string) (Candidate, error) {
+	if err := s.d.Store.SetCandidateVisibility(ctx, id, visibility); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Candidate{}, candidateNotFound(id)
+		}
+		return Candidate{}, storeErr(err, "failed to update candidate visibility")
+	}
+	row, err := s.d.Store.Reads().GetCandidate(ctx, id)
+	if err != nil {
+		return Candidate{}, storeErr(err, "failed to read the candidate")
+	}
+	return s.candidateView(ctx, row)
 }
 
 // Adopt turns a candidate into a link app, with an access port. The app is

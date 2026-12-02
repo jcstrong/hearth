@@ -11,13 +11,6 @@ import (
 	"github.com/jcstrong/hearth/internal/store"
 )
 
-// A service whose root is an API and whose page sits under a known path: a
-// mihomo controller answers 401 JSON at the root of its port and serves its
-// dashboard under /ui/. The scan asks for the pages in discover.SubPaths once
-// the root answered HTTP without a page, and the path that answered belongs
-// to every address of the service (162, 2026-12-01: the service on port 9090
-// was not found at all).
-
 // recording makes src's probes answer with answer and returns what was
 // asked, in order.
 func recording(src *fakeSource, answer func(rawURL string) (discover.Probe, error)) func() []string {
@@ -38,25 +31,22 @@ func recording(src *fakeSource, answer func(rawURL string) (discover.Probe, erro
 	}
 }
 
-// controllerAnswers is what a mihomo controller answers on port 9090.
-func controllerAnswers(rawURL string) (discover.Probe, error) {
-	switch rawURL {
-	case "http://127.0.0.1:9090/":
-		return discover.Probe{Status: 401}, nil // {"message":"Unauthorized"}
-	case "http://127.0.0.1:9090/ui/":
-		return discover.Probe{HTML: true, Status: 200, Title: "Proxy Panel"}, nil
-	}
-	return discover.Probe{}, errors.New("unexpected probe " + rawURL)
-}
-
-func TestScanAsksSubPathsWhenTheRootIsNotAPage(t *testing.T) {
+// A port whose root answers HTTP (200..499) without HTML (e.g. a mihomo
+// controller answering 401 JSON) is probed once at "/" and lands under
+// 「发现 · 其他」(Other: true) instead of being dropped or brute-forced.
+func TestScanPlacesNonHTMLLiveHTTPInOther(t *testing.T) {
 	var now int64 = 1763100000000
 	src := &fakeSource{
 		listeners: []discover.Listen{{Port: 9090, Bind: discover.BindAll, Inodes: []uint64{31}}},
 		procs:     map[uint64]discover.Proc{31: {Name: "mihomo"}},
 		lan:       "192.168.1.10",
 	}
-	asked := recording(src, controllerAnswers)
+	asked := recording(src, func(rawURL string) (discover.Probe, error) {
+		if rawURL == "http://127.0.0.1:9090/" {
+			return discover.Probe{Status: 401}, nil // {"message":"Unauthorized"}
+		}
+		return discover.Probe{}, errors.New("unexpected probe " + rawURL)
+	})
 	tn := newFakeTailnet(`{}`)
 	tn.ips = []string{"100.64.0.1"}
 	svc, _ := newDiscSvc(t, src, tn, nil, &now)
@@ -64,57 +54,116 @@ func TestScanAsksSubPathsWhenTheRootIsNotAPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The root, then the first sub-path, which answered: nothing more.
-	if got := asked(); !slices.Equal(got, []string{"http://127.0.0.1:9090/", "http://127.0.0.1:9090/ui/"}) {
+	// Only "/" is probed — no blind subpath guessing.
+	if got := asked(); !slices.Equal(got, []string{"http://127.0.0.1:9090/"}) {
 		t.Fatalf("asked %q", got)
 	}
 	if len(res.Candidates) != 1 {
 		t.Fatalf("candidates = %+v", res.Candidates)
 	}
 	c := res.Candidates[0]
-	if c.ID != "port:9090" || c.Name != "Proxy Panel" || c.Title != "Proxy Panel" || c.Process != "mihomo" || c.Bind != "all" {
+	if c.ID != "port:9090" || !c.Other || c.Process != "mihomo" || c.Name != "mihomo" {
 		t.Fatalf("candidate = %+v", c)
 	}
-	if c.LocalURL != "http://192.168.1.10:9090/ui/" || c.RemoteURL != "http://100.64.0.1:9090/ui/" || c.URL != c.LocalURL {
+	if c.LocalURL != "http://192.168.1.10:9090/" || c.RemoteURL != "http://100.64.0.1:9090/" {
 		t.Fatalf("addresses = %+v", c)
 	}
-	// Adopted, it opens the dashboard from the LAN and from the tailnet alike.
-	app, err := svc.Discovery.Adopt(bg, ActorUser, "port:9090")
+
+	// Restoring it from「发现 · 其他」moves it back into「发现」and survives a rescan.
+	restored, err := svc.Discovery.RestoreCandidate(bg, "port:9090")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if app.LocalURL != "http://192.168.1.10:9090/ui/" || app.RemoteURL != "http://100.64.0.1:9090/ui/" || app.URL != app.LocalURL || app.Port != 9090 {
-		t.Fatalf("app = %+v", app)
+	if restored.Other {
+		t.Fatalf("restored candidate should not be Other: %+v", restored)
+	}
+	now += 60_000
+	res, err = svc.Discovery.Scan(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 1 || res.Candidates[0].Other {
+		t.Fatalf("after rescan restored candidate must stay out of Other: %+v", res.Candidates)
 	}
 }
 
-// Only a root that answered HTTP without a page is asked further: a page at
-// the root needs nothing, and where nothing speaks HTTP (or the service is
-// down) a page under another path is not what is missing.
-func TestScanAsksSubPathsOnlyOfARootThatAnsweredHTTP(t *testing.T) {
+// Suppressing a normal HTML candidate moves it into「发现 · 其他」and survives
+// rescans; restoring it brings it back to「发现」.
+func TestSuppressAndRestoreCandidateSurviveRescan(t *testing.T) {
+	var now int64 = 1763100000000
+	src := &fakeSource{
+		listeners: []discover.Listen{{Port: 8080, Bind: discover.BindAll, Inodes: []uint64{10}}},
+		procs:     map[uint64]discover.Proc{10: {Name: "web"}},
+		lan:       "192.168.1.10",
+	}
+	src.probeFn = func(context.Context, string) (discover.Probe, error) {
+		return discover.Probe{HTML: true, Status: 200, Title: "Web App"}, nil
+	}
+	svc, st := newDiscSvc(t, src, newFakeTailnet(`{}`), nil, &now)
+	res, err := svc.Discovery.Scan(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 1 || res.Candidates[0].Other {
+		t.Fatalf("initial scan: %+v", res.Candidates)
+	}
+
+	sup, err := svc.Discovery.SuppressCandidate(bg, "port:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sup.Other {
+		t.Fatalf("suppressed candidate should be Other: %+v", sup)
+	}
+	now += 60_000
+	res, err = svc.Discovery.Scan(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 1 || !res.Candidates[0].Other {
+		t.Fatalf("suppressed candidate must stay in Other after rescan: %+v", res.Candidates)
+	}
+
+	// Even if it goes offline for >24h, the explicit override row is not purged.
+	src.listeners = nil
+	now += 60_000
+	if _, err := svc.Discovery.Scan(bg); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := st.DeleteStaleCandidates(bg, now+48*3600*1000); err != nil || n != 0 {
+		t.Fatalf("DeleteStaleCandidates = %d, %v; want 0 (explicit override kept)", n, err)
+	}
+
+	// Restore brings it back to normal discovery.
+	restored, err := svc.Discovery.RestoreCandidate(bg, "port:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Other {
+		t.Fatalf("restored candidate should not be Other: %+v", restored)
+	}
+}
+
+// Errors and 5xx are still dropped; live 200..499 HTTP (HTML or not) is kept.
+func TestScanProbeClassification(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		answer discover.Probe
-		err    error
-		asks   int
-		cands  int
+		name      string
+		answer    discover.Probe
+		err       error
+		cands     int
+		wantOther bool
 	}{
-		{"a page at the root", discover.Probe{HTML: true, Status: 200, Title: "Home"}, nil, 1, 1},
-		{"JSON at the root", discover.Probe{Status: 200}, nil, 1 + len(discover.SubPaths), 0},
-		{"an error at the root", discover.Probe{}, errors.New("connection refused"), 1, 0},
-		{"a page that is down", discover.Probe{HTML: true, Status: 503}, nil, 1, 0},
+		{"HTML page with title at root", discover.Probe{HTML: true, Status: 200, Title: "My Service"}, nil, 1, false},
+		{"unnamed HTML page (端口 N)", discover.Probe{HTML: true, Status: 200}, nil, 1, true},
+		{"JSON 200 at root", discover.Probe{Status: 200}, nil, 1, true},
+		{"JSON 401 at root", discover.Probe{Status: 401}, nil, 1, true},
+		{"connection error", discover.Probe{}, errors.New("connection refused"), 0, false},
+		{"503 service unavailable", discover.Probe{HTML: true, Status: 503}, nil, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var (
-				now  int64 = 1763100000000
-				mu   sync.Mutex
-				asks int
-			)
+			var now int64 = 1763100000000
 			src := &fakeSource{listeners: []discover.Listen{{Port: 4000, Bind: discover.BindAll}}}
 			src.probeFn = func(context.Context, string) (discover.Probe, error) {
-				mu.Lock()
-				asks++
-				mu.Unlock()
 				return tc.answer, tc.err
 			}
 			svc, _ := newDiscSvc(t, src, newFakeTailnet(`{}`), nil, &now)
@@ -125,81 +174,42 @@ func TestScanAsksSubPathsOnlyOfARootThatAnsweredHTTP(t *testing.T) {
 			if len(res.Candidates) != tc.cands {
 				t.Fatalf("candidates = %+v, want %d", res.Candidates, tc.cands)
 			}
-			mu.Lock()
-			defer mu.Unlock()
-			if asks != tc.asks {
-				t.Fatalf("asked %d times, want %d", asks, tc.asks)
+			if tc.cands == 1 && res.Candidates[0].Other != tc.wantOther {
+				t.Fatalf("other = %v, want %v", res.Candidates[0].Other, tc.wantOther)
 			}
 		})
 	}
 }
 
-func TestBuildCandidatesKeepsThePagePath(t *testing.T) {
-	in := scanInput{
-		listeners: []discover.Listen{{Port: 9090, Bind: discover.BindAll}, {Port: 9091, Bind: discover.BindAll}},
-		probes: map[int]discover.Probe{
-			9090: {HTML: true, Status: 200, Title: "Proxy Panel", Path: "/ui/"},
-			9091: {HTML: true, Status: 200, Title: "Home"}, // the root, as every probe reports it
-		},
-		lanIPv4: "192.168.1.10", tailscaleIP: "100.64.0.1",
-		scanAt: 1763200000000,
-	}
-	rows := buildCandidates(in)
-	if c := findByID(rows, "port:9090"); c.LocalURL != "http://192.168.1.10:9090/ui/" ||
-		c.RemoteURL != "http://100.64.0.1:9090/ui/" || c.URL != c.LocalURL {
-		t.Fatalf("direct: %+v", c)
-	}
-	if c := findByID(rows, "port:9091"); c.LocalURL != "http://192.168.1.10:9091/" || c.RemoteURL != "http://100.64.0.1:9091/" {
-		t.Fatalf("the root is unchanged: %+v", c)
-	}
-
-	// Behind a serve entry, the entry serves the whole service.
-	in.remote = map[int]string{9090: "https://box.tail1.ts.net:8446/"}
-	if c := findByID(buildCandidates(in), "port:9090"); c.RemoteURL != "https://box.tail1.ts.net:8446/ui/" {
-		t.Fatalf("entry: %+v", c)
-	}
-
-	// With no LAN address to record, the tailnet address stands for the
-	// candidate.
-	in.remote, in.lanIPv4 = nil, ""
-	if c := findByID(buildCandidates(in), "port:9090"); c.URL != "http://100.64.0.1:9090/ui/" {
-		t.Fatalf("url: %+v", c)
-	}
-}
-
-// An entry the user made for the service serves the whole service: the
-// candidate's and the app's tailnet address are the entry's, at the page's
-// path, and so is the direct address when the entry does not answer.
+// An app configured via「应用设置」with a sub-path (e.g. /ui/) keeps its path
+// across rescans, serve entry following, and Expose.
 func TestScanKeepsThePagePathWithAUsersServeEntry(t *testing.T) {
 	var now int64 = 1763100000000
-	// The LAN address a scan records must be this machine's for the app's
-	// local address to be recognised as its service's.
 	ip := lanAddressOfThisMachine()
 	if ip == "" {
 		t.Skip("this machine has no network card address to test with")
 	}
-	const entry = "https://box.tail1.ts.net:8446/ui/"
-	entryStatus := 200
+	const entry = "https://box.tail1.ts.net:8446/"
+	entryStatus := 401
 	src := &fakeSource{
 		listeners: []discover.Listen{{Port: 9090, Bind: discover.BindAll, Inodes: []uint64{31}}},
 		procs:     map[uint64]discover.Proc{31: {Name: "mihomo"}},
 		lan:       ip,
 	}
-	asked := recording(src, func(rawURL string) (discover.Probe, error) {
-		if p, err := controllerAnswers(rawURL); err == nil {
-			return p, nil
+	src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {
+		switch rawURL {
+		case "http://127.0.0.1:9090/":
+			return discover.Probe{Status: 401}, nil
+		case entry:
+			return discover.Probe{Status: entryStatus}, nil
 		}
-		if rawURL != entry {
-			return discover.Probe{}, errors.New("unexpected probe " + rawURL)
-		}
-		return discover.Probe{HTML: true, Status: entryStatus, Title: "Proxy Panel"}, nil
-	})
+		return discover.Probe{}, errors.New("unexpected probe " + rawURL)
+	}
 	tn := newFakeTailnet(`{"TCP":{"8446":{"HTTPS":true}},
 	  "Web":{"box.tail1.ts.net:8446":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9090"}}}}}`)
 	tn.ips = []string{"100.64.0.1"}
 	svc, st := newDiscSvc(t, src, tn, nil, &now)
-	// Adopted by a scan that saw no entry.
-	if err := st.InsertApp(bg, store.App{ID: "mihomo", HostID: "local", Name: "Dashboard", Kind: "link", Owner: "user", Source: "discovered",
+	if err := st.InsertApp(bg, store.App{ID: "mihomo", HostID: "local", Name: "MetaCubeXD", Kind: "link", Owner: "user", Source: "discovered",
 		Status: "active", URL: "http://" + ip + ":9090/ui/", LocalURL: "http://" + ip + ":9090/ui/", Port: 9090, CreatedAt: 1, UpdatedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -220,27 +230,14 @@ func TestScanKeepsThePagePathWithAUsersServeEntry(t *testing.T) {
 	}
 
 	scan()
-	if c, err := st.Reads().GetCandidate(bg, "port:9090"); err != nil || c.RemoteURL != entry {
-		t.Fatalf("candidate = %+v err = %v", c, err)
-	}
-	if a := app(); a.RemoteURL != entry || a.UpdatedAt <= 1 {
+	if a := app(); a.RemoteURL != "https://box.tail1.ts.net:8446/ui/" || a.Name != "MetaCubeXD" || a.LocalURL != "http://"+ip+":9090/ui/" {
 		t.Fatalf("app = %+v", a)
 	}
-	// The service for its root and its page, then the entry for the page.
-	if got := asked(); !slices.Equal(got, []string{"http://127.0.0.1:9090/", "http://127.0.0.1:9090/ui/", entry}) {
-		t.Fatalf("asked %q", got)
-	}
 
-	// The entry goes dead: the next scan gives the direct address, at the
-	// page's path.
-	stamp := app().UpdatedAt
+	// The entry goes dead: fallback direct address still preserves /ui/.
 	entryStatus = 502
 	scan()
-	const direct = "http://100.64.0.1:9090/ui/"
-	if c, err := st.Reads().GetCandidate(bg, "port:9090"); err != nil || c.RemoteURL != direct {
-		t.Fatalf("candidate = %+v err = %v", c, err)
-	}
-	if a := app(); a.RemoteURL != direct || a.UpdatedAt <= stamp {
+	if a := app(); a.RemoteURL != "http://100.64.0.1:9090/ui/" {
 		t.Fatalf("app = %+v", a)
 	}
 }
@@ -264,7 +261,6 @@ func TestExposeKeepsThePagePath(t *testing.T) {
 	if app.RemoteURL != "https://box.tailnet-name.ts.net:9090/ui/" || app.LocalURL != adopted.LocalURL || app.URL != adopted.URL {
 		t.Fatalf("app = %+v", app)
 	}
-	// The entry forwards to the service's root; the path is the app's.
 	if got := e.serve().ProxyTarget(remoteDNS, 9090); got != "http://127.0.0.1:9090" {
 		t.Fatalf("the entry forwards to %q", got)
 	}
