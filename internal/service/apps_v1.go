@@ -622,8 +622,11 @@ func hintOfSecret(secret string) string {
 		return ""
 	}
 	r := []rune(secret)
+	if len(r) >= 8 {
+		return fmt.Sprintf("%s…%s (%d)", string(r[:2]), string(r[len(r)-4:]), len(r))
+	}
 	if len(r) >= 6 {
-		return string(r[:4]) + "…"
+		return fmt.Sprintf("%s… (%d)", string(r[:2]), len(r))
 	}
 	return "••••"
 }
@@ -1042,6 +1045,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		cropsDropped bool
 		// This write changes the code directory to one that is not on the disk.
 		workdirChanged bool
+		droppedKeys    []string
 	)
 	err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		var err error
@@ -1182,6 +1186,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 					toDel = append(toDel, oldName)
 				}
 			}
+			droppedKeys = append([]string(nil), toDel...)
 			b, _ := json.Marshal(sanitized)
 			next.Integrations = string(b)
 		}
@@ -1279,6 +1284,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	}
 	if workdirChanged && workdirWarn != "" {
 		warns = append(warns, workdirWarn)
+	}
+	for _, k := range droppedKeys {
+		warns = append(warns, fmt.Sprintf("警告：本次 --integration 替换会删除集成「%s」已保存的密钥；如非有意删除，请保留该集成及其鉴权段（或省略 --integration）", k))
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

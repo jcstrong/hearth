@@ -375,3 +375,22 @@ func TestNothingToRead(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewAllowsScrollbarAndUsesPreviewCanvas(t *testing.T) {
+	src := `<style>.scroller{overflow-y:auto}.box{width:500px;height:600px}</style>`
+	// Card mode flags both scrollbar and oversize_height (xl is 884x436).
+	card := HTML("index.html", []byte(src), Options{})
+	if len(card) != 2 {
+		t.Fatalf("card findings = %s, want 2", show(card))
+	}
+	// Portrait preview (420x712): scrollbar skipped, width 500 > 420 flagged, height 600 <= 712 ok.
+	portrait := HTML("index.html", []byte(src), Options{Preview: true})
+	if len(portrait) != 1 || portrait[0].Code != CodeOversizeWidth {
+		t.Fatalf("portrait preview findings = %s, want 1 oversize_width", show(portrait))
+	}
+	// Landscape preview (900x464): scrollbar skipped, width 500 <= 900 ok, height 600 > 464 flagged.
+	landscape := HTML("index.html", []byte(src), Options{Preview: true, PreviewOrientation: "landscape"})
+	if len(landscape) != 1 || landscape[0].Code != CodeOversizeHeight {
+		t.Fatalf("landscape preview findings = %s, want 1 oversize_height", show(landscape))
+	}
+}

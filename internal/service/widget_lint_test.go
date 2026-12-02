@@ -487,3 +487,21 @@ func TestPageFilesRead(t *testing.T) {
 		}
 	}
 }
+
+func TestAsPreviewSkipsScrollbarLint(t *testing.T) {
+	svc, _, _ := newLintTestSvc(t)
+	res, err := svc.UI.UpsertWidget(bg, AgentActor("openclaw"), "weather", WidgetUpsertRequest{
+		Name:      "preview",
+		Source:    WidgetSourcePage,
+		AsPreview: true,
+		HTML:      `<!doctype html><html><head><style>.scroller{overflow-y:auto}</style></head><body><div class="scroller">ok</div></body></html>`,
+	}, false)
+	if err != nil {
+		t.Fatalf("upsert preview: %v", err)
+	}
+	for _, w := range res.Warnings {
+		if strings.HasPrefix(w, "lint ") {
+			t.Fatalf("unexpected lint warning on preview page: %q", w)
+		}
+	}
+}

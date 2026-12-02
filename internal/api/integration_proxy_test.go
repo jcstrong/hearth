@@ -49,8 +49,8 @@ func TestIntegrationProxyOriginAndRouting(t *testing.T) {
 	}
 	bodyNull, _ := io.ReadAll(respNull.Body)
 	respNull.Body.Close()
-	if respNull.StatusCode != http.StatusOK || respNull.Header.Get("Access-Control-Allow-Origin") != "null" {
-		t.Fatalf("Origin:null = %d ACAO=%q body=%s", respNull.StatusCode, respNull.Header.Get("Access-Control-Allow-Origin"), bodyNull)
+	if respNull.StatusCode != http.StatusOK || respNull.Header.Get("Access-Control-Allow-Origin") != "null" || respNull.Header.Get("X-Hearth-Key-State") != "set" {
+		t.Fatalf("Origin:null = %d ACAO=%q key_state=%q body=%s", respNull.StatusCode, respNull.Header.Get("Access-Control-Allow-Origin"), respNull.Header.Get("X-Hearth-Key-State"), bodyNull)
 	}
 	if !strings.Contains(string(bodyNull), "Bearer token-secret-xyz") || !strings.Contains(string(bodyNull), "/api/status/sessions") {
 		t.Fatalf("unexpected proxy body: %s", bodyNull)

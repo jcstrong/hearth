@@ -39,6 +39,7 @@ func (s *UIService) ResolveWidget(ctx context.Context, appID, name string) (widg
 		if w.EffectiveSource() != WidgetSourcePage {
 			return widgetproxy.Target{}, widgetNotFound(appID, name)
 		}
+		isPreview := len(w.Sizes) == 0 || app.PreviewURL == "/w/"+appID+"/"+name
 		if w.EffectiveHosting() == WidgetHostingHearth {
 			if s.d.DataDir == "" || w.Page == nil || w.Page.Version <= 0 {
 				return widgetproxy.Target{}, widgetNotFound(appID, name)
@@ -49,7 +50,7 @@ func (s *UIService) ResolveWidget(ctx context.Context, appID, name string) (widg
 			}
 			verDir := filepath.Join(s.d.DataDir, "widgets", appID, name, strconv.Itoa(w.Page.Version))
 			fp := filepath.Join(verDir, filepath.FromSlash(entry))
-			return widgetproxy.Target{FilePath: fp, RootDir: verDir, Entry: entry}, nil
+			return widgetproxy.Target{FilePath: fp, RootDir: verDir, Entry: entry, AllowPopups: isPreview}, nil
 		}
 		if w.EffectiveHosting() == WidgetHostingBuiltin {
 			// A page that ships inside the binary; only an official app has
@@ -64,7 +65,7 @@ func (s *UIService) ResolveWidget(ctx context.Context, appID, name string) (widg
 			return widgetproxy.Target{FS: f, Name: page}, nil
 		}
 		if kind := appKind(app); (kind == "service" || kind == "static") && app.Port > 0 {
-			return widgetproxy.Target{UpstreamURL: "http://127.0.0.1:" + strconv.Itoa(app.Port)}, nil
+			return widgetproxy.Target{UpstreamURL: "http://127.0.0.1:" + strconv.Itoa(app.Port), AllowPopups: isPreview}, nil
 		}
 		return widgetproxy.Target{}, widgetNotFound(appID, name)
 	}

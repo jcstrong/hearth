@@ -305,6 +305,9 @@ func (l *linter) value(sc cssScan, file, where, prop string, a, b, line int) {
 				FixHint: hintOversizeHeight})
 		}
 	case "overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block":
+		if l.opt.Preview {
+			break
+		}
 		for _, word := range []string{"auto", "scroll"} {
 			if has(word) {
 				l.add(Finding{Code: CodeScrollbar, File: file, Line: line,

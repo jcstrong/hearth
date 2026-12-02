@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -159,7 +161,10 @@ func TestShootEndToEnd(t *testing.T) {
 	if shot.OverflowX != 0 || shot.OverflowY != 0 || shot.Empty {
 		t.Logf("overflow measured: %+v (the page may be fine but the browser disagrees)", shot)
 	}
-	if shot.Saved {
+	if !shot.PNGSaved {
+		t.Fatalf("PNGSaved = false, want true: %+v", shot)
+	}
+	if shot.ReportSaved {
 		// The report must now satisfy task check's measurement line.
 		wc, err := ui.WidgetCheck(ctx, "weather", "status")
 		if err != nil {
@@ -209,5 +214,87 @@ func TestShootJSONIsPureJSON(t *testing.T) {
 	var parsed shootResult
 	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
 		t.Fatalf("--json output is not valid JSON (%v):\n%s", err, out)
+	}
+}
+
+func TestShootChromeEnvOverridesTMPDIR(t *testing.T) {
+	t.Setenv("TMPDIR", "/very/long/agent/workspace/tmp/dir")
+	t.Setenv("HEARTH_KEEP_ENV", "yes")
+	env := shootChromeEnv("/tmp")
+	tmpdirCount := 0
+	kept := false
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "TMPDIR=") {
+			tmpdirCount++
+			if kv != "TMPDIR=/tmp" {
+				t.Fatalf("TMPDIR = %q, want TMPDIR=/tmp", kv)
+			}
+		}
+		if kv == "HEARTH_KEEP_ENV=yes" {
+			kept = true
+		}
+	}
+	if tmpdirCount != 1 || !kept {
+		t.Fatalf("tmpdirCount=%d kept=%v", tmpdirCount, kept)
+	}
+}
+
+func TestShootServerDraftAndProxy(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("proxied:" + r.URL.Path))
+	}))
+	defer upstream.Close()
+
+	draft := []byte("<!doctype html><html><head></head><body>draft</body></html>")
+	srvURL, shutdown, err := startShootServer(upstream.URL, draft, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer shutdown()
+
+	// /_draft injects kit and uses previewSandboxCSP when previewOnly=true.
+	resp, err := http.Get(srvURL + "/_draft?mode=dark&device=desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if got := resp.Header.Get("Content-Security-Policy"); !strings.Contains(got, "allow-popups-to-escape-sandbox") {
+		t.Fatalf("preview draft CSP = %q", got)
+	}
+	if !strings.Contains(string(body), "/w/_kit/kit.css?mode=dark") {
+		t.Fatalf("kit.css not injected: %s", body)
+	}
+
+	// /api/ reverse-proxies to Hearth upstream.
+	resp2, err := http.Get(srvURL + "/api/apps/plex/integrations/p/proxy/identity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, _ := io.ReadAll(resp2.Body)
+	_ = resp2.Body.Close()
+	if string(b2) != "proxied:/api/apps/plex/integrations/p/proxy/identity" {
+		t.Fatalf("proxied body = %q", b2)
+	}
+}
+
+func TestShootFileLintsCandidateWithoutRegistering(t *testing.T) {
+	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
+	shootChromeFinder = func() string { return "" }
+	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
+	draft := filepath.Join(t.TempDir(), "draft.html")
+	if err := os.WriteFile(draft, []byte(`<!doctype html><html><head><style>.a{color:#ff0000}</style></head><body>hi</body></html>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "widget", "shoot", "weather", "--file", draft, "--size", "m", "--json", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
+	if err != nil {
+		t.Fatalf("shoot --file failed: %v", err)
+	}
+	var parsed shootResult
+	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, out)
+	}
+	if parsed.Status != "pending_browser" || len(parsed.LintFindings) != 1 || parsed.LintFindings[0].Code != "hardcoded_color" {
+		t.Fatalf("parsed = %+v", parsed)
 	}
 }

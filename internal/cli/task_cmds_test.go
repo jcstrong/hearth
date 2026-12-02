@@ -213,13 +213,15 @@ func TestAgentDocsTopics(t *testing.T) {
 			}
 		}
 	}
-	// An unknown topic degrades to the whole document.
-	out, err := run(t, "agent-docs", "--topic", "nope", "--data-dir", t.TempDir())
-	if err != nil {
-		t.Fatal(err)
+	// An unknown topic returns an error listing valid topics.
+	_, err = run(t, "agent-docs", "--topic", "nope", "--data-dir", t.TempDir())
+	if err == nil {
+		t.Fatal("unknown topic should return an error")
 	}
-	if !strings.Contains(out, "## Publishing web apps") || !strings.Contains(out, "## Integrations") {
-		t.Error("unknown topic should print everything")
+	for _, topic := range agentDocTopicNames {
+		if !strings.Contains(err.Error(), topic) {
+			t.Errorf("unknown topic error %q missing valid topic %q", err.Error(), topic)
+		}
 	}
 	// The checklist is task check's now, not a curl one-liner.
 	checks, err := run(t, "agent-docs", "--topic", "checks", "--data-dir", t.TempDir())

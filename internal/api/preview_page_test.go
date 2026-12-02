@@ -139,7 +139,7 @@ func TestWriteAnswersCarryThePlanOnADryRunOnly(t *testing.T) {
 	if dry.Plan == nil || dry.Plan.Kind != "app" || dry.Plan.Target != "app:"+app.ID || dry.Plan.NoChange || len(dry.Plan.After) == 0 || len(dry.Plan.Before) == 0 {
 		t.Fatalf("plan = %+v", dry.Plan)
 	}
-	if !strings.Contains(string(dry.Plan.After), `"description":"相册"`) || !strings.Contains(string(dry.Plan.After), `"integrations":[{"name":"photos-api","url":"http://192.168.1.10:2283/api","auth_kind":"bearer","key_hint":"s3cr…"}`) {
+	if !strings.Contains(string(dry.Plan.After), `"description":"相册"`) || !strings.Contains(string(dry.Plan.After), `"integrations":[{"name":"photos-api","url":"http://192.168.1.10:2283/api","auth_kind":"bearer","key_hint":"s3…alue (12)"}`) {
 		t.Fatalf("plan.after = %s", dry.Plan.After)
 	}
 	if strings.Contains(string(body), "s3cret-value") || strings.Contains(string(body), `"change_id"`) {

@@ -66,6 +66,11 @@ type Options struct {
 	// too big for a smaller one, but that only a browser can tell. None means
 	// xl, the widest canvas there is.
 	Sizes []uikit.Size
+	// Preview marks a preview-only page: scrollbars (overflow: auto/scroll)
+	// are allowed, and the canvas defaults to 420x712 (or 900x464 when
+	// PreviewOrientation is "landscape").
+	Preview            bool
+	PreviewOrientation string
 	// Read returns a file of the page's package by name, "/"-separated from
 	// the package root. With nil, the entry page alone is checked and the
 	// stylesheets it links in its own package are not followed.
@@ -91,8 +96,15 @@ func Canvas(size uikit.Size) (width, height int) {
 }
 
 // canvas is the canvas a page is judged against: that of the largest size
-// the widget is declared for, or xl when it names none.
+// the widget is declared for, or xl when it names none, or the preview frame
+// when Preview is true.
 func (o Options) canvas() (size uikit.Size, width, height int) {
+	if o.Preview {
+		if o.PreviewOrientation == "landscape" {
+			return uikit.Size("preview"), 900, 464
+		}
+		return uikit.Size("preview"), 420, 712
+	}
 	size = uikit.SizeXL
 	area := 0
 	for _, sz := range o.Sizes {

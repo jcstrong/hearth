@@ -56,7 +56,7 @@ func lintWarning(f widgetlint.Finding) string {
 
 // lintPage checks the entry of a widget page against the sizes the widget is
 // declared for. nil when there is no HTML page to check.
-func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version int, sizes []uikit.Size) *lintRun {
+func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version int, sizes []uikit.Size, preview bool, previewOrientation string) *lintRun {
 	if ext := strings.ToLower(filepath.Ext(entry)); ext != ".html" && ext != ".htm" {
 		return nil
 	}
@@ -70,7 +70,12 @@ func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version
 	if sizes == nil {
 		sizes = []uikit.Size{}
 	}
-	findings := widgetlint.HTML(entry, src, widgetlint.Options{Sizes: sizes, Read: files.read})
+	findings := widgetlint.HTML(entry, src, widgetlint.Options{
+		Sizes:              sizes,
+		Preview:            preview,
+		PreviewOrientation: previewOrientation,
+		Read:               files.read,
+	})
 	if findings == nil {
 		findings = []widgetlint.Finding{}
 	}

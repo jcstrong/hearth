@@ -2,11 +2,13 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/discover"
+	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/store"
 )
@@ -493,15 +495,32 @@ func agentDocsTopic(topic string) (string, bool) {
 	return "", false
 }
 
+// agentDocTopics lists all valid --topic names in section order.
+func agentDocTopics() []string {
+	out := make([]string, len(agentDocSections))
+	for i, s := range agentDocSections {
+		out[i] = s.topic
+	}
+	return out
+}
+
 // agentDocsFor fills the docs with what this machine's hearth serve is: the
 // addresses it recorded when it started, else the ones this process is
 // configured with, and the tailnet address it wrote for itself, if any. A
 // data directory that does not exist yet is not created just to print
-// documentation. An unknown topic prints everything, like no topic at all.
-func agentDocsFor(ctx context.Context, cfg config.Config, topic string) string {
-	text, ok := agentDocsTopic(topic)
-	if !ok {
+// documentation. An unknown non-empty topic returns an invalid_argument error.
+func agentDocsFor(ctx context.Context, cfg config.Config, topic string) (string, error) {
+	var text string
+	if topic == "" {
 		text = agentDocsAll()
+	} else {
+		var ok bool
+		text, ok = agentDocsTopic(topic)
+		if !ok {
+			valid := strings.Join(agentDocTopics(), ", ")
+			return "", herr.New("invalid_argument", fmt.Sprintf("unknown topic %q (valid: %s)", topic, valid),
+				"use one of: "+valid)
+		}
 	}
 	listen, remote := cfg.Listen, ""
 	if _, err := os.Stat(cfg.DBPath()); err == nil {
@@ -528,5 +547,5 @@ func agentDocsFor(ctx context.Context, cfg config.Config, topic string) string {
 		"<hearth-local>", "http://"+a.Host,
 		"<hearth-remote-note>", remoteNote,
 	)
-	return r.Replace(text)
+	return r.Replace(text), nil
 }

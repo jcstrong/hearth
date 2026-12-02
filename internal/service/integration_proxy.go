@@ -21,6 +21,7 @@ const maxIntegrationProxyBody = 8 << 20
 type IntegrationProxyResp struct {
 	Status      int
 	ContentType string
+	KeyState    string // "none" | "unset" | "set"
 	Headers     http.Header
 	Body        []byte
 }
@@ -224,9 +225,18 @@ func (s *UIService) ProxyIntegration(ctx context.Context, appID, name, subPath, 
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
+	keyState := "none"
+	if found.AuthKind != "" && found.AuthKind != "none" {
+		if secret != "" {
+			keyState = "set"
+		} else {
+			keyState = "unset"
+		}
+	}
 	return &IntegrationProxyResp{
 		Status:      resp.StatusCode,
 		ContentType: ct,
+		KeyState:    keyState,
 		Headers:     filterIntegrationHeaders(resp.Header),
 		Body:        body,
 	}, nil

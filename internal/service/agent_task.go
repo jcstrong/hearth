@@ -210,7 +210,7 @@ func renderTaskOpen(in taskOpenInput) string {
 		b.WriteString(fmt.Sprintf("# Hearth 任务 · 给 %s 制作 %s 尺寸组件（逻辑画布 %d×%d）\n", in.appID, strings.ToUpper(string(in.size)), in.canvasW, in.canvasH))
 	}
 	agentNote := "agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、claude-code），每次写入的 --agent 都用它同一个。" +
-		"不要再读 `hearth agent-docs` 全文：本任务要的规则下面全有，确实缺再查 `hearth agent-docs --topic <主题>`。"
+		"不要再读 `hearth agent-docs` 全文：本任务要的规则下面全有，确实缺再查 `hearth agent-docs --topic <主题>`（合法主题：publish, notify, layout, widgets, checks, preview, official, tasks, integrations）。"
 	switch in.via {
 	case "mcp":
 		b.WriteString("你走的是 MCP：直接照本返回值的步骤做，不要再去别的入口找工具。\n")
@@ -228,14 +228,22 @@ func renderTaskOpen(in taskOpenInput) string {
 	}
 	b.WriteString(fmt.Sprintf("- 应用自身地址: 本机 %s ｜ 打开地址: %s ｜ 预览地址: %s\n",
 		orFallback(in.app.LocalURL, "无"), orFallback(in.app.URL, "无"), previewAddr))
+	if in.app.RemoteURL != "" {
+		b.WriteString("- 外网地址: " + in.app.RemoteURL + "\n")
+	}
+	b.WriteString("- 外链基地址: 主屏可能经 HTTPS（如 Tailscale）访问，页面内跳转外链优先使用外网 HTTPS 地址（无外网地址时再用打开地址）。\n")
 	if in.app.Workdir != "" {
 		b.WriteString("- 代码目录: " + in.app.Workdir + "\n")
 	}
 	b.WriteString(taskWidgetLines(in))
 	b.WriteString(taskIntegrationLines(in.integrations))
 	b.WriteString("- 预览状态: " + taskPreviewLine(in.preview, in.appID) + "\n")
-	if in.task == TaskPreview {
+	switch in.task {
+	case TaskPreview:
+		b.WriteString("- 能力边界: 只读 GET/HEAD ｜ 弹窗=允许（新窗口自动脱离沙箱） ｜ 滚动=允许\n")
 		b.WriteString("- 预览页画幅: 桌面竖向 420×712、横向 900×464，另加标题栏；按竖向 420×712 设计，高度自适应\n")
+	case TaskWidget:
+		b.WriteString("- 能力边界: 只读 GET/HEAD ｜ 卡片不可点击 ｜ 滚动=禁止\n")
 	}
 	b.WriteString("- 应用自身提供什么接口 Hearth 不知道，要你自己探：curl 它的页面，找 fetch，先分清 GET 还是 POST\n\n")
 
@@ -420,7 +428,8 @@ func taskChannelRules(appID string) string {
 		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。\n", url.PathEscape(appID)))
 	b.WriteString("- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。\n")
 	b.WriteString("- 密钥红线：不要读磁盘上任何密钥文件，不要把密钥写进页面、命令或对话。拿不到密钥就做「待配置」占位态，汇报时写清哪条集成、什么鉴权方式、密钥在哪一类文件里——说位置，不说值。\n")
-	b.WriteString("- `--integration` 和 app_set_meta 都是整份替换：没再写的集成连同它的密钥一起删；同名集成不带鉴权段重登记，鉴权方式回到「无」，用户填的密钥也被删。要再加一条集成，就把已有的原样再写一遍。\n")
+	b.WriteString("- 传了 `--integration`（或 app_set_meta 传了 integrations）时才是整份替换：没再写的集成连同密钥一起删；同名集成不带鉴权段重登记，鉴权方式回到「无」，用户填的密钥也被删。只改其他字段（如 `--preview-orientation`）不传 `--integration` 不会动已有集成和密钥。\n")
+	b.WriteString("- 图片/海报优先走上游缩图或转码端点，避免原图过大拖慢渲染或超 8 MiB 上限。\n")
 	b.WriteString("- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。\n")
 	return b.String()
 }
@@ -441,9 +450,15 @@ func taskSteps(in taskOpenInput) string {
 	asPreview := in.task == TaskPreview
 	if asPreview {
 		name = "preview"
+		b.WriteString(fmt.Sprintf("1. 起步骨架（已通过 lint，在它之上改结构和字段）：\n   %s widget scaffold --task preview --app %s > ./%s.html\n",
+			exe, in.appID, name))
+		if len(in.widgets) > 0 {
+			b.WriteString("   已有组件源码见第 1 节，可直接 curl 复用接口与样式。\n")
+		}
+	} else {
+		b.WriteString(fmt.Sprintf("1. 起步骨架（已通过 lint，在它之上改结构和字段）：\n   %s widget scaffold --size %s --app %s > ./%s.html\n",
+			exe, in.size, in.appID, name))
 	}
-	b.WriteString(fmt.Sprintf("1. 起步骨架（已通过 lint，在它之上改结构和字段）：\n   %s widget scaffold --size %s --app %s > ./%s.html\n",
-		exe, in.size, in.appID, name))
 	b.WriteString("   kit 变量/类名见第 4 节；要完整样式表：curl -s " + in.base + "/w/_kit/kit.css（颜色变量的真实值在里面）\n")
 	if len(in.integrations) > 0 {
 		// The URL goes out quoted and percent-encoded: integration names
@@ -452,12 +467,14 @@ func taskSteps(in taskOpenInput) string {
 		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>'（401 = 等用户填密钥，按占位态处理）\n",
 			in.base, url.PathEscape(in.appID), url.PathEscape(in.integrations[0].Name)))
 	} else {
-		b.WriteString(fmt.Sprintf("2. 先探应用的接口；是 GET 就登记成集成（`%s app meta %s --integration '<name>|<url>|<说明>' --agent %s`），再 curl 代理路径确认字段形状。\n",
+		b.WriteString(fmt.Sprintf("2. 先探应用的接口；是 GET 就登记成集成（`%s app meta %s --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent %s`，auth_kind 可选 none|bearer|header|query），再 curl 代理路径确认字段形状。\n",
 			exe, in.appID, agentRef))
 	}
 	if asPreview {
 		b.WriteString(fmt.Sprintf("3. 试写：%s app widget set %s %s --source page --refresh 60 --file ./%s.html --as-preview --agent %s --dry-run --json\n",
 			exe, in.appID, name, name, agentRef))
+		b.WriteString(fmt.Sprintf("   需要改竖/横向时可单独跑：%s app meta %s --preview-orientation portrait|landscape --agent %s（不传 --integration 不会动已有集成）。\n",
+			exe, in.appID, agentRef))
 	} else {
 		b.WriteString(fmt.Sprintf("3. 试写：%s app widget set %s %s --source page --sizes %s --refresh 60 --file ./%s.html --place-size %s --agent %s --dry-run --json\n",
 			exe, in.appID, name, in.size, name, in.size, agentRef))
@@ -465,11 +482,19 @@ func taskSteps(in taskOpenInput) string {
 	b.WriteString("   warnings 里只看 lint 行；有就按 fix_hint 改到清零，再去掉 --dry-run 正式写入（widget set 是整体替换，改已有组件时 source/sizes/refresh 要一起重发）。\n")
 	b.WriteString(fmt.Sprintf("4. 校验：%s task check %s %s\n", exe, in.appID, name))
 	if in.via == "mcp" {
-		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：shoot 只在 CLI，没有 MCP 工具。请用户在机器上跑：%s widget shoot %s %s --size %s，把截图和溢出数字带回来。不要自己搭 Playwright/Chrome。\n",
-			exe, in.appID, name, in.size))
+		if asPreview {
+			b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：shoot 只在 CLI，没有 MCP 工具。请用户在机器上跑：%s widget shoot %s %s，把截图带回来。不要自己搭 Playwright/Chrome。\n",
+				exe, in.appID, name))
+		} else {
+			b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：shoot 只在 CLI，没有 MCP 工具。请用户在机器上跑：%s widget shoot %s %s --size %s，把截图和溢出数字带回来。不要自己搭 Playwright/Chrome。\n",
+				exe, in.appID, name, in.size))
+		}
+	} else if asPreview {
+		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：%s widget shoot %s %s（截图存在 ./hearth-shots/；写之前也可用 --file ./%s.html --preview 本地预拍，不落库）。不要自己搭 Playwright/Chrome。\n",
+			exe, in.appID, name, name))
 	} else {
-		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：%s widget shoot %s %s --size %s（截图存在 ./hearth-shots/，溢出数字会存成实测报告）。不要自己搭 Playwright/Chrome。\n",
-			exe, in.appID, name, in.size))
+		b.WriteString(fmt.Sprintf("5. 真实渲染（推荐）：%s widget shoot %s %s --size %s（截图存在 ./hearth-shots/，溢出数字会存成实测报告；写之前也可用 --file ./%s.html 本地预拍，不落库）。不要自己搭 Playwright/Chrome。\n",
+			exe, in.appID, name, in.size, name))
 	}
 	b.WriteString("6. 汇报：change_id、组件名、预览地址、check 结果、需要用户做的事。\n")
 	return b.String()
@@ -486,7 +511,11 @@ func taskRules(in taskOpenInput) string {
 	}
 	b.WriteString("- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。\n")
 	b.WriteString("- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats；变量 --font --pad --hero。\n")
-	b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。\n")
+	if in.task == TaskPreview {
+		b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；预览页允许内部滚动（overflow-y:auto）；不要无限循环动画。\n")
+	} else {
+		b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。\n")
+	}
 	b.WriteString("- 组件名 [a-z0-9][a-z0-9-]{0,31}。\n")
 	return b.String()
 }
@@ -621,7 +650,7 @@ func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (Tas
 	// card, so nothing measures it and that is not a wait.
 	if len(decl.Sizes) == 0 {
 		res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
-			Text: "预览页没有卡片，不做实测"})
+			Text: "预览页不做卡片实测（CSP 允许弹窗，允许滚动）"})
 	} else {
 		for _, sz := range wc.Sizes {
 			line := TaskCheckLine{State: measuredLineState(sz.Measured)}

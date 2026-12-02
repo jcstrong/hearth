@@ -324,8 +324,22 @@ path is appended to the integration's base URL as it is.
 				return writeJSON(cmd.OutOrStdout(), struct {
 					Status      int    `json:"status"`
 					ContentType string `json:"content_type"`
+					KeyState    string `json:"key_state"`
+					Bytes       int    `json:"bytes"`
 					Body        string `json:"body"`
-				}{Status: resp.Status, ContentType: resp.ContentType, Body: string(resp.Body)})
+				}{
+					Status:      resp.Status,
+					ContentType: resp.ContentType,
+					KeyState:    resp.KeyState,
+					Bytes:       len(resp.Body),
+					Body:        string(resp.Body),
+				})
+			}
+			if resp.Status == http.StatusUnauthorized {
+				fmt.Fprintf(cmd.ErrOrStderr(), "hearth app api: HTTP 401 (key_state=%s)\n", resp.KeyState)
+			}
+			if len(resp.Body) > 512*1024 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "hearth app api: response is %d bytes (>512 KiB); for images/media prefer a thumbnail or transcode endpoint\n", len(resp.Body))
 			}
 			_, err = cmd.OutOrStdout().Write(resp.Body)
 			if err == nil && len(resp.Body) > 0 && resp.Body[len(resp.Body)-1] != '\n' {

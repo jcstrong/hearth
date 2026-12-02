@@ -183,7 +183,7 @@ func TestAgentTaskCheckPreviewOnly(t *testing.T) {
 	}
 	found := false
 	for _, line := range res.Lines {
-		found = found || strings.Contains(line.Text, "预览页没有卡片，不做实测")
+		found = found || strings.Contains(line.Text, "预览页不做卡片实测（CSP 允许弹窗，允许滚动）")
 	}
 	if !found {
 		t.Fatalf("preview note missing in %+v", res.Lines)

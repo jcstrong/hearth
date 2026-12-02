@@ -322,6 +322,10 @@ func (h *handler) proxyIntegration(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Content-Type", resp.ContentType)
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Cache-Control", "no-store")
+	if resp.KeyState != "" {
+		hd.Set("X-Hearth-Key-State", resp.KeyState)
+		hd.Set("Access-Control-Expose-Headers", "X-Hearth-Key-State")
+	}
 	w.WriteHeader(resp.Status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(resp.Body)

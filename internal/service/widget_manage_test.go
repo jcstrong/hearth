@@ -109,7 +109,7 @@ func TestWidgetDecoupledHostingAndPrune(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve hosted widget: %v", err)
 	}
-	if tgt.FilePath == "" || !strings.HasSuffix(tgt.FilePath, filepath.Join("widgets", "app-58090", "custom", "4", "index.html")) {
+	if tgt.FilePath == "" || !strings.HasSuffix(tgt.FilePath, filepath.Join("widgets", "app-58090", "custom", "4", "index.html")) || tgt.AllowPopups {
 		t.Fatalf("resolved target = %+v", tgt)
 	}
 	if _, err := os.Stat(tgt.FilePath); err != nil {

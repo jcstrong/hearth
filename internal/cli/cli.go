@@ -578,10 +578,14 @@ func newAgentDocsCmd(cfg *config.Config) *cobra.Command {
 		Short: "Print the conventions to paste into AGENTS.md or an agent skill, whole or one topic",
 		Long: `Print the agent conventions. Without --topic the whole document comes out;
 with --topic one section: publish, notify, layout, widgets, checks, preview,
-official, tasks or integrations. An unknown topic prints everything.`,
+official, tasks or integrations. An unknown topic returns an error listing valid topics.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			fmt.Fprint(cmd.OutOrStdout(), agentDocsFor(cmd.Context(), *cfg, topic))
+			out, err := agentDocsFor(cmd.Context(), *cfg, topic)
+			if err != nil {
+				return err
+			}
+			fmt.Fprint(cmd.OutOrStdout(), out)
 			return nil
 		},
 	}

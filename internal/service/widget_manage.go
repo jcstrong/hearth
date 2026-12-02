@@ -238,7 +238,8 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 	var lint *lintRun
 	var lintJSON string
 	if hostedInstall != nil {
-		lint = s.lintPage(pageFilesOf(req.StaticPath, req.HTML), appID, req.Name, decl.Page.Entry, hostedInstall.version, decl.Sizes)
+		isPreview := req.AsPreview || len(decl.Sizes) == 0
+		lint = s.lintPage(pageFilesOf(req.StaticPath, req.HTML), appID, req.Name, decl.Page.Entry, hostedInstall.version, decl.Sizes, isPreview, app.PreviewOrientation)
 		if lint != nil {
 			if b, err := json.Marshal(lint.record); err == nil {
 				lintJSON = string(b)

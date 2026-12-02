@@ -140,6 +140,7 @@ func TestPromptGolden(t *testing.T) {
 		"第 1 步：运行 /usr/local/bin/hearth task open jjz --task adapt\n" +
 		"第 2 步：严格按它返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。\n" +
 		"不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。\n" +
+		"所有 Hearth 命令、能力限制和上游字段一律以 task open 实时输出和本次实测为准，不要沿用历史记忆或外部技能里的 Hearth 规则。\n" +
 		"\n" +
 		"我的需求："
 	if ctx.Prompt != want {

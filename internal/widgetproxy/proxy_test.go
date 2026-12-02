@@ -751,3 +751,55 @@ func (u *hostedSubfileUpstream) ResolveWidget(ctx context.Context, appID, name s
 func (u *hostedSubfileUpstream) ResolveTemplate(ctx context.Context, appID, name string, p TemplateParams) ([]byte, bool, error) {
 	return u.render(ctx, appID, name, p)
 }
+
+func TestPreviewTargetAllowsPopupsInCSP(t *testing.T) {
+	dir := t.TempDir()
+	entry := filepath.Join(dir, "index.html")
+	if err := os.WriteFile(entry, []byte("<!doctype html><html><head></head><body>ok</body></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	subHTML := filepath.Join(dir, "sub.html")
+	if err := os.WriteFile(subHTML, []byte("<!doctype html><html><body>sub</body></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	up := &hostedSubfileUpstream{
+		resolve: func(_ context.Context, _, name string) (Target, error) {
+			return Target{FilePath: entry, RootDir: dir, Entry: "index.html", AllowPopups: name == "preview"}, nil
+		},
+		render: func(_ context.Context, _, _ string, _ TemplateParams) ([]byte, bool, error) {
+			return nil, false, nil
+		},
+	}
+
+	// Normal card widget keeps strict sandbox allow-scripts.
+	reqCard := httptest.NewRequest(http.MethodGet, "/w/plex/card", nil)
+	reqCard.SetPathValue("app_id", "plex")
+	reqCard.SetPathValue("name", "card")
+	recCard := httptest.NewRecorder()
+	NewHandler(up, "1.0", nil).ServeHTTP(recCard, reqCard)
+	if got := recCard.Header().Get("Content-Security-Policy"); got != widgetSandboxCSP {
+		t.Fatalf("card CSP = %q, want %q", got, widgetSandboxCSP)
+	}
+
+	// Preview target gets allow-popups + allow-popups-to-escape-sandbox.
+	reqPrev := httptest.NewRequest(http.MethodGet, "/w/plex/preview", nil)
+	reqPrev.SetPathValue("app_id", "plex")
+	reqPrev.SetPathValue("name", "preview")
+	recPrev := httptest.NewRecorder()
+	NewHandler(up, "1.0", nil).ServeHTTP(recPrev, reqPrev)
+	if got := recPrev.Header().Get("Content-Security-Policy"); got != previewSandboxCSP {
+		t.Fatalf("preview CSP = %q, want %q", got, previewSandboxCSP)
+	}
+
+	// Subfile HTML under preview target also gets previewSandboxCSP.
+	reqSub := httptest.NewRequest(http.MethodGet, "/w/plex/preview/sub.html", nil)
+	reqSub.SetPathValue("app_id", "plex")
+	reqSub.SetPathValue("name", "preview")
+	reqSub.SetPathValue("path", "sub.html")
+	recSub := httptest.NewRecorder()
+	NewFileHandler(up).ServeHTTP(recSub, reqSub)
+	if got := recSub.Header().Get("Content-Security-Policy"); got != previewSandboxCSP {
+		t.Fatalf("preview subfile CSP = %q, want %q", got, previewSandboxCSP)
+	}
+}

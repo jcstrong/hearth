@@ -41,6 +41,7 @@ type Target struct {
 	Entry       string
 	FS          fs.FS
 	Name        string
+	AllowPopups bool
 }
 
 // Resolver is an optional richer interface implemented alongside Upstream to
@@ -194,6 +195,9 @@ func serveWidget(w http.ResponseWriter, r *http.Request, up Upstream, version st
 		body = InjectKit(body, kitHref(mode, device, v))
 	}
 	copyHeader(w.Header(), FilterHeaders(resp.Header))
+	if tgt.AllowPopups || viewCtx == "preview" {
+		w.Header().Set("Content-Security-Policy", previewSandboxCSP)
+	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(body)
 }
@@ -334,7 +338,11 @@ func NewFileHandler(up Upstream) http.Handler {
 		h.Set("Cache-Control", "no-store")
 		h.Set("Referrer-Policy", "no-referrer")
 		if isHTMLContentType(ct) {
-			h.Set("Content-Security-Policy", "sandbox allow-scripts")
+			csp := widgetSandboxCSP
+			if tgt.AllowPopups {
+				csp = previewSandboxCSP
+			}
+			h.Set("Content-Security-Policy", csp)
 		}
 		w.WriteHeader(http.StatusOK)
 		if r.Method != http.MethodHead {
@@ -464,6 +472,9 @@ func serveHostedFile(w http.ResponseWriter, tgt Target, appID, name string, mode
 	hdr := http.Header{}
 	hdr.Set("Content-Type", ct)
 	copyHeader(w.Header(), FilterHeaders(hdr))
+	if tgt.AllowPopups {
+		w.Header().Set("Content-Security-Policy", previewSandboxCSP)
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }
@@ -566,6 +577,11 @@ var droppedUpstreamHeaders = []string{
 	"Content-Length",
 }
 
+const (
+	widgetSandboxCSP  = "sandbox allow-scripts"
+	previewSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+)
+
 // FilterHeaders copies the upstream headers minus the dropped ones and adds
 // the security set of the widget proxy. The upstream Content-Type survives.
 func FilterHeaders(src http.Header) http.Header {
@@ -582,7 +598,7 @@ func FilterHeaders(src http.Header) http.Header {
 			out[k] = append([]string(nil), vs...)
 		}
 	}
-	out.Set("Content-Security-Policy", "sandbox allow-scripts")
+	out.Set("Content-Security-Policy", widgetSandboxCSP)
 	out.Set("X-Content-Type-Options", "nosniff")
 	out.Set("Cache-Control", "no-store")
 	out.Set("Referrer-Policy", "no-referrer")

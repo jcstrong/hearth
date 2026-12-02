@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/internal/widgetlint"
 )
@@ -21,7 +22,8 @@ const widgetScaffoldHTML = `<!doctype html>
 <meta charset="utf-8">
 <title>组件</title>
 <style>
-/* Hearth 组件页骨架（__SIZE__，逻辑画布 __W__×__H__）。画布按 width:100%/flex 填满，不写固定宽高；颜色只用 kit 变量。 */
+/* Hearth 组件页骨架（__SIZE__，逻辑画布 __W__×__H__）。画布按 width:100%/flex 填满，不写固定宽高；颜色只用 kit 变量。
+   常用 kit 变量：文字 --t1/--t2/--t3 ｜ 强调 --accent ｜ 状态 --ok/--warn/--bad ｜ 面与线 --card-2/--line-2/--track ｜ 半透明 color-mix(in oklch, var(--accent) 18%, transparent) */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 .w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0}
@@ -149,4 +151,116 @@ func (s *UIService) AgentScaffold(ctx context.Context, size uikit.Size, appID, i
 func ScaffoldLintFindings(size uikit.Size, appID, integration string) []widgetlint.Finding {
 	return widgetlint.HTML("index.html", []byte(WidgetScaffold(size, appID, integration)),
 		widgetlint.Options{Sizes: []uikit.Size{size}})
+}
+
+const previewScaffoldHTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>交互预览</title>
+<style>
+/* Hearth 交互预览页骨架（__ORIENT__，画幅 __W__×__H__）。允许内部滚动（overflow-y:auto）和 target="_blank" 弹窗；颜色只用 kit 变量。
+   常用 kit 变量：文字 --t1/--t2/--t3 ｜ 强调 --accent ｜ 状态 --ok/--warn/--bad ｜ 面与线 --card-2/--line-2/--track ｜ 半透明 color-mix(in oklch, var(--accent) 18%, transparent) */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0;gap:10px}
+.hd{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--t1);flex:none;min-width:0}
+.hd .meta{margin-left:auto;font-size:11px;font-weight:400;color:var(--t3);white-space:nowrap}
+.scroller{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--card-2);border:1px solid var(--line-2);color:inherit;text-decoration:none;min-width:0}
+.item:hover{border-color:var(--accent)}
+.item .main{flex:1;min-width:0}
+.item .t{font-size:13px;font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:11px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .m{font-size:11px;color:var(--t3);white-space:nowrap;flex:none}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex:none}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.state{font-size:12px;color:var(--t2);padding:12px 0}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="hd"><span class="dot" id="dot"></span><span id="title">交互预览</span><span class="meta" id="meta"></span></div>
+  <div class="scroller" id="list"><div class="state" id="state">加载中</div></div>
+</div>
+<script>
+// 数据只经 Hearth 只读代理（相对路径，页面内免密，密钥由服务端注入）；只能 GET。
+// 预览页外链优先使用应用的外网 HTTPS 地址（主屏可能经 Tailscale HTTPS 打开）。
+__PROXY_NOTE__
+var PROXY = '/api/apps/__APP__/integrations/__INTEGRATION__/proxy/';
+function getJSON(path){
+  return fetch(PROXY + path, {cache:'no-store'}).then(function(r){
+    if (!r.ok){ var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    return r.json();
+  });
+}
+function $(id){ return document.getElementById(id); }
+function setDot(kind){ $('dot').className = 'dot' + (kind ? ' ' + kind : ''); }
+function load(){
+  getJSON('').then(function(d){
+    // TODO: 按真实字段渲染列表项，每项可用 <a class="item" href="..." target="_blank" rel="noopener">
+    $('state').textContent = '已连接（待填充字段）';
+    setDot('ok');
+  }).catch(function(e){
+    $('state').textContent = e.status === 401 ? '待配置密钥：设置 › 应用详情 › 集成的 API' : ('取数失败：HTTP ' + (e.status || '?'));
+    setDot('warn');
+  });
+}
+load();
+</script>
+</body>
+</html>
+`
+
+// PreviewScaffold renders a starting interactive preview page for portrait or
+// landscape orientation. It passes widgetlint with Options{Preview: true}.
+func PreviewScaffold(orientation, appID, integration string) string {
+	w, h, orient := 420, 712, "portrait"
+	if orientation == "landscape" {
+		w, h, orient = 900, 464, "landscape"
+	}
+	note := "// 路径已按这个应用和它的集成填好；换集成时只改 <name> 一段。"
+	if appID == "" || integration == "" {
+		note = "// 占位符 <app_id>、<integration> 要换成真实值：app_id 见 `hearth app list`，集成名见 `hearth app context <app_id> --json` 的「集成的 API」；" +
+			"还没有集成时先 `hearth app meta <app_id> --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>` 登记。"
+	}
+	r := strings.NewReplacer(
+		"__ORIENT__", orient,
+		"__W__", fmt.Sprint(w),
+		"__H__", fmt.Sprint(h),
+		"__PROXY_NOTE__", note,
+		"__APP__", orPlaceholder(url.PathEscape(appID), "<app_id>"),
+		"__INTEGRATION__", orPlaceholder(url.PathEscape(integration), "<integration>"),
+	)
+	return r.Replace(previewScaffoldHTML)
+}
+
+// AgentPreviewScaffold resolves the app's first integration (when none is
+// named) and orientation (when empty) and renders the preview scaffold.
+func (s *UIService) AgentPreviewScaffold(ctx context.Context, orientation, appID, integration string) (string, error) {
+	if orientation != "" && orientation != "portrait" && orientation != "landscape" && orientation != "auto" {
+		return "", herr.New("invalid_argument", fmt.Sprintf("orientation %q is invalid", orientation), "use portrait or landscape")
+	}
+	if appID != "" {
+		app, err := getApp(ctx, s.d.Store.Reads(), appID)
+		if err != nil {
+			return "", err
+		}
+		if orientation == "" {
+			orientation = previewStateOf(app).Orientation
+		}
+		if integration == "" {
+			if xs := parseIntegrations(app.Integrations); len(xs) > 0 {
+				integration = xs[0].Name
+			}
+		}
+	}
+	return PreviewScaffold(orientation, appID, integration), nil
+}
+
+// PreviewScaffoldLintFindings runs preview-mode widget lint over PreviewScaffold.
+func PreviewScaffoldLintFindings(orientation, appID, integration string) []widgetlint.Finding {
+	return widgetlint.HTML("index.html", []byte(PreviewScaffold(orientation, appID, integration)),
+		widgetlint.Options{Preview: true, PreviewOrientation: orientation})
 }

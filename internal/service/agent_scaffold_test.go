@@ -105,9 +105,27 @@ func TestAgentScaffoldErrorsOnMissingAppAndNoDoubleComment(t *testing.T) {
 	for _, page := range []string{
 		WidgetScaffold(uikit.SizeM, "weather", "api"),
 		WidgetScaffold(uikit.SizeM, "", ""),
+		PreviewScaffold("portrait", "weather", "api"),
+		PreviewScaffold("landscape", "", ""),
 	} {
 		if strings.Contains(page, "// //") {
 			t.Fatalf("scaffold contains double comment prefix:\n%s", page)
 		}
+	}
+}
+
+func TestPreviewScaffoldPassesLint(t *testing.T) {
+	for _, orient := range []string{"portrait", "landscape"} {
+		for _, tc := range []struct{ appID, integration string }{
+			{"plex", "媒体服务器"},
+			{"", ""},
+		} {
+			if got := PreviewScaffoldLintFindings(orient, tc.appID, tc.integration); len(got) != 0 {
+				t.Fatalf("%s (%q,%q): %d lint findings: %+v", orient, tc.appID, tc.integration, len(got), got)
+			}
+		}
+	}
+	if !strings.Contains(PreviewScaffold("landscape", "", ""), "画幅 900×464") {
+		t.Fatal("landscape preview scaffold should note 900×464")
 	}
 }

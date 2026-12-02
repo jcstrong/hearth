@@ -82,7 +82,7 @@ func TestIntegrationSecretCustodyAndProxy(t *testing.T) {
 	if strings.Contains(string(raw), rawSecret) || strings.Contains(ac.Prompt, rawSecret) {
 		t.Fatalf("the raw secret leaked into the context: %s", raw)
 	}
-	if len(ac.Integrations) != 3 || ac.Integrations[0].KeyHint != "plex…" {
+	if len(ac.Integrations) != 3 || ac.Integrations[0].KeyHint != "pl…7654 (18)" {
 		t.Fatalf("ac integrations = %+v", ac.Integrations)
 	}
 
@@ -99,7 +99,7 @@ func TestIntegrationSecretCustodyAndProxy(t *testing.T) {
 
 	// Proxy forwards GET with injected auth and strips hop/security headers.
 	resp, err := svc.UI.ProxyIntegration(ctx, "plex", "plex-api", "libraries", http.MethodGet, url.Values{}, http.Header{})
-	if err != nil || resp.Status != http.StatusOK || seenAuth != "Bearer "+rawSecret {
+	if err != nil || resp.Status != http.StatusOK || seenAuth != "Bearer "+rawSecret || resp.KeyState != "set" {
 		t.Fatalf("bearer proxy: err=%v resp=%+v seenAuth=%q", err, resp, seenAuth)
 	}
 	if resp.Headers.Get("Set-Cookie") != "" || resp.Headers.Get("X-Frame-Options") != "" {
@@ -153,5 +153,46 @@ func TestWidgetUpsertAsPreviewAllowsEmptySizes(t *testing.T) {
 	}
 	if len(out.Result.Widgets) != 1 || len(out.Result.Widgets[0].Sizes) != 0 || out.Result.Widgets[0].Page == nil || out.Result.Widgets[0].Page.Hosting != "hearth" {
 		t.Fatalf("widgets = %+v", out.Result.Widgets)
+	}
+}
+
+func TestSetMetaWarnsWhenDroppingStoredSecret(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := New(Deps{Store: st, Tailnet: newFakeTailnet("{}"), DataDir: t.TempDir()})
+	if _, err := svc.Apps.AddLink(ctx, ActorUser, NewLinkApp{
+		Name: "Plex",
+		URL:  "http://127.0.0.1:32400",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, "plex", AppMetaPatch{
+		Integrations: &[]Integration{
+			{Name: "plex-api", URL: "http://127.0.0.1:32400", AuthKind: "header", AuthName: "X-Plex-Token", Key: "secret-token-1234"},
+		},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	// Replacing without auth_kind triggers a key-drop warning even on dry-run.
+	dry, err := svc.UI.SetMeta(ctx, AgentActor("openclaw"), "plex", AppMetaPatch{
+		Integrations: &[]Integration{
+			{Name: "plex-api", URL: "http://127.0.0.1:32400"},
+		},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, w := range dry.Warnings {
+		if strings.Contains(w, "plex-api") && strings.Contains(w, "密钥") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected key-drop warning, got %v", dry.Warnings)
 	}
 }
