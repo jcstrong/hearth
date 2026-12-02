@@ -141,9 +141,13 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	}
 	remote := map[int]string{}
 	var serve []byte // the config as read; nil when it could not be read
+	var serveCfg *tailscale.ServeConfig
 	if raw, _, err := s.d.Tailnet.GetServeConfig(sctx); err == nil {
 		serve = raw
-		remote = remoteFromServe(raw, s.d.isLocalHost)
+		if sc, err := tailscale.ParseServeConfig(raw); err == nil {
+			serveCfg = sc
+			remote = servedLocalPorts(sc, s.d.isLocalHost, nil)
+		}
 	}
 	lanIPv4 := src.LANIPv4()
 
@@ -153,6 +157,16 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	targets := map[int]probeTarget{}
 	for _, l := range listeners {
 		if portExcluded(selfPorts, s.d.StaticPorts, s.d.proxyPorts(), l.Port) {
+			continue
+		}
+		if serveCfg != nil && serveCfg.HasPort(l.Port) && l.Bind == discover.BindIP && isTailscaleCGNAT(l.IP) {
+			// A tailscale serve frontend listener on the tailnet IP is a proxy
+			// entry, not a standalone service. If a loopback service shares the
+			// same port, probe only loopback; otherwise skip the port.
+			if !l.OnLoopback() {
+				continue
+			}
+			targets[l.Port] = probeTarget{bind: discover.BindLoopback, loopback: true, forceViaLoop: true}
 			continue
 		}
 		targets[l.Port] = probeTarget{bind: l.Bind, ip: l.IP, loopback: l.OnLoopback()}
@@ -175,27 +189,25 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	// A serve entry that does not answer gives its port the direct tailnet
 	// address instead; entryJudge says which entries can be told from here.
 	fallback := map[int]string{}
-	if serve != nil {
-		if sc, err := tailscale.ParseServeConfig(serve); err == nil {
-			hearth, err := serveRecordedPorts(sctx, s.d.Store)
-			if err != nil {
-				slog.Warn("discovery: the tailnet entries Hearth keeps were not read", "err", err.Error())
-			} else {
-				judge := newEntryJudge(listeners, tailscaleIP)
-				judged := []entryTarget{}
-				for port, entry := range servedLocalPorts(sc, s.d.isLocalHost, hearth) {
-					own, ok := probes[port]
-					if !ok {
-						continue
-					}
-					if tg, ok := judge.target(port, entry, viaLoop[port], own); ok {
-						judged = append(judged, tg)
-					}
+	if serveCfg != nil {
+		hearth, err := serveRecordedPorts(sctx, s.d.Store)
+		if err != nil {
+			slog.Warn("discovery: the tailnet entries Hearth keeps were not read", "err", err.Error())
+		} else {
+			judge := newEntryJudge(listeners, tailscaleIP)
+			judged := []entryTarget{}
+			for port, entry := range servedLocalPorts(serveCfg, s.d.isLocalHost, hearth) {
+				own, ok := probes[port]
+				if !ok {
+					continue
 				}
-				fallback = entryFallback(sctx, src, judged)
-				for port := range fallback {
-					delete(remote, port)
+				if tg, ok := judge.target(port, entry, viaLoop[port], own); ok {
+					judged = append(judged, tg)
 				}
+			}
+			fallback = entryFallback(sctx, src, judged)
+			for port := range fallback {
+				delete(remote, port)
 			}
 		}
 	}
@@ -316,9 +328,10 @@ func portSignature(ls []discover.Listen, selfPorts map[int]bool, static, proxy [
 
 // probeTarget is the address class a port is probed at.
 type probeTarget struct {
-	bind     discover.Bind
-	ip       string
-	loopback bool // a socket also listens on 127.0.0.1 / ::1 for this port
+	bind         discover.Bind
+	ip           string
+	loopback     bool // a socket also listens on 127.0.0.1 / ::1 for this port
+	forceViaLoop bool // tailscale serve holds the tailnet IP on this port; only loopback is probed
 }
 
 // loopbackHost is where the fallback probe of a port goes.
@@ -365,7 +378,7 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 			}
 			mu.Lock()
 			out[port] = p
-			if asked != host {
+			if asked != host || tg.forceViaLoop {
 				viaLoop[port] = true // answered through the loopback fallback
 			}
 			mu.Unlock()
