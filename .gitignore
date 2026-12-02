@@ -2,6 +2,8 @@
 /bin/
 /dist/
 /web/dist/app/
+# Wrangler 本地缓存与临时目录（Pages 直传时生成）
+/.wrangler/
 node_modules/
 *.db
 *.db-wal
