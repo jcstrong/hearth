@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type Ref,
@@ -56,14 +55,11 @@ import {
   autoEdges,
   hasEdges,
   initialSchemesForCrop,
-  pixelColor,
   sameOriginDoc,
   schemePreviewBg,
   swatchBg,
-  toHex,
   type EdgeSide,
 } from '../lib/cropColor'
-import { eyedropTier, imageFileFrom, imagePoint, imageShot, loupePosition, shotColor, unreadableHint, type ShotImage } from '../lib/eyedrop'
 import { EMBED_SANDBOX, embedSandbox, resolveEmbed } from '../lib/embed'
 import type {
   CropColorMode,
@@ -85,13 +81,10 @@ import './picker.css'
 // mode the selection has the proportion of that size's card (without its time
 // strip). In free-ratio mode any proportion can be framed, shown centred
 // without clipping, with the margins filled either from the selection's four
-// edges or with the card background. The colours of the edges are read
-// wherever the browser lets them be: off the page in the frame when Hearth
-// can get into its document (another origin is closed, and a page of Hearth's
-// own is sandboxed, so in practice a page written into the frame is the only
-// one), else with the browser's own eyedropper where it has one, else off a
-// screenshot of the page the user pastes; a colour can always be chosen on
-// the swatch.
+// edges or with the card background. The colours of the edges are sampled
+// automatically when Hearth can read the frame's document, and can always be
+// chosen via the color picker on any swatch or eyedropper button (plus the
+// browser's own EyeDropper when available).
 
 const SIZES: readonly WidgetSize[] = ['s', 'm', 'l', 'xl']
 const DEFAULT_REF = REF_WIDTHS[0]
@@ -202,16 +195,12 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const [fill, setFill] = useState<CropFillMode>(() => firstCrop?.fill ?? 'edge')
   const [schemes, setSchemes] = useState<CropSchemes>(() => initialSchemesForCrop(firstCrop, activeMode))
   const [manual, setManual] = useState<Partial<Record<EdgeSide, string>>>({})
-  const [eyedrop, setEyedrop] = useState<EyedropTarget | null>(null)
   const [edHint, setEdHint] = useState('')
   const [flashSide, setFlashSide] = useState<EyedropTarget | null>(null)
   const currentScheme = schemes[activeMode]
   const edges = currentScheme?.edges
   const corners = currentScheme?.corners
-  const [loupe, setLoupe] = useState<{ x: number; y: number; color: string | null; text: string } | null>(null)
   const [pageReadable, setPageReadable] = useState(false)
-  // The screenshot the eyedropper reads when it can read neither the page nor the screen. It stays for the next edge.
-  const [shot, setShot] = useState<ShotImage | null>(null)
   const [shift, setShift] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -219,42 +208,17 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const [refBad, setRefBad] = useState(false)
   const [availWidth, setAvailWidth] = useState(0)
 
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const sideRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const pageFrameRef = useRef<HTMLIFrameElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
-  const miniShellRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const colorInputRef = useRef<HTMLInputElement>(null)
-  const colorTargetRef = useRef<EdgeSide | null>(null)
-  const shotRef = useRef<ShotImage | null>(null)
-  const shotHostRef = useRef<HTMLDivElement | null>(null)
-  const shotInputRef = useRef<HTMLInputElement>(null)
-  const loupeRef = useRef<HTMLDivElement>(null)
+  const colorTargetRef = useRef<EyedropTarget | null>(null)
   const flashTimerRef = useRef<number | null>(null)
   const drag = useRef<Drag | null>(null)
   const alive = useRef(true)
 
-  // Whether the page in the frame can be read (lib/embed.ts), and so where the eyedropper reads (lib/eyedrop.ts).
   const sysPicker = hasSystemEyeDropper()
-  const tier = eyedropTier(pageReadable, sysPicker)
-  const cancelEyedrop = useCallback((): void => {
-    setEyedrop(null)
-    setLoupe(null)
-    setEdHint('已取消取色')
-  }, [])
-
-  // The screenshot is a canvas that already holds its pixels; it is put on the page as it is, whenever it arrives or its place is made again.
-  const mountShot = useCallback((host: HTMLDivElement | null): void => {
-    shotHostRef.current = host
-    if (host && shotRef.current) host.replaceChildren(shotRef.current.canvas)
-  }, [])
-
-  useEffect(() => {
-    const host = shotHostRef.current
-    if (host && shot) host.replaceChildren(shot.canvas)
-  }, [shot])
 
   const page = { width: refWidth, height: PICKER_PAGE_HEIGHT }
   const lockActive = mode === 'lock' ? !shift : shift
@@ -311,18 +275,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
   }, [])
 
-  useEffect(() => {
-    if (eyedrop === null) return
-    const onWinKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      cancelEyedrop()
-    }
-    window.addEventListener('keydown', onWinKey, true)
-    return () => window.removeEventListener('keydown', onWinKey, true)
-  }, [eyedrop, cancelEyedrop])
-
   // The focus comes in, and goes back to what opened the picker.
   useEffect(() => {
     alive.current = true
@@ -367,7 +319,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
           setSchemes({})
           setManual({})
         }
-        setEdHint(unreadableHint(eyedropTier(false, hasSystemEyeDropper())))
+        setEdHint('浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请点「吸管」或色块打开取色器。')
         return
       }
       const sampled = autoEdges(doc, targetRect)
@@ -408,8 +360,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     if (prevModeRef.current === activeMode) return
     prevModeRef.current = activeMode
     setManual({})
-    setEyedrop(null)
-    setLoupe(null)
     if (mode === 'free' && pageReadable && !hasEdges(schemes[activeMode]?.edges)) {
       requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode))
     }
@@ -451,9 +401,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     )
   }
 
-  const openColorInput = (side: EdgeSide, anchor?: HTMLElement | null): void => {
-    colorTargetRef.current = side
-    const cur = edges?.[side]
+  const openColorInput = (target: EyedropTarget, anchor?: HTMLElement | null): void => {
+    colorTargetRef.current = target
+    const cur = target === 'all' ? EDGE_SIDES.map((s) => edges?.[s]).find(Boolean) : edges?.[target]
     const input = colorInputRef.current
     if (input) {
       if (anchor) {
@@ -485,180 +435,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
   }
 
-  const startEyedrop = (target: EyedropTarget): void => {
-    if (tier === 'system') {
-      void runSystemPick(target)
-      return
-    }
-    setEyedrop(target)
-    setLoupe(null)
-    setEdHint(
-      tier === 'page'
-        ? '吸管已就绪：在左侧页面或右侧预览卡上点一下取色（Esc 取消）。'
-        : shot
-          ? '上一张截图还在：直接在截图上点一下取色；要换一张，点「换一张截图」（Esc 取消）。'
-          : '等一张页面截图：截图后粘贴（⌘V / Ctrl+V）或拖进来，也可以点「选择截图文件」（Esc 取消）。',
-    )
-  }
-
-  const loadShot = useCallback((file: Blob): void => {
-    imageShot(file).then(
-      (next) => {
-        if (!alive.current) return
-        shotRef.current = next
-        setShot(next)
-        setEdHint(`截图已就绪（${next.canvas.width} × ${next.canvas.height}）：在截图上点一下取色。`)
-      },
-      () => {
-        if (alive.current) setEdHint('这张图读不出来，换一张截图（PNG、JPG）再试。')
-      },
-    )
-  }, [])
-
-  // What was dropped on the picker while the eyedropper reads a screenshot.
-  const takeTransfer = (transfer: Parameters<typeof imageFileFrom>[0], empty: string): void => {
-    const file = imageFileFrom(transfer)
-    if (file) loadShot(file)
-    else setEdHint(empty)
-  }
-
-  /** The colour under the pointer on the screenshot, as hex; null when it is off the screenshot. */
-  const shotAt = (cx: number, cy: number): string | null => {
-    const image = shotRef.current
-    if (!image) return null
-    // The canvas is shown smaller than its pixels where the window asks for it; the pointer follows.
-    const b = image.canvas.getBoundingClientRect()
-    const p = imagePoint(
-      { width: image.canvas.width, height: image.canvas.height },
-      {
-        left: b.left + image.canvas.clientLeft,
-        top: b.top + image.canvas.clientTop,
-        width: image.canvas.clientWidth || b.width,
-        height: image.canvas.clientHeight || b.height,
-      },
-      { x: cx, y: cy },
-    )
-    return p ? shotColor(image, p.x, p.y) : null
-  }
-
-  const loupeAt = (cx: number, cy: number, color: string | null, text: string): void => {
-    const pos = loupePosition(
-      { x: cx, y: cy },
-      { width: loupeRef.current?.offsetWidth || 190, height: loupeRef.current?.offsetHeight || 44 },
-      { width: window.innerWidth, height: window.innerHeight },
-    )
-    setLoupe({ x: pos.x, y: pos.y, color, text })
-  }
-
-  const pickTarget = (cx: number, cy: number): Point | null => {
-    const cBox = canvasRef.current?.getBoundingClientRect()
-    const bBox = bodyRef.current?.getBoundingClientRect()
-    const inView = (r: DOMRect, box: DOMRect) =>
-      cx >= Math.max(r.left, box.left) && cx <= Math.min(r.right, box.right) && cy >= Math.max(r.top, box.top) && cy <= Math.min(r.bottom, box.bottom)
-    if (cBox && bBox && inView(cBox, bBox)) {
-      return clientToPage({ x: cx, y: cy }, { left: cBox.left, top: cBox.top, width: cBox.width || refWidth }, refWidth)
-    }
-    const sBox = sideRef.current?.getBoundingClientRect()
-    const cf = miniShellRef.current?.querySelector('.cf')?.getBoundingClientRect()
-    const clip = miniShellRef.current?.querySelector('.cf-clip')?.getBoundingClientRect() ?? cf
-    const strip = miniShellRef.current?.querySelector('.cf-strip')?.getBoundingClientRect()
-    if (sBox && cf && clip && clip.width > 0 && clip.height > 0) {
-      const winBox = new DOMRect(cf.left, cf.top, cf.width, Math.max(0, (strip?.top ?? cf.bottom) - cf.top))
-      if (inView(winBox, sBox)) {
-        return {
-          x: rect.x + ((cx - clip.left) / clip.width) * rect.w,
-          y: rect.y + ((cy - clip.top) / clip.height) * rect.h,
-        }
-      }
-    }
-    return null
-  }
-
-  const onCatchMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!eyedrop) return
-    if (e.target instanceof Element && e.target.closest('.pk-ed-tools')) {
-      setLoupe(null)
-      return
-    }
-    if (tier === 'shot') {
-      const color = shotAt(e.clientX, e.clientY)
-      if (color) loupeAt(e.clientX, e.clientY, color, `${color} · 点击取色`)
-      else setLoupe(null)
-      return
-    }
-    const doc = sameOriginDoc(pageFrameRef.current)
-    const p = pickTarget(e.clientX, e.clientY)
-    let color: string | null = null
-    let text = '移到左侧页面或右侧预览卡上'
-    if (p) {
-      if (!doc?.defaultView) {
-        text = '这个页面读不到像素，请点色块指定'
-      } else {
-        const W = doc.defaultView.innerWidth
-        const H = doc.defaultView.innerHeight
-        if (p.x < 0 || p.y < 0 || p.x >= W || p.y >= H) {
-          text = '这一点在页面之外'
-        } else {
-          const c = pixelColor(doc, p.x, p.y)
-          if (c.unknown) {
-            text = '这里是图片或矢量元素，读不到像素'
-          } else {
-            color = toHex(c)
-            text = `${color} · 点击取色`
-          }
-        }
-      }
-    }
-    loupeAt(e.clientX, e.clientY, color, text)
-  }
-
-  const onCatchDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!eyedrop || e.button !== 0) return
-    if (e.target instanceof Element && e.target.closest('.pk-ed-tools')) return
-    e.preventDefault()
-    const side = eyedrop
-    if (tier === 'shot') {
-      const hex = shotAt(e.clientX, e.clientY)
-      if (!hex) {
-        setEdHint('请在截图上点一下取色；要换一张，点「换一张截图」。')
-        return
-      }
-      const note =
-        side === 'all'
-          ? `已从截图快速填充 ${hex}（${MODE_LABEL[activeMode]}方案四边）。`
-          : `已从截图取色 ${hex}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[side]}）。`
-      applyEdgeColor(side, hex, note)
-      setEyedrop(null)
-      setLoupe(null)
-      return
-    }
-    const doc = sameOriginDoc(pageFrameRef.current)
-    const p = pickTarget(e.clientX, e.clientY)
-    if (!p) {
-      setEdHint('请在左侧页面或右侧预览卡上点一下取色')
-      return
-    }
-    if (!doc?.defaultView) {
-      setEdHint('这个页面读不到像素，请用系统吸管或点色块指定')
-      return
-    }
-    const W = doc.defaultView.innerWidth
-    const H = doc.defaultView.innerHeight
-    if (p.x < 0 || p.y < 0 || p.x >= W || p.y >= H) {
-      setEdHint('这一点在页面之外，换一处再点')
-      return
-    }
-    const c = pixelColor(doc, p.x, p.y)
-    if (c.unknown) {
-      setEdHint('这里是图片或矢量元素，读不到像素；请用系统吸管或点色块')
-      return
-    }
-    const hex = toHex(c)
-    applyEdgeColor(side, hex)
-    setEyedrop(null)
-    setLoupe(null)
-  }
-
   // ---- what the pointer does on the page ----
 
   const pointOf = (e: { clientX: number; clientY: number }): Point => {
@@ -667,7 +443,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (eyedrop !== null) return
     if (drag.current !== null) return // one pointer draws at a time
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const el = e.target instanceof HTMLElement ? e.target : null
@@ -731,8 +506,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     const nextMode = isFreeCrop(saved.crop, nextLocked) ? 'free' : 'lock'
     const nextRect = saved.crop ? fromCrop(saved.crop) : initialRect(nextLocked, { width: saved.width, height: PICKER_PAGE_HEIGHT })
     const nextSchemes = initialSchemesForCrop(saved.crop, activeMode)
-    setEyedrop(null)
-    setLoupe(null)
     setSize(next)
     setMode(nextMode)
     setRefWidth(saved.width)
@@ -749,8 +522,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
 
   const switchMode = (next: 'lock' | 'free'): void => {
-    setEyedrop(null)
-    setLoupe(null)
     setMode(next)
     if (next === 'lock') {
       setRect((r) => toRatio(r, locked, page))
@@ -802,12 +573,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       })
   }
 
-  // A press of Escape ends a colour being picked before it ends anything else.
   const escape = (): void => {
-    if (eyedrop !== null) {
-      cancelEyedrop()
-      return
-    }
     onClose()
   }
 
@@ -872,30 +638,12 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     target.kind === 'mixed'
       ? '这个页面是 HTTP 的，在 HTTPS 的主屏里打不开（混合内容）。给这个应用设置远程地址后再试。'
       : '这个应用没有可以框选的页面地址。先在「预览」里填一个预览地址。'
-  // Whether the eyedropper is reading a screenshot now, and whether it is still waiting for one.
-  const onShot = eyedrop !== null && tier === 'shot'
-  const shotWaiting = onShot && shot === null
-
-  useEffect(() => {
-    if (!onShot) return
-    const onWinPaste = (e: ClipboardEvent) => {
-      const file = imageFileFrom(e.clipboardData)
-      if (!file) {
-        setEdHint('剪贴板里没有图片：先截图，再粘贴；或点「选择截图文件」。')
-        return
-      }
-      e.preventDefault()
-      loadShot(file)
-    }
-    window.addEventListener('paste', onWinPaste)
-    return () => window.removeEventListener('paste', onWinPaste)
-  }, [onShot, loadShot])
 
   return createPortal(
     <div
       className="pk-scrim"
       onClick={(e) => {
-        if (e.target === e.currentTarget && eyedrop === null) onClose()
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
@@ -906,15 +654,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        onDragOver={(e: ReactDragEvent<HTMLDivElement>) => {
-          // Saying the drop is taken is what lets one happen.
-          if (onShot) e.preventDefault()
-        }}
-        onDrop={(e: ReactDragEvent<HTMLDivElement>) => {
-          if (!onShot) return
-          e.preventDefault()
-          takeTransfer(e.dataTransfer, '拖进来的不是图片：请拖一张截图（PNG、JPG）。')
-        }}
         style={{ '--pk-side': `${columnWidth}px` } as CSSProperties}
       >
         <div className="pk-top">
@@ -959,9 +698,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
           </button>
         </div>
         <div className="pk-main">
-          <div ref={bodyRef} className="pk-body">
+          <div className="pk-body">
             {target.kind === 'url' ? (
-              <div ref={canvasRef} className={eyedrop ? 'pk-canvas is-eyedropping' : 'pk-canvas'} style={{ width: page.width, height: page.height }}>
+              <div ref={canvasRef} className="pk-canvas" style={{ width: page.width, height: page.height }}>
                 <iframe
                   ref={pageFrameRef}
                   className="pk-page"
@@ -1010,7 +749,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               <p className="pk-nopage">{blocked}</p>
             )}
           </div>
-          <div ref={sideRef} className="pk-side">
+          <div className="pk-side">
             <div className="pk-side-in" ref={innerRef}>
               <h4>操作</h4>
               <p>
@@ -1061,7 +800,6 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               </h4>
               {target.kind === 'url' && (
                 <div
-                  ref={miniShellRef}
                   className="pk-shell"
                   style={{ width: Math.round(card.width * previewK), height: Math.round(card.height * previewK) }}
                 >
@@ -1095,10 +833,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     <b>{bandsText}</b>
                     <button
                       type="button"
-                      className={eyedrop === 'all' ? 'pk-icon-btn is-active' : 'pk-icon-btn'}
+                      className="pk-icon-btn"
                       title="留白快速填充"
                       aria-label="留白快速填充"
-                      onClick={() => startEyedrop('all')}
+                      onClick={(e) => openColorInput('all', e.currentTarget)}
                     >
                       <EyedropperIcon />
                     </button>
@@ -1152,7 +890,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               <span>{EDGE_LABEL[s]}</span>
                               <button
                                 type="button"
-                                className={eyedrop === s ? 'pk-swatch is-active' : 'pk-swatch'}
+                                className="pk-swatch"
                                 title="点击指定纯色"
                                 aria-label={`${EDGE_LABEL[s]}颜色`}
                                 style={{ background: swatchBg(edge) }}
@@ -1160,8 +898,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               />
                               <button
                                 type="button"
-                                className={eyedrop === s ? 'pk-btn-xs pk-btn-ed is-active' : 'pk-btn-xs pk-btn-ed'}
-                                onClick={() => startEyedrop(s)}
+                                className="pk-btn-xs pk-btn-ed"
+                                title="点击打开取色器"
+                                onClick={(e) => openColorInput(s, e.currentTarget)}
                               >
                                 <EyedropperIcon />
                                 <span>吸管</span>
@@ -1201,66 +940,17 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
           tabIndex={-1}
           aria-hidden="true"
           onChange={(e) => {
-            const side = colorTargetRef.current
-            if (side) applyEdgeColor(side, e.target.value, `已指定 ${e.target.value.toUpperCase()}（${EDGE_LABEL[side]}）。`)
+            const target = colorTargetRef.current
+            if (!target) return
+            const upper = e.target.value.toUpperCase()
+            const note =
+              target === 'all'
+                ? `已快速填充 ${upper} 到${MODE_LABEL[activeMode]}方案四边。`
+                : `已指定 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
+            applyEdgeColor(target, upper, note)
           }}
         />
-        <input
-          ref={shotInputRef}
-          type="file"
-          accept="image/*"
-          className="pk-file-input"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            // Cleared, so that choosing the same picture again is a change again.
-            e.target.value = ''
-            if (file) loadShot(file)
-          }}
-        />
-        {eyedrop !== null && (
-          <div
-            className={shotWaiting ? 'pk-catch is-waiting' : 'pk-catch'}
-            onPointerMove={onCatchMove}
-            onPointerLeave={() => setLoupe(null)}
-            onPointerDown={onCatchDown}
-          >
-            <div className="pk-ed-banner">
-              {onShot
-                ? shotWaiting
-                  ? `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 截一张这个页面的图，粘贴到这里或拖进来 · Esc 取消`
-                  : `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 在截图上点一下取色 · Esc 取消`
-                : `${eyedrop === 'all' ? `留白快速填充（${MODE_LABEL[activeMode]}方案）` : `吸管取色中（${MODE_LABEL[activeMode]} · ${EDGE_LABEL[eyedrop]}）`} · 在左侧页面或右侧预览卡上点一下 · Esc 取消`}
-            </div>
-            {onShot && (
-              <div className="pk-ed-tools">
-                <div className="pk-ed-tools-row">
-                  <button type="button" className="pk-btn-xs" onClick={() => shotInputRef.current?.click()}>
-                    {shotWaiting ? '选择截图文件' : '换一张截图'}
-                  </button>
-                  <button type="button" className="pk-btn-xs" onClick={cancelEyedrop}>
-                    取消
-                  </button>
-                </div>
-                {shotWaiting && (
-                  <p className="pk-ed-note">
-                    <span className="pk-ed-note-desk">截图：macOS ⇧⌘4 · Windows Win+Shift+S · </span>
-                    iPhone / iPad 电源键＋音量上键
-                  </p>
-                )}
-              </div>
-            )}
-            {onShot && shot !== null && <div ref={mountShot} className="pk-shot" />}
-          </div>
-        )}
       </div>
-      {eyedrop !== null && loupe !== null && (
-        <div ref={loupeRef} className={loupe.color ? 'pk-loupe' : 'pk-loupe is-off'} style={{ left: loupe.x, top: loupe.y }} aria-hidden="true">
-          <i style={{ background: loupe.color ?? 'transparent' }} />
-          <span>{loupe.text}</span>
-        </div>
-      )}
     </div>,
     document.body,
   )
