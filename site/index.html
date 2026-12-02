@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth — 把自建服务和 AI 写的小工具，收进同一块常亮主屏</title>
+<meta name="description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。整个项目编译成单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖；局域网打开即用，配了 Tailscale 也能从外面连回来。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hearth — 把自建服务和 AI 写的小工具，收进同一块常亮主屏">
+<meta property="og:description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 自动打通远程。">
+<meta property="og:image" content="assets/icon-512.png">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script>
+/* Apply the stored appearance before first paint; otherwise follow the system. */
+(function () {
+  try {
+    var m = localStorage.getItem('hearth-mode');
+    if (m === 'light' || m === 'dark' || m === 'night') document.documentElement.setAttribute('data-mode', m);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="./">
+      <img src="assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="#screen">主屏</a>
+      <a href="#devices">多端</a>
+      <a href="#agent">Agent</a>
+      <a href="#quickstart">快速开始</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false">亮</button>
+        <button type="button" data-set-mode="dark" aria-pressed="false">暗</button>
+        <button type="button" data-set-mode="night" aria-pressed="false">夜间</button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth">GitHub<span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================== Hero ============================== -->
+<section class="wrap hero">
+  <p class="eyebrow">开源 · Apache-2.0 · Linux</p>
+  <h1>把自建服务和 AI 写的小工具，<br>收进同一块常亮主屏。</h1>
+  <p class="lede">家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 隔三差五写出来的小网页。Hearth 把它们收到一块主屏上：单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="https://github.com/jcstrong/hearth">在 GitHub 查看</a>
+    <a class="btn" href="#quickstart">从源码构建</a>
+  </div>
+
+  <figure class="hero-screen" id="screen">
+    <div class="screen screen-desk" data-cols="12">
+      <div class="topbar">
+        <div class="tb-name">客厅主机</div>
+        <div class="tb-actions" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <span class="bell"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i class="dot"></i></span>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
+        </div>
+      </div>
+
+      <div class="board" aria-label="Hearth 主屏示意">
+        <!-- XL 8×4 · 官方应用「机器状态」 -->
+        <article class="tile widget w-xl" aria-label="机器状态组件">
+          <header class="w-head">
+            <span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span>
+            <span class="w-title">机器状态</span>
+            <span class="w-time">刚刚</span>
+          </header>
+
+          <div class="chart" aria-hidden="true"><i class="" style="height:22%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:28%"></i><i class="" style="height:24%"></i><i class="" style="height:32%"></i><i class="" style="height:38%"></i><i class="" style="height:44%"></i><i class="" style="height:52%"></i><i class="" style="height:48%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:42%"></i><i class="" style="height:50%"></i><i class="" style="height:58%"></i><i class="" style="height:46%"></i><i class="" style="height:38%"></i><i class="now" style="height:23%"></i></div>
+          <div class="metrics">
+            <div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div>
+            <div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> / 16 GB</i></span><span class="bar"><i style="width:36%"></i></span></div>
+            <div class="metric"><span class="m-l">负载</span><span class="m-v">0.84</span><span class="bar"><i style="width:21%"></i></span></div>
+            <div class="metric"><span class="m-l">温度</span><span class="m-v">46<i>°C</i></span><span class="bar"><i style="width:46%"></i></span></div>
+          </div>
+        </article>
+
+        <!-- M 4×2 · 官方应用「容器」 -->
+        <article class="tile widget w-m" aria-label="容器组件">
+          <header class="w-head">
+            <span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
+            <span class="w-title">容器</span>
+            <span class="w-time">14 个</span>
+          </header>
+          <ul class="rows">
+            <li><i class="dot ok"></i><span>jellyfin</span><em>运行中</em></li>
+            <li><i class="dot ok"></i><span>immich-server</span><em>运行中</em></li>
+            <li><i class="dot exited"></i><span>frigate</span><em>已退出</em></li>
+          </ul>
+        </article>
+
+        <!-- M 4×2 · 通知中心 -->
+        <article class="tile widget w-m" aria-label="通知组件">
+          <header class="w-head">
+            <span class="builtin"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+            <span class="w-title">通知</span>
+            <span class="w-time">2 条未读</span>
+          </header>
+          <ul class="rows">
+            <li class="unread"><span class="nt">备份完成</span><em>耗时 3 分钟</em></li>
+            <li class="unread"><span class="nt">SSL 证书到期提醒</span><em>剩余 23 天</em></li>
+          </ul>
+        </article>
+
+        <!-- M 4×2 · 存储池 -->
+        <article class="tile widget w-m" aria-label="存储池组件">
+          <header class="w-head">
+            <span class="builtin"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path class="acc" d="M16.5 7.5h.01M16.5 16.5h.01"/></svg></span>
+            <span class="w-title">存储池</span>
+            <span class="w-time">1 天前</span>
+          </header>
+          <div class="big"><span class="m-v">4.2<i> TB 可用</i></span><span class="bar"><i style="width:35%"></i></span><span class="sub">共 12 TB · 3 块盘</span></div>
+        </article>
+
+        <!-- S 2×2 · Agent 发布的小页面 -->
+        <article class="tile w-s" aria-label="证书到期提醒小页面">
+          <span class="s-title">证书到期提醒</span>
+          <span class="m-v">23<i> 天</i></span>
+          <span class="sub">3 张证书 · 最近一张 12-25</span>
+        </article>
+
+        <!-- icon 1×1 × 12 -->
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></a>
+        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></a>
+      </div>
+    </div>
+    <figcaption>主屏示意 · 纸墨配色 · 色阶卡片 · 桌面 12 列网格，窄屏自动切 4 列（右上角可切换亮 / 暗 / 夜间）</figcaption>
+  </figure>
+</section>
+
+<!-- ============================== 01 主屏 ============================== -->
+<section class="wrap sec">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">01 · 一块主屏</p>
+      <h2>服务越装越多，入口只有一处</h2>
+      <p>入口散落在书签、便签和聊天记录里，通知也各发各的。Hearth 自动<b>只读</b>扫描本机端口与 Docker 容器，发现的服务进入「添加应用」面板，上不上屏由你决定。</p>
+      <p>图标与 S / M / L / XL 多尺寸卡片混排在同一张网格上，拖拽编辑、自动排布，同一个应用也可以放多份。</p>
+    </div>
+    <div class="sec-visual">
+      <div class="sizes" role="img" aria-label="五种卡片尺寸：icon 1×1、s 2×2、m 4×2、l 4×4、xl 8×4">
+        <figure><div class="mini" style="--c:1"></div><figcaption>icon<br>1×1</figcaption></figure>
+        <figure><div class="mini" style="--c:2"></div><figcaption>s<br>2×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:2"></div><figcaption>m<br>4×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:4"></div><figcaption>l<br>4×4</figcaption></figure>
+        <figure><div class="mini" style="--c:8;--r:4"></div><figcaption>xl<br>8×4</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 02 多端 ============================== -->
+<section class="wrap sec" id="devices">
+  <div class="sec-text">
+    <p class="kicker">02 · 多端布局</p>
+    <h2>桌面、iPad、iPhone 各有专属布局</h2>
+    <p>按「触屏 + 方向 + 屏幕短边」自动切换<b>四份独立布局</b>：iPad 横屏沿用桌面布局、竖屏排成 8 列；iPhone 竖屏 4 列、横屏 8 列横向滑动且不占顶栏。安装成 PWA 后，把旧 iPad 设成「自动锁定：永不」就能挂墙常亮。</p>
+  </div>
+  <div class="devices">
+    <figure class="device ipad">
+      <div class="frame">
+        <div class="screen" data-cols="8">
+        <div class="topbar"><div class="tb-name">iPad 竖屏 · 8 列</div></div>
+        <div class="board" aria-hidden="true">
+          <span class="tile widget w-m"><header class="w-head"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span><span class="w-title">机器状态</span></header><div class="metrics"><div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div><div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> GB</i></span><span class="bar"><i style="width:36%"></i></span></div></div></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+        </div>
+      </div></div>
+      <figcaption>iPad 竖屏</figcaption>
+    </figure>
+
+    <figure class="device iphone">
+      <div class="frame">
+        <div class="screen" data-cols="4">
+        <div class="topbar"><div class="tb-name">iPhone</div></div>
+        <div class="board" aria-hidden="true">
+          <span class="tile widget w-l"><header class="w-head"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span><span class="w-title">机器状态</span></header><div class="metrics"><div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div><div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> GB</i></span><span class="bar"><i style="width:36%"></i></span></div></div></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+        </div>
+      </div></div>
+      <figcaption>iPhone 竖屏 · 4 列</figcaption>
+    </figure>
+
+    <figure class="device iphone landscape">
+      <div class="frame">
+        <div class="screen screen-rail" data-cols="8">
+        <div class="rail" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21"/></svg>
+        </div>
+        <div class="board" aria-hidden="true">
+          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+        </div>
+      </div></div>
+      <figcaption>iPhone 横屏 · 8 列 × 4 行横向滑动，不占顶栏</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================== 03 Agent ============================== -->
+<section class="wrap sec" id="agent">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">03 · Agent 接入</p>
+      <h2>让你的 AI Agent 替你装修与挂组件</h2>
+      <p>通过 <code>hearth mcp</code>（stdio）把你手头的 Agent（如 Claude Code）接进来，说句话就能发布小网页、调整主题、排布卡片，或给已有服务挂小组件——支持框选网页区域、结构化模板与自由组件页。</p>
+      <p>Hearth <b>不内置 LLM</b>，端口绑定、托管、地址回填、通知投递等确定性流程全部由代码包办。</p>
+    </div>
+    <div class="sec-visual">
+      <div class="terminal"><span class="ps">$</span> <span class="cmd">claude mcp add hearth</span> <span class="flag">-- hearth mcp</span></div>
+      <ul class="prompts">
+        <li><span class="who">你</span>「帮我做一个 SSL 证书到期提醒页面，发布到 Hearth 上。」</li>
+        <li><span class="who">你</span>「给 NAS 挂一张磁盘用量卡，放到 Jellyfin 前面。」</li>
+        <li><span class="who">你</span>「把主屏换成青瓷配色，圆角调大一点。」</li>
+      </ul>
+    </div>
+  </div>
+  <dl class="bounds">
+    <div><dt>规则一次说清</dt><dd><code>hearth agent-docs</code> 与 <code>hearth ui spec</code> 提供完整约定与尺寸范围，减少试错。</dd></div>
+    <div><dt>只读优先</dt><dd>端口、Docker 与系统指标只读探测，仅管理 Hearth 自己创建的托管条目。</dd></div>
+    <div><dt>密钥隔离</dt><dd>外部集成密钥仅由用户在设置页录入，保存在本地隔离存储中，不落日志、不进变更快照与提示词。</dd></div>
+    <div><dt>改动可回溯</dt><dd>每次写入生成一条变更记录，支持随时撤销或回滚快照。</dd></div>
+  </dl>
+</section>
+
+<!-- ============================== 04 回溯 ============================== -->
+<section class="wrap sec">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">04 · 可回溯</p>
+      <h2>改坏了，一键回去</h2>
+      <p>你和 Agent 的每一次改动都会记入变更记录，支持单步撤销；主屏停稳 5 分钟后自动保存快照（最多 10 份），还原前可先预览——不会把主屏改乱后无路可退。</p>
+      <p>还原本身也是一条变更，可以再还原，也就是重做。</p>
+    </div>
+    <div class="sec-visual">
+      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一条自动快照可预览与还原">
+        <div class="ch-head">变更记录</div>
+        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">把 demo-a 改为 m</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
+        <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
+        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
+        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 5 分钟 · 自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1">预览</button><button type="button" class="pill" tabindex="-1">还原</button></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 还有 ============================== -->
+<section class="wrap sec">
+  <div class="sec-text">
+    <p class="kicker">还有</p>
+    <h2>克制，但该有的都有</h2>
+  </div>
+  <dl class="feats">
+    <div><dt>统一通知中心</dt><dd>所有脚本与网页往同一个 <code>/api/notify</code> 发消息（也兼容 Bark 请求格式）。免打扰（支持多时段）、按应用静音与历史记录统一管理，再经 PWA Web Push 与 Bark 双出口送达。</dd></div>
+    <div><dt>局域网即用，Tailscale 自动打通远程</dt><dd>没有 Tailscale 就在局域网内使用；接上 Tailscale 后，Hearth 连同它上面托管的网页一起获得远程 HTTPS 访问地址，且只管理自己创建的条目，不擅动你原有的系统配置。</dd></div>
+    <div><dt>开箱内置应用与克制外观</dt><dd>内置「机器状态」与「容器」官方应用。界面采用现代 Bento 网格，不做毛玻璃也不铺大面积色块，提供亮、暗与纯黑夜间三档模式，内置纸墨、青瓷、群青、暮紫四套配色，也支持按 OKLCH 微调并由服务端校验对比度。本页右上角就能切换三档模式。</dd></div>
+  </dl>
+</section>
+
+<!-- ============================== 快速开始 ============================== -->
+<section class="wrap sec" id="quickstart">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">快速开始</p>
+      <h2>两分钟，在局域网里跑起来</h2>
+      <p>需要 <b>Go 1.27+</b> 与 <b>Node.js 24+</b>（仅构建前端需要，运行时无需 Node）。</p>
+      <p><code>make run</code> 默认只监听本机并使用临时目录，适合先体验。在 Linux 上可以用 <code>./bin/hearth service install</code> 装成 systemd 用户服务（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>./bin/hearth doctor</code> 一键自检通知出口、Docker、端口扫描、静态托管与应用健康。</p>
+      <p>在 iPhone 或 iPad 上用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。</p>
+    </div>
+    <div class="sec-visual">
+      <div class="code">
+<pre><code><span class="c"># 克隆并构建前端资源（将内嵌进 Go 二进制）</span>
+git clone https://github.com/jcstrong/hearth.git
+cd hearth
+make web
+
+<span class="c"># 编译并以临时数据目录启动 → http://127.0.0.1:7700</span>
+make run
+
+<span class="c"># 正式在局域网中使用</span>
+make build
+./bin/hearth serve --listen 0.0.0.0:7700</code></pre>
+        <button type="button" class="copy" data-copy="git clone https://github.com/jcstrong/hearth.git">复制</button>
+      </div>
+      <div class="code">
+<pre><code><span class="c"># 把 Agent 接进来（以 Claude Code 为例）</span>
+claude mcp add hearth -- hearth mcp</code></pre>
+        <button type="button" class="copy" data-copy="claude mcp add hearth -- hearth mcp">复制</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notice" role="note">
+    <b>安全边界</b>
+    <p>Hearth V1 目前没有内置登录与访问口令。请仅在可信局域网或 Tailscale 等私有网络中使用，<b>切勿将端口直接暴露到公网</b>。详见仓库中的 <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+  </aside>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。应用图标源自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
+  <nav aria-label="文档">
+    <a href="https://github.com/jcstrong/hearth">GitHub</a>
+    <a href="https://github.com/jcstrong/hearth#readme">README</a>
+    <a href="https://github.com/jcstrong/hearth/blob/main/docs/%E4%BA%A7%E5%93%81%E8%A7%84%E6%A0%BC.md">产品规格</a>
+    <a href="https://github.com/jcstrong/hearth/blob/main/docs/%E8%A7%86%E8%A7%89%E4%B8%8E%E4%BA%A4%E4%BA%92%E8%A7%84%E8%8C%83.md">视觉与交互规范</a>
+    <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">Security</a>
+  </nav>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var KEY = 'hearth-mode';
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-set-mode]'));
+
+  function effective() {
+    var m = root.getAttribute('data-mode');
+    if (m) return m;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function sync() {
+    var cur = effective();
+    buttons.forEach(function (b) {
+      var on = b.getAttribute('data-set-mode') === cur;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = b.getAttribute('data-set-mode');
+      root.setAttribute('data-mode', m);
+      try { localStorage.setItem(KEY, m); } catch (e) {}
+      sync();
+    });
+  });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
+  sync();
+
+  /* Copy buttons: text becomes 已复制 for 1.4 s, the same dwell the product uses. */
+  Array.prototype.slice.call(document.querySelectorAll('.copy')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy') || '';
+      function done(ok) {
+        var old = btn.textContent;
+        btn.textContent = ok ? '已复制' : '复制失败，请手动复制';
+        btn.disabled = true;
+        setTimeout(function () { btn.textContent = old; btn.disabled = false; }, 1400);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      } else {
+        done(false);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
