@@ -1,7 +1,7 @@
 import { dims } from '../grid/sizes'
 import { lanAddress } from '../lib/open'
 import { appSource } from '../lib/source'
-import type { AppContext, AppKind, AppSource, HomeApp, Integration, WidgetDecl, WidgetSize } from '../lib/types'
+import type { AppContext, AppKind, AppSource, HomeApp, Integration, NewLinkApp, PreviewOrientation, WidgetDecl, WidgetSize } from '../lib/types'
 import { isPreviewPage, widgetFor } from '../lib/widget'
 import { formatTime } from '../panels/format'
 
@@ -323,4 +323,70 @@ export function replaceIntegration(list: readonly Integration[], index: number, 
 export function removeIntegration(list: readonly Integration[], index: number): Integration[] {
   if (index < 0 || index >= list.length) return [...list]
   return list.filter((_, i) => i !== index)
+}
+
+export interface NewLinkFormInput {
+  name: string
+  localUrl: string
+  remoteUrl: string
+  icon: string
+  description: string
+  previewUrl: string
+  previewOrientation: PreviewOrientation
+  integrations: readonly Integration[]
+}
+
+export interface NewLinkFormErrors {
+  name: boolean
+  localUrl: boolean
+  remoteUrl: boolean
+  needOneUrl: boolean
+  previewUrl: boolean
+}
+
+export type NewLinkBuildResult =
+  | { ok: true; req: NewLinkApp }
+  | { ok: false; errors: NewLinkFormErrors }
+
+/**
+ * Validates the manual-add / spacer-to-app form and builds NewLinkApp.
+ * Requires a valid name and at least one valid LAN or remote http(s) address;
+ * optional preview_url must also be a valid http(s) address when non-empty.
+ */
+export function buildNewLinkRequest(input: NewLinkFormInput): NewLinkBuildResult {
+  const name = input.name.trim()
+  const localUrl = input.localUrl.trim()
+  const remoteUrl = input.remoteUrl.trim()
+  const previewUrl = input.previewUrl.trim()
+  const desc = input.description.trim()
+
+  const badName = !validLinkName(name)
+  const needOneUrl = localUrl === '' && remoteUrl === ''
+  const badLocal = localUrl !== '' && !validLinkUrl(localUrl)
+  const badRemote = remoteUrl !== '' && !validLinkUrl(remoteUrl)
+  const badPreview = previewUrl !== '' && !validLinkUrl(previewUrl)
+
+  if (badName || needOneUrl || badLocal || badRemote || badPreview) {
+    return {
+      ok: false,
+      errors: {
+        name: badName,
+        localUrl: badLocal,
+        remoteUrl: badRemote,
+        needOneUrl,
+        previewUrl: badPreview,
+      },
+    }
+  }
+
+  const req: NewLinkApp = { name }
+  if (localUrl !== '') req.local_url = localUrl
+  if (remoteUrl !== '') req.remote_url = remoteUrl
+  if (input.icon !== '') req.icon = input.icon
+  if (desc !== '') req.description = desc
+  if (previewUrl !== '') req.preview_url = previewUrl
+  if (input.previewOrientation !== 'auto') req.preview_orientation = input.previewOrientation
+  if (input.integrations.length > 0) req.integrations = [...input.integrations]
+
+  return { ok: true, req }
 }

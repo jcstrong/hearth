@@ -388,3 +388,68 @@ func TestMCPXiaomusicWidgetNoFakeApp(t *testing.T) {
 		t.Fatalf("widget_remove: err=%v res=%s", err, text(t, rmRes))
 	}
 }
+
+func TestMCPAppAddLinkAndSetMetaIntegrations(t *testing.T) {
+	cs, st := connectV1(t)
+	ctx := context.Background()
+
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "app_add_link", Arguments: map[string]any{
+		"agent":               "openclaw",
+		"name":                "Immich",
+		"local_url":           "http://192.168.1.10:2283/",
+		"remote_url":          "https://immich.example.ts.net/",
+		"preview_url":         "http://192.168.1.10:2283/",
+		"preview_orientation": "portrait",
+		"integrations": []map[string]any{
+			{"name": "immich-api", "url": "http://192.168.1.10:2283/api", "auth_kind": "header", "auth_name": "x-api-key", "key": "immich-secret-1234"},
+		},
+	}})
+	if err != nil || res.IsError {
+		t.Fatalf("app_add_link: err=%v res=%s", err, text(t, res))
+	}
+	raw := text(t, res)
+	if strings.Contains(raw, "immich-secret-1234") {
+		t.Fatalf("raw secret leaked in MCP app_add_link response: %s", raw)
+	}
+	var added service.HomeApp
+	if err := json.Unmarshal([]byte(raw), &added); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if added.LocalURL != "http://192.168.1.10:2283/" || added.RemoteURL != "https://immich.example.ts.net/" || added.PreviewOrientation != "portrait" {
+		t.Fatalf("added = %+v", added)
+	}
+
+	// Update local_url, remote_url, and rotate integration key via app_set_meta.
+	res2, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "app_set_meta", Arguments: map[string]any{
+		"agent":      "openclaw",
+		"app_id":     added.ID,
+		"local_url":  "http://192.168.1.12:2283/",
+		"remote_url": "https://immich2.example.ts.net/",
+		"integrations": []map[string]any{
+			{"name": "immich-api", "url": "http://192.168.1.12:2283/api", "auth_kind": "header", "auth_name": "x-api-key", "key": "immich-secret-5678"},
+		},
+	}})
+	if err != nil || res2.IsError {
+		t.Fatalf("app_set_meta: err=%v res=%s", err, text(t, res2))
+	}
+	if strings.Contains(text(t, res2), "immich-secret-5678") {
+		t.Fatalf("raw secret leaked in MCP app_set_meta response: %s", text(t, res2))
+	}
+	secs, err := st.Reads().IntegrationSecrets(ctx, added.ID)
+	if err != nil || secs["immich-api"] != "immich-secret-5678" {
+		t.Fatalf("stored secret = %+v err=%v", secs, err)
+	}
+
+	// Agent cannot drop an integration that has a saved key.
+	res3, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "app_set_meta", Arguments: map[string]any{
+		"agent":        "openclaw",
+		"app_id":       added.ID,
+		"integrations": []map[string]any{},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res3.IsError || !strings.Contains(text(t, res3), "param_not_agent_writable") {
+		t.Fatalf("expected param_not_agent_writable, got: %s", text(t, res3))
+	}
+}

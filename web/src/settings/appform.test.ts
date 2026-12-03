@@ -8,6 +8,7 @@ import {
   ROTATE_CONFIRM,
   ROTATE_CONFIRM_TITLE,
   addressMeta,
+  buildNewLinkRequest,
   configuredCount,
   dateTimeText,
   deleteConfirmBody,
@@ -394,4 +395,60 @@ test('the two confirms', () => {
     deleteConfirmBody('进京证管家'),
     '删除「进京证管家」？主屏上它的所有位置都会移除；Hearth 为它创建的远程访问配置也会删除，应用自己的程序和文件不受影响。之后可在「添加应用 › 发现 · 未采纳」里恢复，组件与集成的密钥不会一起恢复。',
   )
+})
+
+test('buildNewLinkRequest: requires name and at least one valid URL, keeps optional preview & integrations', () => {
+  const empty = buildNewLinkRequest({
+    name: ' ',
+    localUrl: '',
+    remoteUrl: '',
+    icon: '',
+    description: '',
+    previewUrl: '',
+    previewOrientation: 'auto',
+    integrations: [],
+  })
+  assert.deepEqual(empty, {
+    ok: false,
+    errors: { name: true, localUrl: false, remoteUrl: false, needOneUrl: true, previewUrl: false },
+  })
+
+  const badUrls = buildNewLinkRequest({
+    name: 'Plex',
+    localUrl: 'not-a-url',
+    remoteUrl: 'ftp://plex.example',
+    icon: '',
+    description: '',
+    previewUrl: 'javascript:alert(1)',
+    previewOrientation: 'portrait',
+    integrations: [],
+  })
+  assert.deepEqual(badUrls, {
+    ok: false,
+    errors: { name: false, localUrl: true, remoteUrl: true, needOneUrl: false, previewUrl: true },
+  })
+
+  const full = buildNewLinkRequest({
+    name: ' Plex ',
+    localUrl: ' http://192.168.1.10:32400/ ',
+    remoteUrl: ' https://plex.ts.net/ ',
+    icon: 'lib:plex',
+    description: ' 媒体库 ',
+    previewUrl: ' http://192.168.1.10:32400/web ',
+    previewOrientation: 'landscape',
+    integrations: [{ name: 'plex-api', url: 'http://192.168.1.10:32400', auth_kind: 'header', auth_name: 'X-Plex-Token', key: 'sec' }],
+  })
+  assert.deepEqual(full, {
+    ok: true,
+    req: {
+      name: 'Plex',
+      local_url: 'http://192.168.1.10:32400/',
+      remote_url: 'https://plex.ts.net/',
+      icon: 'lib:plex',
+      description: '媒体库',
+      preview_url: 'http://192.168.1.10:32400/web',
+      preview_orientation: 'landscape',
+      integrations: [{ name: 'plex-api', url: 'http://192.168.1.10:32400', auth_kind: 'header', auth_name: 'X-Plex-Token', key: 'sec' }],
+    },
+  })
 })

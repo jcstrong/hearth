@@ -17,7 +17,7 @@
    - agent 可在受控参数范围内修改主题（配色方案、中性色、卡片形态、圆角、间距、亮暗模式）并新增配色方案与中性色（由服务端校验范围与对比度）；
    - 不开放主屏主题的自定义 CSS（组件页自带样式不受此限）；图标风格（`icons`）、桌面流向（`flow`）与横向行数（`band_rows`）仅用户可改。
 5. **集成与只读代理 / 托管预览边界**：
-   - 外部 API 地址、鉴权方式与密钥由用户在 Hearth 应用设置中托管；密钥仅存于服务端密文表，**严禁 agent 写入或清除密钥（`param_not_agent_writable`），也不得把密钥硬编码进 HTML/URL**；
+   - 外部 API 地址、鉴权方式与密钥由服务端统一托管；密钥仅存于服务端密文表（`app_integration_secrets`），**只写不读**，不落日志、不进变更快照与提示词（仅露 `key_hint`），**也不得把密钥硬编码进 HTML/URL**；Agent 在已知密钥时可通过 `app_add_link` / `app_set_meta`（及对应 CLI）直接填入或更新密钥，但**严禁 Agent 清除或删除已有密钥（`param_not_agent_writable`）**；
    - Agent 需要核对上游接口字段时调用只读 MCP 工具 `app_api_get`（或 `hearth app api`）；Hearth 托管组件与自定义预览页直接请求同源只读代理 `GET /api/apps/<id>/integrations/<name>/proxy/<path>`；
    - 对无法直接 iframe 嵌入的需要登录应用，agent 可用 `widget_set` 传入 `as_preview: true`（`source=page`、`hosting=hearth`，`sizes` 可为空）托管自定义交互预览页于 `/w/<app_id>/<name>` 并自动绑定 `preview_url`；
    - 组件支持已有页面区域裁剪（A）、结构化模板（B）与受控自由页（C），其中 B 与 C 由 agent 按用户需求选择，Hearth 提供能力、画布与校验约束，并在新建 App/链接命中已有端口或地址时代码级拦截，禁止为挂组件新建假 App；组件登记统一走 `widget_set` / `widget_remove` / `widget_clear_crop`（`app_set_meta` 不再声明组件），Hearth 托管页登记时跑静态 lint（只警告不拦截）并向 `app_context` 回传实测溢出反馈。

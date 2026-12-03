@@ -219,10 +219,15 @@ type Integration struct {
 
 // NewLinkApp creates a link app.
 type NewLinkApp struct {
-	Name        string `json:"name"`
-	URL         string `json:"url"`
-	Description string `json:"description,omitempty"`
-	Icon        string `json:"icon,omitempty"`
+	Name               string        `json:"name"`
+	URL                string        `json:"url,omitempty"`
+	LocalURL           string        `json:"local_url,omitempty"`
+	RemoteURL          string        `json:"remote_url,omitempty"`
+	Description        string        `json:"description,omitempty"`
+	Icon               string        `json:"icon,omitempty"`
+	PreviewURL         string        `json:"preview_url,omitempty"`
+	PreviewOrientation string        `json:"preview_orientation,omitempty"`
+	Integrations       []Integration `json:"integrations,omitempty"`
 }
 
 // AppMetaPatch changes an app's metadata. nil keeps a field.
@@ -782,6 +787,13 @@ func newAppID(ctx context.Context, r store.Reads, name, fallback string) (string
 // the app's access port forwards to it, and「暴露」becomes possible; a public
 // address stays a plain link that opens where it points.
 func (s *AppService) AddLink(ctx context.Context, a Actor, req NewLinkApp) (App, error) {
+	return s.AddLinkAskedFrom(ctx, a, req, nil)
+}
+
+// AddLinkAskedFrom is AddLink with the framing origins of the caller so a
+// preview_url whose Content-Security-Policy frame-ancestors names hosts can be
+// checked against them.
+func (s *AppService) AddLinkAskedFrom(ctx context.Context, a Actor, req NewLinkApp, framers []string) (App, error) {
 	if err := a.validate(); err != nil {
 		return App{}, err
 	}
@@ -789,22 +801,107 @@ func (s *AppService) AddLink(ctx context.Context, a Actor, req NewLinkApp) (App,
 	if n := utf8.RuneCountInString(req.Name); n < 1 || n > 40 {
 		return App{}, herr.New("invalid_argument", "name must be 1–40 characters", "pass a short display name")
 	}
-	if err := validateLinkURL(req.URL); err != nil {
-		return App{}, err
+	rawURL := strings.TrimSpace(req.URL)
+	localURL := strings.TrimSpace(req.LocalURL)
+	remoteURL := strings.TrimSpace(req.RemoteURL)
+	if rawURL == "" && localURL == "" && remoteURL == "" {
+		return App{}, validateLinkURL("")
+	}
+	for _, u := range []string{rawURL, localURL, remoteURL} {
+		if u != "" {
+			if err := validateLinkURL(u); err != nil {
+				return App{}, err
+			}
+		}
+	}
+	openURL := rawURL
+	if openURL == "" {
+		switch {
+		case localURL != "" && !isLoopbackOrigin(localURL):
+			openURL = localURL
+		case remoteURL != "":
+			openURL = remoteURL
+		default:
+			openURL = localURL
+		}
+	}
+	if localURL == "" {
+		if lu, ok := s.d.linkLocalURL(App{URL: openURL}); ok && lu != "" {
+			localURL = lu
+		}
 	}
 	if req.Icon != "" {
 		if err := validateIconRef("src", req.Icon, true); err != nil {
 			return App{}, err
 		}
 	}
-	if err := s.checkDuplicateURL(ctx, req.URL); err != nil {
-		return App{}, err
+	checkedURLs := map[string]bool{}
+	for _, u := range []string{openURL, localURL, remoteURL} {
+		if u == "" || checkedURLs[u] {
+			continue
+		}
+		checkedURLs[u] = true
+		if err := s.checkDuplicateURL(ctx, u); err != nil {
+			return App{}, err
+		}
+	}
+	previewURL := strings.TrimSpace(req.PreviewURL)
+	if previewURL != "" {
+		if err := validateLinkURL(previewURL); err != nil {
+			he := herr.From(err)
+			return App{}, herr.New("invalid_url", "preview_"+he.Message, he.FixHint)
+		}
+		if err := s.d.probeEmbedRefused(ctx, previewURL, framers); err != nil {
+			return App{}, err
+		}
+	}
+	previewOrientation := strings.TrimSpace(req.PreviewOrientation)
+	if previewOrientation == previewAuto {
+		previewOrientation = ""
+	}
+	switch previewOrientation {
+	case "", "portrait", "landscape":
+	default:
+		return App{}, herr.New("invalid_orientation",
+			fmt.Sprintf("preview_orientation %q is not one of %s", req.PreviewOrientation, previewOrientations),
+			"use auto, portrait or landscape, or an empty string for auto")
+	}
+	var integrationsJSON string
+	toPut := map[string]string{}
+	if len(req.Integrations) > 0 {
+		norm, err := normalizeIntegrations(req.Integrations)
+		if err != nil {
+			return App{}, err
+		}
+		if a.IsAgent() {
+			for _, x := range norm {
+				if x.ClearKey {
+					return App{}, herr.New("param_not_agent_writable",
+						"agents cannot clear integration keys",
+						"omit clear_key when creating or updating integrations")
+				}
+			}
+		}
+		sanitized := make([]Integration, 0, len(norm))
+		for _, x := range norm {
+			if x.AuthKind != "" && strings.TrimSpace(x.Key) != "" {
+				sec := strings.TrimSpace(x.Key)
+				toPut[x.Name] = sec
+				x.KeyHint = hintOfSecret(sec)
+			}
+			x.Key = ""
+			x.ClearKey = false
+			sanitized = append(sanitized, x)
+		}
+		b, _ := json.Marshal(sanitized)
+		integrationsJSON = string(b)
 	}
 	now := s.d.Now().Unix()
-	localURL, _ := s.d.linkLocalURL(App{URL: req.URL})
 	app := App{
 		HostID: "local", Name: req.Name, Description: req.Description, Kind: "link",
-		URL: req.URL, LocalURL: localURL, Owner: string(a), Source: "manual", Status: "active", CreatedAt: now, UpdatedAt: now,
+		URL: openURL, LocalURL: localURL, RemoteURL: remoteURL,
+		Owner: string(a), Source: "manual", Status: "active", CreatedAt: now, UpdatedAt: now,
+		Integrations: integrationsJSON, PreviewURL: previewURL, PreviewOrientation: previewOrientation,
 	}
 	err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		id, err := newAppID(ctx, tx.Reads, req.Name, "")
@@ -819,6 +916,11 @@ func (s *AppService) AddLink(ctx context.Context, a Actor, req NewLinkApp) (App,
 			raw, _ := json.Marshal(IconDef{Src: req.Icon})
 			if err := tx.SetAppAppearance(ctx, id, app.Name, string(raw), now); err != nil {
 				return storeErr(err, "failed to save the icon")
+			}
+		}
+		for putName, sec := range toPut {
+			if err := tx.PutIntegrationSecret(ctx, id, putName, sec, now); err != nil {
+				return storeErr(err, "failed to save integration secret")
 			}
 		}
 		return s.d.giveAccessPort(ctx, tx, id, app, now)
@@ -1006,10 +1108,10 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 		if a.IsAgent() {
 			for _, x := range normIntegrations {
-				if strings.TrimSpace(x.Key) != "" || x.ClearKey {
+				if x.ClearKey {
 					return zero, herr.New("param_not_agent_writable",
-						"agents cannot set or clear integration keys",
-						"omit key and clear_key; users manage API keys in Hearth Settings")
+						"agents cannot clear existing integration keys",
+						"omit clear_key; users clear saved API keys in Hearth Settings")
 				}
 			}
 		}
@@ -1211,6 +1313,11 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 				if !kept[oldName] {
 					toDel = append(toDel, oldName)
 				}
+			}
+			if a.IsAgent() && len(toDel) > 0 {
+				return herr.New("param_not_agent_writable",
+					"agents cannot clear existing integration keys",
+					"keep integrations that have saved keys (with their auth_kind) or let the user remove them in Hearth Settings")
 			}
 			droppedKeys = append([]string(nil), toDel...)
 			b, _ := json.Marshal(sanitized)

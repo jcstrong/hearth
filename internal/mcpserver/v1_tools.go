@@ -70,12 +70,24 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_add_link",
 		Description: "Add a brand-new link app (any http(s) address) to Hearth; it appears on the home screen as an icon. " +
+			"Supply at least one of url, local_url or remote_url; optionally configure preview_url, preview_orientation and integrations (with write-only API key if already known). " +
 			"DO NOT call this to attach a widget to an existing or discovered app (duplicate URLs/ports are rejected): use widget_set on the existing app_id instead. Applies immediately.",
 	}, writeV1(get, func(in addLinkIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in addLinkIn) (any, error) {
-			app, err := svc.Apps.AddLink(ctx, a, service.NewLinkApp{
-				Name: in.Name, URL: in.URL, Description: in.Description, Icon: in.Icon,
-			})
+			req := service.NewLinkApp{
+				Name:               in.Name,
+				URL:                in.URL,
+				LocalURL:           in.LocalURL,
+				RemoteURL:          in.RemoteURL,
+				Description:        in.Description,
+				Icon:               in.Icon,
+				PreviewURL:         in.PreviewURL,
+				PreviewOrientation: in.PreviewOrientation,
+			}
+			if in.Integrations != nil {
+				req.Integrations = integrationDecls(*in.Integrations)
+			}
+			app, err := svc.Apps.AddLinkAskedFrom(ctx, a, req, in.PreviewFrom)
 			if err != nil {
 				return nil, err
 			}
@@ -84,7 +96,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_set_meta",
-		Description: "Change an app's name, description, url (links only), workdir, icon, the APIs it integrates and its interactive preview (preview_url, preview_orientation). " +
+		Description: "Change an app's name, description, url (links only), local_url / remote_url (links or discovered apps), workdir, icon, the APIs it integrates (including write-only API key when already known; never clearing existing saved keys) and its interactive preview (preview_url, preview_orientation). " +
 			"workdir is where what the app is made of lives on this machine, as an absolute path (~ allowed); \"\" clears it. " +
 			"By kind: service — the app's code directory; static — the directory the page's source was published from, not Hearth's copy; " +
 			"link and discovered — the directory the service runs from on this machine (a process's working directory, a container's compose project directory, never a path inside the container), " +
@@ -94,7 +106,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 			"Register or update a widget with widget_set, take one away with widget_remove. Recorded; revert with change_revert.",
 	}, writeV1(get, func(in setMetaIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in setMetaIn) (any, error) {
-			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL, Workdir: in.Workdir,
+			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL, LocalURL: in.LocalURL, RemoteURL: in.RemoteURL, Workdir: in.Workdir,
 				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation}
 			if in.Icon != nil {
 				p.Icon = &service.IconPatch{Src: in.Icon.Src, Dark: in.Icon.Dark, Mono: in.Icon.Mono, Glyph: in.Icon.Glyph}
@@ -324,8 +336,9 @@ type integrationIn struct {
 	Name     string `json:"name" jsonschema:"what the app reads, e.g. 高德地图 API"`
 	URL      string `json:"url,omitempty" jsonschema:"API base URL; no keys or tokens in the URL"`
 	Note     string `json:"note,omitempty" jsonschema:"what it is used for"`
-	AuthKind string `json:"auth_kind,omitempty" jsonschema:"optional auth mode: none, bearer, header or query (secrets stay in Hearth Settings)"`
+	AuthKind string `json:"auth_kind,omitempty" jsonschema:"optional auth mode: none, bearer, header or query"`
 	AuthName string `json:"auth_name,omitempty" jsonschema:"header or query parameter name when auth_kind is header or query"`
+	Key      string `json:"key,omitempty" jsonschema:"optional write-only API secret when already known; stored server-side only (masked as key_hint), never readable in plaintext and cannot be cleared by agents"`
 }
 
 type appAPIGetIn struct {
@@ -359,17 +372,23 @@ func integrationDecls(xs []integrationIn) []service.Integration {
 	}
 	out := make([]service.Integration, 0, len(xs))
 	for _, x := range xs {
-		out = append(out, service.Integration{Name: x.Name, URL: x.URL, Note: x.Note, AuthKind: x.AuthKind, AuthName: x.AuthName})
+		out = append(out, service.Integration{Name: x.Name, URL: x.URL, Note: x.Note, AuthKind: x.AuthKind, AuthName: x.AuthName, Key: x.Key})
 	}
 	return out
 }
 
 type addLinkIn struct {
-	Agent       string `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
-	Name        string `json:"name" jsonschema:"display name, 1–40 characters"`
-	URL         string `json:"url" jsonschema:"full http(s) address, no user:password"`
-	Icon        string `json:"icon,omitempty" jsonschema:"icon reference: URL, data:image/, emoji or lib:<slug>"`
-	Description string `json:"description,omitempty" jsonschema:"one-line description"`
+	Agent              string           `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
+	Name               string           `json:"name" jsonschema:"display name, 1–40 characters"`
+	URL                string           `json:"url,omitempty" jsonschema:"primary http(s) address, no user:password (optional if local_url or remote_url is set)"`
+	LocalURL           string           `json:"local_url,omitempty" jsonschema:"LAN http(s) address, no user:password"`
+	RemoteURL          string           `json:"remote_url,omitempty" jsonschema:"remote http(s) address, no user:password"`
+	Icon               string           `json:"icon,omitempty" jsonschema:"icon reference: URL, data:image/, emoji or lib:<slug>"`
+	Description        string           `json:"description,omitempty" jsonschema:"one-line description"`
+	PreviewURL         string           `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address; a page seen refusing to be framed is rejected (preview_not_embeddable)"`
+	PreviewOrientation string           `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
+	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700"`
+	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"optional integrated APIs (including write-only key if already known)"`
 }
 
 type setMetaIn struct {
@@ -378,6 +397,8 @@ type setMetaIn struct {
 	Name               *string          `json:"name,omitempty" jsonschema:"display name, 1–40 characters"`
 	Description        *string          `json:"description,omitempty" jsonschema:"one-line description"`
 	URL                *string          `json:"url,omitempty" jsonschema:"open address; links only"`
+	LocalURL           *string          `json:"local_url,omitempty" jsonschema:"LAN address; links or discovered apps"`
+	RemoteURL          *string          `json:"remote_url,omitempty" jsonschema:"remote address; links or discovered apps"`
 	Workdir            *string          `json:"workdir,omitempty" jsonschema:"code directory on this machine, an absolute path (~ expanded): service — the app's code; static — where the page's source is; link — where a service of this machine runs from; \"\" clears; none for official apps or services on other machines"`
 	Icon               *iconIn          `json:"icon,omitempty"`
 	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"replace all integration declarations"`

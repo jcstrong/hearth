@@ -108,7 +108,7 @@ func (h *handler) addLink(w http.ResponseWriter, r *http.Request) {
 		h.writeUIError(w, err)
 		return
 	}
-	app, err := h.svc.Apps.AddLink(r.Context(), service.ActorUser, req)
+	app, err := h.svc.Apps.AddLinkAskedFrom(r.Context(), service.ActorUser, req, framingOrigins(r))
 	if err != nil {
 		h.writeUIError(w, err)
 		return

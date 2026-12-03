@@ -401,9 +401,14 @@ export interface WidgetCheckResponse {
 }
 export interface NewLinkApp {
   name: string
-  url: string
+  url?: string
+  local_url?: string
+  remote_url?: string
   description?: string
   icon?: string
+  preview_url?: string
+  preview_orientation?: PreviewOrientation
+  integrations?: Integration[]
 }
 
 /** An app as the registry stores it: what GET /api/apps and the publish / unpublish outputs carry. */

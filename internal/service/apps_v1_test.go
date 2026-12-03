@@ -789,3 +789,51 @@ func TestPlanUnpublish(t *testing.T) {
 		t.Fatalf("exposures after the dry runs = %+v err = %v", exps, err)
 	}
 }
+
+func TestAddLinkExtendedFieldsAndAgentKeyPolicy(t *testing.T) {
+	svc, st := newV1Svc(t)
+	ctx := context.Background()
+
+	// Creating with local_url + remote_url + preview_url + preview_orientation + integrations (with key)
+	app, err := svc.Apps.AddLinkAskedFrom(ctx, "agent:bot", NewLinkApp{
+		Name:               "Plex",
+		LocalURL:           "http://192.168.1.10:32400/",
+		RemoteURL:          "https://plex.example.ts.net/",
+		PreviewURL:         "http://192.168.1.10:32400/web",
+		PreviewOrientation: "landscape",
+		Integrations: []Integration{
+			{Name: "plex-api", URL: "http://192.168.1.10:32400", AuthKind: "header", AuthName: "X-Plex-Token", Key: "plex-secret-1234"},
+		},
+	}, nil)
+	if err != nil {
+		t.Fatalf("AddLinkAskedFrom: %v", err)
+	}
+	if app.URL != "http://192.168.1.10:32400/" || app.LocalURL != "http://192.168.1.10:32400/" || app.RemoteURL != "https://plex.example.ts.net/" {
+		t.Fatalf("urls = %+v", app)
+	}
+	if app.PreviewURL != "http://192.168.1.10:32400/web" || app.PreviewOrientation != "landscape" {
+		t.Fatalf("preview = %q %q", app.PreviewURL, app.PreviewOrientation)
+	}
+	if strings.Contains(app.Integrations, "plex-secret-1234") {
+		t.Fatalf("raw secret leaked into apps.integrations: %s", app.Integrations)
+	}
+	secs, err := st.Reads().IntegrationSecrets(ctx, app.ID)
+	if err != nil || secs["plex-api"] != "plex-secret-1234" {
+		t.Fatalf("stored secret = %+v err = %v", secs, err)
+	}
+	ac, err := svc.UI.AppContext(ctx, app.ID)
+	if err != nil || len(ac.Integrations) != 1 || ac.Integrations[0].KeyHint == "" {
+		t.Fatalf("context integrations = %+v err = %v", ac.Integrations, err)
+	}
+
+	// Agent cannot pass clear_key on AddLink.
+	if _, err := svc.Apps.AddLinkAskedFrom(ctx, "agent:bot", NewLinkApp{
+		Name: "Other",
+		URL:  "http://192.168.1.11:8080/",
+		Integrations: []Integration{
+			{Name: "api", AuthKind: "bearer", ClearKey: true},
+		},
+	}, nil); errCode(err) != "param_not_agent_writable" {
+		t.Fatalf("agent clear_key on AddLink code = %s, want param_not_agent_writable", errCode(err))
+	}
+}

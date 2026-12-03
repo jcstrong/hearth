@@ -106,12 +106,16 @@ func isBuiltinOwnPage(rawURL, appID string) bool {
 // probeEmbed makes the request behind an embed check and reads nothing of the
 // answer but the status line and the headers.
 func (s *UIService) probeEmbed(ctx context.Context, res EmbedCheckResult, ancestors []string) EmbedCheckResult {
+	return s.d.probeEmbed(ctx, res, ancestors)
+}
+
+func (d *Deps) probeEmbed(ctx context.Context, res EmbedCheckResult, ancestors []string) EmbedCheckResult {
 	u, err := url.Parse(strings.TrimSpace(res.URL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		res.Reason = EmbedCheckInvalidURL
 		return res
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.d.embedCheckTimeout())
+	ctx, cancel := context.WithTimeout(ctx, d.embedCheckTimeout())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -121,7 +125,7 @@ func (s *UIService) probeEmbed(ctx context.Context, res EmbedCheckResult, ancest
 	// What a browser asks for when it loads a page into a frame.
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
 	req.Header.Set("User-Agent", "hearth-embed-check")
-	resp, err := s.embedClient().Do(req)
+	resp, err := d.embedClient().Do(req)
 	if err != nil {
 		res.Reason = EmbedCheckUnreachable
 		return res
@@ -202,7 +206,14 @@ func (s *UIService) previewRefused(ctx context.Context, appID, v string, framers
 	if cur, err := r.AppMeta(ctx, appID); err == nil && cur.PreviewURL == v {
 		return nil
 	}
-	res := s.probeEmbed(ctx, EmbedCheckResult{URL: v, Reason: EmbedCheckInvalidURL, CheckedAt: s.d.Now().UnixMilli()}, framers)
+	return s.d.probeEmbedRefused(ctx, v, framers)
+}
+
+func (d *Deps) probeEmbedRefused(ctx context.Context, v string, framers []string) error {
+	if v == "" || strings.HasPrefix(v, "/w/") {
+		return nil
+	}
+	res := d.probeEmbed(ctx, EmbedCheckResult{URL: v, Reason: EmbedCheckInvalidURL, CheckedAt: d.Now().UnixMilli()}, framers)
 	switch res.Reason {
 	case EmbedCheckXFrameOptions:
 		return herr.New(EmbedRefused,
@@ -219,10 +230,10 @@ func (s *UIService) previewRefused(ctx context.Context, appID, v string, framers
 // embedClient is the client of embed probes: the transport of the process's
 // client, so the machine's proxy settings apply, the probe's own timeout, and
 // no redirect to another origin.
-func (s *UIService) embedClient() *http.Client {
-	c := &http.Client{Timeout: s.d.embedCheckTimeout(), CheckRedirect: sameOriginRedirect}
-	if s.d.HTTP != nil {
-		c.Transport = s.d.HTTP.Transport
+func (d *Deps) embedClient() *http.Client {
+	c := &http.Client{Timeout: d.embedCheckTimeout(), CheckRedirect: sameOriginRedirect}
+	if d.HTTP != nil {
+		c.Transport = d.HTTP.Transport
 	}
 	return c
 }

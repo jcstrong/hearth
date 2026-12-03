@@ -109,8 +109,8 @@ how it looks and where it sits. Use the MCP tools or the same-named CLI commands
 - theme_get / theme_set    hearth theme get / set --scheme --neutral --card --radius --gap --mode
 - palette_upsert / _remove hearth palette upsert -f p.json / remove <id>
 - change_list / _revert    hearth change list / revert <change_id> [--cascade]
-- app_set_meta             hearth app meta <id> --name --description --workdir --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>' --preview-url <url|""> [--preview-orientation auto|portrait|landscape] [--preview-from <origin>]   (no widgets; the integration's last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query, the key is entered in Hearth Settings; the preview flags set the interactive preview, see "The interactive preview")
-- app_add_link             hearth app add --name <n> --url <u>
+- app_set_meta             hearth app meta <id> --name --description --url --local-url --remote-url --workdir --integration '<name>|<url>|<note>|<auth_kind>|<auth_name>' [--integration-key '<name>=<secret>' | --integration-key-env '<name>=<ENV>'] --preview-url <url|""> [--preview-orientation auto|portrait|landscape] [--preview-from <origin>]   (no widgets; the integration's last two parts are optional: auth_kind none|bearer|header|query, auth_name for header|query; agents may write/update write-only keys when already known, never clear existing keys; the preview flags set the interactive preview, see "The interactive preview")
+- app_add_link             hearth app add --name <n> (--url <u> | --local-url <u> | --remote-url <u>) [--preview-url <u>] [--preview-orientation auto|portrait|landscape] [--integration ...] [--integration-key ...]
 - app_expose               hearth app expose <id>
 - widget_set / _remove     hearth app widget set <id> <name> --source embed|template|page --sizes s,m [--refresh 300] [--file ./w.html] [--hosting hearth|app] [--place-size m] [--as-preview] --agent <name> [--dry-run] [--json] / rm <id> <name>
 - widget_clear_crop        hearth app widget clear-crop <id> <name> --size s|m|l|xl
@@ -438,13 +438,17 @@ are left. Never create a new app to host a widget, and never handle keys.
 		title: "## Integrations (Hearth)",
 		body: `
 When an app reads data from another service (Plex, Immich, etc.), declare it via
-app_set_meta (auth_kind: none|bearer|header|query, auth_name for header|query, e.g. X-Api-Key or t)
-or hearth app meta <id> --integration '<name>|<url>|<what it reads>|<auth_kind>|<auth_name>'
-(the last two parts are optional, e.g. '...|header|X-Plex-Token' or '...|bearer';
-hearth app publish takes the same flag), or let the user configure the URL, auth mode and API key in
-Hearth Settings › 应用详情 › 集成的 API.
-- Secrets entered in Hearth Settings are held on the server only (masked as key_hint);
-  no tool takes the key, so never embed API keys into HTML or URLs.
+app_set_meta / app_add_link (auth_kind: none|bearer|header|query, auth_name for header|query,
+e.g. X-Api-Key or t) or hearth app meta <id> / hearth app add --integration
+'<name>|<url>|<what it reads>|<auth_kind>|<auth_name>' (the last two parts are optional,
+e.g. '...|header|X-Plex-Token' or '...|bearer'; hearth app publish takes the same flag),
+or let the user configure the URL, auth mode and API key in Hearth Settings › 应用详情 › 集成的 API.
+- Write-only API keys: if you already know the API key (e.g. from the user or a local config),
+  you may pass it directly via integration.key in MCP (app_add_link / app_set_meta) or
+  --integration-key / --integration-key-env in CLI. Secrets are stored server-side only (masked
+  as key_hint), never logged, never stored in snapshots/prompts, and never readable in plaintext.
+  Agents cannot clear or delete existing saved keys (param_not_agent_writable).
+- Never embed API keys into HTML or URLs.
 - To inspect response schemas while building a widget or interactive preview, call MCP tool
   app_api_get (or hearth app api <app_id> <name> <path>).
 - Proxy routes & sandbox CORS: GET /api/apps/<app_id>/integrations/<name>/proxy and

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -82,7 +83,7 @@ const integrationFlagUsage = "<name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"
 // integrationFlagHelp is the one-line help of --integration on the commands
 // that take it.
 const integrationFlagHelp = "integrated API '" + integrationFlagUsage + "', repeatable; url and note may be empty, " +
-	"auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (the key itself is entered in Hearth Settings)"
+	"auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (use --integration-key / --integration-key-env or Hearth Settings for the secret)"
 
 // parseIntegrationFlag parses <name>|<url>|<note>[|<auth_kind>[|<auth_name>]];
 // url and note may be empty ("名称||说明"). With only two segments the second
@@ -134,6 +135,57 @@ func parseIntegrationFlags(flags []string) ([]service.Integration, error) {
 		out = append(out, x)
 	}
 	return out, nil
+}
+
+// applyIntegrationKeyFlags attaches write-only secrets from --integration-key
+// (<name>=<secret>) and --integration-key-env (<name>=<ENV_VAR>) to matching
+// entries in xs.
+func applyIntegrationKeyFlags(xs []service.Integration, keyFlags, keyEnvFlags []string) ([]service.Integration, error) {
+	if len(keyFlags) == 0 && len(keyEnvFlags) == 0 {
+		return xs, nil
+	}
+	if len(xs) == 0 {
+		return nil, herr.New("invalid_argument", "--integration-key and --integration-key-env require --integration",
+			"pass --integration '<name>|<url>|<note>|<auth_kind>' alongside the key flag")
+	}
+	assign := func(name, secret string) error {
+		target := strings.TrimSpace(name)
+		for i := range xs {
+			if strings.EqualFold(strings.TrimSpace(xs[i].Name), target) {
+				xs[i].Key = secret
+				return nil
+			}
+		}
+		return herr.New("invalid_argument", fmt.Sprintf("integration key target %q does not match any --integration", target),
+			"match the integration name passed to --integration")
+	}
+	for _, raw := range keyFlags {
+		name, secret, ok := strings.Cut(raw, "=")
+		if !ok || strings.TrimSpace(name) == "" || strings.TrimSpace(secret) == "" {
+			return nil, herr.New("invalid_argument", "--integration-key must be <name>=<secret>",
+				"example: --integration-key 'Plex API=my-secret'")
+		}
+		if err := assign(name, secret); err != nil {
+			return nil, err
+		}
+	}
+	for _, raw := range keyEnvFlags {
+		name, envName, ok := strings.Cut(raw, "=")
+		envName = strings.TrimSpace(envName)
+		if !ok || strings.TrimSpace(name) == "" || envName == "" {
+			return nil, herr.New("invalid_argument", "--integration-key-env must be <name>=<ENV_VAR>",
+				"example: --integration-key-env 'Plex API=PLEX_TOKEN'")
+		}
+		secret := os.Getenv(envName)
+		if strings.TrimSpace(secret) == "" {
+			return nil, herr.New("invalid_argument", fmt.Sprintf("environment variable %s is unset or empty", envName),
+				"export the variable or pass --integration-key")
+		}
+		if err := assign(name, secret); err != nil {
+			return nil, err
+		}
+	}
+	return xs, nil
 }
 
 // parseMuteFor turns --for 1h|8h|forever into the muted_until timestamp.
@@ -417,19 +469,43 @@ change; revert with hearth change revert <change_id>.`,
 func newAppAddCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
 	var req service.NewLinkApp
+	var previewFrom []string
+	var integrationFlags []string
+	var keyFlags, keyEnvFlags []string
 	cmd := &cobra.Command{
-		Use:   "add --name <n> --url <u>",
+		Use:   "add --name <n> (--url <u> | --local-url <u> | --remote-url <u>)",
 		Short: "Add a link app (any http(s) address) to the home screen",
 		Example: `  hearth app add --name Immich --url http://192.168.1.10:2283/
+  hearth app add --name Plex --local-url http://192.168.1.10:32400/ --remote-url https://plex.example/ --preview-url http://192.168.1.10:32400/
   hearth app add --name 路由器 --url http://192.168.1.1/ --icon 📶`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if strings.TrimSpace(req.URL) == "" && strings.TrimSpace(req.LocalURL) == "" && strings.TrimSpace(req.RemoteURL) == "" {
+				return herr.New("invalid_argument", "at least one of --url, --local-url, or --remote-url is required",
+					"pass --url, --local-url, and/or --remote-url")
+			}
+			for _, o := range previewFrom {
+				if !isOrigin(o) {
+					return herr.New("invalid_argument", "--preview-from must be an origin like http://192.168.1.20:7700", "pass the address the home screen is opened at; repeat the flag for several")
+				}
+			}
+			if len(integrationFlags) > 0 || len(keyFlags) > 0 || len(keyEnvFlags) > 0 {
+				xs, err := parseIntegrationFlags(integrationFlags)
+				if err != nil {
+					return err
+				}
+				xs, err = applyIntegrationKeyFlags(xs, keyFlags, keyEnvFlags)
+				if err != nil {
+					return err
+				}
+				req.Integrations = xs
+			}
 			svc, st, err := openServices(cmd.Context(), *cfg)
 			if err != nil {
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			app, err := svc.Apps.AddLink(cmd.Context(), f.actor(), req)
+			app, err := svc.Apps.AddLinkAskedFrom(cmd.Context(), f.actor(), req, previewFrom)
 			if err != nil {
 				return err
 			}
@@ -439,11 +515,18 @@ func newAppAddCmd(cfg *config.Config) *cobra.Command {
 	f.addWrite(cmd, false)
 	fl := cmd.Flags()
 	fl.StringVar(&req.Name, "name", "", "display name (required)")
-	fl.StringVar(&req.URL, "url", "", "full http(s) address (required)")
+	fl.StringVar(&req.URL, "url", "", "primary http(s) address (optional if --local-url or --remote-url is set)")
+	fl.StringVar(&req.LocalURL, "local-url", "", "LAN http(s) address")
+	fl.StringVar(&req.RemoteURL, "remote-url", "", "remote http(s) address")
 	fl.StringVar(&req.Icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
 	fl.StringVar(&req.Description, "description", "", "one-line description")
+	fl.StringVar(&req.PreviewURL, "preview-url", "", "page the interactive preview loads: an http(s) address")
+	fl.StringVar(&req.PreviewOrientation, "preview-orientation", "", "how the preview frames its page: auto, portrait or landscape")
+	fl.StringArrayVar(&previewFrom, "preview-from", nil, "with --preview-url: origin the home screen is opened at, e.g. http://192.168.1.20:7700 (repeatable)")
+	fl.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
+	fl.StringArrayVar(&keyFlags, "integration-key", nil, "integration API secret as <name>=<secret>, repeatable (write-only)")
+	fl.StringArrayVar(&keyEnvFlags, "integration-key-env", nil, "integration API secret from env var as <name>=<ENV_VAR>, repeatable (write-only)")
 	_ = cmd.MarkFlagRequired("name")
-	_ = cmd.MarkFlagRequired("url")
 	return cmd
 }
 
@@ -468,9 +551,10 @@ func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
 
 func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
-	var name, description, url, icon, workdir, previewURL, previewOrientation string
+	var name, description, url, localURL, remoteURL, icon, workdir, previewURL, previewOrientation string
 	var previewFrom []string
 	var integrationFlags []string
+	var keyFlags, keyEnvFlags []string
 	var clearIntegrations bool
 	cmd := &cobra.Command{
 		Use:   "meta <id>",
@@ -525,6 +609,12 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			if fl.Changed("url") {
 				p.URL = &url
 			}
+			if fl.Changed("local-url") {
+				p.LocalURL = &localURL
+			}
+			if fl.Changed("remote-url") {
+				p.RemoteURL = &remoteURL
+			}
 			if fl.Changed("workdir") {
 				abs, err := resolveWorkdir(workdir)
 				if err != nil {
@@ -541,8 +631,12 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			if fl.Changed("preview-orientation") {
 				p.PreviewOrientation = &previewOrientation
 			}
-			if len(integrationFlags) > 0 || clearIntegrations {
+			if len(integrationFlags) > 0 || clearIntegrations || len(keyFlags) > 0 || len(keyEnvFlags) > 0 {
 				xs, err := parseIntegrationFlags(integrationFlags)
+				if err != nil {
+					return err
+				}
+				xs, err = applyIntegrationKeyFlags(xs, keyFlags, keyEnvFlags)
 				if err != nil {
 					return err
 				}
@@ -570,9 +664,13 @@ at, so a page that names hosts in frame-ancestors is kept only with
 	fl.StringVar(&name, "name", "", "display name (1–40 characters)")
 	fl.StringVar(&description, "description", "", "one-line description")
 	fl.StringVar(&url, "url", "", "open address (link apps only)")
+	fl.StringVar(&localURL, "local-url", "", "LAN address (link or discovered apps)")
+	fl.StringVar(&remoteURL, "remote-url", "", "remote address (link or discovered apps)")
 	fl.StringVar(&workdir, "workdir", "", "code directory on this machine (a relative path is taken from the current directory); empty clears")
 	fl.StringVar(&icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
 	fl.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
+	fl.StringArrayVar(&keyFlags, "integration-key", nil, "integration API secret as <name>=<secret>, repeatable (write-only)")
+	fl.StringArrayVar(&keyEnvFlags, "integration-key-env", nil, "integration API secret from env var as <name>=<ENV_VAR>, repeatable (write-only)")
 	fl.BoolVar(&clearIntegrations, "clear-integrations", false, "remove every integration declaration")
 	fl.StringVar(&previewURL, "preview-url", "", "page the interactive preview loads: an http(s) address or /w/<app_id>/<widget>; \"\" restores the default preview")
 	fl.StringVar(&previewOrientation, "preview-orientation", "", "how the preview frames its page: auto, portrait or landscape")

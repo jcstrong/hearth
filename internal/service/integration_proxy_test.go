@@ -86,15 +86,56 @@ func TestIntegrationSecretCustodyAndProxy(t *testing.T) {
 		t.Fatalf("ac integrations = %+v", ac.Integrations)
 	}
 
-	// Agents cannot write or clear API secrets.
-	_, err = svc.UI.SetMeta(ctx, "agent:claude-code", "plex", AppMetaPatch{
+	// Agents CAN write/update API secrets (write-only, still isolated from snapshots/context),
+	// and CANNOT clear existing saved secrets.
+	agentSecret := "agent-secret-987654"
+	if _, err := svc.UI.SetMeta(ctx, "agent:claude-code", "plex", AppMetaPatch{
 		Integrations: &[]Integration{
-			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "bearer", Key: "evil"},
+			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "bearer", Key: agentSecret},
+			{Name: "hdr-api", URL: upstream.URL + "/v1", AuthKind: "header", AuthName: "X-Plex-Token"},
+			{Name: "qry-api", URL: upstream.URL + "/v1", AuthKind: "query", AuthName: "api_key"},
 		},
-	}, false)
+	}, false); err != nil {
+		t.Fatalf("agent secret write err = %v", err)
+	}
+	if ac2, err := svc.UI.AppContext(ctx, "plex"); err != nil {
+		t.Fatal(err)
+	} else if raw2, _ := json.Marshal(ac2); strings.Contains(string(raw2), agentSecret) || strings.Contains(ac2.Prompt, agentSecret) {
+		t.Fatalf("agent secret leaked into context: %s", raw2)
+	}
 	var he *herr.Error
-	if !errors.As(err, &he) || he.Code != "param_not_agent_writable" {
-		t.Fatalf("agent secret write err = %v, want param_not_agent_writable", err)
+	for _, tc := range []struct {
+		name  string
+		patch []Integration
+	}{
+		{"clear_key", []Integration{
+			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "bearer", ClearKey: true},
+			{Name: "hdr-api", URL: upstream.URL + "/v1", AuthKind: "header", AuthName: "X-Plex-Token"},
+			{Name: "qry-api", URL: upstream.URL + "/v1", AuthKind: "query", AuthName: "api_key"},
+		}},
+		{"auth_none", []Integration{
+			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "none"},
+			{Name: "hdr-api", URL: upstream.URL + "/v1", AuthKind: "header", AuthName: "X-Plex-Token"},
+			{Name: "qry-api", URL: upstream.URL + "/v1", AuthKind: "query", AuthName: "api_key"},
+		}},
+		{"drop_saved", []Integration{
+			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "bearer"},
+		}},
+	} {
+		_, err = svc.UI.SetMeta(ctx, "agent:claude-code", "plex", AppMetaPatch{Integrations: &tc.patch}, false)
+		if !errors.As(err, &he) || he.Code != "param_not_agent_writable" {
+			t.Fatalf("%s: agent clear secret err = %v, want param_not_agent_writable", tc.name, err)
+		}
+	}
+	// Restore rawSecret for the proxy assertions below.
+	if _, err := svc.UI.SetMeta(ctx, "agent:claude-code", "plex", AppMetaPatch{
+		Integrations: &[]Integration{
+			{Name: "plex-api", URL: upstream.URL + "/v1", AuthKind: "bearer", Key: rawSecret},
+			{Name: "hdr-api", URL: upstream.URL + "/v1", AuthKind: "header", AuthName: "X-Plex-Token"},
+			{Name: "qry-api", URL: upstream.URL + "/v1", AuthKind: "query", AuthName: "api_key"},
+		},
+	}, false); err != nil {
+		t.Fatal(err)
 	}
 
 	// Proxy forwards GET with injected auth and strips hop/security headers.
@@ -177,8 +218,8 @@ func TestSetMetaWarnsWhenDroppingStoredSecret(t *testing.T) {
 	}, false); err != nil {
 		t.Fatal(err)
 	}
-	// Replacing without auth_kind triggers a key-drop warning even on dry-run.
-	dry, err := svc.UI.SetMeta(ctx, AgentActor("openclaw"), "plex", AppMetaPatch{
+	// Replacing without auth_kind triggers a key-drop warning for the user even on dry-run.
+	dry, err := svc.UI.SetMeta(ctx, ActorUser, "plex", AppMetaPatch{
 		Integrations: &[]Integration{
 			{Name: "plex-api", URL: "http://127.0.0.1:32400"},
 		},

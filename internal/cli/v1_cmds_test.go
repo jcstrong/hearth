@@ -871,3 +871,55 @@ func TestCLIWidgetSetDryRunCarriesThePlan(t *testing.T) {
 		t.Fatalf("the write = %q (%v)", out, err)
 	}
 }
+
+func TestCLIAppAddAndMetaExtended(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TEST_PLEX_TOKEN", "env-secret-5678")
+
+	out, err := run(t, "app", "add",
+		"--name", "Plex",
+		"--local-url", "http://192.168.1.10:32400/",
+		"--remote-url", "https://plex.example.ts.net/",
+		"--preview-url", "http://192.168.1.10:32400/web",
+		"--preview-orientation", "landscape",
+		"--integration", "plex-api|http://192.168.1.10:32400|电影库|header|X-Plex-Token",
+		"--integration-key-env", "plex-api=TEST_PLEX_TOKEN",
+		"--agent", "openclaw",
+		"--json",
+		"--data-dir", dir,
+	)
+	if err != nil {
+		t.Fatalf("app add: %v (%s)", err, out)
+	}
+	if strings.Contains(out, "env-secret-5678") {
+		t.Fatalf("raw secret leaked in CLI output: %s", out)
+	}
+	var added service.HomeApp
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatalf("unmarshal added: %v (%s)", err, out)
+	}
+	if added.LocalURL != "http://192.168.1.10:32400/" || added.RemoteURL != "https://plex.example.ts.net/" ||
+		added.PreviewURL != "http://192.168.1.10:32400/web" || added.PreviewOrientation != "landscape" {
+		t.Fatalf("added = %+v", added)
+	}
+
+	// Update local-url, remote-url, and integration key via app meta.
+	out, err = run(t, "app", "meta", "plex",
+		"--local-url", "http://192.168.1.11:32400/",
+		"--remote-url", "https://plex2.example.ts.net/",
+		"--integration", "plex-api|http://192.168.1.11:32400|电影库|header|X-Plex-Token",
+		"--integration-key", "plex-api=direct-secret-9999",
+		"--agent", "openclaw",
+		"--json",
+		"--data-dir", dir,
+	)
+	if err != nil {
+		t.Fatalf("app meta: %v (%s)", err, out)
+	}
+	if strings.Contains(out, "direct-secret-9999") {
+		t.Fatalf("raw secret leaked in app meta output: %s", out)
+	}
+	if !strings.Contains(out, "http://192.168.1.11:32400/") || !strings.Contains(out, "https://plex2.example.ts.net/") {
+		t.Fatalf("app meta did not update urls: %s", out)
+	}
+}
