@@ -113,6 +113,12 @@
 .pk-btn-sm:hover{background:var(--card-2)}
 .pk-btn-sm:disabled{opacity:.45;cursor:default}
 .pk-color-input,.pk-file-input{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.pk-confirm{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:var(--scrim)}
+.pk-dlg{width:min(420px,calc(100% - 32px));padding:18px;border-radius:14px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift)}
+.pk-dlg h4{margin:0;font-size:15px;font-weight:600;color:var(--t1)}
+.pk-dlg p{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--t2)}
+.pk-dlg p b{color:var(--t1);font-weight:600}
+.pk-dlg-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px}
 .pk-canvas.is-eyedropping .pk-rect{pointer-events:none}
 .pk-canvas.is-eyedropping .pk-dim{display:none}
 .pk-catch{position:absolute;inset:0;z-index:30;cursor:crosshair;touch-action:none}

@@ -51,10 +51,12 @@ import {
   EDGE_LABEL,
   EDGE_SIDES,
   applyManualEdge,
+  applySchemeToBothModes,
   applyUniformEdgeColor,
   autoEdges,
   hasEdges,
   initialSchemesForCrop,
+  manualFromScheme,
   sameOriginDoc,
   schemePreviewBg,
   swatchBg,
@@ -166,8 +168,12 @@ function schemeStatusText(scheme: CropEdgeScheme | undefined): string {
   return scheme.source === 'auto' ? '已自动取色' : '已手动吸取'
 }
 
+const hasManualScheme = (scheme: CropEdgeScheme | undefined): boolean =>
+  scheme?.source === 'manual' && hasEdges(scheme.edges)
+
 export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onClose }: PickerProps & { ref?: Ref<PickerHandle> }) {
   const titleId = useId()
+  const confirmTitleId = useId()
   const geo = useBoardGeometry()
   const cell = geo.cell || FALLBACK_CELL
   const gap = geo.cell ? geo.gap : FALLBACK_GAP
@@ -194,7 +200,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   })
   const [fill, setFill] = useState<CropFillMode>(() => firstCrop?.fill ?? 'edge')
   const [schemes, setSchemes] = useState<CropSchemes>(() => initialSchemesForCrop(firstCrop, activeMode))
-  const [manual, setManual] = useState<Partial<Record<EdgeSide, string>>>({})
+  const [manual, setManual] = useState<Partial<Record<EdgeSide, string>>>(() =>
+    manualFromScheme(initialSchemesForCrop(firstCrop, activeMode)[activeMode]),
+  )
+  const [picking, setPicking] = useState<EyedropTarget | null>(null)
+  const [confirmSave, setConfirmSave] = useState(false)
   const [edHint, setEdHint] = useState('')
   const [flashSide, setFlashSide] = useState<EyedropTarget | null>(null)
   const currentScheme = schemes[activeMode]
@@ -212,8 +222,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const pageFrameRef = useRef<HTMLIFrameElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const confirmDlgRef = useRef<HTMLDivElement>(null)
+  const confirmPrimaryRef = useRef<HTMLButtonElement>(null)
   const colorInputRef = useRef<HTMLInputElement>(null)
   const colorTargetRef = useRef<EyedropTarget | null>(null)
+  const pickingRef = useRef(false)
   const flashTimerRef = useRef<number | null>(null)
   const drag = useRef<Drag | null>(null)
   const alive = useRef(true)
@@ -302,6 +315,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     return () => ro.disconnect()
   }, [])
 
+  // Focus the confirm overlay when it opens, and return focus to the dialog when it closes.
+  useEffect(() => {
+    if (confirmSave) confirmPrimaryRef.current?.focus({ preventScroll: true })
+  }, [confirmSave])
+
   // ---- edge sampling & eyedropper ----
 
   const sampleEdgesFromFrame = useCallback(
@@ -309,24 +327,19 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       targetRect: Rect,
       curManual: Partial<Record<EdgeSide, string>>,
       targetMode: CropColorMode,
-      opts?: { forceClearManual?: boolean; resetAllSchemes?: boolean },
+      opts?: { forceClearManual?: boolean },
     ) => {
       const forceClearManual = opts?.forceClearManual ?? false
-      const resetAllSchemes = opts?.resetAllSchemes ?? false
       const doc = sameOriginDoc(pageFrameRef.current)
       if (!doc) {
-        if (resetAllSchemes) {
-          setSchemes({})
-          setManual({})
-        }
-        setEdHint('浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请点「吸管」或色块打开取色器。')
+        setEdHint('浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请点「吸管」直接取色，或点色块指定。')
         return
       }
       const sampled = autoEdges(doc, targetRect)
       const nextEdges: CropEdges = { ...sampled.edges }
       const nextCorners: CropCorners = { ...sampled.corners }
       let hasManualEdge = false
-      if (!forceClearManual && !resetAllSchemes) {
+      if (!forceClearManual) {
         for (const s of EDGE_SIDES) {
           const hex = curManual[s]
           if (hex) {
@@ -342,7 +355,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         corners: nextCorners,
         source: hasManualEdge ? 'manual' : 'auto',
       }
-      setSchemes((prev) => (resetAllSchemes ? { [targetMode]: nextScheme } : { ...prev, [targetMode]: nextScheme }))
+      setSchemes((prev) => ({ ...prev, [targetMode]: nextScheme }))
       const miss = EDGE_SIDES.filter((s) => !nextEdges[s]).map((s) => EDGE_LABEL[s])
       setEdHint(
         miss.length
@@ -359,7 +372,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   useEffect(() => {
     if (prevModeRef.current === activeMode) return
     prevModeRef.current = activeMode
-    setManual({})
+    setManual(manualFromScheme(schemes[activeMode]))
     if (mode === 'free' && pageReadable && !hasEdges(schemes[activeMode]?.edges)) {
       requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode))
     }
@@ -418,21 +431,36 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
   }
 
-  const runSystemPick = async (target: EyedropTarget): Promise<void> => {
+  const startEyedrop = (target: EyedropTarget, anchor?: HTMLElement | null): void => {
     const ED = (window as WindowWithEyeDropper).EyeDropper
-    if (!ED) return
-    try {
-      const res = await new ED().open()
-      if (!alive.current) return
-      const upper = res.sRGBHex.toUpperCase()
-      const note =
-        target === 'all'
-          ? `已用系统吸管快速填充 ${upper}（${MODE_LABEL[activeMode]}方案四边）。`
-          : `已用系统吸管取色 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
-      applyEdgeColor(target, upper, note)
-    } catch {
-      // User cancelled native eyedropper.
+    if (!ED) {
+      openColorInput(target, anchor)
+      return
     }
+    if (pickingRef.current) return
+    pickingRef.current = true
+    setPicking(target)
+    void new ED()
+      .open()
+      .then((res) => {
+        if (!alive.current) return
+        const upper = res.sRGBHex.toUpperCase()
+        const note =
+          target === 'all'
+            ? `已吸取 ${upper} 并快速填充到${MODE_LABEL[activeMode]}方案四边。`
+            : `已吸取 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
+        applyEdgeColor(target, upper, note)
+      })
+      .catch((err: unknown) => {
+        if (!alive.current) return
+        const name = err instanceof Error ? err.name : ''
+        if (name === 'AbortError') return
+        openColorInput(target, anchor)
+      })
+      .finally(() => {
+        pickingRef.current = false
+        if (alive.current) setPicking(null)
+      })
   }
 
   // ---- what the pointer does on the page ----
@@ -483,11 +511,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       setRect(d.rect)
       return
     }
-    if (mode === 'free') {
-      if (d.moved) {
-        setSchemes({})
-        setManual({})
-        requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode, { resetAllSchemes: true }))
+    if (mode === 'free' && d.moved && !hasManualScheme(schemes[activeMode])) {
+      if (sameOriginDoc(pageFrameRef.current) !== null) {
+        requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode))
       }
     }
   }
@@ -514,7 +540,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     setRect(nextRect)
     setFill(saved.crop?.fill ?? 'edge')
     setSchemes(nextSchemes)
-    setManual({})
+    setManual(manualFromScheme(nextSchemes[activeMode]))
     setEdHint('')
     if (nextMode === 'free' && !hasEdges(nextSchemes[activeMode]?.edges)) {
       requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode))
@@ -537,10 +563,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     const nextRect = constrainRect(rect, ratio, { width, height: PICKER_PAGE_HEIGHT })
     setRefWidth(width)
     setRect(nextRect)
-    if (mode === 'free') {
-      setSchemes({})
-      setManual({})
-      window.setTimeout(() => sampleEdgesFromFrame(nextRect, {}, activeMode, { resetAllSchemes: true }), 60)
+    if (mode === 'free' && !hasManualScheme(schemes[activeMode])) {
+      window.setTimeout(() => {
+        if (sameOriginDoc(pageFrameRef.current) !== null) sampleEdgesFromFrame(nextRect, {}, activeMode)
+      }, 60)
     }
   }
   const commitRef = (): void => {
@@ -552,19 +578,19 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const fit = (): void => {
     const nextRect = fitWidth(rect, ratio, page)
     setRect(nextRect)
-    if (mode === 'free') {
-      setSchemes({})
-      setManual({})
-      requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode, { resetAllSchemes: true }))
+    if (mode === 'free' && !hasManualScheme(schemes[activeMode])) {
+      if (sameOriginDoc(pageFrameRef.current) !== null) {
+        requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode))
+      }
     }
   }
-  const save = (): void => {
+  const commitSave = (schemesToSave: CropSchemes): void => {
     if (!canSave || saving) return
     setSaving(true)
     Promise.resolve(
       onSaved({
         size,
-        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined),
+        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes: schemesToSave } : undefined),
       }),
     )
       .catch(() => {})
@@ -572,8 +598,31 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         if (alive.current) setSaving(false)
       })
   }
+  const save = (): void => {
+    if (!canSave || saving) return
+    if (mode === 'free' && fill === 'edge' && hasEdges(currentScheme?.edges)) {
+      setConfirmSave(true)
+      return
+    }
+    commitSave(schemes)
+  }
+  const saveCurrentOnly = (): void => {
+    setConfirmSave(false)
+    commitSave(schemes)
+  }
+  const saveBothSchemes = (): void => {
+    const merged = applySchemeToBothModes(schemes, activeMode)
+    setSchemes(merged)
+    setConfirmSave(false)
+    commitSave(merged)
+  }
 
   const escape = (): void => {
+    if (pickingRef.current) return
+    if (confirmSave) {
+      setConfirmSave(false)
+      return
+    }
     onClose()
   }
 
@@ -584,7 +633,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       return
     }
     if (e.key !== 'Tab') return
-    const root = dialogRef.current
+    const root = confirmSave ? confirmDlgRef.current : dialogRef.current
     if (!root) return
     const stops = [...root.querySelectorAll<HTMLElement>('button,input,select,textarea')].filter(
       (el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.getClientRects().length > 0,
@@ -833,10 +882,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     <b>{bandsText}</b>
                     <button
                       type="button"
-                      className="pk-icon-btn"
-                      title="留白快速填充"
+                      className={`pk-icon-btn${picking === 'all' ? ' is-active' : ''}`}
+                      title={sysPicker ? '留白快速填充（点击直接吸管取色）' : '留白快速填充'}
                       aria-label="留白快速填充"
-                      onClick={(e) => openColorInput('all', e.currentTarget)}
+                      aria-pressed={picking === 'all' || undefined}
+                      onClick={(e) => startEyedrop('all', e.currentTarget)}
                     >
                       <EyedropperIcon />
                     </button>
@@ -885,7 +935,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                           return (
                             <div
                               key={s}
-                              className={`pk-edge-row${pageReadable && sysPicker ? ' has-sys' : ''}${isFlashing ? ' is-flash' : ''}`}
+                              className={`pk-edge-row${isFlashing ? ' is-flash' : ''}`}
                             >
                               <span>{EDGE_LABEL[s]}</span>
                               <button
@@ -898,19 +948,15 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               />
                               <button
                                 type="button"
-                                className="pk-btn-xs pk-btn-ed"
-                                title="点击打开取色器"
-                                onClick={(e) => openColorInput(s, e.currentTarget)}
+                                className={`pk-btn-xs pk-btn-ed${picking === s ? ' is-active' : ''}`}
+                                title={sysPicker ? '点击直接吸管取色' : '点击打开取色器'}
+                                aria-pressed={picking === s || undefined}
+                                onClick={(e) => startEyedrop(s, e.currentTarget)}
                               >
                                 <EyedropperIcon />
                                 <span>吸管</span>
                               </button>
                               <span className="pk-ed-val">{edgeValueText(edge)}</span>
-                              {pageReadable && sysPicker && (
-                                <button type="button" className="pk-btn-xs" onClick={() => void runSystemPick(s)}>
-                                  系统吸管
-                                </button>
-                              )}
                             </div>
                           )
                         })}
@@ -933,6 +979,35 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
             </div>
           </div>
         </div>
+        {confirmSave && (
+          <div
+            className="pk-confirm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmSave(false)
+            }}
+          >
+            <div ref={confirmDlgRef} className="pk-dlg" role="dialog" aria-modal="true" aria-labelledby={confirmTitleId}>
+              <h4 id={confirmTitleId}>同时保存到亮暗配色？</h4>
+              <p>
+                当前编辑的是<b>{MODE_LABEL[activeMode]}方案</b>的留白颜色。是否同时应用到<b>{MODE_LABEL[otherMode]}方案</b>？
+                {hasEdges(schemes[otherMode]?.edges)
+                  ? `（将覆盖已有的${MODE_LABEL[otherMode]}方案）`
+                  : `（仅保存当前方案时，${MODE_LABEL[otherMode]}模式下主屏将用卡片底色兜底）`}
+              </p>
+              <div className="pk-dlg-actions">
+                <button type="button" className="btn" onClick={() => setConfirmSave(false)}>
+                  取消
+                </button>
+                <button type="button" className="btn" onClick={saveCurrentOnly}>
+                  仅保存{MODE_LABEL[activeMode]}配色
+                </button>
+                <button ref={confirmPrimaryRef} type="button" className="btn pri" onClick={saveBothSchemes}>
+                  同时保存到亮暗配色
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <input
           ref={colorInputRef}
           type="color"

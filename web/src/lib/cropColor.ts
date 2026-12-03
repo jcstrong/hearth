@@ -602,6 +602,41 @@ export function schemePreviewBg(scheme: CropEdgeScheme | undefined): string {
   return 'var(--card-2)'
 }
 
+/** Extracts per-edge flat hex colours from a manually picked scheme. */
+export function manualFromScheme(scheme: CropEdgeScheme | undefined): Partial<Record<EdgeSide, string>> {
+  if (!scheme || scheme.source !== 'manual' || !scheme.edges) return {}
+  const out: Partial<Record<EdgeSide, string>> = {}
+  for (const s of EDGE_SIDES) {
+    const e = scheme.edges[s]
+    if (e?.kind === 'flat') out[s] = e.c
+  }
+  return out
+}
+
+/** Copies `schemes[mode]` into both `light` and `dark` schemes without sharing mutable references. */
+export function applySchemeToBothModes(schemes: CropSchemes, mode: CropColorMode): CropSchemes {
+  const src = schemes[mode]
+  if (!src || !hasEdges(src.edges)) return schemes
+  const clone = (): CropEdgeScheme => {
+    const clonedEdges: CropEdges = {}
+    for (const s of EDGE_SIDES) {
+      const e = src.edges?.[s]
+      if (!e) continue
+      clonedEdges[s] = e.kind === 'grad' ? { kind: 'grad', stops: e.stops.map((st) => ({ ...st })) } : { ...e }
+    }
+    return {
+      edges: clonedEdges,
+      corners: src.corners ? { ...src.corners } : undefined,
+      source: src.source,
+    }
+  }
+  return {
+    ...schemes,
+    light: clone(),
+    dark: clone(),
+  }
+}
+
 /** Updates one edge with a manual hex colour and syncs adjacent corners not overridden by another manual edge. */
 export function applyManualEdge(
   prevEdges: CropEdges | undefined,

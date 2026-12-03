@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { toCrop } from './crop'
 import {
+  applySchemeToBothModes,
   applyUniformEdgeColor,
   harmonizeEdges,
   initialSchemesForCrop,
+  manualFromScheme,
   resolveCropScheme,
   schemePreviewBg,
 } from './cropColor'
@@ -116,4 +118,44 @@ test('initialSchemesForCrop and toCrop serialize light/dark schemes cleanly', ()
   assert.equal(crop.edges, undefined)
   assert.equal(schemePreviewBg(crop.schemes?.light), C_LIGHT)
   assert.equal(schemePreviewBg(crop.schemes?.dark), 'var(--card-2)')
+})
+
+test('manualFromScheme extracts flat edges only for manual schemes', () => {
+  assert.deepEqual(
+    manualFromScheme({
+      edges: {
+        n: { kind: 'flat', c: C_LIGHT },
+        s: { kind: 'grad', stops: [{ p: 0, c: C_LIGHT }, { p: 1, c: C_DARK }] },
+        w: { kind: 'flat', c: C_DARK },
+      },
+      source: 'manual',
+    }),
+    { n: C_LIGHT, w: C_DARK },
+  )
+  assert.deepEqual(
+    manualFromScheme({
+      edges: { n: { kind: 'flat', c: C_LIGHT } },
+      source: 'auto',
+    }),
+    {},
+  )
+  assert.deepEqual(manualFromScheme(undefined), {})
+})
+
+test('applySchemeToBothModes clones active scheme to both light and dark', () => {
+  const base = {
+    light: {
+      edges: { n: { kind: 'flat' as const, c: C_LIGHT }, s: { kind: 'flat' as const, c: C_LIGHT } },
+      corners: { nw: C_LIGHT, ne: C_LIGHT },
+      source: 'manual' as const,
+    },
+  }
+  const merged = applySchemeToBothModes(base, 'light')
+  assert.deepEqual(merged.light, base.light)
+  assert.deepEqual(merged.dark, base.light)
+  assert.notEqual(merged.light?.edges, merged.dark?.edges)
+  assert.notEqual(merged.light?.corners, merged.dark?.corners)
+
+  // Unchanged when active mode has no edges.
+  assert.equal(applySchemeToBothModes(base, 'dark'), base)
 })
