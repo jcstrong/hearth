@@ -2,13 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PHONE_EYEDROP_HINT, SHOT_MAX_AREA, eyedropTier, fitImage, imageFileFrom, imagePoint, loupePosition, pixelAtIndex, unreadableHint } from './eyedrop'
 
-test('PHONE_EYEDROP_HINT: why the eyedropper does nothing on a phone, and the two ways to a colour anyway', () => {
+test('PHONE_EYEDROP_HINT: why the eyedropper does nothing on a phone, and where it is done instead', () => {
   // The reason is the browser's, not Hearth's, and it is the phone's alone.
   assert.match(PHONE_EYEDROP_HINT, /浏览器限制/)
   assert.match(PHONE_EYEDROP_HINT, /手机端不支持吸管取色/)
-  // A desktop with Chrome is the way to the eyedropper; the swatch works where the phone is.
-  assert.match(PHONE_EYEDROP_HINT, /桌面端用 Chrome 浏览器设置/)
-  assert.match(PHONE_EYEDROP_HINT, /点色块/)
+  // The advice is the desktop with Chrome, and nothing else is offered.
+  assert.match(PHONE_EYEDROP_HINT, /桌面端用 Chrome 浏览器设置$/)
 })
 
 test('eyedropTier: the page where it can be read, else the browser own eyedropper, else a screenshot', () => {
