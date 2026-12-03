@@ -1,15 +1,15 @@
-import { Component, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
 import type { HomeApp, Size } from '../lib/types'
-import { pageSecure, previewMixed, previewOf } from '../lib/widget'
-import { closePreview } from '../home/keyboard'
+import { pageSecure, previewMixed, previewOf, type Place } from '../lib/widget'
+import { closePreview, measureTileRect } from '../home/keyboard'
 import { showToast, useStore } from '../state/store'
 import { EmbedPreview } from '../widget/EmbedPreview'
 import { RegionFrame, useRegionParams } from '../widget/RegionFrame'
 import { AppCard } from './AppCard'
 import { useBoardGeometry, useViewportHeight, useViewportWidth } from './geometry'
-import { previewScale } from './nav'
+import { anchorMotion, previewScale } from './nav'
 import './overlay.css'
 
 // Used when the board is not mounted (nothing to measure): a typical desktop cell.
@@ -17,6 +17,14 @@ const FALLBACK_CELL = 100
 const FALLBACK_GAP = 12
 /** The fallback card is an m block: 4 x 2 cells. */
 const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
+/** Duration of the closing morph animation (ms), matching preview.css / overlay.css. */
+const CLOSE_MS = 190
+
+interface PreviewSnapshot {
+  app: HomeApp
+  size: Size | undefined
+  tileKey: string | undefined
+}
 
 /**
  * The preview, opened by the space bar, a long press on a touch screen, the
@@ -40,6 +48,7 @@ export function Preview() {
   const preview = useStore((s) => s.ui.preview)
   const items = useStore((s) => s.edit?.draft.items ?? s.layout?.items)
   const apps = useStore((s) => s.apps)
+  const skipCloseAnim = useStore((s) => s.ui.settings !== null || s.ui.search || s.edit !== null)
 
   const key = preview?.key
   const item = key ? items?.find((i) => i.key === key) : undefined
@@ -50,11 +59,47 @@ export function Preview() {
     if (gone) closePreview()
   }, [gone])
 
-  if (!app) return null
+  const lastRef = useRef<PreviewSnapshot | null>(null)
+  const [closing, setClosing] = useState<PreviewSnapshot | null>(null)
+  const closeTimer = useRef(0)
+
+  const active: PreviewSnapshot | null = app ? { app, size: item?.size, tileKey: key } : null
+  if (active) lastRef.current = active
+
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const canAnimateClose = !skipCloseAnim && !reduced
+
+  useEffect(() => {
+    if (app) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = 0
+      setClosing(null)
+      return
+    }
+    const snap = lastRef.current
+    if (!snap) return
+    lastRef.current = null
+    if (!canAnimateClose) {
+      setClosing(null)
+      return
+    }
+    setClosing(snap)
+    window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = 0
+      setClosing(null)
+    }, CLOSE_MS)
+  }, [app, canAnimateClose])
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+
+  const shown = active ?? (canAnimateClose ? closing ?? lastRef.current : null)
+  if (!shown) return null
+  const isClosing = !active
   // Keyed by the block/app: with the arrows from block to block, the next preview measures and animates afresh.
   return (
     <PreviewBoundary>
-      <PreviewBody key={key ?? app.id} app={app} size={item?.size} tileKey={key} />
+      <PreviewBody key={shown.tileKey ?? shown.app.id} app={shown.app} size={shown.size} tileKey={shown.tileKey} closing={isClosing} />
     </PreviewBoundary>
   )
 }
@@ -91,7 +136,17 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
 /** Said when the preview is the default one because the app's own preview address is blocked on this page. */
 const MIXED_PREVIEW_TEXT = '预览地址是 HTTP 页面，在 HTTPS 打开的主屏上会被拦截；改显示应用卡片或组件'
 
-function PreviewBody({ app, size, tileKey }: { app: HomeApp; size: Size | undefined; tileKey: string | undefined }) {
+function PreviewBody({
+  app,
+  size,
+  tileKey,
+  closing,
+}: {
+  app: HomeApp
+  size: Size | undefined
+  tileKey: string | undefined
+  closing: boolean
+}) {
   const phone = useStore((s) => s.device.cls === 'phone')
   // The app's own preview address is an HTTP page inside this HTTPS one: the
   // browser blocks it (「HTTP 页面被拦截」), and a notice is all the preview could
@@ -104,8 +159,8 @@ function PreviewBody({ app, size, tileKey }: { app: HomeApp; size: Size | undefi
   useEffect(() => {
     if (mixed) showToast(MIXED_PREVIEW_TEXT)
   }, [mixed])
-  if (of.kind === 'embed') return <EmbedPreview app={app} size={size ?? 'icon'} tileKey={tileKey} />
-  return <Magnified app={app} hit={of.kind === 'widget' ? of : null} />
+  if (of.kind === 'embed') return <EmbedPreview app={app} size={size ?? 'icon'} tileKey={tileKey} closing={closing} />
+  return <Magnified app={app} hit={of.kind === 'widget' ? of : null} tileKey={tileKey} closing={closing} />
 }
 
 /**
@@ -115,15 +170,20 @@ function PreviewBody({ app, size, tileKey }: { app: HomeApp; size: Size | undefi
 function Magnified({
   app,
   hit,
+  tileKey,
+  closing = false,
 }: {
   app: HomeApp
   hit: Extract<ReturnType<typeof previewOf>, { kind: 'widget' }> | null
+  tileKey?: string
+  closing?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const geo = useBoardGeometry()
   const vw = useViewportWidth()
   const vh = useViewportHeight()
   const region = useRegionParams()
+  const [anchor] = useState<Place | null>(() => measureTileRect(tileKey))
   // On a touch screen there is no Esc or Enter: the card closes on a tap outside it.
   const touch = useStore((s) => s.device.cls !== 'desktop')
 
@@ -136,8 +196,17 @@ function Magnified({
     { cell: geo.cell || FALLBACK_CELL, gap: geo.cell ? geo.gap : FALLBACK_GAP },
   )
   const scale = previewScale(card, { width: vw, height: vh })
+  const currentAnchor = (closing ? measureTileRect(tileKey) : null) ?? anchor
+  const targetRect: Place = {
+    left: (vw - card.width * scale) / 2,
+    top: (vh - card.height * scale) / 2,
+    width: card.width * scale,
+    height: card.height * scale,
+  }
+  const motion = anchorMotion(targetRect, currentAnchor, scale)
 
   useEffect(() => {
+    if (closing) return
     const el = ref.current
     el?.focus({ preventScroll: true })
     const keep = (e: FocusEvent) => {
@@ -145,7 +214,7 @@ function Magnified({
     }
     document.addEventListener('focusin', keep)
     return () => document.removeEventListener('focusin', keep)
-  }, [])
+  }, [closing])
 
   // The page of a widget is display-only on the board: the frame takes no
   // pointer and cannot be tabbed into (RegionFrame sets tabIndex -1). Here it
@@ -169,17 +238,29 @@ function Magnified({
     width: card.width,
     height: card.height,
     '--pv-k': scale,
+    '--pv-dx': `${motion.dx}px`,
+    '--pv-dy': `${motion.dy}px`,
+    '--pv-sx': motion.sx,
+    '--pv-sy': motion.sy,
     ...(hit ? { background: 'transparent', border: 'none', boxShadow: 'none' } : null),
   } as CSSProperties
 
   return (
     <div
-      className="pv-scrim"
+      className={closing ? 'pv-scrim is-closing' : 'pv-scrim'}
       onClick={(e) => {
-        if (e.target === e.currentTarget) closePreview()
+        if (!closing && e.target === e.currentTarget) closePreview()
       }}
     >
-      <div ref={ref} className="pv" role="dialog" aria-modal="true" aria-label={`预览 ${app.name}`} tabIndex={-1} style={style}>
+      <div
+        ref={ref}
+        className={closing ? 'pv is-closing' : 'pv'}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`预览 ${app.name}`}
+        tabIndex={-1}
+        style={style}
+      >
         {hit ? (
           // The block as it looks on the board; `.t`'s hover lift and pointer
           // cursor are tile behaviours the preview does not have.

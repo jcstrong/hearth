@@ -17,6 +17,12 @@ export const OVERSCROLL_MAX_PX = 48
 export const OVERSCROLL_RESISTANCE = 144
 /** Cap on accumulated raw overscroll (px) so repeated wheel flicks stay responsive on rebound. */
 export const OVERSCROLL_MAX_RAW = 480
+/** Idle delay (ms) after the last non-decaying overscroll delta before springing back. */
+export const OVERSCROLL_RELEASE_MS = 28
+/** Outward spring stiffness (rad/s) while pushing past an edge. */
+export const OVERSCROLL_OMEGA_OUT = 58
+/** Return spring stiffness (rad/s) for crisp critically-damped rebound. */
+export const OVERSCROLL_OMEGA_BACK = 34
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
@@ -149,6 +155,131 @@ export function rubberBandOffset(
 ): number {
   if (rawOverscroll === 0) return 0
   return -Math.sign(rawOverscroll) * maxPx * (1 - Math.exp(-Math.abs(rawOverscroll) / resistance))
+}
+
+export interface BounceSpring {
+  pos: number
+  vel: number
+}
+
+/**
+ * Advances a critically-damped spring one step toward `target` using the exact
+ * closed-form solution, preserving velocity when the target drops to 0.
+ */
+export function stepBounceSpring(
+  pos: number,
+  vel: number,
+  target: number,
+  dtMs: number,
+  omega: number,
+): BounceSpring {
+  if (dtMs <= 0) return { pos, vel }
+  const dt = Math.min(dtMs, 64) / 1000
+  const x0 = pos - target
+  const e = Math.exp(-omega * dt)
+  const c = vel + omega * x0
+  const x1 = (x0 + c * dt) * e
+  const v1 = (vel - c * omega * dt) * e
+  const nextPos = target + x1
+  if (Math.abs(nextPos - target) <= 0.4 && Math.abs(v1) <= 8) {
+    return { pos: target, vel: 0 }
+  }
+  return { pos: nextPos, vel: v1 }
+}
+
+export interface OverscrollState {
+  raw: number
+  peakAbs: number
+  prevAbs: number
+  decaySteps: number
+  ignoringTail: boolean
+  lastAt: number
+}
+
+export function initialOverscrollState(): OverscrollState {
+  return { raw: 0, peakAbs: 0, prevAbs: 0, decaySteps: 0, ignoringTail: false, lastAt: 0 }
+}
+
+/**
+ * Updates overscroll accumulation and detects macOS trackpad inertial momentum
+ * tails (monotonically decaying pixel wheel events after finger lift) so the
+ * edge springs back immediately instead of pausing until the tail finishes.
+ */
+export function stepOverscrollInput(
+  state: OverscrollState,
+  overshoot: number,
+  deltaMode: number,
+  now: number,
+): { state: OverscrollState; active: boolean; released: boolean } {
+  if (overshoot === 0) return { state, active: false, released: false }
+  const abs = Math.abs(overshoot)
+  const dt = state.lastAt > 0 ? now - state.lastAt : Infinity
+  if (dt > 80 || (state.raw !== 0 && Math.sign(state.raw) !== Math.sign(overshoot))) {
+    return {
+      state: {
+        raw: clamp(overshoot, -OVERSCROLL_MAX_RAW, OVERSCROLL_MAX_RAW),
+        peakAbs: abs,
+        prevAbs: abs,
+        decaySteps: 0,
+        ignoringTail: false,
+        lastAt: now,
+      },
+      active: true,
+      released: false,
+    }
+  }
+  if (state.ignoringTail) {
+    if (abs > state.prevAbs * 1.25 + 0.5) {
+      return {
+        state: {
+          raw: clamp(overshoot, -OVERSCROLL_MAX_RAW, OVERSCROLL_MAX_RAW),
+          peakAbs: abs,
+          prevAbs: abs,
+          decaySteps: 0,
+          ignoringTail: false,
+          lastAt: now,
+        },
+        active: true,
+        released: false,
+      }
+    }
+    return {
+      state: { ...state, raw: 0, prevAbs: abs, lastAt: now },
+      active: false,
+      released: false,
+    }
+  }
+  const peakAbs = Math.max(state.peakAbs, abs)
+  let decaySteps = state.decaySteps
+  if (deltaMode === 0 && dt <= 48 && state.prevAbs > 0) {
+    decaySteps = abs < state.prevAbs ? state.decaySteps + 1 : abs > state.prevAbs ? 0 : state.decaySteps
+    if ((decaySteps >= 2 && abs <= peakAbs * 0.72) || (peakAbs >= 4 && abs <= peakAbs * 0.35)) {
+      return {
+        state: {
+          raw: 0,
+          peakAbs,
+          prevAbs: abs,
+          decaySteps,
+          ignoringTail: true,
+          lastAt: now,
+        },
+        active: false,
+        released: true,
+      }
+    }
+  }
+  return {
+    state: {
+      raw: clamp(state.raw + overshoot, -OVERSCROLL_MAX_RAW, OVERSCROLL_MAX_RAW),
+      peakAbs,
+      prevAbs: abs,
+      decaySteps,
+      ignoringTail: false,
+      lastAt: now,
+    },
+    active: true,
+    released: false,
+  }
 }
 
 /** Horizontal scroll delta (px) for a wheel event's horizontal intent (deltaX or Shift+wheel). */

@@ -14,16 +14,21 @@ import {
   setBoardGeometry,
 } from './geometry'
 import {
-  OVERSCROLL_MAX_RAW,
+  OVERSCROLL_OMEGA_BACK,
+  OVERSCROLL_OMEGA_OUT,
+  OVERSCROLL_RELEASE_MS,
   canScroll,
   clampScroll,
   fadeState,
   horizontalIntent,
+  initialOverscrollState,
   isDiscreteWheel,
   rubberBandOffset,
   scrollLeftForTrackX,
   scrollOvershoot,
   snapAnchors,
+  stepBounceSpring,
+  stepOverscrollInput,
   stepSmoothScroll,
   thumbMetrics,
   wheelHorizontalDelta,
@@ -38,8 +43,6 @@ import { tileResetKey } from './tileFallback'
 const WHEEL_IDLE_MS = 220
 /** Gap after which a trackpad gesture is no longer treated as the same continuous stream. */
 const STREAM_GAP_MS = 80
-/** Idle delay after the last overscroll delta before the edge rubber-band springs back. */
-const OVERSCROLL_HOLD_MS = 90
 /** Touch: holding an empty spot of the board this long opens its menu (it is a scroll if the finger moves). */
 const LONG_PRESS_MS = 500
 const LONG_PRESS_SLOP = 8
@@ -189,12 +192,13 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
     let lastWheelAt = 0
     let lastFrameAt = 0
     let inContinuousStream = false
-    let overscrollRaw = 0
-    let bounceOffset = 0
+    let overscroll = initialOverscrollState()
+    let bouncePos = 0
+    let bounceVel = 0
     let bounceRebound = 0
 
     const applyBounce = (offset: number) => {
-      bounceOffset = offset
+      bouncePos = offset
       el.style.transform = offset === 0 ? '' : `translate3d(${offset.toFixed(2)}px, 0, 0)`
     }
 
@@ -205,7 +209,8 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
 
     const resetBounce = () => {
       clearBounceTimer()
-      overscrollRaw = 0
+      overscroll = initialOverscrollState()
+      bounceVel = 0
       applyBounce(0)
     }
 
@@ -254,13 +259,15 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
           if (current === target) animating = false
         }
       }
-      const bounceTarget = rubberBandOffset(overscrollRaw)
-      if (bounceOffset !== bounceTarget) {
-        const tau = bounceTarget === 0 ? 75 : 30
-        applyBounce(stepSmoothScroll(bounceOffset, bounceTarget, dt, tau))
+      const bounceTarget = rubberBandOffset(overscroll.raw)
+      if (bouncePos !== bounceTarget || bounceVel !== 0) {
+        const omega = bounceTarget === 0 ? OVERSCROLL_OMEGA_BACK : OVERSCROLL_OMEGA_OUT
+        const next = stepBounceSpring(bouncePos, bounceVel, bounceTarget, dt, omega)
+        bounceVel = next.vel
+        applyBounce(next.pos)
       }
       const needScroll = wheeling && animating
-      const needBounce = bounceOffset !== rubberBandOffset(overscrollRaw)
+      const needBounce = bouncePos !== bounceTarget || bounceVel !== 0
       if (needScroll || needBounce) {
         raf = window.requestAnimationFrame(tick)
       } else {
@@ -269,21 +276,28 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
       }
     }
 
-    const triggerOverscroll = (overshoot: number, now: number) => {
+    const triggerOverscroll = (overshoot: number, deltaMode: number, now: number) => {
       if (overshoot === 0 || reducedMotion()) return
-      if (overscrollRaw !== 0 && Math.sign(overscrollRaw) !== Math.sign(overshoot)) {
-        overscrollRaw = 0
+      const res = stepOverscrollInput(overscroll, overshoot, deltaMode, now)
+      overscroll = res.state
+      if (res.released) {
+        clearBounceTimer()
+        if ((bouncePos !== 0 || bounceVel !== 0) && !raf) {
+          lastFrameAt = now
+          raf = window.requestAnimationFrame(tick)
+        }
+        return
       }
-      overscrollRaw = Math.max(-OVERSCROLL_MAX_RAW, Math.min(OVERSCROLL_MAX_RAW, overscrollRaw + overshoot))
+      if (!res.active) return
       clearBounceTimer()
       bounceRebound = window.setTimeout(() => {
         bounceRebound = 0
-        overscrollRaw = 0
-        if (bounceOffset !== 0 && !raf) {
+        overscroll = { ...overscroll, raw: 0 }
+        if ((bouncePos !== 0 || bounceVel !== 0) && !raf) {
           lastFrameAt = performance.now()
           raf = window.requestAnimationFrame(tick)
         }
-      }, OVERSCROLL_HOLD_MS)
+      }, OVERSCROLL_RELEASE_MS)
       if (!raf) {
         lastFrameAt = now
         raf = window.requestAnimationFrame(tick)
@@ -308,11 +322,14 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
       ) {
         e.preventDefault()
         if (wheeling) stopScroll(true)
-        triggerOverscroll(wheelHorizontalDelta(e, el.clientWidth), performance.now())
+        triggerOverscroll(wheelHorizontalDelta(e, el.clientWidth), e.deltaMode, performance.now())
         return
       }
       const d = wheelToScrollDelta(e, el.clientWidth)
       if (d === null) {
+        if (hx !== 0 && (bouncePos !== 0 || overscroll.raw !== 0) && Math.sign(hx) === Math.sign(bouncePos || -overscroll.raw)) {
+          resetBounce()
+        }
         if (hx !== 0 && wheeling) stopWheel(true)
         return
       }
@@ -323,12 +340,12 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
       const canMove = canScroll(base, el.clientWidth, el.scrollWidth, d)
       const overshoot = scrollOvershoot(base, d, el.clientWidth, el.scrollWidth)
       if (!canMove) {
-        triggerOverscroll(d, now)
+        triggerOverscroll(d, e.deltaMode, now)
         return
       }
-      if (overscrollRaw !== 0 && Math.sign(overscrollRaw) !== Math.sign(d)) {
+      if (overscroll.raw !== 0 && Math.sign(overscroll.raw) !== Math.sign(d)) {
         clearBounceTimer()
-        overscrollRaw = 0
+        overscroll = initialOverscrollState()
       }
       const dt = lastWheelAt ? now - lastWheelAt : Infinity
       lastWheelAt = now
@@ -352,7 +369,7 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
         animating = false
         if (!raf) raf = window.requestAnimationFrame(tick)
       }
-      if (overshoot !== 0) triggerOverscroll(overshoot, now)
+      if (overshoot !== 0) triggerOverscroll(overshoot, e.deltaMode, now)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
 

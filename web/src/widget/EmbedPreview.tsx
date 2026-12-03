@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useViewportHeight, useViewportWidth } from '../home/geometry'
-import { closePreview, tileElement } from '../home/keyboard'
-import { anchorMotion, placeNearAnchor } from '../home/nav'
+import { closePreview, measureTileRect } from '../home/keyboard'
+import { anchorMotion } from '../home/nav'
 import { previewSandbox } from '../lib/embed'
 import { openApp } from '../lib/open'
 import type { HomeApp, Size, WidgetSize } from '../lib/types'
@@ -15,7 +15,7 @@ import {
   type PhoneRoom,
   type Place,
 } from '../lib/widget'
-import { getState, showToast, useStore } from '../state/store'
+import { showToast, useStore } from '../state/store'
 import { regionAddress } from '../settings/preview'
 import { PAGE_LOAD_TIMEOUT } from './EmbedCard'
 import { EmbedNotice, type NoticeKind } from './EmbedNotice'
@@ -53,16 +53,11 @@ export interface EmbedPreviewProps {
   size: Size
   /** The board slot key when opened from a tile on the board. */
   tileKey?: string
+  /** True while playing the closing morph animation back into the tile. */
+  closing?: boolean
 }
 
-function measureTileRect(tileKey: string | undefined): Place | null {
-  if (!tileKey || getState().ui.settings !== null) return null
-  const r = tileElement(tileKey)?.getBoundingClientRect()
-  if (!r || r.width <= 0 || r.height <= 0) return null
-  return { left: r.left, top: r.top, width: r.width, height: r.height }
-}
-
-export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
+export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPreviewProps) {
   const dlg = useRef<HTMLDivElement>(null)
   const phone = useStore((s) => s.device.cls === 'phone')
   const held = useStore((s) => s.device.orientation)
@@ -104,16 +99,9 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
   const verdict = useEmbedVerdict(app.id, region?.name ?? '', lookAt, true, attempt)
 
   const shape = popupShape(previewAspect(app.preview_orientation, held), { width: viewportWidth, height: viewportHeight }, room)
-  const box: Place = shape.full
-    ? shape.box
-    : {
-        ...shape.box,
-        ...placeNearAnchor({ width: shape.box.width, height: shape.box.height }, { width: viewportWidth, height: viewportHeight }, anchor, {
-          x: 32,
-          y: 48,
-        }),
-      }
-  const motion = shape.full ? { dx: 0, dy: 0, startScale: 1 } : anchorMotion(box, anchor, 1)
+  const currentAnchor = (closing ? measureTileRect(tileKey) : null) ?? anchor
+  const box: Place = shape.box
+  const motion = anchorMotion(box, currentAnchor, 1)
   const canPick = pickableSizes(app, hostname, pickerSecure, pageOrigin)
   // The picker starts on the block's own size where that can be framed, else on M, as the samples do.
   const startOn: WidgetSize | undefined = canPick.includes(size as WidgetSize) ? (size as WidgetSize) : canPick.includes('m') ? 'm' : canPick[0]
@@ -144,6 +132,7 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
   // long as it is open: what leaves it (a Tab out of the page in the frame)
   // brings it back. The picker is a dialog of its own while it is open.
   useEffect(() => {
+    if (closing) return
     const el = dlg.current
     el?.focus({ preventScroll: true })
     const keep = (e: FocusEvent): void => {
@@ -152,13 +141,13 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
     }
     document.addEventListener('focusin', keep)
     return () => document.removeEventListener('focusin', keep)
-  }, [])
+  }, [closing])
 
   // A press outside the preview closes it, so that what it was pressed on
   // (a button of the shortcut column, on a phone) is left to act on its own.
   // While the picker is open every press is the picker's.
   useEffect(() => {
-    if (picking !== null) return
+    if (closing || picking !== null) return
     const outside = (e: PointerEvent): void => {
       const el = dlg.current
       if (e.target instanceof Element && e.target.classList.contains('pvx-scrim')) return
@@ -166,7 +155,7 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
     }
     document.addEventListener('pointerdown', outside, true)
     return () => document.removeEventListener('pointerdown', outside, true)
-  }, [picking])
+  }, [closing, picking])
 
   // Esc is the picker's alone, wherever the focus is — on the bar, in the
   // page — before the board's keys can close the preview under it: a colour
@@ -315,14 +304,14 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
     )
   }
 
-  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : ''].filter(Boolean).join(' ')
+  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : '', closing ? 'is-closing' : ''].filter(Boolean).join(' ')
   return (
     <>
       <div
-        className="pvx-scrim"
+        className={closing ? 'pvx-scrim is-closing' : 'pvx-scrim'}
         style={placeStyle(shape.scrim)}
         onClick={(e) => {
-          if (e.target === e.currentTarget) closePreview()
+          if (!closing && e.target === e.currentTarget) closePreview()
         }}
       >
         <div
@@ -337,7 +326,8 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
               ...placeStyle(box),
               '--pvx-dx': `${motion.dx}px`,
               '--pvx-dy': `${motion.dy}px`,
-              '--pvx-s0': motion.startScale,
+              '--pvx-sx': motion.sx,
+              '--pvx-sy': motion.sy,
             } as CSSProperties
           }
           onKeyDown={onKeyDown}

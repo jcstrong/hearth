@@ -49,9 +49,14 @@
   display: grid;
   place-items: center;
   background: var(--scrim);
-  animation: pv-fade .14s ease-out;
+  animation: pv-fade .18s ease-out;
+}
+.pv-scrim.is-closing {
+  pointer-events: none;
+  animation: pv-fade-out .19s ease-in forwards;
 }
 @keyframes pv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pv-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
 /* The card keeps its natural size; --pv-k magnifies it around its centre. */
 .pv {
@@ -61,12 +66,28 @@
   border-radius: var(--r);
   box-shadow: var(--shadow-lift);
   transform: scale(var(--pv-k, 1));
-  animation: pv-in .14s ease-out;
+  animation: pv-in .22s cubic-bezier(.2, .9, .2, 1);
+}
+.pv.is-closing {
+  pointer-events: none;
+  animation: pv-out .19s cubic-bezier(.32, 0, .2, 1) forwards;
 }
 .pv:focus { outline: none; }
-@keyframes pv-in { from { transform: scale(calc(var(--pv-k, 1) * .98)); } to { transform: scale(var(--pv-k, 1)); } }
+@keyframes pv-in {
+  0% { opacity: .35; transform: translate3d(var(--pv-dx, 0px), var(--pv-dy, 0px), 0) scale(var(--pv-sx, calc(var(--pv-k, 1) * .94)), var(--pv-sy, calc(var(--pv-k, 1) * .94))); }
+  35% { opacity: 1; }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(var(--pv-k, 1), var(--pv-k, 1)); }
+}
+@keyframes pv-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(var(--pv-k, 1), var(--pv-k, 1)); }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--pv-dx, 0px), var(--pv-dy, 0px), 0) scale(var(--pv-sx, calc(var(--pv-k, 1) * .94)), var(--pv-sy, calc(var(--pv-k, 1) * .94))); }
+}
+.pv-scrim.is-closing .pv-hint {
+  animation: pv-fade-out .14s ease-in forwards;
+}
 @media (prefers-reduced-motion: reduce) {
-  .pv-scrim, .pv { animation: none; }
+  .pv-scrim, .pv, .pv-scrim.is-closing, .pv.is-closing, .pv-scrim.is-closing .pv-hint { animation: none; }
 }
 
 /* The hint sits on the dark scrim, so it gets a solid pill of its own. */

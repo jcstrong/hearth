@@ -4,6 +4,7 @@ import { TOP_BLEED, boardSize, canvasSize } from './geometry'
 import {
   FADE_EPS,
   OVERSCROLL_MAX_PX,
+  OVERSCROLL_OMEGA_BACK,
   POS_MIN_THUMB,
   POS_TRACK,
   WHEEL_LINE_PX,
@@ -11,11 +12,14 @@ import {
   clampScroll,
   fadeState,
   horizontalIntent,
+  initialOverscrollState,
   isDiscreteWheel,
   rubberBandOffset,
   scrollLeftForTrackX,
   scrollOvershoot,
   snapAnchors,
+  stepBounceSpring,
+  stepOverscrollInput,
   stepSmoothScroll,
   thumbMetrics,
   wheelHorizontalDelta,
@@ -154,6 +158,77 @@ test('rubberBandOffset applies monotonic diminishing displacement bounded by max
   const left1 = rubberBandOffset(-100)
   near(left1, -right1)
   assert.ok(left1 > 0 && left1 < OVERSCROLL_MAX_PX)
+})
+
+test('stepBounceSpring: critically-damped return is frame-rate independent, has no overshoot, and snaps', () => {
+  const s16 = stepBounceSpring(-36, 0, 0, 16, OVERSCROLL_OMEGA_BACK)
+  const s8a = stepBounceSpring(-36, 0, 0, 8, OVERSCROLL_OMEGA_BACK)
+  const s8b = stepBounceSpring(s8a.pos, s8a.vel, 0, 8, OVERSCROLL_OMEGA_BACK)
+  near(s8b.pos, s16.pos)
+  near(s8b.vel, s16.vel)
+
+  // Critically damped from rest never overshoots past 0.
+  let pos = -36
+  let vel = 0
+  for (let i = 0; i < 40; i++) {
+    const next = stepBounceSpring(pos, vel, 0, 16, OVERSCROLL_OMEGA_BACK)
+    pos = next.pos
+    vel = next.vel
+    assert.ok(pos <= 0, `overshot past 0: ${pos}`)
+  }
+  assert.equal(pos, 0)
+  assert.equal(vel, 0)
+
+  // Outward velocity is preserved smoothly when target drops to 0.
+  const carry = stepBounceSpring(-20, -120, 0, 8, OVERSCROLL_OMEGA_BACK)
+  assert.ok(carry.pos < -20, 'carries outward momentum briefly before reversing')
+})
+
+test('stepOverscrollInput: accumulates active push, releases on inertial decay tail, and re-engages on new push', () => {
+  let st = initialOverscrollState()
+  let r = stepOverscrollInput(st, 30, 0, 100)
+  assert.equal(r.active, true)
+  assert.equal(r.released, false)
+  st = r.state
+
+  r = stepOverscrollInput(st, 32, 0, 116)
+  assert.equal(r.active, true)
+  assert.equal(r.state.raw, 62)
+  st = r.state
+
+  // Decaying inertial tail after finger lift: 20 -> 14 -> immediately released.
+  r = stepOverscrollInput(st, 20, 0, 132)
+  assert.equal(r.active, true)
+  st = r.state
+
+  r = stepOverscrollInput(st, 14, 0, 148)
+  assert.equal(r.active, false)
+  assert.equal(r.released, true)
+  assert.equal(r.state.raw, 0)
+  st = r.state
+
+  // Subsequent tail events are ignored.
+  r = stepOverscrollInput(st, 9, 0, 164)
+  assert.equal(r.active, false)
+  assert.equal(r.released, false)
+  st = r.state
+
+  // Renewed strong push re-engages immediately.
+  r = stepOverscrollInput(st, 28, 0, 180)
+  assert.equal(r.active, true)
+  assert.equal(r.state.raw, 28)
+  st = r.state
+
+  // Sign flip starts a fresh gesture.
+  r = stepOverscrollInput(st, -24, 0, 196)
+  assert.equal(r.active, true)
+  assert.equal(r.state.raw, -24)
+  st = r.state
+
+  // Gap > 80ms starts a fresh gesture.
+  r = stepOverscrollInput(st, -15, 0, 300)
+  assert.equal(r.active, true)
+  assert.equal(r.state.raw, -15)
 })
 
 test('wheelHorizontalDelta scales horizontal intent by deltaMode', () => {

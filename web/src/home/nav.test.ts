@@ -139,10 +139,12 @@ test('placeNearAnchor: centres when no anchor, aligns near anchor, clamps inside
   })
 })
 
-test('anchorMotion: returns centre-to-centre deltas and clamped start scale', () => {
+test('anchorMotion: returns centre-to-centre deltas and per-axis start scales', () => {
   assert.deepEqual(anchorMotion({ left: 100, top: 100, width: 400, height: 200 }, null, 2), {
     dx: 0,
     dy: 0,
+    sx: 1.88,
+    sy: 1.88,
     startScale: 1.88,
   })
   const m = anchorMotion(
@@ -152,5 +154,7 @@ test('anchorMotion: returns centre-to-centre deltas and clamped start scale', ()
   )
   assert.equal(m.dx, 100 - 400)
   assert.equal(m.dy, 150 - 200)
-  assert.ok(Math.abs(m.startScale - 0.7) < 1e-9, 'min(100/400=0.25 -> clamped to 0.35) * 2 = 0.7')
+  assert.ok(Math.abs(m.sx - 0.5) < 1e-9, '(100/400) * 2 = 0.5')
+  assert.ok(Math.abs(m.sy - 1.0) < 1e-9, '(100/200) * 2 = 1.0')
+  assert.ok(Math.abs(m.startScale - 0.5) < 1e-9, 'min(sx, sy) = 0.5')
 })

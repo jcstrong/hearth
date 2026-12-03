@@ -41,9 +41,22 @@ function hasOpenOverlay(ui: ReturnType<typeof getState>['ui']): boolean {
 
 // ---- DOM helpers shared with the menu and the preview ----
 
+/** The slot container of a block (unscaled by `.t`'s hover or previewing transforms). */
+export function slotElement(key: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`${SLOT}[data-key="${CSS.escape(key)}"]`)
+}
+
 /** The focusable element of a block (the `.t` inside its slot). */
 export function tileElement(key: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`${SLOT}[data-key="${CSS.escape(key)}"] .t`)
+}
+
+/** Measures the unscaled board slot rect for a tile when not inside settings. */
+export function measureTileRect(tileKey: string | undefined): { left: number; top: number; width: number; height: number } | null {
+  if (!tileKey || getState().ui.settings !== null) return null
+  const r = slotElement(tileKey)?.getBoundingClientRect()
+  if (!r || r.width <= 0 || r.height <= 0) return null
+  return { left: r.left, top: r.top, width: r.width, height: r.height }
 }
 
 /** Focuses a block's element, if it is on screen. */

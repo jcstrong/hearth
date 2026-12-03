@@ -136,20 +136,21 @@ export function placeNearAnchor(
 }
 
 /**
- * Computes the starting translation offset and scale for an opening animation
- * from `anchor` into `target`, finishing at `endScale`.
+ * Computes the starting translation offset and per-axis scales for an opening
+ * (or closing) morph animation between `anchor` and `target`, finishing at `endScale`.
  */
 export function anchorMotion(
   target: Rect,
   anchor: Rect | null,
   endScale = 1,
-): { dx: number; dy: number; startScale: number } {
+): { dx: number; dy: number; sx: number; sy: number; startScale: number } {
   if (anchor === null || target.width <= 0 || target.height <= 0) {
-    return { dx: 0, dy: 0, startScale: endScale * 0.94 }
+    const s = endScale * 0.94
+    return { dx: 0, dy: 0, sx: s, sy: s, startScale: s }
   }
   const dx = Math.round(anchor.left + anchor.width / 2 - (target.left + target.width / 2))
   const dy = Math.round(anchor.top + anchor.height / 2 - (target.top + target.height / 2))
-  const ratio = Math.min(anchor.width / target.width, anchor.height / target.height)
-  const startScale = clampPos(ratio, 0.35, 0.92) * endScale
-  return { dx, dy, startScale }
+  const sx = clampPos(anchor.width / target.width, 0.06, 1) * endScale
+  const sy = clampPos(anchor.height / target.height, 0.06, 1) * endScale
+  return { dx, dy, sx, sy, startScale: Math.min(sx, sy) }
 }
