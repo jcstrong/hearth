@@ -269,21 +269,22 @@ test('newFoundCount counts only candidates without app_id', () => {
   )
 })
 
-test('buildSections: the deleted apps are a section of their own, in the order given, each with its source', () => {
+test('buildSections: the deleted apps sit under 发现 · 未采纳 by name, each with its source, and nowhere else', () => {
   const gone = (id: string, name: string, extra: Partial<HomeApp> = {}): DeletedApp => ({ ...found(id, name, extra), deleted_at: 5 })
-  const deleted: DeletedApp[] = [gone('immich', 'Immich', { container: 'immich_server' }), { ...app('notes', 'Notes', 'link'), source: 'manual', deleted_at: 4 }]
+  // Given out of order: the section sorts them by name like the discovery sections.
+  const deleted: DeletedApp[] = [{ ...app('notes', 'Notes', 'link'), source: 'manual', deleted_at: 4 }, gone('immich', 'Immich', { container: 'immich_server' })]
   const s = buildSections([app('jjz', '进京证管家')], [], [], undefined, deleted)
   assert.deepEqual(
-    s.deleted.map((e) => [e.app.id, e.app.deleted_at, e.source.tag, e.source.meta]),
+    s.unadopted.map((e) => (e.kind === 'deleted' ? [e.app.id, e.app.deleted_at, e.tag, e.meta] : ['candidate', e.id])),
     [
       ['immich', 5, 'Docker', 'immich_server'],
-      ['notes', 4, '手动添加', ''],
+      ['notes', 4, '手动添加', null],
     ],
   )
   // And nowhere else: a deleted app is not on the board, whatever the draft says.
   assert.deepEqual(s.mine.map((e) => e.app.id), ['jjz'])
   assert.deepEqual(buildSections([], [], [], new Set(['immich']), deleted).ports, [])
-  assert.deepEqual(buildSections([], []).deleted, [], 'nothing deleted: empty, not missing')
+  assert.deepEqual(buildSections([], []).unadopted, [], 'nothing deleted: empty, not missing')
 })
 
 // ---- addFromLibrary against the real store and the mock ----
@@ -449,37 +450,41 @@ describe('addFromLibrary against the mock', () => {
       candidates: await api.candidates(),
       deleted: await api.deletedApps(),
     })
-    assert.ok(enterEdit())
+    // Installed before entering, as the app does: the session then starts clean instead of with the previous test's undo steps.
     const stop = installSession()
     try {
+      assert.ok(enterEdit())
       const sections = () =>
         buildSections(getState().apps, getState().candidates ?? [], [], appsOnBoard(getState().edit!.draft.items), getState().deleted ?? [])
       const reload = async (): Promise<void> =>
         setState({ apps: await api.homeApps(), candidates: await api.candidates(), deleted: await api.deletedApps() })
 
       // A deleted discovered app restored without placing on board goes to 发现 · Docker (or 发现 · 端口).
-      await api.deleteApp('jellyfin')
-      purgeAppFromSession('jellyfin')
+      // The seed's jellyfin was added by the agent (a candidate is merely linked to it), so a service is adopted from discovery first.
+      const plex = await api.adoptCandidate('docker:plex:32400')
+      await api.deleteApp(plex.id)
+      purgeAppFromSession(plex.id)
       await reload()
-      assert.ok(sections().unadopted.some((e) => e.kind === 'deleted' && e.id === 'jellyfin'))
-      await api.restoreApp('jellyfin')
+      assert.ok(sections().unadopted.some((e) => e.kind === 'deleted' && e.id === plex.id))
+      await api.restoreApp(plex.id)
       await reload()
-      assert.ok(!sections().unadopted.some((e) => e.id === 'jellyfin'))
-      assert.ok(sections().docker.some((e) => e.kind === 'app' && e.id === 'jellyfin'))
-      assert.ok(!getState().edit!.draft.items.some((i) => i.app_id === 'jellyfin'), 'not placed on the board')
+      assert.ok(!sections().unadopted.some((e) => e.id === plex.id))
+      assert.ok(sections().docker.some((e) => e.kind === 'app' && e.id === plex.id))
+      assert.ok(!getState().edit!.draft.items.some((i) => i.app_id === plex.id), 'not placed on the board')
 
-      // A deleted manual/published app restored without placing on board goes back to 我的应用.
+      // A deleted manual/published app restored without placing on board goes back to 我的应用. Its block
+      // was taken off first, an undo step that would put a deleted app back on the board: the purge strips it.
+      removeBlock(appKey('github'))
+      assert.equal(getSession().canUndo, true)
       await api.deleteApp('github')
       purgeAppFromSession('github')
+      assert.equal(getSession().canUndo, false)
       await reload()
       assert.ok(sections().unadopted.some((e) => e.kind === 'deleted' && e.id === 'github'))
       await api.restoreApp('github')
       await reload()
       assert.ok(!sections().unadopted.some((e) => e.id === 'github'))
       assert.ok(sections().mine.some((e) => e.app.id === 'github'))
-
-      // purgeAppFromSession also strips undo history so deleted apps cannot be undone back onto the board.
-      assert.equal(getSession().canUndo, false)
     } finally {
       stop()
     }
