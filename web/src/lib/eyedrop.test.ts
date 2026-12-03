@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SHOT_MAX_AREA, eyedropTier, fitImage, imageFileFrom, imagePoint, loupePosition, pixelAtIndex, unreadableHint } from './eyedrop'
+import { PHONE_EYEDROP_HINT, SHOT_MAX_AREA, eyedropTier, fitImage, imageFileFrom, imagePoint, loupePosition, pixelAtIndex, unreadableHint } from './eyedrop'
+
+test('PHONE_EYEDROP_HINT: why the eyedropper does nothing on a phone, and the two ways to a colour anyway', () => {
+  // The reason is the browser's, not Hearth's, and it is the phone's alone.
+  assert.match(PHONE_EYEDROP_HINT, /浏览器限制/)
+  assert.match(PHONE_EYEDROP_HINT, /手机端不支持吸管取色/)
+  // A desktop with Chrome is the way to the eyedropper; the swatch works where the phone is.
+  assert.match(PHONE_EYEDROP_HINT, /桌面端用 Chrome 浏览器设置/)
+  assert.match(PHONE_EYEDROP_HINT, /点色块/)
+})
 
 test('eyedropTier: the page where it can be read, else the browser own eyedropper, else a screenshot', () => {
   // A page the browser lets Hearth into always comes first: it is the page itself, at its own pixels.

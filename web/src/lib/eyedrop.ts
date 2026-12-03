@@ -20,6 +20,13 @@ export function unreadableHint(tier: EyedropTier): string {
   return `浏览器不允许直接读取这个页面上的颜色，自动取色用不了；${how}，或点色块指定。`
 }
 
+/**
+ * What the eyedropper says on a phone, as a toast: the browser there has no
+ * eyedropper that reads the screen, whatever the button promised. The colour is
+ * chosen on the swatch, or the region is framed on a desktop with Chrome.
+ */
+export const PHONE_EYEDROP_HINT = '浏览器限制，手机端不支持吸管取色；建议在桌面端用 Chrome 浏览器设置，或点色块指定颜色。'
+
 /** The most pixels a screenshot is kept at; a larger one is scaled down to it. A phone's canvas does not go much beyond it. */
 export const SHOT_MAX_AREA = 12_000_000
 

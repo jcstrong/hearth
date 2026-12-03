@@ -63,6 +63,7 @@ import {
   type EdgeSide,
 } from '../lib/cropColor'
 import { EMBED_SANDBOX, embedSandbox, resolveEmbed } from '../lib/embed'
+import { PHONE_EYEDROP_HINT } from '../lib/eyedrop'
 import type {
   CropColorMode,
   CropCorners,
@@ -76,6 +77,7 @@ import type {
   WidgetSize,
 } from '../lib/types'
 import { servesSize } from '../lib/widget'
+import { showToast } from '../state/store'
 import { CropFrame } from './CropFrame'
 import './picker.css'
 
@@ -86,7 +88,8 @@ import './picker.css'
 // edges or with the card background. The colours of the edges are sampled
 // automatically when Hearth can read the frame's document, and can always be
 // chosen via the color picker on any swatch or eyedropper button (plus the
-// browser's own EyeDropper when available).
+// browser's own EyeDropper when available). On a phone the eyedropper opens
+// nothing: it says where a colour is picked instead.
 
 const SIZES: readonly WidgetSize[] = ['s', 'm', 'l', 'xl']
 const DEFAULT_REF = REF_WIDTHS[0]
@@ -438,6 +441,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
 
   const startEyedrop = (target: EyedropTarget, anchor?: HTMLElement | null): void => {
+    // A phone is told where to pick instead, whatever eyedropper its browser has: none reads the screen there.
+    if (phone) {
+      showToast(PHONE_EYEDROP_HINT, { timeout: 8000 })
+      return
+    }
     const ED = (window as WindowWithEyeDropper).EyeDropper
     if (!ED) {
       openColorInput(target, anchor)
@@ -892,7 +900,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     <button
                       type="button"
                       className={`pk-icon-btn${picking === 'all' ? ' is-active' : ''}`}
-                      title={sysPicker ? '留白快速填充（点击直接吸管取色）' : '留白快速填充'}
+                      title={phone ? PHONE_EYEDROP_HINT : sysPicker ? '留白快速填充（点击直接吸管取色）' : '留白快速填充'}
                       aria-label="留白快速填充"
                       aria-pressed={picking === 'all' || undefined}
                       onClick={(e) => startEyedrop('all', e.currentTarget)}
@@ -958,7 +966,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               <button
                                 type="button"
                                 className={`pk-btn-xs pk-btn-ed${picking === s ? ' is-active' : ''}`}
-                                title={sysPicker ? '点击直接吸管取色' : '点击打开取色器'}
+                                title={phone ? PHONE_EYEDROP_HINT : sysPicker ? '点击直接吸管取色' : '点击打开取色器'}
                                 aria-pressed={picking === s || undefined}
                                 onClick={(e) => startEyedrop(s, e.currentTarget)}
                               >
