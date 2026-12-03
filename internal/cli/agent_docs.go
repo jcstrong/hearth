@@ -171,9 +171,9 @@ existing page is for a page that already shows what they want.
 
 1. source=embed (a region of an existing web page). You register the address (url) and the
    sizes. The region is not yours to set:
-   - The user frames it in Hearth: in the interactive preview (the bar's「为主屏卡片框选区域」)
-     or on the app's page in Settings (「框选已有页面区域」, or「重新框选」on a size that has one).
-     There is one region per size.
+   - The user frames it in Hearth: in the interactive preview (the bar's「为主屏卡片框选区域」,
+     not shown on a phone) or on the app's page in Settings (「框选已有页面区域」, or「重新框选」on a
+     size that has one). There is one region per size.
    - The first frame on a size that has no widget yet makes Hearth register one named
      region-<size> (region-m-2 when that name is taken); every later frame only changes it.
    - A size shows its region on the home card once it has one. A size without one shows the

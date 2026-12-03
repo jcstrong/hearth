@@ -44,6 +44,8 @@ import '../styles/preview.css'
 // column of shortcut buttons stays on screen and can still be pressed, and the
 // preview keeps clear of the side the cut-out is on. On a desktop or a tablet
 // it stands in the middle: tall for a portrait page, wide for a landscape one.
+// The bar's 为主屏卡片框选区域 is not on a phone: there a region is framed on
+// the app's page in Settings, with the picker's own ways of choosing a colour.
 
 export interface EmbedPreviewProps {
   app: HomeApp
@@ -351,15 +353,18 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
               <span className="pvx-name">{app.name}</span>
               <span className="pvx-tag">交互预览</span>
             </span>
-            <button
-              type="button"
-              className="btn"
-              disabled={startOn === undefined}
-              title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
-              onClick={() => setPicking(startOn ?? null)}
-            >
-              为主屏卡片框选区域
-            </button>
+            {/* Not on a phone: framing a region is left to the app's page in Settings there, and the bar keeps to the preview. */}
+            {!phone && (
+              <button
+                type="button"
+                className="btn"
+                disabled={startOn === undefined}
+                title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
+                onClick={() => setPicking(startOn ?? null)}
+              >
+                为主屏卡片框选区域
+              </button>
+            )}
             <button type="button" className="btn pri" onClick={open}>
               打开应用{!phone && <kbd>Enter</kbd>}
             </button>
