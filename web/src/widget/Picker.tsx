@@ -227,6 +227,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const colorInputRef = useRef<HTMLInputElement>(null)
   const colorTargetRef = useRef<EyedropTarget | null>(null)
   const pickingRef = useRef(false)
+  // The modes whose colours were picked by hand while the picker is open and whose question is still
+  // open. Only those make saving ask about the other mode; a scheme that came from the saved crop or
+  // from the automatic sampling is stored as it is.
+  const handPickedRef = useRef<Partial<Record<CropColorMode, true>>>({})
   const flashTimerRef = useRef<number | null>(null)
   const drag = useRef<Drag | null>(null)
   const alive = useRef(true)
@@ -349,6 +353,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         }
       } else {
         setManual({})
+        delete handPickedRef.current[targetMode]
       }
       const nextScheme: CropEdgeScheme = {
         edges: nextEdges,
@@ -388,6 +393,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
 
   const applyEdgeColor = (target: EyedropTarget, hex: string, hintNote?: string): void => {
     const upper = hex.toUpperCase()
+    handPickedRef.current[activeMode] = true
     if (target === 'all') {
       const next = applyUniformEdgeColor(upper)
       setSchemes((prev) => ({
@@ -541,6 +547,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     setFill(saved.crop?.fill ?? 'edge')
     setSchemes(nextSchemes)
     setManual(manualFromScheme(nextSchemes[activeMode]))
+    handPickedRef.current = {}
     setEdHint('')
     if (nextMode === 'free' && !hasEdges(nextSchemes[activeMode]?.edges)) {
       requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode))
@@ -600,7 +607,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
   const save = (): void => {
     if (!canSave || saving) return
-    if (mode === 'free' && fill === 'edge' && hasEdges(currentScheme?.edges)) {
+    if (mode === 'free' && fill === 'edge' && hasEdges(currentScheme?.edges) && handPickedRef.current[activeMode]) {
       setConfirmSave(true)
       return
     }
@@ -608,12 +615,14 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
   const saveCurrentOnly = (): void => {
     setConfirmSave(false)
+    delete handPickedRef.current[activeMode]
     commitSave(schemes)
   }
   const saveBothSchemes = (): void => {
     const merged = applySchemeToBothModes(schemes, activeMode)
     setSchemes(merged)
     setConfirmSave(false)
+    handPickedRef.current = {}
     commitSave(merged)
   }
 
