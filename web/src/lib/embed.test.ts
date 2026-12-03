@@ -144,17 +144,21 @@ test('embedSandbox: another origin keeps its own, the same origin loses it', () 
   assert.equal(embedSandbox('data:text/html,hi', PAGE), OWN_SANDBOX)
 })
 
-test('previewSandbox: the interactive preview shows the page\'s own dialogs, nothing else does', () => {
+test('previewSandbox: the interactive preview shows the page\'s own dialogs and allows external app handoff, nothing else does', () => {
   const PAGE = 'http://192.168.1.20:7700'
-  // Either rule of embedSandbox, and allow-modals: without it confirm() is answered false and alert() dropped.
-  assert.equal(previewSandbox('https://example.org/', PAGE), `${EMBED_SANDBOX} allow-modals`)
-  assert.equal(previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE), `${OWN_SANDBOX} allow-modals`)
-  assert.equal(previewSandbox(null, PAGE), `${OWN_SANDBOX} allow-modals`)
+  const EXTRAS = 'allow-modals allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
+  // Either rule of embedSandbox, plus dialogs and external app/link handoff.
+  assert.equal(previewSandbox('https://example.org/', PAGE), `${EMBED_SANDBOX} ${EXTRAS}`)
+  assert.equal(previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE), `${OWN_SANDBOX} ${EXTRAS}`)
+  assert.equal(previewSandbox(null, PAGE), `${OWN_SANDBOX} ${EXTRAS}`)
   // The page's own origin is still not kept there.
   assert.ok(!previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE).split(' ').includes('allow-same-origin'))
   // A card on the board and the picker's view stay without: a page asking on every refresh would hold the home screen up.
   for (const target of ['https://example.org/', 'http://192.168.1.20:7700/w/weather/overview', null]) {
-    assert.ok(!embedSandbox(target, PAGE).includes('allow-modals'))
+    const sb = embedSandbox(target, PAGE)
+    assert.ok(!sb.includes('allow-modals'))
+    assert.ok(!sb.includes('allow-popups-to-escape-sandbox'))
+    assert.ok(!sb.includes('allow-top-navigation-by-user-activation'))
   }
 })
 

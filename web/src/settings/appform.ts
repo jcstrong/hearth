@@ -239,7 +239,7 @@ export const ROTATE_CONFIRM: readonly { lead: string; rest: string }[] = [
 
 /** The one paragraph of the delete confirm. */
 export function deleteConfirmBody(name: string): string {
-  return `删除「${name}」？主屏上它的所有位置都会移除；Hearth 为它创建的远程访问配置也会删除，应用自己的程序和文件不受影响。之后可在「添加应用 › 已删除」里恢复，组件与集成的密钥不会一起恢复。`
+  return `删除「${name}」？主屏上它的所有位置都会移除；Hearth 为它创建的远程访问配置也会删除，应用自己的程序和文件不受影响。之后可在「添加应用 › 发现 · 未采纳」里恢复，组件与集成的密钥不会一起恢复。`
 }
 
 /** A name for a link app: 1–40 characters once trimmed. */

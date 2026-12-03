@@ -129,6 +129,12 @@ export const OWN_SANDBOX = 'allow-scripts allow-forms allow-popups'
  * Hearth hosts at /w/ is under its response's CSP as well, which stays without it.)
  */
 export const PREVIEW_MODALS = 'allow-modals'
+/**
+ * Extra sandbox flags granted only in the interactive preview:
+ * - `allow-popups-to-escape-sandbox` lets `_blank` / `window.open` escape the sandbox for external links, Universal Links, and custom URL schemes.
+ * - `allow-top-navigation-by-user-activation` lets user-clicked custom-scheme links and redirects hand off to native apps in Chrome and Safari.
+ */
+export const PREVIEW_SANDBOX_EXTRAS = `${PREVIEW_MODALS} allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation`
 
 /**
  * The sandbox of a frame that shows `target`, on a page at `pageOrigin`.
@@ -146,9 +152,9 @@ export function embedSandbox(target: string | null | undefined, pageOrigin: stri
   return origin === pageOrigin ? OWN_SANDBOX : EMBED_SANDBOX
 }
 
-/** The sandbox of the interactive preview's frame: the rule above, and the page's own dialogs (PREVIEW_MODALS). */
+/** The sandbox of the interactive preview's frame: the rule above, plus dialogs and external app/link handoff (PREVIEW_SANDBOX_EXTRAS). */
 export function previewSandbox(target: string | null | undefined, pageOrigin: string): string {
-  return `${embedSandbox(target, pageOrigin)} ${PREVIEW_MODALS}`
+  return `${embedSandbox(target, pageOrigin)} ${PREVIEW_SANDBOX_EXTRAS}`
 }
 
 // ---- the server's look at the page ----

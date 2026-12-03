@@ -211,7 +211,7 @@ export function AppPage({ appId }: { appId: string }) {
       .then(async () => {
         await refreshApps()
         openSettings({ page: 'general' })
-        showToast(`已删除「${name}」，可在「添加应用 › 已删除」里恢复`)
+        showToast(`已删除「${name}」，可在「添加应用 › 发现 · 未采纳」里恢复`)
       })
       .catch(toastError)
   }
@@ -953,7 +953,7 @@ function AppPageBody({
                 <div className="st-tt ap-bad">
                   <span className="st-nm">删除应用</span>
                 </div>
-                <div className="st-ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件；之后可在「添加应用 › 已删除」里恢复</div>
+                <div className="st-ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件；之后可在「添加应用 › 发现 · 未采纳」里恢复</div>
               </div>
               <button
                 type="button"

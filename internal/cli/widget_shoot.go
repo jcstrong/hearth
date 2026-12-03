@@ -504,7 +504,7 @@ func startShootServer(hearthBase string, draftHTML []byte, previewOnly bool) (st
 			body := widgetproxy.InjectKit(draftHTML, kitHref)
 			csp := "sandbox allow-scripts"
 			if previewOnly {
-				csp = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+				csp = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Content-Security-Policy", csp)

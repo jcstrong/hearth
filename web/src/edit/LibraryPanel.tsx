@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppIcon } from '../icon/AppIcon'
 import { MenuShell, type MenuClose } from '../home/ContextMenu'
-import { openCandidatePreview, refocus } from '../home/keyboard'
+import { refocus } from '../home/keyboard'
 import { CloseIcon } from '../home/icons'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
 import { appSource, sourceLine } from '../lib/source'
 import type { Candidate, DeletedApp, HomeApp } from '../lib/types'
+import { shortUrl } from '../panels/format'
 import { toastError } from '../panels/revert'
 import {
   closeLibraryMenu,
+  getState,
+  loadLayout,
   openLibraryMenu,
   openSettings,
   refreshApps,
@@ -24,7 +27,9 @@ import {
   appsOnBoard,
   buildSections,
   candidateAddress,
+  candidateTag,
   freshAdoptions,
+  libraryAppAddress,
   markAdopted,
   newFoundCount,
   readCollapsedSections,
@@ -32,26 +37,27 @@ import {
   writeCollapsedSections,
   type FoundEntry,
   type LibrarySectionId,
+  type UnadoptedEntry,
 } from './add'
-import { addFromLibrary } from './session'
+import { addFromLibrary, purgeAppFromSession } from './session'
 import './edit.css'
 import './add.css'
 
 // 「添加应用」, the panel of edit mode, on the design of the settings sample:
 // the two discovery groups first, then 我的应用, 官方, the two spacer sizes
-// and, when something was deleted, 已删除. Every entry of the first three
-// says where it came from, in the same words: a tag (端口, Docker, 手动添加,
-// Agent 添加, 发布) and, for what was found on this machine, the container or
-// the process and port. Under 发现 an entry is a candidate nobody has adopted,
-// or an app taken off the board that is back where it was found; under 我的应用
-// what was adopted just now comes first. A click adds the entry after the
-// selected block, or at the end; the added block becomes the selected one, so
-// several adds line up in order. A right click opens the entry's menu, which
-// under 发现 also has 删除应用: a candidate goes under 已删除 from there (an
-// app that was adopted is asked first), and a click under 已删除 brings the
-// app back and places it. The panel either stands beside the home screen,
-// which then leaves room for it, or takes the whole screen (App.tsx decides
-// and the stylesheet places it); nothing of the board is ever covered by it.
+// and, when something is unadopted or deleted, 发现 · 未采纳. Every entry of
+// the first three says where it came from, in the same words: a tag (端口,
+// Docker, 手动添加, Agent 添加, 发布) and, for what was found on this machine,
+// the container or the process and port. Under 发现 an entry is a candidate
+// nobody has adopted, or an app taken off the board that is back where it was
+// found; under 我的应用 what was adopted just now comes first. A click adds the
+// entry after the selected block, or at the end; the added block becomes the
+// selected one, so several adds line up in order. A right click opens the
+// entry's menu: 发现 · 端口 / Docker / 我的应用 / 官方 share「添加到主屏」
+// 「应用设置…」「复制地址」and (except 官方)「删除」; 发现 · 未采纳 has
+// 「采纳」and「复制地址」. The panel either stands beside the home screen, which
+// then leaves room for it, or takes the whole screen (App.tsx decides and the
+// stylesheet places it); nothing of the board is ever covered by it.
 
 /** A candidate becomes an app first (a link app is created), then is placed like one. */
 function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise<void> } {
@@ -74,23 +80,24 @@ function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise
   return { adopting, adopt }
 }
 
-/** Brings an app back from「已删除」and places it; the app list reloads first, so the block has its app. */
+/** Brings a deleted app back from「发现 · 未采纳」and places it on the board. */
 async function restoreDeleted(app: DeletedApp): Promise<void> {
   await api.restoreApp(app.id)
+  markAdopted(app.id)
   await refreshApps()
   addFromLibrary({ kind: 'app', appId: app.id })
   void refreshDeleted()
   void refreshCandidates()
-  showToast(`已恢复「${app.name}」`)
+  showToast(`已采纳「${app.name}」`)
 }
 
-/** A candidate is not an app yet: deleting it only moves it under「已删除」, nothing of it is lost. */
+/** A candidate is not an app yet: deleting it moves it under「发现 · 未采纳」, nothing of it is lost. */
 async function removeCandidate(c: Candidate): Promise<void> {
   closeLibraryMenu()
   try {
     await api.deleteCandidate(c.id)
     await Promise.all([refreshCandidates(), refreshDeleted()])
-    showToast(`已删除「${c.name}」，可在「已删除」里恢复`)
+    showToast(`已删除「${c.name}」，可在「发现 · 未采纳」里恢复`)
   } catch (e) {
     toastError(e)
   }
@@ -111,25 +118,28 @@ async function openCandidateSettings(c: Candidate): Promise<void> {
   }
 }
 
-/** Moves a discovered entry into「发现 · 其他」("禁止发现"). */
-async function suppressDiscovery(candidateId: string, name: string): Promise<void> {
+/**
+ * 「采纳」from「发现 · 未采纳」context menu: moves a candidate into「发现 · 端口」
+ * or「发现 · Docker」, or restores a deleted app into its corresponding group
+ * (「发现 · 端口 / Docker」for discovered apps,「我的应用」for manual/published)
+ * without placing it on the board.
+ */
+async function adoptUnadopted(target: { kind: 'candidate'; c: Candidate } | { kind: 'deleted'; app: DeletedApp }): Promise<void> {
   closeLibraryMenu()
   try {
-    await api.suppressCandidate(candidateId)
-    await refreshCandidates()
-    showToast(`已将「${name}」移入「发现 · 其他」`)
-  } catch (e) {
-    toastError(e)
-  }
-}
-
-/** Moves an entry from「发现 · 其他」back into「发现」. */
-async function restoreDiscovery(candidateId: string, name: string): Promise<void> {
-  closeLibraryMenu()
-  try {
-    await api.restoreCandidate(candidateId)
-    await refreshCandidates()
-    showToast(`已将「${name}」恢复到「发现」`)
+    if (target.kind === 'candidate') {
+      await api.restoreCandidate(target.c.id)
+      await refreshCandidates()
+      showToast(`已采纳「${target.c.name}」，移入「发现 · ${candidateTag(target.c)}」`)
+      return
+    }
+    const { app } = target
+    await api.restoreApp(app.id)
+    if (app.source !== 'discovered') markAdopted(app.id)
+    await Promise.all([refreshApps(), refreshDeleted()])
+    void refreshCandidates()
+    const dest = app.source === 'discovered' ? `发现 · ${appSource(app).tag}` : '我的应用'
+    showToast(`已采纳「${app.name}」，移入「${dest}」`)
   } catch (e) {
     toastError(e)
   }
@@ -281,11 +291,15 @@ function Library() {
     else addFromLibrary({ kind: 'app', appId: entry.app.id })
   }
 
-  /** A click under 已删除: the app comes back and goes on the board. */
-  const pickDeleted = async (app: DeletedApp): Promise<void> => {
-    setRestoring(app.id)
+  /** A click under 发现 · 未采纳: adopts and places on the board. */
+  const pickUnadopted = async (entry: UnadoptedEntry): Promise<void> => {
+    if (entry.kind === 'candidate') {
+      void adopt(entry.candidate)
+      return
+    }
+    setRestoring(entry.app.id)
     try {
-      await restoreDeleted(app)
+      await restoreDeleted(entry.app)
     } catch (e) {
       toastError(e)
     } finally {
@@ -444,36 +458,23 @@ function Library() {
           </div>,
         )}
 
-        {sections.other.length > 0 &&
+        {sections.unadopted.length > 0 &&
           section(
-            'other',
-            '发现 · 其他',
-            sections.other.length,
+            'unadopted',
+            '发现 · 未采纳',
+            sections.unadopted.length,
             null,
             <div className="add-grid">
-              {sections.other.map((entry) => (
-                <FoundCell key={entry.id} entry={entry} busy={adopting === entry.id} onPick={() => pick(entry)} />
-              ))}
-            </div>,
-          )}
-
-        {sections.deleted.length > 0 &&
-          section(
-            'deleted',
-            '已删除',
-            sections.deleted.length,
-            null,
-            <div className="add-grid">
-              {sections.deleted.map(({ app, source }) => (
+              {sections.unadopted.map((entry) => (
                 <Cell
-                  key={app.id}
-                  id={app.id}
-                  icon={app.icon}
-                  name={app.name}
-                  tag={source.tag}
-                  meta={source.meta}
-                  busy={restoring === app.id}
-                  onPick={() => void pickDeleted(app)}
+                  key={entry.id}
+                  id={entry.id}
+                  icon={entry.kind === 'candidate' ? entry.candidate.icon : entry.app.icon}
+                  name={entry.name}
+                  tag={entry.tag}
+                  meta={entry.meta}
+                  busy={entry.kind === 'candidate' ? adopting === entry.id : restoring === entry.id}
+                  onPick={() => void pickUnadopted(entry)}
                 />
               ))}
             </div>,
@@ -483,13 +484,12 @@ function Library() {
   )
 }
 
-/** The menu of one entry of the panel: different entries for a candidate, an app and a deleted app. */
+/** The menu of one entry of the panel: unified across groups, with 发现 · 未采纳 offering 采纳 + 复制地址. */
 export function LibraryMenu() {
   const menu = useStore((s) => s.ui.libraryMenu)
   const apps = useStore((s) => s.apps)
   const candidates = useStore((s) => s.candidates)
   const deleted = useStore((s) => s.deleted)
-  const items = useStore((s) => s.edit?.draft.items)
   const editing = useStore((s) => s.edit !== null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -507,11 +507,6 @@ export function LibraryMenu() {
     setConfirmDelete(false)
   }, [menuId])
 
-  // An adopted app is under 发现, and not under 我的应用, while it has no block on the board being edited.
-  const onBoard = useMemo(() => appsOnBoard(items ?? []), [items])
-  const found = app !== undefined && app.source === 'discovered' && !onBoard.has(app.id)
-  const linkedCandidate = found ? candidates?.find((c) => c.app_id === app.id) : undefined
-
   if (!menu || missing) return null
   const close: MenuClose = (restoreFocus, opener) => {
     closeLibraryMenu()
@@ -522,37 +517,43 @@ export function LibraryMenu() {
       <MenuShell x={menu.x} y={menu.y} label={app.name} close={close}>
         <MenuHead icon={app.icon} name={app.name} detail={sourceLine(appSource(app))} />
         <hr />
-        <p className="note">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件。之后可在「已删除」里恢复，组件与集成的密钥不会一起恢复。</p>
+        <p className="note">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件。之后可在「发现 · 未采纳」里恢复，组件与集成的密钥不会一起恢复。</p>
         <button type="button" role="menuitem" className="mi" onClick={() => setConfirmDelete(false)}>
           取消
         </button>
-        <button type="button" role="menuitem" className="mi danger" onClick={() => void deleteFoundApp(app)}>
+        <button type="button" role="menuitem" className="mi danger" onClick={() => void deleteLiveApp(app)}>
           删除
         </button>
       </MenuShell>
     )
   }
+  const unadoptedCandidate = candidate?.other ? candidate : undefined
   return (
     <MenuShell x={menu.x} y={menu.y} label={candidate?.name ?? app?.name ?? trashed?.name ?? ''} close={close}>
-      {candidate ? (
+      {unadoptedCandidate ? (
+        <UnadoptedEntries target={{ kind: 'candidate', c: unadoptedCandidate }} />
+      ) : candidate ? (
         <CandidateEntries c={candidate} />
       ) : app ? (
-        <AppEntries app={app} onAskDelete={found ? () => setConfirmDelete(true) : undefined} candidate={linkedCandidate} />
+        <AppEntries app={app} onAskDelete={app.kind !== 'builtin' ? () => setConfirmDelete(true) : undefined} />
       ) : trashed ? (
-        <DeletedEntries app={trashed} />
+        <UnadoptedEntries target={{ kind: 'deleted', app: trashed }} />
       ) : null}
     </MenuShell>
   )
 }
 
-/** An adopted app under 发现 is deleted like one in settings, after its question was answered: it goes under 已删除. */
-async function deleteFoundApp(app: HomeApp): Promise<void> {
+/** Deletes a live non-builtin app after confirmation, purging any blocks in the current edit session. */
+async function deleteLiveApp(app: HomeApp): Promise<void> {
   closeLibraryMenu()
   try {
     await api.deleteApp(app.id)
+    purgeAppFromSession(app.id)
     await Promise.all([refreshApps(), refreshDeleted()])
     void refreshCandidates()
-    showToast(`已删除「${app.name}」，可在「已删除」里恢复`)
+    const layout = getState().layout
+    if (layout) void loadLayout(layout.id)
+    showToast(`已删除「${app.name}」，可在「发现 · 未采纳」里恢复`)
   } catch (e) {
     toastError(e)
   }
@@ -578,6 +579,20 @@ async function copyFromMenu(text: string, what: string): Promise<void> {
   showToast((await copyText(text)) ? `已复制${what}` : '复制失败，请手动复制')
 }
 
+function CopyAddressItem({ address }: { address: string }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="mi"
+      aria-disabled={!address || undefined}
+      onClick={address ? () => void copyFromMenu(address, '地址') : undefined}
+    >
+      复制地址{address && <span className="r">{shortUrl(address)}</span>}
+    </button>
+  )
+}
+
 /** "127.0.0.1:8123" from the candidate's local address; ":8123" if it does not parse. */
 function localHost(c: Pick<Candidate, 'local_url' | 'port'>): string {
   try {
@@ -587,7 +602,32 @@ function localHost(c: Pick<Candidate, 'local_url' | 'port'>): string {
   }
 }
 
-/** A candidate is not an app yet: it can be looked at, adopted, configured, suppressed/restored, have its address copied, or be put under 已删除. */
+/** An entry under「发现 · 未采纳」: 采纳 (move to 发现 · 端口/Docker or 我的应用) and 复制地址. */
+function UnadoptedEntries({ target }: { target: { kind: 'candidate'; c: Candidate } | { kind: 'deleted'; app: DeletedApp } }) {
+  const isCand = target.kind === 'candidate'
+  const icon = isCand ? target.c.icon : target.app.icon
+  const name = isCand ? target.c.name : target.app.name
+  const detail = isCand
+    ? target.c.source === 'docker'
+      ? `Docker · ${target.c.container ?? ''}`
+      : `端口 · ${localHost(target.c)}`
+    : sourceLine(appSource(target.app))
+  const address = isCand
+    ? candidateAddress(target.c)
+    : libraryAppAddress(target.app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
+  return (
+    <>
+      <MenuHead icon={icon} name={name} detail={detail} />
+      <hr />
+      <button type="button" role="menuitem" className="mi" onClick={() => void adoptUnadopted(target)}>
+        采纳
+      </button>
+      <CopyAddressItem address={address} />
+    </>
+  )
+}
+
+/** A candidate under「发现 · 端口」or「发现 · Docker」: 添加到主屏, 应用设置…, 复制地址, 删除. */
 function CandidateEntries({ c }: { c: Candidate }) {
   const { adopting, adopt } = useAdopt()
   const address = candidateAddress(c)
@@ -600,83 +640,32 @@ function CandidateEntries({ c }: { c: Candidate }) {
         type="button"
         role="menuitem"
         className="mi"
-        onClick={() => {
-          closeLibraryMenu()
-          openCandidatePreview(c.id)
-        }}
-      >
-        预览
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        className="mi"
         aria-busy={adopting === c.id || undefined}
         onClick={() => {
           closeLibraryMenu()
           void adopt(c)
         }}
       >
-        采纳并添加到主屏
+        添加到主屏
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void openCandidateSettings(c)}>
         应用设置…
       </button>
-      {c.other && (
-        <button type="button" role="menuitem" className="mi" onClick={() => void restoreDiscovery(c.id, c.name)}>
-          恢复
-        </button>
-      )}
-      {address && (
-        <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(address, '地址')}>
-          复制地址<span className="r">:{c.port}</span>
-        </button>
-      )}
+      <CopyAddressItem address={address} />
       <hr />
-      {!c.other && (
-        <button type="button" role="menuitem" className="mi" onClick={() => void suppressDiscovery(c.id, c.name)}>
-          禁止发现
-        </button>
-      )}
       <button type="button" role="menuitem" className="mi danger" onClick={() => void removeCandidate(c)}>
-        删除应用
-      </button>
-    </>
-  )
-}
-
-/** A deleted app comes back onto the board, or has its id copied. */
-function DeletedEntries({ app }: { app: DeletedApp }) {
-  return (
-    <>
-      <MenuHead icon={app.icon} name={app.name} detail={sourceLine(appSource(app))} />
-      <hr />
-      <button
-        type="button"
-        role="menuitem"
-        className="mi"
-        onClick={() => {
-          closeLibraryMenu()
-          void restoreDeleted(app).catch(toastError)
-        }}
-      >
-        恢复并添加到主屏
-      </button>
-      <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
-        复制 App ID<span className="r">{app.id}</span>
+        删除
       </button>
     </>
   )
 }
 
 /**
- * An app (one of mine, an official one, or one back under 发现) is placed,
- * opened in settings, or has its id copied. Under 发现 it can also be
- * deleted, after the question `onAskDelete` opens; an official app never.
+ * An app (under「发现 · 端口 / Docker」「我的应用」or「官方」): 添加到主屏,
+ * 应用设置…, 复制地址, and 删除 (for non-builtin apps, after confirmation).
  */
-function AppEntries({ app, onAskDelete, candidate }: { app: HomeApp; onAskDelete?: () => void; candidate?: Candidate }) {
-  const canSuppress = candidate !== undefined && !candidate.other
-  const canRestore = candidate !== undefined && Boolean(candidate.other)
+function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => void }) {
+  const address = libraryAppAddress(app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
   return (
     <>
       <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : sourceLine(appSource(app))} />
@@ -704,27 +693,13 @@ function AppEntries({ app, onAskDelete, candidate }: { app: HomeApp; onAskDelete
       >
         应用设置…
       </button>
-      {canRestore && (
-        <button type="button" role="menuitem" className="mi" onClick={() => void restoreDiscovery(candidate.id, app.name)}>
-          恢复
-        </button>
-      )}
-      <button type="button" role="menuitem" className="mi" onClick={() => void copyFromMenu(app.id, ' App ID')}>
-        复制 App ID<span className="r">{app.id}</span>
-      </button>
-      {(canSuppress || onAskDelete) && (
+      <CopyAddressItem address={address} />
+      {onAskDelete && (
         <>
           <hr />
-          {canSuppress && (
-            <button type="button" role="menuitem" className="mi" onClick={() => void suppressDiscovery(candidate.id, app.name)}>
-              禁止发现
-            </button>
-          )}
-          {onAskDelete && (
-            <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
-              删除应用
-            </button>
-          )}
+          <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
+            删除
+          </button>
         </>
       )}
     </>

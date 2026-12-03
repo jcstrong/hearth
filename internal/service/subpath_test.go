@@ -87,9 +87,9 @@ func TestScanPlacesNonHTMLLiveHTTPInOther(t *testing.T) {
 	}
 }
 
-// Suppressing a normal HTML candidate moves it into「发现 · 其他」and survives
-// rescans; restoring it brings it back to「发现」.
-func TestSuppressAndRestoreCandidateSurviveRescan(t *testing.T) {
+// Restoring a non-HTML candidate from「发现 · 未采纳」moves it into「发现 · 端口」
+// and survives rescans and stale purge; adopting it directly also clears Other.
+func TestRestoreAndAdoptNonHTMLCandidateSurviveRescan(t *testing.T) {
 	var now int64 = 1763100000000
 	src := &fakeSource{
 		listeners: []discover.Listen{{Port: 8080, Bind: discover.BindAll, Inodes: []uint64{10}}},
@@ -97,31 +97,32 @@ func TestSuppressAndRestoreCandidateSurviveRescan(t *testing.T) {
 		lan:       "192.168.1.10",
 	}
 	src.probeFn = func(context.Context, string) (discover.Probe, error) {
-		return discover.Probe{HTML: true, Status: 200, Title: "Web App"}, nil
+		return discover.Probe{Status: 200}, nil
 	}
 	svc, st := newDiscSvc(t, src, newFakeTailnet(`{}`), nil, &now)
 	res, err := svc.Discovery.Scan(bg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Candidates) != 1 || res.Candidates[0].Other {
+	if len(res.Candidates) != 1 || !res.Candidates[0].Other {
 		t.Fatalf("initial scan: %+v", res.Candidates)
 	}
 
-	sup, err := svc.Discovery.SuppressCandidate(bg, "port:8080")
+	// Restore brings it into normal discovery and survives rescans.
+	restored, err := svc.Discovery.RestoreCandidate(bg, "port:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sup.Other {
-		t.Fatalf("suppressed candidate should be Other: %+v", sup)
+	if restored.Other {
+		t.Fatalf("restored candidate should not be Other: %+v", restored)
 	}
 	now += 60_000
 	res, err = svc.Discovery.Scan(bg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Candidates) != 1 || !res.Candidates[0].Other {
-		t.Fatalf("suppressed candidate must stay in Other after rescan: %+v", res.Candidates)
+	if len(res.Candidates) != 1 || res.Candidates[0].Other {
+		t.Fatalf("restored candidate must stay out of Other after rescan: %+v", res.Candidates)
 	}
 
 	// Even if it goes offline for >24h, the explicit override row is not purged.
@@ -134,13 +135,34 @@ func TestSuppressAndRestoreCandidateSurviveRescan(t *testing.T) {
 		t.Fatalf("DeleteStaleCandidates = %d, %v; want 0 (explicit override kept)", n, err)
 	}
 
-	// Restore brings it back to normal discovery.
-	restored, err := svc.Discovery.RestoreCandidate(bg, "port:8080")
+	// Directly adopting a non-HTML candidate promotes its visibility to normal too.
+	src.listeners = []discover.Listen{{Port: 9091, Bind: discover.BindAll, Inodes: []uint64{11}}}
+	src.procs[11] = discover.Proc{Name: "api"}
+	now += 60_000
+	res, err = svc.Discovery.Scan(bg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restored.Other {
-		t.Fatalf("restored candidate should not be Other: %+v", restored)
+	var apiCand *Candidate
+	for i := range res.Candidates {
+		if res.Candidates[i].ID == "port:9091" {
+			apiCand = &res.Candidates[i]
+		}
+	}
+	if apiCand == nil || !apiCand.Other {
+		t.Fatalf("port:9091 should start in Other: %+v", res.Candidates)
+	}
+	if _, err := svc.Discovery.Adopt(bg, ActorUser, "port:9091"); err != nil {
+		t.Fatal(err)
+	}
+	cands, err := svc.Discovery.Candidates(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cands {
+		if c.ID == "port:9091" && c.Other {
+			t.Fatalf("adopted candidate must have Other=false: %+v", c)
+		}
 	}
 }
 

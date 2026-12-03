@@ -172,11 +172,6 @@ function onClick(e: MouseEvent): void {
   e.preventDefault()
 }
 
-/** The preview of a candidate of the「添加应用」panel (not on the board, so nothing is selected). */
-export function openCandidatePreview(id: string): void {
-  setUI({ menu: null, libraryMenu: null, preview: { candidate: id } })
-}
-
 /** Opens the context menu to the right of a block, as the menu key and Shift+F10 do. */
 export function openMenuAt(key: string): void {
   const el = tileElement(key)
@@ -286,15 +281,7 @@ function onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // On a button of the preview Enter and Space press it; Esc still closes.
     if (onDialogControl(e.target) && key !== 'Escape') return
-    // A candidate's preview has no neighbours on the board to move to.
-    const from = 'key' in ui.preview ? ui.preview.key : null
-    if (from === null) {
-      if (key === 'Escape' || key === ' ') {
-        e.preventDefault()
-        if (!e.repeat) closePreview()
-      } else if (key === 'Tab') e.preventDefault()
-      return
-    }
+    const from = ui.preview.key
     if (key === 'Escape' || key === ' ') {
       e.preventDefault()
       if (!e.repeat) closePreview()

@@ -638,6 +638,61 @@ export function addFromLibrary(entry: LibraryEntry): void {
   requestAnimationFrame(() => tileElement(key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 
+/**
+ * Removes every block and hidden entry of `appId` from `d`. Returns `d`
+ * unchanged when `appId` is not present.
+ */
+function stripAppFromDraft(d: LayoutDraft, appId: string): LayoutDraft {
+  const items = d.items.filter((it) => !(it.kind === 'app' && it.app_id === appId))
+  const hidden = d.hidden.filter((id) => id !== appId)
+  if (items.length === d.items.length && hidden.length === d.hidden.length) return d
+  return { items, hidden }
+}
+
+function dedupHistoryDrafts(list: readonly LayoutDraft[], cur: LayoutDraft): LayoutDraft[] {
+  const out: LayoutDraft[] = []
+  for (const d of list) {
+    if (out.length === 0 || !sameDraft(out[out.length - 1], d)) out.push(d)
+  }
+  while (out.length > 0 && sameDraft(out[out.length - 1], cur)) out.pop()
+  return out
+}
+
+/**
+ * Purges a deleted app from the active edit session (draft, origin, focusKey,
+ * and undo/redo history) without recording an undo step to a non-existent app.
+ */
+export function purgeAppFromSession(appId: string): void {
+  const { edit, ui } = getState()
+  if (!edit) return
+  if (ui.focusKey) {
+    const focused = edit.draft.items.find((it) => it.key === ui.focusKey)
+    if (focused?.kind === 'app' && focused.app_id === appId) setUI({ focusKey: null })
+  }
+  const nextDraft = stripAppFromDraft(edit.draft, appId)
+  if (nextDraft !== edit.draft) {
+    const resume = suspendHistory()
+    try {
+      updateDraft(() => nextDraft)
+    } finally {
+      resume()
+    }
+  }
+  const latest = getState().edit?.draft ?? nextDraft
+  origin = origin ? stripAppFromDraft(origin, appId) : null
+  history = {
+    past: dedupHistoryDrafts(
+      history.past.map((d) => stripAppFromDraft(d, appId)),
+      latest,
+    ),
+    future: dedupHistoryDrafts(
+      history.future.map((d) => stripAppFromDraft(d, appId)),
+      latest,
+    ),
+  }
+  syncHistory()
+}
+
 // ---- screen reader announcements (the live region lives in EditLayer) ----
 
 export const LIVE_REGION_ID = 'hearth-edit-live'

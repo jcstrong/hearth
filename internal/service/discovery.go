@@ -1133,12 +1133,7 @@ func (s *DiscoveryService) Candidates(ctx context.Context) ([]Candidate, error) 
 	return out, nil
 }
 
-// SuppressCandidate moves a candidate into「发现 · 其他」("禁止发现").
-func (s *DiscoveryService) SuppressCandidate(ctx context.Context, id string) (Candidate, error) {
-	return s.setCandidateVisibility(ctx, id, "other")
-}
-
-// RestoreCandidate moves a candidate back from「发现 · 其他」into「发现」.
+// RestoreCandidate moves a candidate from「发现 · 未采纳」into「发现 · 端口」or「发现 · Docker」.
 func (s *DiscoveryService) RestoreCandidate(ctx context.Context, id string) (Candidate, error) {
 	return s.setCandidateVisibility(ctx, id, "normal")
 }

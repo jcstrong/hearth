@@ -134,7 +134,7 @@ func serveWidget(w http.ResponseWriter, r *http.Request, up Upstream, version st
 		return
 	}
 	if tgt.FilePath != "" {
-		serveHostedFile(w, tgt, appID, name, mode, device, v)
+		serveHostedFile(w, tgt, appID, name, mode, device, v, viewCtx)
 		return
 	}
 	if tgt.FS != nil {
@@ -339,7 +339,7 @@ func NewFileHandler(up Upstream) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		if isHTMLContentType(ct) {
 			csp := widgetSandboxCSP
-			if tgt.AllowPopups {
+			if tgt.AllowPopups || normViewCtx(r) == "preview" {
 				csp = previewSandboxCSP
 			}
 			h.Set("Content-Security-Policy", csp)
@@ -449,7 +449,7 @@ func subfileContentType(name string) string {
 // serveHostedFile serves a Hearth-hosted widget HTML file through the same kit
 // injection and strict sandbox response headers as proxied pages, adding a base
 // tag so relative asset URLs resolve under /w/{app_id}/{name}/.
-func serveHostedFile(w http.ResponseWriter, tgt Target, appID, name string, mode uikit.Mode, device, v string) {
+func serveHostedFile(w http.ResponseWriter, tgt Target, appID, name string, mode uikit.Mode, device, v, viewCtx string) {
 	f, err := os.Open(tgt.FilePath)
 	if err != nil {
 		writeErrorPage(w, http.StatusNotFound, "widget_not_found", mode, device, v)
@@ -472,7 +472,7 @@ func serveHostedFile(w http.ResponseWriter, tgt Target, appID, name string, mode
 	hdr := http.Header{}
 	hdr.Set("Content-Type", ct)
 	copyHeader(w.Header(), FilterHeaders(hdr))
-	if tgt.AllowPopups {
+	if tgt.AllowPopups || viewCtx == "preview" {
 		w.Header().Set("Content-Security-Policy", previewSandboxCSP)
 	}
 	w.WriteHeader(http.StatusOK)
@@ -579,7 +579,7 @@ var droppedUpstreamHeaders = []string{
 
 const (
 	widgetSandboxCSP  = "sandbox allow-scripts"
-	previewSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+	previewSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
 )
 
 // FilterHeaders copies the upstream headers minus the dropped ones and adds

@@ -1,3 +1,4 @@
+import { resolveOpenTarget } from '../lib/open'
 import { appSource, type SourceInfo } from '../lib/source'
 import type { Candidate, DeletedApp, HomeApp, LayoutItem } from '../lib/types'
 
@@ -22,16 +23,19 @@ export interface MineEntry {
  * from discovery and then taken off the board, so it is listed where it was
  * found until it goes back: a click places it, nothing is adopted again.
  */
-export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null; candidateId?: string; other?: boolean } & (
+export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null } & (
   | { kind: 'candidate'; candidate: Candidate }
   | { kind: 'app'; app: HomeApp }
 )
 
-/** One entry of「已删除」: an app a delete left, with where it came from as its cell shows it. */
-export interface DeletedEntry {
-  app: DeletedApp
-  source: SourceInfo
-}
+/**
+ * One entry of「发现 · 未采纳」: either a non-HTML live HTTP candidate not yet
+ * adopted, or an app that was deleted.
+ */
+export type UnadoptedEntry = { id: string; name: string; tag: string; meta: string | null } & (
+  | { kind: 'candidate'; candidate: Candidate }
+  | { kind: 'deleted'; app: DeletedApp }
+)
 
 export interface AddSections {
   /** Builtin apps (「官方」); the section is not rendered when empty. */
@@ -42,10 +46,8 @@ export interface AddSections {
   ports: FoundEntry[]
   /** 「发现 · Docker」: the same for what Docker runs. */
   docker: FoundEntry[]
-  /** 「发现 · 其他」: non-HTML live HTTP services and candidates suppressed by the user, by name. */
-  other: FoundEntry[]
-  /** 「已删除」: the apps a delete left, the most recent first, as the server lists them. */
-  deleted: DeletedEntry[]
+  /** 「发现 · 未采纳」: non-HTML live HTTP candidates and deleted apps, by name. */
+  unadopted: UnadoptedEntry[]
 }
 
 /**
@@ -62,9 +64,7 @@ export interface AddSections {
  * notifications) is all there when it goes back. Without the set every app
  * counts as on the board.
  *
- * `deleted` is what the server lists under「已删除」: each entry carries its
- * source in the same words as above, in the order given (the most recently
- * deleted first).
+ * `deleted` is merged into「发现 · 未采纳」alongside non-HTML candidates.
  */
 export function buildSections(
   apps: readonly HomeApp[],
@@ -89,58 +89,67 @@ export function buildSections(
     if (rb === undefined) return -1
     return ra - rb
   })
-  const byAppId = new Map<string, Candidate>()
-  for (const c of candidates) {
-    if (c.app_id) byAppId.set(c.app_id, c)
-  }
   const ports: FoundEntry[] = []
   const docker: FoundEntry[] = []
-  const other: FoundEntry[] = []
+  const unadopted: UnadoptedEntry[] = []
   for (const c of candidates) {
     if (c.app_id) continue
+    if (c.other) {
+      unadopted.push({
+        kind: 'candidate',
+        id: c.id,
+        name: c.name,
+        candidate: c,
+        tag: candidateTag(c),
+        meta: candidateMeta(c),
+      })
+      continue
+    }
     const entry: FoundEntry = {
       kind: 'candidate',
       id: c.id,
       name: c.name,
       candidate: c,
-      candidateId: c.id,
-      other: Boolean(c.other),
       tag: candidateTag(c),
       meta: candidateMeta(c),
     }
-    if (c.other) other.push(entry)
-    else if (c.source === 'docker') docker.push(entry)
+    if (c.source === 'docker') docker.push(entry)
     else ports.push(entry)
   }
   for (const app of back) {
     const s = appSource(app)
     const fromDocker = s.tag === 'Docker'
-    const cand = byAppId.get(app.id)
-    const inOther = Boolean(cand?.other)
     const entry: FoundEntry = {
       kind: 'app',
       id: app.id,
       name: app.name,
       app,
-      candidateId: cand?.id,
-      other: inOther,
       tag: fromDocker ? 'Docker' : '端口',
       meta: s.meta,
     }
-    if (inOther) other.push(entry)
-    else if (fromDocker) docker.push(entry)
+    if (fromDocker) docker.push(entry)
     else ports.push(entry)
+  }
+  for (const app of deleted) {
+    const s = appSource(app)
+    unadopted.push({
+      kind: 'deleted',
+      id: app.id,
+      name: app.name,
+      app,
+      tag: s.tag,
+      meta: s.meta || null,
+    })
   }
   ports.sort(byName)
   docker.sort(byName)
-  other.sort(byName)
+  unadopted.sort(byName)
   return {
     official: apps.filter((a) => a.kind === 'builtin').sort(byName),
     mine,
     ports,
     docker,
-    other,
-    deleted: deleted.map((app) => ({ app, source: appSource(app) })),
+    unadopted,
   }
 }
 
@@ -160,7 +169,7 @@ export function candidateMeta(c: Candidate): string | null {
   return c.process ? `${c.process} :${c.port}` : `:${c.port}`
 }
 
-/** How many of the scanned candidates nobody has adopted yet (excluding「发现 · 其他」). */
+/** How many of the scanned candidates nobody has adopted yet (excluding「发现 · 未采纳」). */
 export function newFoundCount(candidates: readonly Candidate[]): number {
   return candidates.filter((c) => !c.app_id && !c.other).length
 }
@@ -197,15 +206,31 @@ export function candidateAddress(c: Pick<Candidate, 'local_url' | 'url'>): strin
   return c.local_url || c.url || ''
 }
 
+/**
+ * The address an app (live or deleted) in「添加应用」is copied as: the URL
+ * opening it would reach, falling back to its stored url / local_url / remote_url
+ * when a deleted app has no access port.
+ */
+export function libraryAppAddress(
+  app: Pick<HomeApp, 'id' | 'kind' | 'source' | 'url' | 'remote_url' | 'local_url' | 'lan_port'>,
+  pageHostname: string,
+  secure = false,
+  pageOrigin?: string,
+): string {
+  const t = resolveOpenTarget(app, pageHostname, secure, pageOrigin)
+  if ('url' in t) return t.url
+  return app.url || app.local_url || app.remote_url || ''
+}
+
 // ---- collapsed state of sections ---------------------------------------------
 
-export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer' | 'other' | 'deleted'
+export type LibrarySectionId = 'ports' | 'docker' | 'official' | 'mine' | 'spacer' | 'unadopted'
 
 export const LIBRARY_COLLAPSED_KEY = 'hearth.library.collapsed'
 
-const DEFAULT_COLLAPSED: readonly LibrarySectionId[] = ['other']
+const DEFAULT_COLLAPSED: readonly LibrarySectionId[] = ['unadopted']
 
-const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer', 'other', 'deleted'])
+const VALID_SECTIONS: ReadonlySet<string> = new Set<LibrarySectionId>(['ports', 'docker', 'official', 'mine', 'spacer', 'unadopted'])
 
 function defaultStorage(): Storage | undefined {
   try {
@@ -215,7 +240,7 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
-/** Reads the collapsed section IDs from storage, defaulting to `['other']` when unset or malformed. */
+/** Reads the collapsed section IDs from storage, defaulting to `['unadopted']` when unset or malformed. */
 export function readCollapsedSections(storage: Pick<Storage, 'getItem'> | undefined = defaultStorage()): Set<LibrarySectionId> {
   if (!storage) return new Set(DEFAULT_COLLAPSED)
   try {
@@ -225,8 +250,10 @@ export function readCollapsedSections(storage: Pick<Storage, 'getItem'> | undefi
     if (!Array.isArray(parsed)) return new Set(DEFAULT_COLLAPSED)
     const out = new Set<LibrarySectionId>()
     for (const item of parsed) {
-      if (typeof item === 'string' && VALID_SECTIONS.has(item)) {
-        out.add(item as LibrarySectionId)
+      if (typeof item !== 'string') continue
+      const mapped = item === 'other' ? 'unadopted' : item
+      if (VALID_SECTIONS.has(mapped)) {
+        out.add(mapped as LibrarySectionId)
       }
     }
     return out

@@ -36,11 +36,8 @@ export interface MenuState {
   x: number
   y: number
 }
-/**
- * The space-bar preview: of a block on the board (`key`), or of a candidate
- * the「添加应用」panel offers, which is not on the board yet (`candidate`).
- */
-export type PreviewState = { key: string } | { candidate: string }
+/** The space-bar preview of a block on the board (`key`). */
+export type PreviewState = { key: string }
 /** `library` is rendered by LibraryPanel (edit mode); the others by PanelHost. */
 export type PanelName = 'appearance' | 'snapshots' | 'library'
 /** A context menu on one entry of the「添加应用」panel: the candidate or app it was opened on. */

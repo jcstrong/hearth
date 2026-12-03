@@ -51,7 +51,6 @@ func (h *handler) registerV1(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/candidates", h.listCandidates)
 	mux.HandleFunc("POST /api/discovery/scan", h.scan)
 	mux.HandleFunc("POST /api/candidates/{id}/adopt", h.adoptCandidate)
-	mux.HandleFunc("POST /api/candidates/{id}/suppress", h.suppressCandidate)
 	mux.HandleFunc("POST /api/candidates/{id}/restore", h.restoreCandidate)
 	mux.HandleFunc("GET /api/candidates/{id}/icon", h.candidateIcon)
 	mux.HandleFunc("DELETE /api/candidates/{id}", h.deleteCandidate)
@@ -354,11 +353,6 @@ func (h *handler) adoptCandidate(w http.ResponseWriter, r *http.Request) {
 	h.homeAppBody(w, r, app.ID, http.StatusCreated)
 }
 
-func (h *handler) suppressCandidate(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.Discovery.SuppressCandidate(r.Context(), r.PathValue("id"))
-	h.reply(w, out, err)
-}
-
 func (h *handler) restoreCandidate(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.Discovery.RestoreCandidate(r.Context(), r.PathValue("id"))
 	h.reply(w, out, err)
@@ -373,7 +367,7 @@ func (h *handler) candidateIcon(w http.ResponseWriter, r *http.Request) {
 	serveIconFile(w, r, f)
 }
 
-// deleteCandidate moves a discovered service under「已删除」and answers with
+// deleteCandidate moves a discovered service under「发现 · 未采纳」and answers with
 // its entry there.
 func (h *handler) deleteCandidate(w http.ResponseWriter, r *http.Request) {
 	app, err := h.svc.Discovery.DeleteCandidate(r.Context(), service.ActorUser, r.PathValue("id"))
@@ -401,7 +395,7 @@ func (h *handler) listDeletedApps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// restoreApp brings an app back from「已删除」and answers with it as the home
+// restoreApp brings an app back from「发现 · 未采纳」and answers with it as the home
 // screen has it.
 func (h *handler) restoreApp(w http.ResponseWriter, r *http.Request) {
 	app, err := h.svc.Apps.Restore(r.Context(), r.PathValue("id"))

@@ -1518,6 +1518,7 @@ function adopt(owner: string, cid: string): HomeApp {
     const a = back ?? appFromCandidate(c, owner)
     db.apps.push(a)
     c.app_id = a.id
+    c.other = undefined
     queue('apps.changed', {})
     queue('candidates.changed', { count: db.candidates.length })
     return requireApp(a.id)
@@ -1893,7 +1894,6 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/restore$/, run: (m) => restoreApp(param(m)) },
   { method: 'GET', re: /^\/api\/candidates$/, run: () => candidateList() },
   { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/adopt$/, run: (m) => created(adopt('user', param(m))) },
-  { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/suppress$/, run: (m) => setCandidateOther(param(m), true) },
   { method: 'POST', re: /^\/api\/candidates\/([^/]+)\/restore$/, run: (m) => setCandidateOther(param(m), false) },
   { method: 'DELETE', re: /^\/api\/candidates\/([^/]+)$/, run: (m) => deleteCandidate(param(m)) },
   {

@@ -68,7 +68,8 @@ export function resolveMode(param: Mode | 'system', prefersDark: boolean): Mode 
 
 /**
  * The iframe address: /w/<app_id>/<name>?size=&device=&mode=&v=<theme version>,
- * plus &r=<tick> once a timed refresh has happened (tick > 0).
+ * plus &r=<tick> once a timed refresh has happened (tick > 0), and &ctx=preview
+ * when rendered inside the interactive preview dialog.
  */
 export function frameSrc(
   appId: string,
@@ -78,9 +79,11 @@ export function frameSrc(
   mode: Mode,
   themeVersion: number,
   tick: number,
+  ctx?: 'preview',
 ): string {
   const q = new URLSearchParams({ size, device, mode, v: String(themeVersion) })
   if (tick > 0) q.set('r', String(tick))
+  if (ctx === 'preview') q.set('ctx', 'preview')
   return `/w/${encodeURIComponent(appId)}/${encodeURIComponent(name)}?${q.toString()}`
 }
 

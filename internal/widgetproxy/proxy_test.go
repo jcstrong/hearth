@@ -782,6 +782,16 @@ func TestPreviewTargetAllowsPopupsInCSP(t *testing.T) {
 		t.Fatalf("card CSP = %q, want %q", got, widgetSandboxCSP)
 	}
 
+	// Normal card widget opened with ctx=preview gets previewSandboxCSP (including allow-top-navigation-by-user-activation).
+	reqCardPrev := httptest.NewRequest(http.MethodGet, "/w/plex/card?ctx=preview", nil)
+	reqCardPrev.SetPathValue("app_id", "plex")
+	reqCardPrev.SetPathValue("name", "card")
+	recCardPrev := httptest.NewRecorder()
+	NewHandler(up, "1.0", nil).ServeHTTP(recCardPrev, reqCardPrev)
+	if got := recCardPrev.Header().Get("Content-Security-Policy"); got != previewSandboxCSP {
+		t.Fatalf("card preview CSP = %q, want %q", got, previewSandboxCSP)
+	}
+
 	// Preview target gets allow-popups + allow-popups-to-escape-sandbox.
 	reqPrev := httptest.NewRequest(http.MethodGet, "/w/plex/preview", nil)
 	reqPrev.SetPathValue("app_id", "plex")

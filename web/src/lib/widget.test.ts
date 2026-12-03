@@ -84,6 +84,11 @@ test('frameSrc', () => {
       args: ['a b/c', 'x?y', 'xl', 'desktop', 'dark', 0, 0],
       want: '/w/a%20b%2Fc/x%3Fy?size=xl&device=desktop&mode=dark&v=0',
     },
+    {
+      name: 'interactive preview appends ctx=preview',
+      args: ['jjz', 'status', 'm', 'desktop', 'light', 7, 0, 'preview'],
+      want: '/w/jjz/status?size=m&device=desktop&mode=light&v=7&ctx=preview',
+    },
   ]
   for (const t of table) assert.equal(frameSrc(...t.args), t.want, t.name)
 })

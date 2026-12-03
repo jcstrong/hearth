@@ -169,7 +169,7 @@ func (s *Store) DeleteStaleCandidates(ctx context.Context, before int64) (int64,
 }
 
 // SetCandidateVisibility updates the user's discovery override for a candidate
-// ("other" for 禁止发现, "normal" for 恢复, or "" for auto).
+// ("normal" when adopted into 发现 · 端口 / Docker, or "" for auto).
 func (s *Store) SetCandidateVisibility(ctx context.Context, id, visibility string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE candidates SET visibility = ? WHERE id = ?`, visibility, id)
 	if err != nil {
@@ -185,9 +185,11 @@ func (s *Store) SetCandidateVisibility(ctx context.Context, id, visibility strin
 	return nil
 }
 
-// SetCandidateApp links a candidate to the app an adopt created.
+// SetCandidateApp links a candidate to the app an adopt created, promoting any
+// non-HTML / suppressed candidate to normal visibility so it returns to
+// 发现 · 端口 / Docker if later taken off the board.
 func (t *Tx) SetCandidateApp(ctx context.Context, id, appID string) error {
-	res, err := t.q.ExecContext(ctx, `UPDATE candidates SET app_id = ? WHERE id = ?`, appID, id)
+	res, err := t.q.ExecContext(ctx, `UPDATE candidates SET app_id = ?, visibility = CASE WHEN visibility = 'other' OR non_html != 0 THEN 'normal' ELSE visibility END WHERE id = ?`, appID, id)
 	if err != nil {
 		return fmt.Errorf("set candidate app %q: %w", id, err)
 	}

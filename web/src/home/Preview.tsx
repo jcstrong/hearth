@@ -9,7 +9,7 @@ import { EmbedPreview } from '../widget/EmbedPreview'
 import { RegionFrame, useRegionParams } from '../widget/RegionFrame'
 import { AppCard } from './AppCard'
 import { useBoardGeometry, useViewportHeight, useViewportWidth } from './geometry'
-import { candidateAsApp, previewScale } from './nav'
+import { previewScale } from './nav'
 import './overlay.css'
 
 // Used when the board is not mounted (nothing to measure): a typical desktop cell.
@@ -32,8 +32,7 @@ const CARD_CELLS = { x: 0, y: 0, w: 4, h: 2 }
  *    magnified — and interactive here, where on the board it only shows; a
  *    framed page region is not one of them;
  *  - an app without a widget: the M3 app card, magnified, saying where the
- *    app came from. A candidate of the「添加应用」panel is shown the same
- *    way; it has no widgets yet.
+ *    app came from.
  * The focus stays inside while it is open and goes back to the block when it
  * closes.
  */
@@ -41,14 +40,11 @@ export function Preview() {
   const preview = useStore((s) => s.ui.preview)
   const items = useStore((s) => s.edit?.draft.items ?? s.layout?.items)
   const apps = useStore((s) => s.apps)
-  const candidates = useStore((s) => s.candidates)
 
-  // A block of the board, or a candidate the「添加应用」panel offers.
-  const key = preview && 'key' in preview ? preview.key : undefined
-  const candidate = preview && 'candidate' in preview ? candidates?.find((c) => c.id === preview.candidate) : undefined
+  const key = preview?.key
   const item = key ? items?.find((i) => i.key === key) : undefined
   const id = item?.app_id
-  const app = id ? apps.find((a) => a.id === id) : candidate ? candidateAsApp(candidate) : undefined
+  const app = id ? apps.find((a) => a.id === id) : undefined
   const gone = preview !== null && !app
   useEffect(() => {
     if (gone) closePreview()
@@ -197,6 +193,7 @@ function Magnified({
               mode={region.mode}
               themeVersion={region.themeVersion}
               eager
+              interactive
             />
           </div>
         ) : (

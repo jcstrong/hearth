@@ -1,9 +1,8 @@
-import type { Candidate, HomeApp, Placement } from '../lib/types'
+import type { Placement } from '../lib/types'
 
 // Pure helpers for the keyboard, the context menu and the preview: spatial
-// navigation between blocks, where the menu goes on screen, how far the
-// preview is magnified, and what the preview shows for a candidate. No DOM,
-// no store.
+// navigation between blocks, where the menu goes on screen, and how far the
+// preview is magnified. No DOM, no store.
 
 export type Direction = 'left' | 'right' | 'up' | 'down'
 
@@ -101,27 +100,6 @@ export function placeMenu(anchor: Point, menu: Box, viewport: Box, margin = 8): 
 export function previewScale(block: Box, viewport: Box, max = 2): number {
   if (block.width <= 0 || block.height <= 0) return 1
   return Math.min(max, (0.8 * viewport.width) / block.width, (0.8 * viewport.height) / block.height)
-}
-
-/**
- * A candidate of the「添加应用」panel as the app card shows it: name, icon and
- * the address a click would open. It keeps what the service was, so the card
- * can say where it was found. It has no widgets and no health yet.
- */
-export function candidateAsApp(c: Candidate): HomeApp {
-  return {
-    id: c.app_id ?? c.id,
-    name: c.name,
-    icon: c.icon,
-    kind: 'link',
-    source: 'discovered',
-    widgets: [],
-    url: c.url ?? c.local_url,
-    local_url: c.local_url,
-    remote_url: c.remote_url,
-    container: c.container,
-    process: c.process,
-  }
 }
 
 export interface Rect {

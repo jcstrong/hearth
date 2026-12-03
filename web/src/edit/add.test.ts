@@ -6,7 +6,7 @@ import { ApiError, api } from '../lib/api'
 import { mockRequest, reset as resetMock } from '../lib/mock'
 import type { Candidate, DeletedApp, HomeApp, IconMeta, LayoutItem } from '../lib/types'
 import { enterEdit, getState, resetState, setState, setUI } from '../state/store'
-import { addFromLibrary, installSession, removeBlock, undo } from './session'
+import { addFromLibrary, getSession, installSession, purgeAppFromSession, removeBlock, undo } from './session'
 import {
   FRESH_MS,
   LIBRARY_COLLAPSED_KEY,
@@ -17,6 +17,7 @@ import {
   candidateTag,
   forgetAdoptions,
   freshAdoptions,
+  libraryAppAddress,
   markAdopted,
   newFoundCount,
   readCollapsedSections,
@@ -394,7 +395,7 @@ describe('addFromLibrary against the mock', () => {
     }
   })
 
-  test('a deleted app is under 已删除 with its service gone from 发现, and comes back on the board', async () => {
+  test('a deleted app is under 发现 · 未采纳 with its service gone from 发现, and comes back on the board', async () => {
     setState({
       boot: 'ready',
       layout: await api.layout('desktop-horizontal'),
@@ -412,24 +413,24 @@ describe('addFromLibrary against the mock', () => {
 
       // jellyfin is the seed's app with a candidate linked to it.
       assert.ok(getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096' && c.app_id === 'jellyfin'))
-      assert.deepEqual(sections().deleted, [])
+      assert.deepEqual(sections().unadopted.filter((e) => e.kind === 'deleted'), [])
 
       await api.deleteApp('jellyfin')
       await reload()
       let s = sections()
       assert.deepEqual(
-        s.deleted.map((e) => e.app.id),
+        s.unadopted.filter((e) => e.kind === 'deleted').map((e) => e.id),
         ['jellyfin'],
       )
       assert.ok(!getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096'), 'the service is not found under 发现')
       assert.ok(!s.mine.some((e) => e.app.id === 'jellyfin'))
 
-      // What a click under 已删除 does: the app comes back as it was and goes on the board.
+      // Left click under 发现 · 未采纳: the app comes back as it was and goes on the board.
       await api.restoreApp('jellyfin')
       await reload()
       addFromLibrary({ kind: 'app', appId: 'jellyfin' })
       s = sections()
-      assert.deepEqual(s.deleted, [])
+      assert.deepEqual(s.unadopted.filter((e) => e.kind === 'deleted'), [])
       assert.ok(getState().edit!.draft.items.some((i) => i.app_id === 'jellyfin'), 'back on the board')
       assert.ok(getState().candidates!.some((c) => c.id === 'docker:jellyfin:8096' && c.app_id === 'jellyfin'))
       assert.ok(s.mine.some((e) => e.app.id === 'jellyfin'))
@@ -440,7 +441,51 @@ describe('addFromLibrary against the mock', () => {
     }
   })
 
-  test('deleting a candidate moves it under 已删除, and adopting it again brings the stored app back', async () => {
+  test('adopting from 发现 · 未采纳 moves candidates and deleted apps to their target group without placing on board', async () => {
+    setState({
+      boot: 'ready',
+      layout: await api.layout('desktop-horizontal'),
+      apps: await api.homeApps(),
+      candidates: await api.candidates(),
+      deleted: await api.deletedApps(),
+    })
+    assert.ok(enterEdit())
+    const stop = installSession()
+    try {
+      const sections = () =>
+        buildSections(getState().apps, getState().candidates ?? [], [], appsOnBoard(getState().edit!.draft.items), getState().deleted ?? [])
+      const reload = async (): Promise<void> =>
+        setState({ apps: await api.homeApps(), candidates: await api.candidates(), deleted: await api.deletedApps() })
+
+      // A deleted discovered app restored without placing on board goes to 发现 · Docker (or 发现 · 端口).
+      await api.deleteApp('jellyfin')
+      purgeAppFromSession('jellyfin')
+      await reload()
+      assert.ok(sections().unadopted.some((e) => e.kind === 'deleted' && e.id === 'jellyfin'))
+      await api.restoreApp('jellyfin')
+      await reload()
+      assert.ok(!sections().unadopted.some((e) => e.id === 'jellyfin'))
+      assert.ok(sections().docker.some((e) => e.kind === 'app' && e.id === 'jellyfin'))
+      assert.ok(!getState().edit!.draft.items.some((i) => i.app_id === 'jellyfin'), 'not placed on the board')
+
+      // A deleted manual/published app restored without placing on board goes back to 我的应用.
+      await api.deleteApp('github')
+      purgeAppFromSession('github')
+      await reload()
+      assert.ok(sections().unadopted.some((e) => e.kind === 'deleted' && e.id === 'github'))
+      await api.restoreApp('github')
+      await reload()
+      assert.ok(!sections().unadopted.some((e) => e.id === 'github'))
+      assert.ok(sections().mine.some((e) => e.app.id === 'github'))
+
+      // purgeAppFromSession also strips undo history so deleted apps cannot be undone back onto the board.
+      assert.equal(getSession().canUndo, false)
+    } finally {
+      stop()
+    }
+  })
+
+  test('deleting a candidate moves it under 发现 · 未采纳, and adopting it again brings the stored app back', async () => {
     setState({
       boot: 'ready',
       layout: await api.layout('desktop-horizontal'),
@@ -521,34 +566,34 @@ describe('addFromLibrary against the mock', () => {
   })
 })
 
-test('collapsed sections: read, write, toggle, and malformed storage', () => {
+test('collapsed sections: read, write, toggle, legacy migration, and malformed storage', () => {
   const mem = new Map<string, string>()
   const storage = {
     getItem: (k: string) => mem.get(k) ?? null,
     setItem: (k: string, v: string) => void mem.set(k, v),
   }
 
-  // 「发现 · 其他」defaults to collapsed when storage is unset.
-  assert.deepEqual([...readCollapsedSections(storage)], ['other'])
+  // 「发现 · 未采纳」defaults to collapsed when storage is unset.
+  assert.deepEqual([...readCollapsedSections(storage)], ['unadopted'])
 
   let cur = toggleCollapsedSection(readCollapsedSections(storage), 'ports')
   cur = toggleCollapsedSection(cur, 'mine')
   writeCollapsedSections(cur, storage)
-  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['mine', 'other', 'ports'])
+  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['mine', 'ports', 'unadopted'])
 
   cur = toggleCollapsedSection(readCollapsedSections(storage), 'ports')
-  cur = toggleCollapsedSection(cur, 'other')
+  cur = toggleCollapsedSection(cur, 'unadopted')
   writeCollapsedSections(cur, storage)
   assert.deepEqual([...readCollapsedSections(storage)], ['mine'])
 
-  // Malformed JSON falls back to the default; unknown section IDs are safely ignored.
+  // Malformed JSON falls back to the default; legacy 'other' maps to 'unadopted'; unknown IDs are ignored.
   mem.set(LIBRARY_COLLAPSED_KEY, '{not-json')
-  assert.deepEqual([...readCollapsedSections(storage)], ['other'])
-  mem.set(LIBRARY_COLLAPSED_KEY, JSON.stringify(['official', 'bogus', 123, 'docker']))
-  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['docker', 'official'] as LibrarySectionId[])
+  assert.deepEqual([...readCollapsedSections(storage)], ['unadopted'])
+  mem.set(LIBRARY_COLLAPSED_KEY, JSON.stringify(['official', 'other', 'deleted', 'bogus', 123, 'docker']))
+  assert.deepEqual([...readCollapsedSections(storage)].sort(), ['docker', 'official', 'unadopted'] as LibrarySectionId[])
 })
 
-test('buildSections: other candidates and off-board apps linked to other candidates land in 发现 · 其他', () => {
+test('buildSections: other candidates and deleted apps merge into 发现 · 未采纳, while adopted apps stay in 发现 · 端口/Docker', () => {
   const apps = [
     found('mihomo', 'MetaCubeXD', { process: 'mihomo', local_url: 'http://192.168.1.10:9090/ui/' }),
     found('web', 'Web App', { process: 'nginx', local_url: 'http://192.168.1.10:8080/' }),
@@ -559,20 +604,38 @@ test('buildSections: other candidates and off-board apps linked to other candida
     cand({ id: 'port:8080', source: 'port', port: 8080, name: 'Web App', process: 'nginx', local_url: 'http://192.168.1.10:8080/', app_id: 'web' }),
     cand({ id: 'port:3000', source: 'port', port: 3000, name: 'Grafana', process: 'grafana', local_url: 'http://192.168.1.10:3000/' }),
   ]
-  const s = buildSections(apps, cands, [], new Set())
+  const deleted: DeletedApp[] = [{ ...app('old-app', 'Beta', 'link'), source: 'manual', deleted_at: 100 }]
+  const s = buildSections(apps, cands, [], new Set(), deleted)
   assert.deepEqual(
-    s.other.map((e) => [e.kind, e.id, e.candidateId]),
+    s.unadopted.map((e) => [e.kind, e.id, e.name]),
     [
-      ['candidate', 'port:9091', 'port:9091'],
-      ['app', 'mihomo', 'port:9090'],
+      ['candidate', 'port:9091', 'api'],
+      ['deleted', 'old-app', 'Beta'],
     ],
   )
   assert.deepEqual(
-    s.ports.map((e) => [e.kind, e.id, e.candidateId]),
+    s.ports.map((e) => [e.kind, e.id]),
     [
-      ['candidate', 'port:3000', 'port:3000'],
-      ['app', 'web', 'port:8080'],
+      ['candidate', 'port:3000'],
+      ['app', 'mihomo'],
+      ['app', 'web'],
     ],
   )
   assert.equal(newFoundCount(cands), 1, 'other candidates do not inflate the new-found count')
+})
+
+test('libraryAppAddress: resolves live, builtin, and deleted app addresses', () => {
+  assert.equal(
+    libraryAppAddress(app('system', '机器状态', 'builtin'), '192.168.1.10', false, 'http://192.168.1.10:7700'),
+    'http://192.168.1.10:7700/apps/system/',
+  )
+  assert.equal(
+    libraryAppAddress({ ...app('plex', 'Plex', 'link'), local_url: 'http://127.0.0.1:32400/', lan_port: 8501 }, '192.168.1.10', false),
+    'http://192.168.1.10:8501/',
+  )
+  // A deleted app has no lan_port and may only have a loopback local_url; still falls back to it.
+  assert.equal(
+    libraryAppAddress({ ...app('demo', 'Demo', 'link'), local_url: 'http://127.0.0.1:5199/' }, '192.168.1.10', false),
+    'http://127.0.0.1:5199/',
+  )
 })
