@@ -18,19 +18,20 @@
 @media (prefers-reduced-motion:reduce){.pvx-scrim,.pvx{animation:none}}
 
 .pvx-page{position:relative;flex:1;min-height:0;background:var(--card)}
-.pvx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.pvx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;opacity:0}
+.pvx-frame.loaded{opacity:1;transition:opacity .12s ease-out}
 /* The bars while waiting, as the skeleton of a card. Delayed past the open animation so fast loads never flash a skeleton. */
 .pvx-wait,.pvx-skel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:12px;pointer-events:none}
 .pvx-wait i,.pvx-skel i{display:block;height:10px;border-radius:4px;background:var(--card-2)}
 .pvx-wait i:nth-child(1),.pvx-skel i:nth-child(1){width:45%}
 .pvx-wait i:nth-child(2),.pvx-skel i:nth-child(2){width:70%;height:22px}
 .pvx-wait i:nth-child(3),.pvx-skel i:nth-child(3){width:55%}
-.pvx-skel{background:var(--card);opacity:0;animation:pvx-skel-in .16s ease-out .24s forwards}
+.pvx-skel{background:var(--card)}
 /* Over the page while the server's look at it is still out: the opaque cover stays at once so a refused page is never flashed, while the bars wait. */
 .pvx-wait{z-index:2;background:var(--card)}
-.pvx-wait i{opacity:0;animation:pvx-skel-in .16s ease-out .24s forwards}
+.pvx-wait i,.pvx-skel i{opacity:0;animation:pvx-skel-in .16s ease-out .24s forwards}
 @keyframes pvx-skel-in{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.pvx-skel,.pvx-wait i{animation:pvx-skel-in .01ms linear .24s forwards}}
+@media (prefers-reduced-motion:reduce){.pvx-skel i,.pvx-wait i{animation:pvx-skel-in .01ms linear .24s forwards}}
 /* A notice is laid out by the room it has. */
 .pvx-notice{position:absolute;inset:0;container-type:size}
 .pvx-notice .ec-ac .btn{height:30px;padding:0 12px;font-size:12.5px}

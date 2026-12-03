@@ -88,7 +88,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 :root .stale .n,:root .stale .hero,:root .stale .capn,:root .stale .kv strong small,:root .stale .ringc strong small,:root .stale .netline b u,:root .stale .val,:root .stale .val2 b{color:var(--t3)}
 :root .stale .bar b,:root .stale .db b,:root .stale .ct b{background:var(--t3)}
 :root .stale .arc{stroke:var(--t3)}
-.skel{display:flex;flex-direction:column;gap:7px;min-width:0}
+.skel{display:flex;flex-direction:column;gap:7px;min-width:0;opacity:0;animation:skelIn .16s ease-out .24s forwards}
+@keyframes skelIn{to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.skel{animation:skelIn .01ms linear .24s forwards}}
 .skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
 .skel .b{height:28px}
 .skel .bar{margin:0}

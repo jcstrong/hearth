@@ -33,6 +33,8 @@ export interface RegionFrameProps {
   themeVersion: number
   /** Mount the iframe on the first paint without waiting for IntersectionObserver (e.g. in the preview dialog). */
   eager?: boolean
+  /** Allow popups and user-activated external app/link handoff inside the interactive preview dialog. */
+  interactive?: boolean
 }
 
 /**
@@ -65,7 +67,7 @@ export function useRegionParams(): { device: Device; mode: Mode; themeVersion: n
  * mock mode the document comes from window.__hearthMockWidget as srcdoc, so no
  * request is made (batch plan E6).
  */
-export function RegionFrame({ appId, appName, decl, size, device, mode, themeVersion, eager = false }: RegionFrameProps) {
+export function RegionFrame({ appId, appName, decl, size, device, mode, themeVersion, eager = false, interactive = false }: RegionFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { inView, active } = useVisible(box)
@@ -73,12 +75,13 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
   const deviceClass = useStore((s) => s.device.cls)
   const delay = refreshDelayMs(decl)
   const [tick, setTick] = useState(0)
-  const [loaded, setLoaded] = useState(false)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const rafRef = useRef<number>(0)
   const [boxSize, setBoxSize] = useState<BoxSize>({ width: 0, height: 0 })
 
   const mock =
     typeof window !== 'undefined' && typeof window.__hearthMockWidget === 'function' ? window.__hearthMockWidget : undefined
-  const src = frameSrc(appId, decl.name, size, device, mode, themeVersion, tick)
+  const src = frameSrc(appId, decl.name, size, device, mode, themeVersion, tick, interactive ? 'preview' : undefined)
   const srcDoc = mock?.(appId, decl.name, size, device, mode)
   const scaled = usesLogicalCanvas(decl)
 
@@ -113,7 +116,15 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
   // key is what the iframe really loads — never a string it does not show, so
   // a mock-mode tick that reloads nothing shows no skeleton.
   const reloadKey = frameReloadKey(srcDoc, src)
-  useEffect(() => setLoaded(false), [reloadKey, mounted])
+  const loaded = mounted && loadedKey === reloadKey
+  useEffect(() => {
+    return () => {
+      if (rafRef.current && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = 0
+      }
+    }
+  }, [reloadKey, mounted])
 
   // Listen for `hearth:widget-report` messages from this iframe's kit.js and
   // report measurements with first-per-load immediacy + 60s per-widget throttle.
@@ -195,21 +206,40 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
       {mounted && (
         <iframe
           ref={iframeRef}
-          className="wf-frame"
-          style={{ colorScheme: mode, ...canvasStyle }}
-          sandbox="allow-scripts"
+          className={loaded ? 'wf-frame loaded' : 'wf-frame'}
+          style={{ colorScheme: mode === 'light' ? 'light' : 'dark', ...canvasStyle }}
+          sandbox={
+            interactive
+              ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
+              : 'allow-scripts'
+          }
           referrerPolicy="no-referrer"
           loading={eager ? undefined : 'lazy'}
           title={appName}
           tabIndex={-1}
           src={srcDoc === undefined ? src : undefined}
           srcDoc={srcDoc}
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            const targetKey = reloadKey
+            if (typeof requestAnimationFrame !== 'function') {
+              setLoadedKey(targetKey)
+              return
+            }
+            if (rafRef.current && typeof cancelAnimationFrame === 'function') {
+              cancelAnimationFrame(rafRef.current)
+            }
+            rafRef.current = requestAnimationFrame(() => {
+              rafRef.current = requestAnimationFrame(() => {
+                rafRef.current = 0
+                setLoadedKey(targetKey)
+              })
+            })
+          }}
         />
       )}
       <div className="wf-cover" aria-hidden="true" />
       {!loaded && (
-        <div className="wf-skel" aria-hidden="true">
+        <div key={reloadKey} className="wf-skel" aria-hidden="true">
           <i />
           <i />
           <i />

@@ -76,6 +76,14 @@ export function installTheme(root: HTMLElement, source: ThemeSource): () => void
     if (!theme) return
     applied = theme
     keys = applyTheme(root, theme, mq.matches, keys)
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('hearth.page.mode', theme.params.mode)
+        localStorage.setItem('hearth.theme.cache.v1', JSON.stringify(theme))
+      }
+    } catch {
+      // ignore storage errors
+    }
     const meta = root.ownerDocument.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     const canvas = tokensFor(theme, resolveMode(theme.params.mode, mq.matches)).canvas
     if (meta && canvas && meta.content !== canvas) meta.content = canvas

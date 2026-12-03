@@ -320,7 +320,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 .pg-msg p{font-size:13px;color:var(--t2);margin:8px 0 0}
 .pg-msg p.why{font-size:11px;color:var(--t3);margin-top:6px;word-break:break-all}
 .pg-msg .retry{display:inline-flex;align-items:center;height:30px;margin-top:14px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid var(--line-2);color:var(--t1);background:var(--card-2)}
-.skel{display:flex;flex-direction:column;gap:7px;min-width:0}
+.skel{display:flex;flex-direction:column;gap:7px;min-width:0;opacity:0;animation:skelIn .16s ease-out .24s forwards}
+@keyframes skelIn{to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.skel{animation:skelIn .01ms linear .24s forwards}}
 .skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
 .skel .b{height:28px}
 .skel-big{flex:1;min-height:60px;border-radius:8px;background:var(--track)}

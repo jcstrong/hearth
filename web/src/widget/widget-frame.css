@@ -3,7 +3,8 @@
    (.del, top:-7px;left:-7px) is not clipped; the radius matches the card's
    inner curve (.t has a 1px border). */
 .wf{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--r) - 1px)}
-.wf-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none}
+.wf-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none;opacity:0}
+.wf-frame.loaded{opacity:1;transition:opacity .12s ease-out}
 .wf-cover{position:absolute;inset:0}
 .wf-skel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:var(--pad);pointer-events:none;opacity:0;animation:wf-skel-in .16s ease-out .24s forwards}
 .wf-skel i{display:block;height:12px;border-radius:4px;background:var(--card-2)}

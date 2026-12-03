@@ -100,7 +100,9 @@
   .w.stale .comp-bar,.w.stale .mbar{opacity:.45}
 
   /* Skeleton, and a sentence where the list would be */
-  .skel{display:flex;flex-direction:column;gap:8px;height:100%;min-width:0}
+  .skel{display:flex;flex-direction:column;gap:8px;height:100%;min-width:0;opacity:0;animation:skelIn .16s ease-out .24s forwards}
+  @keyframes skelIn{to{opacity:1}}
+  @media (prefers-reduced-motion: reduce){.skel{animation:skelIn .01ms linear .24s forwards}}
   .skel i{display:block;height:11px;border-radius:4px;background:var(--track);flex:none}
   .skel-m{flex:1;min-height:0;display:flex;gap:10px}
   .skel-box{border-radius:10px;background:var(--card-2);min-height:30px}

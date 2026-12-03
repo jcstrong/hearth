@@ -94,9 +94,10 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
   const pickerRef = useRef<PickerHandle | null>(null)
   // Which load of the page is under way, and which one arrived.
   const [attempt, setAttempt] = useState(0)
-  const [arrived, setArrived] = useState(-1)
+  const [arrivedKey, setArrivedKey] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const timer = useRef(0)
+  const rafRef = useRef<number>(0)
   // A new attempt has the page looked at again, after what was seen of it was dropped (重试).
   const verdict = useEmbedVerdict(app.id, region?.name ?? '', lookAt, true, attempt)
 
@@ -218,6 +219,16 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
     () => (pageUrl === '' || mock === undefined ? undefined : mock(app.id, region?.name ?? 'preview', Math.round(shape.box.width))),
     [mock, pageUrl, app.id, region?.name, shape.box.width],
   )
+  const loadKey = `${attempt}:${doc ?? pageUrl}`
+  const isArrived = arrivedKey === loadKey
+  useEffect(() => {
+    return () => {
+      if (rafRef.current && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = 0
+      }
+    }
+  }, [loadKey])
 
   // The Tab key stays in the preview: the page, then the buttons, then back.
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
@@ -259,14 +270,28 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
       <>
         <iframe
           key={attempt}
-          className="pvx-frame"
+          className={isArrived ? 'pvx-frame loaded' : 'pvx-frame'}
+          style={{ colorScheme: regionParams.mode === 'light' ? 'light' : 'dark' }}
           title="交互预览：目标的整页"
           sandbox={previewSandbox(doc === undefined ? pageUrl : null, window.location.origin)}
           src={doc === undefined ? pageUrl : undefined}
           srcDoc={doc}
           onLoad={() => {
             window.clearTimeout(timer.current)
-            setArrived(attempt)
+            const targetKey = loadKey
+            if (typeof requestAnimationFrame !== 'function') {
+              setArrivedKey(targetKey)
+              return
+            }
+            if (rafRef.current && typeof cancelAnimationFrame === 'function') {
+              cancelAnimationFrame(rafRef.current)
+            }
+            rafRef.current = requestAnimationFrame(() => {
+              rafRef.current = requestAnimationFrame(() => {
+                rafRef.current = 0
+                setArrivedKey(targetKey)
+              })
+            })
           }}
         />
         {/* Until the look at the page is back; until the page arrives. */}
@@ -277,8 +302,8 @@ export function EmbedPreview({ app, size, tileKey }: EmbedPreviewProps) {
             <i />
           </div>
         )}
-        {arrived !== attempt && (
-          <div className="pvx-skel" aria-hidden="true">
+        {!isArrived && (
+          <div key={loadKey} className="pvx-skel" aria-hidden="true">
             <i />
             <i />
             <i />
