@@ -89,8 +89,8 @@ const integrationFlagHelp = "integrated API '" + integrationFlagUsage + "', repe
 // url and note may be empty ("名称||说明"). With only two segments the second
 // is the note, so "名称|说明" works without the empty url field. The fourth and
 // fifth segments preset the auth mode (none, bearer, header or query) and, for
-// header and query, the header or parameter name; the secret itself is never
-// part of the flag, it is entered in Hearth Settings. Deeper validation
+// header and query, the header or parameter name; pass --integration-key or
+// --integration-key-env for a write-only secret (or enter it in Hearth Settings). Deeper validation
 // (auth_kind values, the auth_name pattern) lives in the service layer.
 func parseIntegrationFlag(s string) (service.Integration, error) {
 	parts := strings.Split(s, "|")
@@ -559,12 +559,14 @@ func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "meta <id>",
 		Short: "Change an app's info and the APIs it integrates",
-		Long: `Change an app's metadata: name, description, url (links only), workdir, icon, and the
-APIs it integrates. Applies immediately and is recorded as a change; revert
-with hearth change revert <change_id>. --clear-integrations removes every
-integration declaration. An integration may preset its auth mode in two more
-parts, auth_kind (none, bearer, header or query) and, for header and query,
-the header or parameter name; the key itself is entered in Hearth Settings.
+		Long: `Change an app's metadata: name, description, url (links only), local-url / remote-url
+(links or discovered apps), workdir, icon, and the APIs it integrates. Applies
+immediately and is recorded as a change; revert with hearth change revert
+<change_id>. --clear-integrations removes every integration declaration. An
+integration may preset its auth mode in two more parts, auth_kind (none, bearer,
+header or query) and, for header and query, the header or parameter name; pass
+--integration-key or --integration-key-env for a write-only secret when already
+known (or enter it in Hearth Settings); agents cannot clear existing saved keys.
 Widgets are not declared here: use hearth app widget set / rm / clear-crop.
 
 --workdir registers the code directory, the directory on this machine that
