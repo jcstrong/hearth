@@ -1268,3 +1268,29 @@ func TestBuildCandidatesDirectIPs(t *testing.T) {
 		t.Fatalf("matchApp did not match non-loopback local_url: AppID = %q", im.AppID)
 	}
 }
+
+func TestBuildCandidatesCockpitAndCustomImmichTitle(t *testing.T) {
+	in := scanInput{
+		listeners: []discover.Listen{
+			{Port: 9095, Bind: discover.BindAll},
+			{Port: 9201, Bind: discover.BindAll},
+		},
+		probes: map[int]discover.Probe{
+			9095: {HTML: true, Status: 200, Title: "Loading...", Hint: "cockpit"},
+			9201: {HTML: true, Status: 200, Title: "迁移进度 · immich"},
+		},
+		lanIPv4: "192.168.31.162",
+		scanAt:  1000,
+	}
+	rows := buildCandidates(in)
+
+	cockpit := findByID(rows, "port:9095")
+	if cockpit.Name != "Cockpit" || cockpit.IconSlug != "cockpit" || cockpit.NonHTML {
+		t.Fatalf("cockpit = %+v, want Name=Cockpit, IconSlug=cockpit, NonHTML=false", cockpit)
+	}
+
+	custom := findByID(rows, "port:9201")
+	if custom.Name != "迁移进度 · immich" || custom.IconSlug != "" || custom.NonHTML {
+		t.Fatalf("custom = %+v, want Name='迁移进度 · immich', IconSlug='', NonHTML=false", custom)
+	}
+}

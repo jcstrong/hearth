@@ -62,8 +62,20 @@ func (s System) Probe(ctx context.Context, rawURL string) (Probe, error) {
 	}
 	if resp.Header.Get("X-Plex-Protocol") != "" {
 		p.Hint = "plex"
+	} else if isCockpitProbe(resp.Header, head) {
+		p.Hint = "cockpit"
 	}
 	return p, nil
+}
+
+func isCockpitProbe(h http.Header, head []byte) bool {
+	for _, c := range h.Values("Set-Cookie") {
+		if hasFoldPrefix([]byte(strings.TrimSpace(c)), "cockpit=") {
+			return true
+		}
+	}
+	return bytes.Contains(head, []byte("cockpit/static/login.js")) ||
+		bytes.Contains(head, []byte(`"is_cockpit_client"`))
 }
 
 // IsHTML decides whether an answer looks like a web page:

@@ -114,6 +114,15 @@ func TestProbe(t *testing.T) {
 			},
 			Probe{HTML: true, Status: 401, Hint: "plex"},
 		},
+		{
+			"H12 Cockpit login page sets cockpit hint",
+			func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/html")
+				w.Header().Set("Set-Cookie", "cockpit=deleted; PATH=/; SameSite=strict; Secure; HttpOnly")
+				_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Loading...</title><script src="cockpit/static/login.js"></script></head></html>`))
+			},
+			Probe{HTML: true, Status: 200, Title: "Loading...", Hint: "cockpit"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -16,6 +16,9 @@ func TestFingerprint(t *testing.T) {
 		{"", "", "Home Assistant", "Home Assistant", "home-assistant", true},
 		{"", "", "Uptime Kuma", "Uptime Kuma", "uptime-kuma", true},
 		{"", "", "OpenClaw Gateway", "", "", false},
+		{"", "", "迁移进度 · immich", "", "", false},
+		{"", "", "Immich - Login", "Immich", "immich", true},
+		{"", "", "cockpit", "Cockpit", "cockpit", true},
 		{"plexinc/pms-docker", "x", "Jellyfin", "Plex", "plex", true}, // image wins over title
 	}
 	for _, tc := range cases {
@@ -28,7 +31,7 @@ func TestFingerprint(t *testing.T) {
 }
 
 func TestFingerprintTableSize(t *testing.T) {
-	if len(fingerprints) != 31 {
-		t.Fatalf("fingerprint table has %d rows, want 31", len(fingerprints))
+	if len(fingerprints) != 32 {
+		t.Fatalf("fingerprint table has %d rows, want 32", len(fingerprints))
 	}
 }
