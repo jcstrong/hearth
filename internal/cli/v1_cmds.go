@@ -1199,7 +1199,7 @@ func newDoctorCmd(cfg *config.Config) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "doctor",
-		Short: "Check notification outlets, Docker, port scanning, static hosting, app health, host metrics, the systemd service and linger",
+		Short: "Check notification outlets, Tailscale, Docker, port scanning, static hosting, app health, host metrics, the systemd service and linger",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			svc, st, err := openServices(cmd.Context(), *cfg)

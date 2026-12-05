@@ -80,10 +80,21 @@ type Diagnostics struct {
 	Runtime   *DiagRuntime      `json:"runtime,omitempty"`
 }
 
-// DiagService runs the machine diagnostics.
-type DiagService struct{ d Deps }
+// DiagService runs the machine diagnostics. It reads the services' state
+// through the one AppService everything else uses, so what it says about
+// Tailscale is what the network settings page says.
+type DiagService struct {
+	d    Deps
+	apps *AppService
+}
 
-func newDiagService(d Deps) *DiagService { return &DiagService{d: d} }
+func newDiagService(d Deps, apps *AppService) *DiagService {
+	return &DiagService{d: d, apps: apps}
+}
+
+// goConfigure is the button of a row that is merely not set up: it opens the
+// settings page that says how.
+const goConfigure = "去配置"
 
 // One check may spend at most 2 seconds; the whole round at most 5.
 const (
@@ -91,9 +102,11 @@ const (
 	diagRoundTimeout = 5 * time.Second
 )
 
-// Run executes the eight diagnostic checks in order. Tailscale is not among
-// them: a machine without it is the normal case, not a problem, and the
-// network settings page shows how it is doing.
+// Run executes the ten diagnostic checks in order. Tailscale is the second,
+// to be seen and not to count: a machine without it is the normal case, and
+// one where Hearth may read its serve config but not change it works on the
+// LAN all the same, so its row is never a warning. The network settings page
+// says how to see about it.
 func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 	ctx, cancel := context.WithTimeout(ctx, diagRoundTimeout)
 	defer cancel()
@@ -126,7 +139,7 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 			Status:  "off",
 			Detail:  "还没有设备接收推送：没有 Web Push 订阅，也没有 Bark 设备",
 			FixHint: "在 设置 › 通知 打开 Web Push（仅 HTTPS），或添加 Bark 设备",
-			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: "去配置通知"},
+			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: goConfigure},
 		})
 	case okDel && d.Status == "failed":
 		out.Checks = append(out.Checks, DiagnosticCheck{
@@ -150,7 +163,10 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 		out.Checks = append(out.Checks, ok("bark", "通知出口", fmt.Sprintf("%d 个推送订阅、%d 台 Bark 设备", len(subs), len(devs))))
 	}
 
-	// 2. Docker.
+	// 2. Tailscale.
+	out.Checks = append(out.Checks, s.tailnetCheck(ctx))
+
+	// 3. Docker.
 	cctx, ccancel := checkCtx(ctx)
 	cs, derr := s.d.Discover.Containers(cctx)
 	ccancel()
@@ -170,7 +186,7 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 		out.Checks = append(out.Checks, off("docker", "Docker", "未发现 Docker"))
 	}
 
-	// 3. 端口扫描.
+	// 4. 端口扫描.
 	cctx, ccancel = checkCtx(ctx)
 	_, lerr := s.d.Discover.Listeners(cctx)
 	ccancel()
@@ -190,7 +206,7 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 		out.Checks = append(out.Checks, ok("ports", "端口扫描", fmt.Sprintf("上次扫描 %s，%d 个候选", when, count)))
 	}
 
-	// 4, 5 & 6. 静态页面托管, 应用健康 and 组件与预览 share the app list.
+	// 5, 6 & 7. 静态页面托管, 应用健康 and 组件与预览 share the app list.
 	apps, err := s.d.Store.ListApps(ctx)
 	if err != nil {
 		return Diagnostics{}, storeErr(err, "failed to list apps")
@@ -254,10 +270,10 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 	widgetsCheck, totalWidgets := s.widgetsCheck(ctx, apps)
 	out.Checks = append(out.Checks, widgetsCheck)
 
-	// 7. 主机指标：the official apps' data.
+	// 8. 主机指标：the official apps' data.
 	out.Checks = append(out.Checks, s.hostMetricsCheck(ctx))
 
-	// 8 & 9. The systemd user service, and linger.
+	// 9 & 10. The systemd user service, and linger.
 	out.Checks = append(out.Checks, s.serviceChecks(ctx)...)
 
 	out.Summary = "ok"
@@ -272,6 +288,32 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 	}
 	out.Runtime = s.runtimeSummary(ctx, len(apps), totalWidgets, len(subs), len(devs))
 	return out, nil
+}
+
+// tailnetCheck is the row about Tailscale, right under the outlets. It is
+// never a warning: a machine without Tailscale is the normal case, and one
+// where Hearth may read its serve config but not change it works on the LAN
+// all the same. Each of those is「未启用」with where to see about it; only a
+// Tailscale Hearth may change is「正常」. The look is the network page's, so
+// the two never disagree.
+func (s *DiagService) tailnetCheck(ctx context.Context) DiagnosticCheck {
+	const id, title = "tailscale", "Tailscale"
+	cctx, cancel := checkCtx(ctx)
+	defer cancel()
+	look := s.apps.tailnetLookForUse(cctx)
+	c := DiagnosticCheck{ID: id, Title: title, Status: "off", Action: &DiagAction{Kind: "settings", Page: "network", Label: goConfigure}}
+	switch look.State {
+	case TailnetConnected:
+		return ok(id, title, "已连接，Hearth 可以修改 serve 配置")
+	case TailnetDenied:
+		c.Detail = "已连接，但 Hearth 没有 Tailscale 权限：不能暴露应用，也不能改用 https"
+		c.FixHint = "在 设置 › 网络与远程访问 把运行 Hearth 的用户设为 operator"
+	case TailnetNoHTTPS:
+		c.Detail = "已连接，但没有开启 HTTPS 证书"
+	default: // not installed, or not logged in
+		c.Detail = "远程访问、预览 等功能可能需要Tailscale推荐安装"
+	}
+	return c
 }
 
 func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticCheck, int) {

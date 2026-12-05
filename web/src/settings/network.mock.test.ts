@@ -243,16 +243,38 @@ test('mock network: a link to an address of this machine records where it lives;
   }
 })
 
-test('mock network: the diagnostics no longer look at Tailscale', async () => {
-  const read = async (): Promise<{ summary: string; ids: string[] }> => {
-    const d = (await mockRequest('GET', '/api/diagnostics')).body as { summary: string; checks: { id: string }[] }
-    return { summary: d.summary, ids: d.checks.map((c) => c.id) }
+test('mock network: the diagnostics show Tailscale without counting it', async () => {
+  type Read = { summary: string; checks: { id: string; status: string; detail: string }[] }
+  const read = async (): Promise<Read> => {
+    const d = (await mockRequest('GET', '/api/diagnostics')).body as Read
+    return { summary: d.summary, checks: d.checks.map(({ id, status, detail }) => ({ id, status, detail })) }
   }
+  const row = (d: Read, id: string) => d.checks.find((c) => c.id === id)
+  const withoutTailscale = (d: Read) => d.checks.filter((c) => c.id !== 'tailscale')
   const on = await read()
-  assert.deepEqual(on.ids, ['bark', 'docker', 'ports', 'static', 'apps', 'widgets', 'hoststat'])
+  assert.deepEqual(
+    on.checks.map((c) => c.id),
+    ['bark', 'tailscale', 'docker', 'ports', 'static', 'apps', 'widgets', 'hoststat'],
+  )
   assert.equal(on.summary, 'warn', 'the seed has a failed delivery')
-  // Without Tailscale nothing changes: it was never one of the checks.
-  await stage({ ts: 'unconfigured' })
+  assert.deepEqual(row(on, 'tailscale'), { id: 'tailscale', status: 'ok', detail: '已连接，Hearth 可以修改 serve 配置' })
+  // Every other state of Tailscale is「未启用」right under the outlets: nothing
+  // else moves, and the summary does not count it.
+  const notInstalled = '远程访问、预览 等功能可能需要Tailscale推荐安装'
+  const noPermission = '已连接，但 Hearth 没有 Tailscale 权限：不能暴露应用，也不能改用 https'
+  for (const [ts, detail] of [
+    ['unconfigured', notInstalled],
+    ['not_running', notInstalled],
+    ['no_https', '已连接，但没有开启 HTTPS 证书'],
+    ['denied', noPermission],
+  ] as [TailnetStateName, string][]) {
+    await stage({ ts })
+    const d = await read()
+    assert.deepEqual(row(d, 'tailscale'), { id: 'tailscale', status: 'off', detail }, ts)
+    assert.deepEqual(withoutTailscale(d), withoutTailscale(on), ts)
+    assert.equal(d.summary, on.summary, ts)
+  }
+  await stage({ ts: 'connected' })
   assert.deepEqual(await read(), on)
 })
 

@@ -182,7 +182,7 @@ func New(d Deps) *Services {
 	apps := &AppService{d: d}
 	return &Services{
 		Apps: apps, Notify: newNotifyService(d), UI: newUIService(d),
-		Discovery: newDiscoveryService(d), Diag: newDiagService(d), Network: &NetworkService{apps: apps},
+		Discovery: newDiscoveryService(d), Diag: newDiagService(d, apps), Network: &NetworkService{apps: apps},
 		HostMetrics: d.HostMetrics,
 	}
 }

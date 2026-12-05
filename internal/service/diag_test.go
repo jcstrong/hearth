@@ -160,8 +160,8 @@ func (e *diagEnv) seedCandidates(t *testing.T, names ...string) {
 	}
 }
 
-// diagServe is the serve config the diagnostics ran against while Tailscale
-// was still one of their checks: Hearth on 443, two apps served.
+// diagServe is the serve config of this environment's tailscaled: Hearth on
+// 443, two apps served.
 const diagServe = `{"TCP":{"443":{"HTTPS":true},"5111":{"HTTPS":true},"18789":{"HTTPS":true}},
  "Web":{"box.tailnet-name.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7700"}}},
         "box.tailnet-name.ts.net:5111":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5111"}}},
@@ -182,11 +182,12 @@ func (d *diagTailnet) Status(ctx context.Context) (tailscale.Status, error) {
 	return st, err
 }
 
-// The eight checks, in order. Tailscale is not among them: it is on the
-// network settings page, where not having it is not a problem. The last two
-// need a systemd user manager, which this environment does not have unless a
-// test adds one: they are off.
-var diagWantIDs = []string{"bark", "docker", "ports", "static", "apps", "widgets", "hoststat", "systemd", "linger"}
+// The ten checks, in order. Tailscale is the second and never more than「未启用」,
+// so neither doctor nor the health point reports a machine without it, or
+// without the permission to use it, as broken. The last two need a systemd
+// user manager, which this environment does not have unless a test adds one:
+// they are off.
+var diagWantIDs = []string{"bark", "tailscale", "docker", "ports", "static", "apps", "widgets", "hoststat", "systemd", "linger"}
 
 func TestDiagAllOK(t *testing.T) {
 	e := newDiagEnv(t)
@@ -239,6 +240,9 @@ func TestDiagAllOK(t *testing.T) {
 	}
 	if got := byID(d, "hoststat"); got.Status != "ok" || got.Detail != "4 核 · 内存 50% · 2 个容器" {
 		t.Errorf("hoststat = %+v, want 4 cores, half the memory and both containers", got)
+	}
+	if got := byID(d, "tailscale"); got.Status != "ok" || got.Detail != "已连接，Hearth 可以修改 serve 配置" || got.FixHint != "" || got.Action != nil {
+		t.Errorf("tailscale = %+v, want the one Tailscale row that is fine, with nothing to do", got)
 	}
 }
 
@@ -298,18 +302,28 @@ func TestDiagHostMetrics(t *testing.T) {
 }
 
 func TestDiagScenarios(t *testing.T) {
-	t.Run("tailscale is not a check", func(t *testing.T) {
-		// Unreachable, stopped, or denied: none of it reaches the diagnostics,
-		// so neither doctor nor the health point reports a machine without
-		// Tailscale as broken.
+	t.Run("tailscale is seen, not counted", func(t *testing.T) {
+		// Unreachable, stopped, without HTTPS, or without the permission to
+		// change anything: each says so as「未启用」under the outlets and
+		// points at the network settings page, and none of it reaches the
+		// summary, so neither doctor nor the health point reports such a
+		// machine as broken.
+		const (
+			notInstalled = "远程访问、预览 等功能可能需要Tailscale推荐安装"
+			noPermission = "已连接，但 Hearth 没有 Tailscale 权限：不能暴露应用，也不能改用 https"
+			operatorHint = "在 设置 › 网络与远程访问 把运行 Hearth 的用户设为 operator"
+		)
 		for _, tc := range []struct {
-			name string
-			set  func(tn *diagTailnet)
+			name   string
+			set    func(tn *diagTailnet)
+			detail string
+			hint   string
 		}{
-			{"down", func(tn *diagTailnet) { tn.down = true }},
-			{"stopped", func(tn *diagTailnet) { tn.state = "Stopped" }},
-			{"denied", func(tn *diagTailnet) { tn.denied = true }},
-			{"no https", func(tn *diagTailnet) { tn.certs = []string{} }},
+			{"down", func(tn *diagTailnet) { tn.down = true }, notInstalled, ""},
+			{"stopped", func(tn *diagTailnet) { tn.state = "Stopped" }, notInstalled, ""},
+			{"no https", func(tn *diagTailnet) { tn.certs = []string{} }, "已连接，但没有开启 HTTPS 证书", ""},
+			{"reads refused", func(tn *diagTailnet) { tn.denied = true }, noPermission, operatorHint},
+			{"no permission", func(tn *diagTailnet) { tn.knownRefused = true }, noPermission, operatorHint},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				e := newDiagEnv(t)
@@ -322,10 +336,12 @@ func TestDiagScenarios(t *testing.T) {
 				if d.Summary != "ok" || len(d.Checks) != len(diagWantIDs) {
 					t.Errorf("summary = %s, checks = %+v", d.Summary, d.Checks)
 				}
-				for _, c := range d.Checks {
-					if c.ID == "tailscale" || c.ID == "tailscale_https" || c.ID == "hearth_remote" || c.ID == "serve_entries" {
-						t.Errorf("a tailscale check survived: %+v", c)
-					}
+				c := byID(d, "tailscale")
+				if c.Status != "off" || c.Detail != tc.detail || c.FixHint != tc.hint {
+					t.Errorf("tailscale = %+v, want off, %q and the hint %q", c, tc.detail, tc.hint)
+				}
+				if c.Action == nil || c.Action.Kind != "settings" || c.Action.Page != "network" || c.Action.Label != "去配置" {
+					t.Errorf("action = %+v, want the network settings page behind「去配置」", c.Action)
 				}
 			})
 		}
@@ -340,8 +356,8 @@ func TestDiagScenarios(t *testing.T) {
 		if c.FixHint != "在 设置 › 通知 打开 Web Push（仅 HTTPS），或添加 Bark 设备" {
 			t.Errorf("fix_hint = %q", c.FixHint)
 		}
-		if c.Action == nil || c.Action.Page != "notify" {
-			t.Errorf("action = %+v, want notify settings navigation", c.Action)
+		if c.Action == nil || c.Action.Page != "notify" || c.Action.Label != "去配置" {
+			t.Errorf("action = %+v, want notify settings navigation behind「去配置」", c.Action)
 		}
 		if d.Summary != "ok" {
 			t.Errorf("summary with no outlet = %s, want ok", d.Summary)

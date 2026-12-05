@@ -88,7 +88,7 @@ make build
 ./bin/hearth service install
 ```
 
-运行 `./bin/hearth doctor` 可一键自检通知出口、Docker、端口扫描、静态托管与应用健康。在 iPhone 或 iPad 上使用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。
+运行 `./bin/hearth doctor` 可一键自检通知出口、Tailscale、Docker、端口扫描、静态托管与应用健康。在 iPhone 或 iPad 上使用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。
 
 > [!TIP]
 > 仓库已包含 Linux 一行安装脚本 [`scripts/install.sh`](scripts/install.sh)，待正式 Release 发布后即可直接使用；在此之前请先通过上方源码方式构建。

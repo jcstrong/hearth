@@ -648,10 +648,36 @@ export function settingsView(d: V1Data, faviconHref: string): Settings {
   return { display_name: d.settings.display_name, favicon: d.settings.favicon, favicon_href: faviconHref, hostname: HOSTNAME, version: d.settings.version }
 }
 
-/** The diagnostic checks, matching diagnostics.json; `level` switches the summary. Tailscale is not among them: it is on the network page, where not having it is not a problem. The two about the systemd service exist only on the server. */
+/** The Tailscale row of the diagnostics, second under the outlets, as the server takes it from a look at tailscaled: never more than off, so it never moves the summary. It follows the network scenario, as on the server it follows the network page. */
+function tailnetCheck(): DiagnosticCheck {
+  const off: DiagnosticCheck = {
+    id: 'tailscale',
+    title: 'Tailscale',
+    status: 'off',
+    detail: '远程访问、预览 等功能可能需要Tailscale推荐安装',
+    action: { kind: 'settings', page: 'network', label: '去配置' },
+  }
+  switch (networkScenario().ts) {
+    case 'connected':
+      return { id: 'tailscale', title: 'Tailscale', status: 'ok', detail: '已连接，Hearth 可以修改 serve 配置' }
+    case 'denied':
+      return {
+        ...off,
+        detail: '已连接，但 Hearth 没有 Tailscale 权限：不能暴露应用，也不能改用 https',
+        fix_hint: '在 设置 › 网络与远程访问 把运行 Hearth 的用户设为 operator',
+      }
+    case 'no_https':
+      return { ...off, detail: '已连接，但没有开启 HTTPS 证书' }
+    default:
+      return off
+  }
+}
+
+/** The diagnostic checks, matching diagnostics.json; `level` switches the summary. Tailscale is the second and never more than off: a machine without it, or without the permission to change its serve config, is not broken. The two about the systemd service exist only on the server. */
 export function diagnosticsView(level: V1Data['diag'], now: number): Diagnostics {
   const checks: DiagnosticCheck[] = [
     { id: 'bark', title: '通知出口', status: 'ok', detail: '1 个推送订阅、1 台 Bark 设备' },
+    tailnetCheck(),
     { id: 'docker', title: 'Docker', status: 'ok', detail: '12 个运行中的容器' },
     { id: 'ports', title: '端口扫描', status: 'ok', detail: '上次扫描 2026-11-16 09:30，6 个候选' },
     { id: 'static', title: '静态页面托管', status: 'ok', detail: '1 个静态页面' },

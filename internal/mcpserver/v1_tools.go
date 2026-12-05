@@ -236,7 +236,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "doctor",
-		Description: "Check notification outlets, Docker, port scanning, static hosting, app health, the systemd service and linger; every problem carries a fix_hint.",
+		Description: "Check notification outlets, Tailscale, Docker, port scanning, static hosting, app health, the systemd service and linger; every problem carries a fix_hint. Tailscale is only listed: off there means not set up or no permission to change it, which breaks nothing on the LAN.",
 	}, readV1(get, func(ctx context.Context, svc *service.Services, _ empty) (any, error) {
 		return svc.Diag.Run(ctx)
 	}))
