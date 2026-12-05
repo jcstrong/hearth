@@ -17,6 +17,7 @@ import (
 
 func (h *handler) registerUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/system/info", h.systemInfo)
+	mux.HandleFunc("GET /api/agent/connect", h.agentConnect)
 	mux.HandleFunc("GET /api/ui/spec", h.uiSpec)
 	mux.HandleFunc("GET /api/ui/apps", h.uiApps)
 	mux.HandleFunc("GET /api/apps/{id}/context", h.appContext)
@@ -70,6 +71,11 @@ func decode(w http.ResponseWriter, r *http.Request, v any, optional bool) error 
 
 func (h *handler) systemInfo(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.UI.SystemInfo(r.Context())
+	h.reply(w, out, err)
+}
+
+func (h *handler) agentConnect(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.UI.AgentConnect(r.Context())
 	h.reply(w, out, err)
 }
 

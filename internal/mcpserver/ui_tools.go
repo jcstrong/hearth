@@ -112,21 +112,6 @@ func registerUITools(srv *mcp.Server, get Provider) {
 		}))
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "layout_place",
-		Description: "Put an app in a layout, or move it if it is already there; optionally set its size. Position, first given wins: index (0-based in the list without this app), before / after (an app id or item key), at ([x,y] grid cell), else the end. " +
-			"Sizes other than icon show as an enlarged icon for now (no widgets yet)." + writeNote,
-	}, uiWrite(get, func(in placeIn) string { return in.Agent },
-		func(ctx context.Context, ui *service.UIService, a service.Actor, in placeIn) (any, error) {
-			op := service.LayoutOp{Op: "place", AppID: in.AppID, Size: uikit.Size(in.Size), Index: in.Index, Before: in.Before, After: in.After}
-			if len(in.At) == 2 {
-				op.At = &[2]int{in.At[0], in.At[1]}
-			} else if len(in.At) != 0 {
-				return nil, herr.New("invalid_position", "at must be [x, y]", "pass two integers, e.g. [4, 2]")
-			}
-			return ui.LayoutOp(ctx, a, layoutID(in.LayoutID), op, in.DryRun)
-		}))
-
-	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "layout_remove",
 		Description: "Remove an app from a layout: it moves to hidden and can be restored; a spacer is deleted. Give app_id, or key for a spacer (spacer:<id>)." + writeNote,
 	}, uiWrite(get, func(in removeIn) string { return in.Agent },
@@ -239,18 +224,6 @@ type appearanceIn struct {
 	Name   *string `json:"name,omitempty" jsonschema:"display name, 1–40 characters"`
 	Icon   *iconIn `json:"icon,omitempty"`
 	DryRun bool    `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
-}
-
-type placeIn struct {
-	Agent    string `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
-	AppID    string `json:"app_id" jsonschema:"the app id"`
-	LayoutID string `json:"layout_id,omitempty" jsonschema:"desktop-horizontal (default), desktop-vertical, phone-vertical or phone-horizontal"`
-	Size     string `json:"size,omitempty" jsonschema:"icon, s, m, l or xl"`
-	Index    *int   `json:"index,omitempty" jsonschema:"0-based position in the list without this app"`
-	Before   string `json:"before,omitempty" jsonschema:"place before this app id or item key"`
-	After    string `json:"after,omitempty" jsonschema:"place after this app id or item key"`
-	At       []int  `json:"at,omitempty" jsonschema:"[x, y] grid cell to drop onto"`
-	DryRun   bool   `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
 }
 
 type removeIn struct {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -55,7 +56,9 @@ func taskCheckTool(get Provider) func(context.Context, *mcp.CallToolRequest, tas
 }
 
 type widgetScaffoldIn struct {
-	Size        string `json:"size,omitempty" jsonschema:"card size s, m (default), l or xl"`
+	Task        string `json:"task,omitempty" jsonschema:"target kind: widget (default) or preview"`
+	Size        string `json:"size,omitempty" jsonschema:"card size s, m (default), l or xl (for task=widget)"`
+	Orientation string `json:"orientation,omitempty" jsonschema:"preview orientation: portrait (default) or landscape (for task=preview)"`
 	AppID       string `json:"app_id,omitempty" jsonschema:"fill the proxy path for this app (its first registered integration, unless integration names one)"`
 	Integration string `json:"integration,omitempty" jsonschema:"which registered integration to fill in"`
 }
@@ -66,11 +69,57 @@ func widgetScaffoldTool(get Provider) func(context.Context, *mcp.CallToolRequest
 		if err != nil {
 			return toolError(err), "", nil
 		}
-		page, err := svc.UI.AgentScaffold(ctx, uikit.Size(in.Size), in.AppID, in.Integration)
+		task := in.Task
+		if task == "" {
+			task = service.TaskWidget
+		}
+		var page string
+		switch task {
+		case service.TaskWidget:
+			page, err = svc.UI.AgentScaffold(ctx, uikit.Size(in.Size), in.AppID, in.Integration)
+		case service.TaskPreview:
+			page, err = svc.UI.AgentPreviewScaffold(ctx, in.Orientation, in.AppID, in.Integration)
+		default:
+			err = herr.New("invalid_argument", "unknown scaffold task "+task, "use widget or preview")
+		}
 		if err != nil {
 			return toolError(err), "", nil
 		}
 		return nil, page, nil
+	}
+}
+
+type widgetShootIn struct {
+	AppID   string   `json:"app_id,omitempty" jsonschema:"app id of the registered widget (or to read preview orientation for draft)"`
+	Name    string   `json:"name,omitempty" jsonschema:"registered widget name (omit when passing file or html)"`
+	Sizes   []string `json:"sizes,omitempty" jsonschema:"card sizes to render: s, m, l or xl (defaults to all declared sizes for registered widgets, or [m] for drafts)"`
+	Modes   []string `json:"modes,omitempty" jsonschema:"theme modes to render: light, dark or both (defaults to light and dark)"`
+	File    string   `json:"file,omitempty" jsonschema:"render and lint a local HTML file without registering it"`
+	HTML    string   `json:"html,omitempty" jsonschema:"render and lint inline draft HTML without registering it"`
+	Preview bool     `json:"preview,omitempty" jsonschema:"with file/html: render as a preview page (420x712 or 900x464, scrollbars allowed)"`
+	OutDir  string   `json:"out_dir,omitempty" jsonschema:"optional directory for screenshots (defaults to <DataDir>/shots)"`
+}
+
+func widgetShootTool(get Provider) func(context.Context, *mcp.CallToolRequest, widgetShootIn) (*mcp.CallToolResult, *service.WidgetShootResult, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in widgetShootIn) (*mcp.CallToolResult, *service.WidgetShootResult, error) {
+		svc, err := get(ctx)
+		if err != nil {
+			return toolError(err), nil, nil
+		}
+		res, err := svc.UI.WidgetShoot(ctx, service.WidgetShootOptions{
+			AppID:   in.AppID,
+			Name:    in.Name,
+			Sizes:   in.Sizes,
+			Modes:   in.Modes,
+			File:    in.File,
+			HTML:    in.HTML,
+			Preview: in.Preview,
+			OutDir:  in.OutDir,
+		})
+		if err != nil {
+			return toolError(err), nil, nil
+		}
+		return nil, res, nil
 	}
 }
 
@@ -95,8 +144,14 @@ func registerTaskTools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "widget_scaffold",
-		Description: "Print a widget page skeleton that passes every lint check of the size: kit variables and classes only, flex layout on the logical canvas, " +
-			"data through the read-only proxy, a「待配置」state for a missing key. Pass size (s|m|l|xl) and, when known, app_id and integration to fill the proxy path; " +
+		Description: "Print a widget or preview page skeleton that passes every lint check of the size/orientation: kit variables and classes only, flex layout on the logical canvas, " +
+			"data through the read-only proxy, a「待配置」state for a missing key. Pass task (widget|preview), size (s|m|l|xl) or orientation (portrait|landscape), and when known, app_id and integration to fill the proxy path; " +
 			"without them the placeholders <app_id> / <integration> stay in the page with a comment on where to look them up. Edit structure and fields on it, then widget_set.",
 	}, widgetScaffoldTool(get))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "widget_shoot",
+		Description: "Render a registered widget or draft HTML/file in this machine's headless Chrome: measures overflow_x, overflow_y, empty, runs widgetlint, saves PNG screenshots (default <DataDir>/shots), and stores browser reports for registered widgets. " +
+			"If no Chrome/Chromium is installed, returns status=\"pending_browser\" without failing.",
+	}, widgetShootTool(get))
 }

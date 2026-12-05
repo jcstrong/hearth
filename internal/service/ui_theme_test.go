@@ -319,7 +319,7 @@ func TestSpecDescribesTheContract(t *testing.T) {
 	if spec.Limits.NeutralChromaMax != 0.02 || spec.Limits.AccentChromaMax != 0.2 || spec.Limits.ContrastTextMin != 4.5 {
 		t.Fatalf("limits = %+v", spec.Limits)
 	}
-	if len(spec.Tools["v1"]) != 37 || spec.Docs != "hearth agent-docs" {
+	if len(spec.Tools["v1"]) != 38 || spec.Docs != "hearth agent-docs" {
 		t.Fatalf("tools / docs = %v / %s", spec.Tools, spec.Docs)
 	}
 }

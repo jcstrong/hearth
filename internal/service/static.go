@@ -77,7 +77,8 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 	if err := validateWidgets("static", req.Widgets); err != nil {
 		return nil, err
 	}
-	if err := validateIntegrations(req.Integrations); err != nil {
+	sanitizedIntegrations, toPut, err := sanitizePublishIntegrations(req.Integrations)
+	if err != nil {
 		return nil, err
 	}
 	// An explicit id may hit a live app: the same static app gets a new
@@ -128,7 +129,7 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		ID: id, HostID: "local", Name: req.Name, Icon: req.Icon, Description: req.Description,
 		Kind: "static", LocalURL: target + "/", Port: port, StaticVersion: 1, Workdir: req.Workdir,
 		Owner: req.Owner, Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(),
-		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(req.Integrations),
+		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
 		CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
 	}
 	res := &PublishResult{DryRun: req.DryRun}
@@ -184,6 +185,9 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		_ = os.RemoveAll(base)
 		s.undoServeEntry(ctx, exp)
 		return nil, herr.Wrap(err, "store_error", "failed to save the app", "check that the data directory is writable")
+	}
+	if err := s.storePublishIntegrationSecrets(ctx, app.ID, toPut, now.Unix()); err != nil {
+		return nil, herr.Wrap(err, "store_error", "failed to save integration secret", "check that the data directory is writable")
 	}
 
 	res.App = app
@@ -280,12 +284,18 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	}
 	now := s.d.Now()
 	var widgets, integrations *string
+	var toPut map[string]string
 	if req.Widgets != nil {
 		w := marshalDecls(req.Widgets)
 		widgets = &w
 	}
 	if req.Integrations != nil {
-		i := marshalDecls(req.Integrations)
+		sanitized, putMap, err := sanitizePublishIntegrations(req.Integrations)
+		if err != nil {
+			return nil, err
+		}
+		toPut = putMap
+		i := marshalDecls(sanitized)
 		integrations = &i
 	}
 	vrow := store.StaticVersionRow{
@@ -294,6 +304,9 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	if err := s.d.Store.AddStaticVersion(ctx, a.ID, vrow, widgets, integrations, workdir, now.Unix()); err != nil {
 		_ = os.RemoveAll(vdir)
 		return nil, storeErr(err, "failed to save the static version")
+	}
+	if err := s.storePublishIntegrationSecrets(ctx, a.ID, toPut, now.Unix()); err != nil {
+		return nil, storeErr(err, "failed to save integration secret")
 	}
 	res.App.StaticVersion = v
 	// Keep the newest 3 versions; older directories and rows go away.

@@ -594,12 +594,13 @@ func TestServiceInstallRuns(t *testing.T) {
 		t.Errorf("steps = %v", ops)
 	}
 	want := "首装完成：已写入单元，设为开机启动并启动（PID 4242，版本 " + sampleSelf.String() + "）\n" +
-		"  访问地址:  http://192.0.2.10:7700/（局域网）  http://box:7700/（主机名）  http://127.0.0.1:7700/（本机）\n" +
-		"  数据目录:  " + sampleDataDir + "\n" +
-		"  看日志:    journalctl --user -u hearth -f\n" +
-		"  停止:      systemctl --user stop hearth\n" +
-		"  重新启动:  systemctl --user restart hearth\n" +
-		"  卸载:      hearth service uninstall\n" +
+		"  访问地址:    http://192.0.2.10:7700/（局域网）  http://box:7700/（主机名）  http://127.0.0.1:7700/（本机）\n" +
+		"  数据目录:    " + sampleDataDir + "\n" +
+		"  看日志:      journalctl --user -u hearth -f\n" +
+		"  停止:        systemctl --user stop hearth\n" +
+		"  重新启动:    systemctl --user restart hearth\n" +
+		"  卸载:        hearth service uninstall\n" +
+		"  接入 Agent:  运行 hearth skill，或在网页「设置 › 通用」一键复制接入指令\n" +
 		"注意：" + service.LingerNote(false, "") + "\n" +
 		"注意：" + service.NoLoginWarning + "\n"
 	if out != want {

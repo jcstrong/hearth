@@ -101,6 +101,29 @@ func TestSystemInfoAndSpec(t *testing.T) {
 	if code == http.StatusOK {
 		t.Fatalf("DELETE /api/ui/spec returned 200")
 	}
+
+	code, body = get(t, e.url("/api/agent/connect"))
+	wantOK(t, code, body)
+	var conn service.AgentConnectInfo
+	if err := json.Unmarshal(body, &conn); err != nil {
+		t.Fatalf("agent/connect unmarshal: %v; body = %s", err, body)
+	}
+	if conn.Hostname == "" || conn.DisplayName == "" || conn.Exe == "" || conn.LanURL == "" {
+		t.Fatalf("agent/connect missing host fields: %+v", conn)
+	}
+	if !strings.Contains(conn.MCPCommandLocal, " mcp") || !strings.Contains(conn.MCPCommandSSH, "ssh hearth") || !strings.Contains(conn.SkillCommand, " skill") {
+		t.Fatalf("agent/connect commands unexpected: %+v", conn)
+	}
+	if !strings.Contains(conn.ConnectPrompt, "严禁在对话中索要服务器密码") || !strings.Contains(conn.ConnectPrompt, "ssh-copy-id") {
+		t.Fatalf("connect_prompt missing SSH zero-password self-heal: %s", conn.ConnectPrompt)
+	}
+	if !strings.Contains(conn.PublishPrompt, "preview_url") || !strings.Contains(conn.PublishPrompt, "我想做的第一个应用：") {
+		t.Fatalf("publish_prompt unexpected: %s", conn.PublishPrompt)
+	}
+	code, _ = do(t, http.MethodPost, e.url("/api/agent/connect"), "")
+	if code == http.StatusOK {
+		t.Fatalf("POST /api/agent/connect returned 200")
+	}
 }
 
 func TestUIAppsAndContext(t *testing.T) {

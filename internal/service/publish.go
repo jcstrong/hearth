@@ -412,6 +412,47 @@ func (d Deps) lanURL(ctx context.Context, port int) string {
 	return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/"
 }
 
+// sanitizePublishIntegrations validates integration declarations, extracts any
+// write-only secrets into toPut, and strips plaintext keys from the stored list.
+func sanitizePublishIntegrations(xs []Integration) (sanitized []Integration, toPut map[string]string, err error) {
+	if xs == nil {
+		return nil, nil, nil
+	}
+	norm, err := normalizeIntegrations(xs)
+	if err != nil {
+		return nil, nil, err
+	}
+	toPut = map[string]string{}
+	sanitized = make([]Integration, 0, len(norm))
+	for _, x := range norm {
+		if x.AuthKind != "" && strings.TrimSpace(x.Key) != "" {
+			sec := strings.TrimSpace(x.Key)
+			toPut[x.Name] = sec
+			x.KeyHint = hintOfSecret(sec)
+		}
+		x.Key = ""
+		x.ClearKey = false
+		sanitized = append(sanitized, x)
+	}
+	return sanitized, toPut, nil
+}
+
+// storePublishIntegrationSecrets persists write-only integration secrets
+// extracted by sanitizePublishIntegrations.
+func (s *AppService) storePublishIntegrationSecrets(ctx context.Context, appID string, toPut map[string]string, now int64) error {
+	if len(toPut) == 0 {
+		return nil
+	}
+	return s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
+		for name, sec := range toPut {
+			if err := tx.PutIntegrationSecret(ctx, appID, name, sec, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Publish registers an app, gives it a LAN access port and, unless NoExpose,
 // a tailnet entry. Tailscale is optional here: when it cannot be used the
 // app is registered all the same and the result says so in its notes.
@@ -425,7 +466,8 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 	if err := validateWidgets("service", req.Widgets); err != nil {
 		return nil, err
 	}
-	if err := validateIntegrations(req.Integrations); err != nil {
+	sanitizedIntegrations, toPut, err := sanitizePublishIntegrations(req.Integrations)
+	if err != nil {
 		return nil, err
 	}
 	if _, err := s.d.Store.GetApp(ctx, req.ID); err == nil {
@@ -445,7 +487,7 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 		ID: req.ID, HostID: "local", Name: req.Name, Icon: req.Icon, Description: req.Description,
 		Kind: "service", LocalURL: target, Port: req.Port, Workdir: req.Workdir, Owner: req.Owner,
 		Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(), NoExpose: req.NoExpose,
-		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(req.Integrations),
+		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
 		CreatedAt: now, UpdatedAt: now,
 	}
 	res := &PublishResult{DryRun: req.DryRun}
@@ -481,6 +523,9 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 		// roll back the serve entry we just added so nothing dangles
 		s.undoServeEntry(ctx, exp)
 		return nil, herr.Wrap(err, "store_error", "failed to save the app", "check that the data directory is writable")
+	}
+	if err := s.storePublishIntegrationSecrets(ctx, app.ID, toPut, now); err != nil {
+		return nil, herr.Wrap(err, "store_error", "failed to save integration secret", "check that the data directory is writable")
 	}
 	res.App = app
 	res.Exposure = exp

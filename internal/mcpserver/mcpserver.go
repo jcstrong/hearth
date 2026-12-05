@@ -35,6 +35,7 @@ func New(get Provider) *mcp.Server { return newServer(get, nil) }
 const serverInstructions = `Hearth is the home screen for the user's machine: the apps on it, and the widgets and previews on their cards.
 Before making or changing a widget or preview page, call task_open with the app_id, the task (widget | preview | adapt) and the size (s|m|l|xl): it returns the app's live facts, the data-channel rules and the steps as ready-to-run commands. Follow them.
 Start every page from widget_scaffold - it passes every lint check of the size.
+Measure rendered cards in real Chrome with widget_shoot before finishing with task_check.
 A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key and a browser measurement are the user's to supply, never retry those yourself.
 Never create a new app just to attach a widget; use widget_set on the existing app_id.
 Never handle API keys: the server injects them; the user fills them in Hearth Settings.
@@ -62,6 +63,7 @@ func newServer(get Provider, gate *callGate) *mcp.Server {
 			"PRECONDITIONS: the app is already running and bound to 127.0.0.1:<port> (never 0.0.0.0). " +
 			"Hearth verifies the port, hands out the access port and manages the tailscale serve entry itself (do NOT run `tailscale serve` yourself), " +
 			"and returns lan_url (works from devices on the same network), remote_url (works from the user's phone over Tailscale; absent when Tailscale is not set up) and notify_key (shown once; store it in the app's env). " +
+			"If setting preview_url afterwards via app_set_meta, always use local_url (http://127.0.0.1:<port>/), never hardcode lan_url or remote_url; for no_expose=true, use widget_set as_preview=true instead. " +
 			"Pass agent, as on every write tool; it is recorded as the app's owner. " +
 			"Use dry_run=true to see the plan first. Errors carry a fix_hint saying what to change.",
 	}, publishTool(get))
@@ -131,13 +133,13 @@ type publishIn struct {
 	Agent      string `json:"agent,omitempty" jsonschema:"your agent name, [a-z0-9._-]{1,32}; recorded as the owner"`
 	Owner      string `json:"owner,omitempty" jsonschema:"same as agent, any text; kept for older callers"`
 	RemotePort int    `json:"remote_port,omitempty" jsonschema:"force a specific tailnet port; default is the local port, else 8443-8499"`
-	NoExpose   bool   `json:"no_expose,omitempty" jsonschema:"register only, do not expose on the tailnet"`
+	NoExpose   bool   `json:"no_expose,omitempty" jsonschema:"register only, do not expose on the tailnet (for interactive preview under HTTPS, pair with widget_set as_preview=true)"`
 	// Static hosting and widget/integration declarations. static_path must be
 	// absolute; omit port when hosting a static page.
 	StaticPath   string          `json:"static_path,omitempty" jsonschema:"absolute path of a page without a server (directory, .html file or .zip) that Hearth hosts itself; replaces port"`
 	Entry        string          `json:"entry,omitempty" jsonschema:"static page entry file; default index.html"`
 	Widgets      []widgetIn      `json:"widgets,omitempty" jsonschema:"size pages the app serves at /hearth/widget/<name>"`
-	Integrations []integrationIn `json:"integrations,omitempty" jsonschema:"APIs the app reads data from; recorded only, never keys"`
+	Integrations []integrationIn `json:"integrations,omitempty" jsonschema:"APIs the app reads data from (supports optional write-only key when already known)"`
 	DryRun       bool            `json:"dry_run,omitempty" jsonschema:"validate and return the plan without changing anything"`
 }
 

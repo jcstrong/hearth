@@ -164,6 +164,78 @@ func TestWidgetScaffoldTool(t *testing.T) {
 	if !res.IsError || !strings.Contains(text(t, res), "invalid_size") {
 		t.Fatalf("want an invalid_size tool error, got %s", text(t, res))
 	}
+
+	// task=preview with orientation=landscape returns the landscape preview scaffold.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "widget_scaffold",
+		Arguments: map[string]any{"task": "preview", "orientation": "landscape", "app_id": "weather"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError || !strings.Contains(text(t, res), "900×464") {
+		t.Fatalf("preview scaffold = %s", text(t, res))
+	}
+}
+
+func TestWidgetShootTool(t *testing.T) {
+	defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+	service.ShootChromeFinder = func() string { return "" }
+
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	seedTaskApp(t, st)
+	svc := service.New(service.Deps{Store: st, DataDir: t.TempDir(), Tailnet: &memTailnet{raw: "{}"}, Prober: prober{}})
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+
+	// Inline HTML draft with lint finding returns pending_browser + lint_findings + pass:false when no Chrome.
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name: "widget_shoot",
+		Arguments: map[string]any{
+			"app_id": "weather",
+			"sizes":  []string{"m"},
+			"html":   `<!doctype html><html><head><style>.a{color:#ff0000}</style></head><body>hi</body></html>`,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("widget_shoot draft failed: %s", text(t, res))
+	}
+	out := text(t, res)
+	for _, want := range []string{`"status":"pending_browser"`, `"pass":false`, `"code":"hardcoded_color"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("widget_shoot output missing %q: %s", want, out)
+		}
+	}
+
+	// Missing app/widget returns a structured tool error.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "widget_shoot",
+		Arguments: map[string]any{"app_id": "nope", "name": "status"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(text(t, res), "not_found") {
+		t.Fatalf("want not_found tool error, got %s", text(t, res))
+	}
 }
 
 // The initialize response carries the instructions: what Hearth is and the
@@ -197,7 +269,7 @@ func TestServerInstructions(t *testing.T) {
 	if init == nil || !strings.Contains(init.Instructions, "task_open") {
 		t.Fatalf("initialize instructions lack the task flow: %+v", init)
 	}
-	for _, want := range []string{"task_open", "task_check", "widget_scaffold"} {
+	for _, want := range []string{"task_open", "task_check", "widget_scaffold", "widget_shoot"} {
 		found := false
 		for _, tl := range ins.Tools {
 			found = found || tl.Name == want

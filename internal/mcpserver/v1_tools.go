@@ -303,9 +303,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 		return out, nil
 	}))
 
-	// layout_place supports new_instance. The earlier registration is
-	// replaced wholesale (AddTool overwrites a tool with the same name); the
-	// input and behaviour are the M3 ones plus the new flag.
+	// layout_place supports placing/moving an app in a layout and adding new instances (new_instance=true).
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "layout_place",
 		Description: "Put an app in a layout, or move it if it is already there; optionally set its size. new_instance=true adds another copy instead of moving the first one. " +
@@ -385,7 +383,7 @@ type addLinkIn struct {
 	RemoteURL          string           `json:"remote_url,omitempty" jsonschema:"remote http(s) address, no user:password"`
 	Icon               string           `json:"icon,omitempty" jsonschema:"icon reference: URL, data:image/, emoji or lib:<slug>"`
 	Description        string           `json:"description,omitempty" jsonschema:"one-line description"`
-	PreviewURL         string           `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address; a page seen refusing to be framed is rejected (preview_not_embeddable)"`
+	PreviewURL         string           `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address (for Hearth-managed local services/static apps use local_url http://127.0.0.1:<port>/, never hardcode lan_url or remote_url); a page seen refusing to be framed is rejected (preview_not_embeddable)"`
 	PreviewOrientation string           `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
 	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700"`
 	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"optional integrated APIs (including write-only key if already known)"`
@@ -402,7 +400,7 @@ type setMetaIn struct {
 	Workdir            *string          `json:"workdir,omitempty" jsonschema:"code directory on this machine, an absolute path (~ expanded): service — the app's code; static — where the page's source is; link — where a service of this machine runs from; \"\" clears; none for official apps or services on other machines"`
 	Icon               *iconIn          `json:"icon,omitempty"`
 	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"replace all integration declarations"`
-	PreviewURL         *string          `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address, a Hearth-hosted page /w/<app_id>/<widget> (widget_set as_preview), or \"\" for the default preview (the app card or a widget page). A page seen refusing to be framed is not kept: preview_not_embeddable, look first with app_preview_check"`
+	PreviewURL         *string          `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address (for Hearth-managed local services/static apps always use local_url http://127.0.0.1:<port>/ — Hearth rewrites it dynamically for LAN HTTP and Tailscale HTTPS; never hardcode lan_url or remote_url), a Hearth-hosted page /w/<app_id>/<widget> (widget_set as_preview, recommended for --no-expose), or \"\" for the default preview. A page seen refusing to be framed is not kept: preview_not_embeddable, look first with app_preview_check"`
 	PreviewOrientation *string          `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
 	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts (as app_preview_check takes from)"`
 	DryRun             bool             `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`

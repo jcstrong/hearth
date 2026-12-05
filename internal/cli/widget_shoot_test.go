@@ -65,8 +65,8 @@ func TestShootChromeFinderFindsARealBrowser(t *testing.T) {
 
 // A machine with no browser: PENDING, JSON status pending_browser, exit 0.
 func TestShootWithoutBrowserPends(t *testing.T) {
-	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
-	shootChromeFinder = func() string { return "" }
+	defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+	service.ShootChromeFinder = func() string { return "" }
 	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
 	out, err := run(t, "widget", "shoot", "weather", "status", "--size", "m", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
 	if err != nil {
@@ -86,8 +86,8 @@ func TestShootWithoutBrowserPends(t *testing.T) {
 
 // A size the widget does not declare is an error before any browser starts.
 func TestShootRejectsUndeclaredSize(t *testing.T) {
-	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
-	shootChromeFinder = func() string { return "" }
+	defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+	service.ShootChromeFinder = func() string { return "" }
 	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
 	_, err := run(t, "widget", "shoot", "weather", "status", "--size", "xl", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
 	if err == nil || !strings.Contains(err.Error(), "xl") {
@@ -185,8 +185,8 @@ func TestShootEndToEnd(t *testing.T) {
 }
 
 func TestShootRejectsInvalidMode(t *testing.T) {
-	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
-	shootChromeFinder = func() string { return "" }
+	defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+	service.ShootChromeFinder = func() string { return "" }
 	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
 	_, err := run(t, "widget", "shoot", "weather", "status", "--size", "m", "--mode", "sepia", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
 	if err == nil || !strings.Contains(err.Error(), "sepia") {
@@ -279,8 +279,8 @@ func TestShootServerDraftAndProxy(t *testing.T) {
 }
 
 func TestShootFileLintsCandidateWithoutRegistering(t *testing.T) {
-	defer func(prev func() string) { shootChromeFinder = prev }(shootChromeFinder)
-	shootChromeFinder = func() string { return "" }
+	defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+	service.ShootChromeFinder = func() string { return "" }
 	dir := seedCheckApp(t, "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">hi</div></body></html>")
 	draft := filepath.Join(t.TempDir(), "draft.html")
 	if err := os.WriteFile(draft, []byte(`<!doctype html><html><head><style>.a{color:#ff0000}</style></head><body>hi</body></html>`), 0o600); err != nil {

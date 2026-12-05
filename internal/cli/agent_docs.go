@@ -53,7 +53,8 @@ This machine runs Hearth. When you build a web page or small service here:
    from on this machine (its working directory, its compose project directory), never a path inside a
    container. An app whose code is on another machine has none.
 4. Tell the user the lan_url, and the remote_url when there is one. Do not run "tailscale serve" yourself.
-5. To take the app down: hearth app unpublish <slug> (add --dry-run to see what it would remove)
+5. Interactive preview for self-hosted apps: set preview_url to local_url (http://127.0.0.1:<port>/ or a subpath) via app_set_meta / "hearth app meta <id> --preview-url http://127.0.0.1:<port>/" — never hardcode lan_url or remote_url (Hearth rewrites local_url dynamically for both LAN HTTP and Tailscale HTTPS). If published with --no-expose, create a same-origin hosted preview via widget_set as_preview=true (/w/<app_id>/preview) instead.
+6. To take the app down: hearth app unpublish <slug> (add --dry-run to see what it would remove)
 
 Publishing does not depend on Tailscale. While hearth serve runs on a machine
 with Tailscale, and the user running it is Tailscale's operator (sudo tailscale
@@ -343,7 +344,7 @@ Completion checklist (for page and template widgets)
    the hosted page, the integration key state and what browsers measured. The task is done when the summary is PASS, or when only
    「等待密钥」「等待实测」are left - a key and a browser measurement are the user's to supply. Do not curl the preview address yourself;
    task check has already asked the hosted page for you.
-3. For a real rendering with overflow numbers and a screenshot, run hearth widget shoot (CLI only); its measurement counts for the check.
+3. For a real rendering with overflow numbers and a screenshot, run widget_shoot (MCP) or hearth widget shoot (CLI); its measurement counts for the check.
 4. Reply to the user with the change_id (for rollback), widget name and preview_url.
 
 `,
@@ -382,7 +383,11 @@ You can read it, look at whether its page can be embedded, and set it.
   screen, the browser blocks it: use HTTPS.
 - Set: app_set_meta preview_url and preview_orientation (hearth app meta <id>
   --preview-url <url> --preview-orientation auto|portrait|landscape); preview_url ""
-  puts the default preview back. A page the server saw refuse to be framed is not
+  puts the default preview back. For Hearth-managed local services or static apps, always set
+  preview_url to local_url (http://127.0.0.1:<port>/ or a subpath) — never hardcode lan_url or
+  remote_url, because Hearth rewrites local_url dynamically for LAN HTTP and Tailscale HTTPS.
+  If the app uses --no-expose, register a same-origin preview with widget_set as_preview=true
+  (/w/<app_id>/preview) instead. A page the server saw refuse to be framed is not
   kept (preview_not_embeddable, with a fix_hint). A page whose frame-ancestors names
   hosts is kept only when asked from one of them: pass the origin the home screen is
   opened at with preview_from (hearth app meta --preview-from <origin>, repeatable),
@@ -426,9 +431,9 @@ for exactly this task.
 - hearth task check <app_id> <name> (MCP task_check) is the acceptance gate:
   lint, the hosted page, the key state and the measurements, one PASS / FAIL /
   PENDING line each; the CLI exits non-zero on FAIL.
-- hearth widget shoot <app_id> <name> (CLI only - it writes a screenshot to
-  disk) renders the page in this machine's Chrome/Chromium and stores the
-  measurement, which turns the check's measurement line into PASS.
+- hearth widget shoot <app_id> <name> (MCP widget_shoot) renders the page in this
+  machine's Chrome/Chromium, saves PNG screenshots, and stores the measurement,
+  which turns the check's measurement line into PASS.
 A task is finished when task_check says PASS, or when only「等待密钥」「等待实测」
 are left. Never create a new app to host a widget, and never handle keys.
 `,

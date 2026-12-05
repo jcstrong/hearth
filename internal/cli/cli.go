@@ -70,7 +70,7 @@ func NewRootCmd(out, errOut io.Writer) *cobra.Command {
 	// Every command that looks at Tailscale takes it: serve's reconcile, app expose and unexpose.
 	root.PersistentFlags().StringVar(&cfg.TailscaleSocket, "tailscale-socket", cfg.TailscaleSocket,
 		"where tailscaled's LocalAPI socket is (default /var/run/tailscale/tailscaled.sock) (env HEARTH_TAILSCALE_SOCKET)")
-	root.AddCommand(newVersionCmd(), newServeCmd(&cfg), newAppCmd(&cfg), newAgentDocsCmd(&cfg), newMCPCmd(&cfg), newNotifyCmd(&cfg), newBarkCmd(&cfg), newDNDCmd(&cfg))
+	root.AddCommand(newVersionCmd(), newServeCmd(&cfg), newAppCmd(&cfg), newAgentDocsCmd(&cfg), newSkillCmd(&cfg), newMCPCmd(&cfg), newNotifyCmd(&cfg), newBarkCmd(&cfg), newDNDCmd(&cfg))
 	root.AddCommand(newTaskCmd(&cfg), newWidgetCmd(&cfg))
 	root.AddCommand(newV1RootCmds(&cfg)...)
 	root.AddCommand(newServiceCmd(&cfg, newSysdBackend(), realSysdEnv()))
@@ -337,7 +337,7 @@ func newAppPublishCmd(cfg *config.Config) *cobra.Command {
 	var req service.PublishRequest
 	var asJSON bool
 	var agent string
-	var widgetFlags, integrationFlags []string
+	var widgetFlags, integrationFlags, integrationKeyFlags, integrationKeyEnvFlags []string
 	cmd := &cobra.Command{
 		Use:   "publish",
 		Short: "Register a local web app: reachable on the LAN, and on the tailnet when Tailscale is set up",
@@ -378,6 +378,10 @@ Hearth itself: pass --static <path> instead of --port.`,
 			if err != nil {
 				return err
 			}
+			igs, err = applyIntegrationKeyFlags(igs, integrationKeyFlags, integrationKeyEnvFlags)
+			if err != nil {
+				return err
+			}
 			req.Integrations = igs
 			if req.StaticPath != "" {
 				// the service layer only accepts absolute paths
@@ -412,6 +416,8 @@ Hearth itself: pass --static <path> instead of --port.`,
 	f.StringVar(&req.Entry, "entry", "", "static app entry file (default index.html)")
 	f.StringArrayVar(&widgetFlags, "widget", nil, "size page declaration <name>:<s,m,l,xl>[:<refresh>], repeatable")
 	f.StringArrayVar(&integrationFlags, "integration", nil, integrationFlagHelp)
+	f.StringArrayVar(&integrationKeyFlags, "integration-key", nil, "integration API secret as <name>=<secret>, repeatable (write-only)")
+	f.StringArrayVar(&integrationKeyEnvFlags, "integration-key-env", nil, "integration API secret from env var as <name>=<ENV_VAR>, repeatable (write-only)")
 	f.StringVar(&req.ID, "id", "", "stable id [a-z0-9-]; derived from name when omitted")
 	f.StringVar(&req.Icon, "icon", "", "emoji or image URL")
 	f.StringVar(&req.Description, "description", "", "one-line description")

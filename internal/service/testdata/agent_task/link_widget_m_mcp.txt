@@ -1,0 +1,48 @@
+# Hearth 任务 · 给 weather 制作 M 尺寸组件（逻辑画布 436×212）
+你走的是 MCP：直接照本返回值的步骤做，不要再去别的入口找工具。
+agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、claude-code），每次写入的 agent 参数都用它同一个。不要再搜外部文档：本任务要的规则下面全有。
+
+## 1. 应用事实（实时）
+- app_id: weather ｜ 类型: 链接 ｜ 健康: 运行中
+- 应用自身地址: 本机 http://127.0.0.1:8080/ ｜ 打开地址: http://192.168.1.10:8080/ ｜ 预览地址: 应用自身页面
+- 外链基地址: 主屏可能经 HTTPS（如 Tailscale）访问，页面内跳转外链优先使用外网 HTTPS 地址（无外网地址时再用打开地址）。
+- 已有组件: 无
+- 目标尺寸: m 尺寸空闲
+- 建议组件名: status-m
+- 集成的 API: 无
+- 预览状态: 未设置（空格预览放大应用卡片），方向 auto
+- 能力边界: 只读 GET/HEAD ｜ 卡片不可点击 ｜ 滚动=禁止
+- 应用自身提供什么接口 Hearth 不知道，要你自己探：先分清 GET 还是 POST；已登记集成可用 `app_api_get` 探测返回结构。
+
+## 2. 数据通道（每个任务一样，先读）
+- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。
+- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/weather/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。
+- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。
+- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 集成的 API」填写。
+- 传了 `--integration`（或 app_set_meta 传了 integrations）时是整份替换；若遗漏已有密钥的集成或去掉其鉴权方式，服务端会以 param_not_agent_writable 拦截（Agent 禁止清除已有密钥），请保留已有集成条目（留空 key 即可保留原密钥）。只改其他字段（如 `--preview-orientation`）不传 `--integration` 不会动已有集成和密钥。
+- 图片/海报优先走上游缩图或转码端点，避免原图过大拖慢渲染或超 8 MiB 上限。
+- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。
+
+## 3. 执行步骤（按顺序，命令可直接执行）
+0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片能表达，优先用 `widget_set(source="template", template_kind="metric|list|status", data_url=...)`（零 HTML、零溢出）；需要自定义布局/视觉时再按下面 `source=page` 流程。
+1. 起步骨架（已通过 lint，在它之上改结构和字段）：调用 `widget_scaffold(size="m", app_id="weather")`。
+   kit 变量/类名见第 4 节。
+2. 先探应用的接口；是 GET 就调用 `app_set_meta(app_id="weather", agent="<agent名>", integrations=[...])` 登记成集成，再用 `app_api_get` 确认字段形状。
+3. 试写与安装：调用 `widget_set(agent="<agent名>", app_id="weather", name="status-m", source="page", sizes=["m"], refresh=60, html=..., place_size="m", dry_run=true)`。
+   warnings 里只看 lint 行；有就按 fix_hint 改到清零，再把 `dry_run=false` 正式写入（widget_set 是整体替换，改已有组件时 source/sizes/refresh 要一起重发）。
+4. 真实渲染与实测：调用 `widget_shoot(app_id="weather", name="status-m", sizes=["m"])`（在 Chrome 中渲染截图并自动回传实测报告；若返回 overflow_x/y > 0 或 empty=true 必须修复后重拍；返回 pending_browser 表示宿主机无 Chrome）。不要自己搭 Playwright/Chrome。
+5. 校验收口：调用 `task_check(app_id="weather", name="status-m")`。
+6. 汇报：change_id、组件名、预览地址、shoot/check 结果、需要用户做的事。
+
+## 4. 本任务必须遵守（M）
+- 画布 436×212；页面按 width:100%/flex 填满，不要写固定 px 宽高；html,body 已 overflow:hidden；flex 里的 nowrap 文本要加 min-width:0。
+- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。
+- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats；变量 --font --pad --hero。
+- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。
+- 排版铁律 1（单主焦点与信息密度）：S ≤ 2 行、M ≤ 3 行、L/XL 分栏分层，留足 `var(--pad)` 呼吸感，不塞满文字。
+- 排版铁律 2（防裁切与等宽数字）：单行文本与 flex 子项配 `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，容器 `flex:1; min-height:0`，数字/时间用 `font-variant-numeric: tabular-nums`。
+- 排版铁律 3（兜底态与零硬编码）：加载/空态/401 缺密钥皆有简洁占位态，主屏卡片严禁放 `<button>/<input>/<form>` 等交互控件。
+- 组件名 [a-z0-9][a-z0-9-]{0,31}。
+
+## 5. 完成标准
+`task check` 输出 PASS，或只剩「等待实测」「等待密钥」两类时即可结束；同一错误出现两次就停下来问用户。

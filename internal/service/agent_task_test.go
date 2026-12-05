@@ -26,10 +26,12 @@ type goldenTaskInput struct {
 	kind    string
 	task    string
 	size    uikit.Size
+	via     string
 	workdir string
 	widgets string // stored widgets JSON
 	integr  string // stored integrations JSON
 	secrets map[string]string
+	checks  map[string]WidgetCheck
 }
 
 func renderGolden(t *testing.T, g goldenTaskInput, preview PreviewState) string {
@@ -46,11 +48,15 @@ func renderGolden(t *testing.T, g goldenTaskInput, preview PreviewState) string 
 		URL: "http://192.168.1.10:8080/", LocalURL: "http://127.0.0.1:8080/",
 		Workdir: g.workdir, Widgets: g.widgets, Integrations: g.integr, PreviewURL: preview.URL,
 	}
+	via := g.via
+	if via == "" {
+		via = "cli"
+	}
 	in := taskOpenInput{
 		appID: g.appID, app: &app, task: g.task, size: g.size,
-		widgets: widgets, integrations: integr, preview: preview,
+		widgets: widgets, widgetChecks: g.checks, integrations: integr, preview: preview,
 		base: "http://127.0.0.1:7700", serveUp: true,
-		exe: "/usr/local/bin/hearth", via: "cli",
+		exe: "/usr/local/bin/hearth", via: via,
 	}
 	in.canvasW, in.canvasH = taskCanvas(g.task, g.size, preview)
 	return renderTaskOpen(in)
@@ -108,6 +114,12 @@ func TestAgentTaskOpenGolden(t *testing.T) {
 			name: "link_adapt",
 			input: goldenTaskInput{
 				appID: "weather", kind: "link", task: TaskAdapt, size: uikit.SizeM,
+			},
+		},
+		{
+			name: "link_widget_m_mcp",
+			input: goldenTaskInput{
+				appID: "weather", kind: "link", task: TaskWidget, size: uikit.SizeM, via: "mcp",
 			},
 		},
 	}
@@ -273,5 +285,62 @@ func TestAgentTaskOpenEscapesNames(t *testing.T) {
 	}, PreviewState{})
 	if !strings.Contains(res, "integrations/%E5%A4%A9%E6%B0%94%E6%8E%A5%E5%8F%A3/proxy/") {
 		t.Fatalf("Chinese integration name not escaped:\n%.400s", res)
+	}
+}
+
+func TestAgentTaskOpenInjectsLintAndOverflowStatus(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := newTaskTestSvc(t, "127.0.0.1:7700", func(ctx context.Context, st *store.Store) {
+		seedTaskApp(t, st, store.App{
+			ID: "weather", HostID: "local", Name: "天气", Kind: "link", Source: "link",
+			Owner: "user", Status: "active", URL: "http://192.168.1.10:8080/", CreatedAt: 1, UpdatedAt: 1,
+		}, "")
+	})
+	if _, err := svc.UpsertWidget(ctx, AgentActor("openclaw"), "weather", WidgetUpsertRequest{
+		Name: "status-m", Source: "page", Sizes: []uikit.Size{uikit.SizeM}, Refresh: 60,
+		HTML: `<!doctype html><html><head><style>.a{color:#ff0000}</style></head><body><div class="a">x</div></body></html>`,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	ox, oy, empty := 0, 14, false
+	if _, err := svc.SaveWidgetReports(ctx, "weather", "status-m", []WidgetReportIn{{
+		Size: "m", Device: "desktop", Viewport: "436x212",
+		OverflowX: &ox, OverflowY: &oy, Empty: &empty,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.AgentTaskOpen(ctx, "weather", TaskWidget, uikit.SizeM, "mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"lint 1 条", "纵向溢出 14px", "widget_shoot(", "task_check("} {
+		if !strings.Contains(res.Text, want) {
+			t.Fatalf("task_open missing %q:\n%s", want, res.Text)
+		}
+	}
+
+	// CLI path orders widget shoot (step 4) before task check (step 5).
+	cliRes, err := svc.AgentTaskOpen(ctx, "weather", TaskWidget, uikit.SizeM, "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shootIdx := strings.Index(cliRes.Text, "4. 真实渲染（推荐）：")
+	checkIdx := strings.Index(cliRes.Text, "5. 校验收口：")
+	if shootIdx < 0 || checkIdx < 0 || shootIdx >= checkIdx {
+		t.Fatalf("CLI steps should put widget shoot before task check:\n%s", cliRes.Text)
+	}
+
+	// Preview task omits card-only S/M line limits and button prohibition.
+	prevRes, err := svc.AgentTaskOpen(ctx, "weather", TaskPreview, uikit.SizeM, "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unwanted := range []string{"S ≤ 2 行", "严禁放 `<button>"} {
+		if strings.Contains(prevRes.Text, unwanted) {
+			t.Fatalf("preview task_open should not contain %q:\n%s", unwanted, prevRes.Text)
+		}
+	}
+	if !strings.Contains(prevRes.Text, "层次克制与滚动分区") {
+		t.Fatalf("preview task_open missing preview layout rule:\n%s", prevRes.Text)
 	}
 }
