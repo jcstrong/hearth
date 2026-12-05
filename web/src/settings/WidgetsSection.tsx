@@ -12,7 +12,6 @@ import { configuredCount } from './appform'
 import { ChevronIcon, CodeIcon, RefreshIcon } from './icons'
 import { Footnote, SectionHead } from './parts'
 import {
-  isShippedPage,
   pageAddressBadge,
   pageCheckBadge,
   previewPageBadge,
@@ -303,18 +302,13 @@ function WidgetDetail({
     )
   }
 
-  const shipped = isShippedPage(decl)
   const findings = check?.lint?.findings ?? []
   return (
     <div className="st-widget-detail">
       <div className="st-detail-line">
         <span className="st-lb">组件页</span>
         <code className="st-code">{`/w/${app.id}/${decl.name}`}</code>
-        {shipped ? (
-          <span>官方应用自带的组件，随 Hearth 提供，不能移除或替换</span>
-        ) : (
-          <StatusPill badge={pageAddressBadge(check, row.size)} />
-        )}
+        <StatusPill badge={pageAddressBadge(check, row.size)} />
       </div>
       <RefreshLine appId={app.id} decl={decl} label={`${row.size.toUpperCase()} 的刷新档位`} apply={apply}>
         <StatusPill badge={pageCheckBadge(check, row.size)} />
@@ -323,19 +317,15 @@ function WidgetDetail({
       {shared}
       {actions(
         <>
-          {shipped ? null : (
-            <button type="button" className="btn sm" onClick={copyRequest}>
-              复制给 agent 的修改要求
-            </button>
-          )}
+          <button type="button" className="btn sm" onClick={copyRequest}>
+            复制给 agent 的修改要求
+          </button>
           <button type="button" className="btn sm" disabled={!canPreview} title={canPreview ? undefined : '当前布局的主屏上没有这个应用的块'} onClick={onPreview}>
             查看组件
           </button>
-          {shipped ? null : (
-            <button type="button" className="btn sm danger" onClick={remove}>
-              移除组件
-            </button>
-          )}
+          <button type="button" className="btn sm danger" onClick={remove}>
+            移除组件
+          </button>
         </>,
       )}
     </div>
@@ -423,7 +413,6 @@ function RefreshLine({
       .catch(toastError)
       .finally(() => setBusy(false))
   }
-  if (isShippedPage(decl)) return null
   return (
     <div className="st-detail-line">
       <span className="st-lb">刷新</span>
@@ -473,15 +462,13 @@ function EmbedCheckLine({ appId, name, app }: { appId: string; name: string; app
       <span className={kind === 'blocked' ? 'ap-refused' : undefined}>{embedCheckText(check)}</span>
       {kind === 'blocked' && (
         <>
-          {app.kind !== 'builtin' && (
-            <button
-              type="button"
-              className="btn sm pri"
-              onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 agent 的提示词')}
-            >
-              改让 agent 制作同源预览
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn sm pri"
+            onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 agent 的提示词')}
+          >
+            改让 agent 制作同源预览
+          </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
             打开应用
           </button>

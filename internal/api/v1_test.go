@@ -386,9 +386,6 @@ func TestV1Status(t *testing.T) {
 		{"candidate_not_found", func() (int, []byte) {
 			return post(t, base+"/api/candidates/nope/adopt")
 		}, "candidate_not_found", 404},
-		{"app_builtin", func() (int, []byte) {
-			return do(t, "DELETE", base+"/api/apps/sys", "")
-		}, "app_builtin", 409},
 		{"static_too_large", func() (int, []byte) {
 			return do(t, "POST", base+"/api/apps",
 				`{"name":"big","static_path":`+strconv.Quote(bigZip)+`,"no_expose":true}`)

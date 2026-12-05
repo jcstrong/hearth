@@ -84,9 +84,11 @@ func TestMCPSetMetaWorkdir(t *testing.T) {
 		t.Fatalf("the dry run wrote %q, want %q (%v)", a.Workdir, dir, err)
 	}
 
-	// An official app has none, and a relative path is not a directory on
-	// this machine.
-	wantToolErr(t, call(t, cs, "app_set_meta", map[string]any{"agent": "helper", "app_id": "system", "workdir": "/opt/hearth"}), "app_kind_mismatch")
+	// An official app can also set a code directory, while a relative path is refused.
+	structured(t, call(t, cs, "app_set_meta", map[string]any{"agent": "helper", "app_id": "system", "workdir": "/opt/hearth"}), &out)
+	if out.Status != service.StatusApplied {
+		t.Fatalf("system workdir: %s", out.Status)
+	}
 	wantToolErr(t, call(t, cs, "app_set_meta", map[string]any{"agent": "helper", "app_id": "jjz", "workdir": "apps/jjz"}), "invalid_workdir")
 
 	// ~ is the home directory of the user Hearth runs as.

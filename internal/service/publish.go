@@ -545,11 +545,6 @@ func (s *AppService) Unpublish(ctx context.Context, id string, keepServe bool) (
 	if err != nil {
 		return nil, err
 	}
-	// Refused here and not only by Delete and by the plan: every way into
-	// this function ends with the row deleted, keepServe included.
-	if appKind(app) == "builtin" {
-		return nil, appBuiltinError()
-	}
 	now := s.d.Now().Unix()
 	if keepServe {
 		// The entries stay, so they stop being Hearth's: the reconcile must
@@ -682,10 +677,6 @@ func (s *AppService) PlanUnpublish(ctx context.Context, id string, keepServe boo
 	exps, err := s.d.Store.ListExposuresOf(ctx, id, store.KindTailscaleServe)
 	if err != nil {
 		return nil, herr.Wrap(err, "store_error", "failed to read exposures", "")
-	}
-	// Before the keepServe shortcut: an official app is never taken down.
-	if plan.Kind == "builtin" {
-		return nil, appBuiltinError()
 	}
 	if keepServe {
 		return plan, nil

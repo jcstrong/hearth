@@ -91,9 +91,6 @@ func restoreApp(ctx context.Context, d Deps, id string) (App, error) {
 		return App{}, storeErr(err, "failed to read app")
 	}
 	app := tomb.App
-	if appKind(app) == "builtin" {
-		return App{}, appBuiltinError()
-	}
 	widgets, err := restorableWidgets(app.ID, app.Widgets)
 	if err != nil {
 		return App{}, err
@@ -102,7 +99,7 @@ func restoreApp(ctx context.Context, d Deps, id string) (App, error) {
 	if err != nil {
 		return App{}, storeErr(err, "failed to read the tailnet entries")
 	}
-	link := appKind(app) == "link"
+	link := appKind(app) == "link" || appKind(app) == "builtin"
 	now := d.Now().Unix()
 	err = d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		if err := tx.RestoreApp(ctx, id, widgets, served && !link, link, now); err != nil {

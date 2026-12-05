@@ -140,14 +140,11 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
     <section>
       <SectionHead
         title="预览"
-        meta="空格 / 右键 / 长按触发"
         right={
-          app.kind !== 'builtin' ? (
-            <button type="button" className="btn sm" onClick={copyForAgent}>
-              <CopyIcon />
-              复制给 agent
-            </button>
-          ) : undefined
+          <button type="button" className="btn sm" onClick={copyForAgent}>
+            <CopyIcon />
+            复制给 agent
+          </button>
         }
       />
       <div className="st-card">
@@ -209,8 +206,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
                   </div>
                 ) : mixed === 'blocked' ? (
                   <div className="st-fe">
-                    {PREVIEW_MIXED_TEXT}
-                    {app.kind !== 'builtin' ? '，或点右上角「复制给 agent」生成同源托管预览页' : ''}
+                    {PREVIEW_MIXED_TEXT}，或点右上角「复制给 agent」生成同源托管预览页
                   </div>
                 ) : hosted ? (
                   <div className="st-subhint">

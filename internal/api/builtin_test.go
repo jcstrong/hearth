@@ -321,22 +321,17 @@ func TestBuiltinAppsRoutesKeepTheOldRules(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/api/apps/system", "/api/apps/system?keep_serve=true"} {
-		if code, body := do(t, http.MethodDelete, srv.URL+path, ""); code != http.StatusConflict || !strings.Contains(string(body), `"app_builtin"`) {
-			t.Errorf("DELETE %s: status %d, body %s", path, code, body)
-		}
-	}
-	code, body = do(t, http.MethodPut, srv.URL+"/api/apps/system/meta", `{"widgets":[{"name":"overview","source":"embed","sizes":["s"],"embed":{"url":"http://192.168.1.10:8080/"}}]}`)
-	if code != http.StatusConflict || !strings.Contains(string(body), `"widget_builtin"`) {
-		t.Errorf("replacing a shipped page: status %d, body %s", code, body)
-	}
 	code, body = do(t, http.MethodPut, srv.URL+"/api/apps/containers/widgets/notes", `{"source":"template","sizes":["s"],"template":{"kind":"status"}}`)
 	if code != http.StatusOK || !strings.Contains(string(body), `"summary"`) {
 		t.Errorf("a widget next to the shipped page: status %d, body %s", code, body)
 	}
 	code, body = do(t, http.MethodDelete, srv.URL+"/api/apps/containers/widgets/summary", "")
-	if code != http.StatusConflict || !strings.Contains(string(body), `"widget_builtin"`) {
+	if code != http.StatusOK {
 		t.Errorf("removing a shipped page: status %d, body %s", code, body)
+	}
+	code, body = do(t, http.MethodPut, srv.URL+"/api/apps/system/meta", `{"widgets":[{"name":"overview","source":"embed","sizes":["s"],"embed":{"url":"http://192.168.1.10:8080/"}}]}`)
+	if code != http.StatusOK {
+		t.Errorf("replacing a shipped page: status %d, body %s", code, body)
 	}
 	// First-time open seeds the home screen with system (L) and containers (M).
 	code, body = get(t, srv.URL+"/api/layouts/desktop-horizontal")

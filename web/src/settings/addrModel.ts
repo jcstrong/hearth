@@ -91,16 +91,15 @@ export function isLanAddress(raw: string): boolean {
 
 /**
  * Builds the address rail items for an app from its stored addresses and
- * Hearth's LAN access port. Builtin apps have no rail (they live under
- * Hearth's own origin).
+ * Hearth's LAN access port. Builtin apps default to their same-origin page
+ * under Hearth when no custom address is stored.
  */
 export function buildAddressItems(
-  app: Pick<HomeApp, 'kind' | 'source' | 'url' | 'local_url' | 'remote_url' | 'lan_port'>,
+  app: Pick<HomeApp, 'kind' | 'source' | 'url' | 'local_url' | 'remote_url' | 'lan_port'> & Partial<Pick<HomeApp, 'id'>>,
   pageHostname: string,
+  pageOrigin?: string,
 ): AddressRailItem[] {
-  if (app.kind === 'builtin') return []
-
-  const canEdit = app.kind === 'link' || app.source === 'discovered'
+  const canEdit = app.kind === 'link' || app.kind === 'builtin' || app.source === 'discovered'
   const rawLocal = (app.local_url ?? '').trim()
   const rawRemote = (app.remote_url ?? '').trim()
   const rawUrl = (app.url ?? '').trim()
@@ -139,6 +138,19 @@ export function buildAddressItems(
     } else if (remoteUrl === '') {
       remoteUrl = rawUrl
       remoteField = 'url'
+    }
+  }
+
+  if (app.kind === 'builtin' && app.id && lanUrl === '' && remoteUrl === '' && otherUrl === '') {
+    const origin =
+      pageOrigin && pageOrigin !== 'null'
+        ? pageOrigin.replace(/\/+$/, '')
+        : `${isTailscaleHost(pageHostname) ? 'https' : 'http'}://${pageHostname.includes(':') && !pageHostname.startsWith('[') ? `[${pageHostname}]` : pageHostname}`
+    const builtinUrl = `${origin}/apps/${encodeURIComponent(app.id)}/`
+    if (isTailscaleHost(pageHostname) || (pageOrigin?.startsWith('https:') ?? false)) {
+      remoteUrl = builtinUrl
+    } else {
+      lanUrl = builtinUrl
     }
   }
 

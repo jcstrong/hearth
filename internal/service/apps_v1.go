@@ -1140,9 +1140,6 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return err
 		}
 		kind := appKind(app)
-		if workdir != nil && kind == "builtin" {
-			return herr.New("app_kind_mismatch", "workdir does not apply to official apps", "an official app's pages ship inside Hearth; leave workdir out")
-		}
 		var urlVal *string
 		if p.URL != nil {
 			if kind != "link" {
@@ -1158,7 +1155,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		}
 		var localURLVal, remoteURLVal *string
 		if p.LocalURL != nil {
-			if kind != "link" && app.Source != "discovered" {
+			if kind != "link" && kind != "builtin" && app.Source != "discovered" {
 				return herr.New("app_kind_mismatch", "local_url only applies to link or discovered apps", "only a link or discovered app can edit its LAN address")
 			}
 			v := strings.TrimSpace(*p.LocalURL)
@@ -1170,7 +1167,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			localURLVal = &v
 		}
 		if p.RemoteURL != nil {
-			if kind != "link" && app.Source != "discovered" {
+			if kind != "link" && kind != "builtin" && app.Source != "discovered" {
 				return herr.New("app_kind_mismatch", "remote_url only applies to link or discovered apps", "only a link or discovered app can edit its remote address")
 			}
 			v := strings.TrimSpace(*p.RemoteURL)
@@ -1444,13 +1441,6 @@ func (s *AppService) RotateNotifyKey(ctx context.Context, appID string) (string,
 	return key, nil
 }
 
-// appBuiltinError is the refusal to take an official app down: it is part of
-// Hearth, and leaves the home screen by being hidden, not by being deleted.
-func appBuiltinError() error {
-	return herr.New("app_builtin", "official apps can be removed from the home screen but not deleted",
-		"hide it from the home screen instead")
-}
-
 // Delete removes an app of any kind and leaves it under「已删除」. Link apps
 // lose their access port; service and static apps also lose the tailscale
 // serve entries Hearth created for them. The widgets and the integration
@@ -1465,9 +1455,7 @@ func (s *AppService) Delete(ctx context.Context, appID string) (App, error) {
 		return App{}, storeErr(err, "failed to read app")
 	}
 	switch appKind(app) {
-	case "builtin":
-		return App{}, appBuiltinError()
-	case "link":
+	case "link", "builtin":
 		// Its access port goes with it, so the port is free for the next app.
 		if _, err := s.d.Store.SoftDeleteExposures(ctx, appID, s.d.Now().Unix()); err != nil {
 			return App{}, storeErr(err, "failed to delete exposures")

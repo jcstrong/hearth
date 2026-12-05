@@ -107,9 +107,15 @@ func TestSetMetaWorkdir(t *testing.T) {
 		return cs[0].Summary
 	}
 
-	// ① an official app has no code directory: its pages ship inside Hearth
-	if _, err := svc.UI.SetMeta(ctx, ActorUser, "system", AppMetaPatch{Workdir: strp("/home/user/hearth")}, false); errCode(err) != "app_kind_mismatch" {
-		t.Fatalf("① code = %s, want app_kind_mismatch (%v)", errCode(err), err)
+	// ① an official app can also set a code directory
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, "system", AppMetaPatch{Workdir: strp("/home/user/hearth")}, false); err != nil {
+		t.Fatalf("① err = %v", err)
+	}
+	if stored("system") != "/home/user/hearth" {
+		t.Fatalf("① stored = %q", stored("system"))
+	}
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, "system", AppMetaPatch{Workdir: strp("")}, false); err != nil {
+		t.Fatalf("① clear err = %v", err)
 	}
 
 	// ② a relative path is refused and nothing is written

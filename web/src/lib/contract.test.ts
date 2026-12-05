@@ -360,7 +360,6 @@ test('contract: mock write validation (batch plan §4.5 item 9)', async () => {
       status: 409,
       code: 'widget_size_taken',
     },
-    { name: 'delete builtin', method: 'DELETE', path: '/api/apps/system', status: 409, code: 'app_builtin' },
     { name: 'expose a remote app', method: 'POST', path: '/api/apps/jjz/expose', status: 409, code: 'not_exposable' },
     { name: 'display name too long', method: 'PUT', path: '/api/settings', body: { display_name: 'x'.repeat(41) }, status: 400, code: 'invalid_settings' },
     { name: 'unknown lib icon', method: 'PUT', path: '/api/settings', body: { favicon: 'lib:nope' }, status: 400, code: 'invalid_icon' },

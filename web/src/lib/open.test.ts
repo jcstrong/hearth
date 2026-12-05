@@ -92,20 +92,24 @@ test('resolveOpenTarget: the rule table of the network design', () => {
   assert.deepEqual(http(legacy, LAN), url(REMOTE))
   assert.deepEqual(http({ ...external, url: '', remote_url: REMOTE }, 'localhost'), url(REMOTE), 'an empty url falls through')
 
-  // Builtin official apps open their same-origin full page /apps/<id>/, never an access port.
+  // Builtin official apps default to their same-origin full page /apps/<id>/,
+  // and respect custom local_url / remote_url when configured.
   const systemApp: Input = { id: 'system', kind: 'builtin', source: 'builtin' }
   const containersApp: Input = { id: 'containers', kind: 'builtin', source: 'builtin', lan_port: 8599, remote_url: REMOTE }
+  const customBuiltin: Input = { id: 'system', kind: 'builtin', source: 'builtin', local_url: LINK, remote_url: REMOTE }
   assert.deepEqual(http(systemApp, LAN), url(`http://${LAN}/apps/system/`))
   assert.deepEqual(https(systemApp, TAILNET), url(`https://${TAILNET}/apps/system/`))
   assert.deepEqual(http(systemApp, '::1'), url('http://[::1]/apps/system/'))
-  assert.deepEqual(http(containersApp, LAN), url(`http://${LAN}/apps/containers/`), 'builtin ignores lan_port and remote_url')
+  assert.deepEqual(http(containersApp, LAN), url(`http://${LAN}:8599/`), 'builtin with remote_url uses lan_port on HTTP when lan_port is set')
+  assert.deepEqual(http(customBuiltin, LAN), url(LINK), 'builtin respects custom local_url on HTTP')
+  assert.deepEqual(https(customBuiltin, TAILNET), url(REMOTE), 'builtin respects custom remote_url on HTTPS')
   assert.deepEqual(
     resolveOpenTarget(systemApp, LAN, false, `http://${LAN}:7700`),
     url(`http://${LAN}:7700/apps/system/`),
     'pageOrigin keeps Hearth port on HTTP',
   )
   assert.deepEqual(
-    resolveOpenTarget(containersApp, TAILNET, true, `https://${TAILNET}:8443`),
+    resolveOpenTarget({ id: 'containers', kind: 'builtin', source: 'builtin' }, TAILNET, true, `https://${TAILNET}:8443`),
     url(`https://${TAILNET}:8443/apps/containers/`),
     'pageOrigin keeps Hearth port on HTTPS',
   )

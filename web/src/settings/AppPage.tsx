@@ -731,58 +731,56 @@ function AppPageBody({
         />
       )}
 
-      {app.kind !== 'builtin' && (
-        <section>
-          <SectionHead title="通知" meta="Web Push + Bark" />
-          <div className="st-card">
-            <Lead
-              icon={<BellIcon />}
-              title="通知与静音"
-              desc="静音后不再推送，通知仍会记入通知中心"
-              right={<span className="st-m">{muteStatus(mutedUntil, now)}</span>}
-            />
-            <div className="st-sub">
-              <div className="st-detail-line">
-                <span className="st-lb">通知 key</span>
-                {notify.key_hint ? <code className="st-code">{keyHintText(notify.key_hint)}</code> : <span className="st-val">无</span>}
-                <span>只显示前 4 位；完整值只在生成时显示一次，之后查不到</span>
-              </div>
-              <div className="st-detail-line">
-                <span className="st-lb">静音</span>
-                <div className="pn-seg" role="radiogroup" aria-label="静音">
-                  {MUTE_SEGMENTS.map((s) => (
-                    <button key={s.value} type="button" role="radio" aria-checked={choice === s.value} onClick={() => mute(s.value)}>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="st-actions">
-                <button type="button" className="btn sm" disabled={testing} onClick={test}>
-                  发送测试通知
-                </button>
-                <button type="button" className="btn sm" onClick={onAskRotate}>
-                  重新生成 key
-                </button>
-              </div>
-              {newKey !== null && (
-                <>
-                  <div className="st-key-new">{newKey}</div>
-                  <div className="st-actions">
-                    <button type="button" className="btn sm" onClick={() => copy(newKey)}>
-                      复制
-                    </button>
-                    <span className="st-m">只显示这一次，请交给对应网页或脚本</span>
-                  </div>
-                </>
-              )}
+      <section>
+        <SectionHead title="通知" meta="Web Push + Bark" />
+        <div className="st-card">
+          <Lead
+            icon={<BellIcon />}
+            title="通知与静音"
+            desc="静音后不再推送，通知仍会记入通知中心"
+            right={<span className="st-m">{muteStatus(mutedUntil, now)}</span>}
+          />
+          <div className="st-sub">
+            <div className="st-detail-line">
+              <span className="st-lb">通知 key</span>
+              {notify.key_hint ? <code className="st-code">{keyHintText(notify.key_hint)}</code> : <span className="st-val">无</span>}
+              <span>只显示前 4 位；完整值只在生成时显示一次，之后查不到</span>
             </div>
+            <div className="st-detail-line">
+              <span className="st-lb">静音</span>
+              <div className="pn-seg" role="radiogroup" aria-label="静音">
+                {MUTE_SEGMENTS.map((s) => (
+                  <button key={s.value} type="button" role="radio" aria-checked={choice === s.value} onClick={() => mute(s.value)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="st-actions">
+              <button type="button" className="btn sm" disabled={testing} onClick={test}>
+                发送测试通知
+              </button>
+              <button type="button" className="btn sm" onClick={onAskRotate}>
+                重新生成 key
+              </button>
+            </div>
+            {newKey !== null && (
+              <>
+                <div className="st-key-new">{newKey}</div>
+                <div className="st-actions">
+                  <button type="button" className="btn sm" onClick={() => copy(newKey)}>
+                    复制
+                  </button>
+                  <span className="st-m">只显示这一次，请交给对应网页或脚本</span>
+                </div>
+              </>
+            )}
           </div>
-          <Footnote>
-            网页、脚本和 agent 用这个 key 调 Hearth 的通知入口。重新生成会让旧 key 立即失效，还在用它的地方会开始收到 401，所以会先确认一次。
-          </Footnote>
-        </section>
-      )}
+        </div>
+        <Footnote>
+          网页、脚本和 agent 用这个 key 调 Hearth 的通知入口。重新生成会让旧 key 立即失效，还在用它的地方会开始收到 401，所以会先确认一次。
+        </Footnote>
+      </section>
 
       <section>
         <SectionHead
@@ -938,29 +936,27 @@ function AppPageBody({
         </div>
       </section>
 
-      {app.kind !== 'builtin' && (
-        <section>
-          <div className="st-card">
-            <div className="st-danger-zone">
-              <div className="st-tx">
-                <div className="st-tt ap-bad">
-                  <span className="st-nm">删除应用</span>
-                </div>
-                <div className="st-ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件；之后可在「添加应用 › 发现 · 未采纳」里恢复</div>
+      <section>
+        <div className="st-card">
+          <div className="st-danger-zone">
+            <div className="st-tx">
+              <div className="st-tt ap-bad">
+                <span className="st-nm">删除应用</span>
               </div>
-              <button
-                type="button"
-                className="btn danger"
-                disabled={editing}
-                title={editing ? '编辑主屏时不能删除应用' : undefined}
-                onClick={onAskDelete}
-              >
-                删除应用
-              </button>
+              <div className="st-ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件；之后可在「添加应用 › 发现 · 未采纳」里恢复</div>
             </div>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={editing}
+              title={editing ? '编辑主屏时不能删除应用' : undefined}
+              onClick={onAskDelete}
+            >
+              删除应用
+            </button>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
     </>
   )
 }

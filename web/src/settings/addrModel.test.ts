@@ -31,9 +31,49 @@ test('address classifiers distinguish unusable, LAN, Tailscale and public URLs',
   assert.equal(isTailscaleAddress('http://192.168.1.10:2283/'), false)
 })
 
-test('buildAddressItems: builtin apps have no rail', () => {
-  const items = buildAddressItems({ kind: 'builtin', source: 'builtin' }, '192.168.1.10')
-  assert.deepEqual(items, [])
+test('buildAddressItems: builtin apps show editable lan & remote with /apps/<id>/ default', () => {
+  const lanItems = buildAddressItems(
+    { id: 'system', kind: 'builtin', source: 'builtin' },
+    '192.168.1.10',
+    'http://192.168.1.10:7700',
+  )
+  assert.deepEqual(
+    lanItems.map((it) => ({ id: it.id, url: it.url, editable: it.editable, allowClear: it.allowClear })),
+    [
+      { id: 'lan', url: 'http://192.168.1.10:7700/apps/system/', editable: true, allowClear: true },
+      { id: 'remote', url: '', editable: true, allowClear: true },
+    ],
+  )
+  const remoteItems = buildAddressItems(
+    { id: 'system', kind: 'builtin', source: 'builtin' },
+    'box.ts.net',
+    'https://box.ts.net',
+  )
+  assert.deepEqual(
+    remoteItems.map((it) => ({ id: it.id, url: it.url, editable: it.editable })),
+    [
+      { id: 'lan', url: '', editable: true },
+      { id: 'remote', url: 'https://box.ts.net/apps/system/', editable: true },
+    ],
+  )
+  const customItems = buildAddressItems(
+    {
+      id: 'system',
+      kind: 'builtin',
+      source: 'builtin',
+      local_url: 'http://192.168.1.10:9000/',
+      remote_url: 'https://sys.ts.net/',
+    },
+    '192.168.1.10',
+    'http://192.168.1.10:7700',
+  )
+  assert.deepEqual(
+    customItems.map((it) => ({ id: it.id, url: it.url, editable: it.editable })),
+    [
+      { id: 'lan', url: 'http://192.168.1.10:9000/', editable: true },
+      { id: 'remote', url: 'https://sys.ts.net/', editable: true },
+    ],
+  )
 })
 
 test('buildAddressItems: service app places loopback in other and hearth port as read-only', () => {

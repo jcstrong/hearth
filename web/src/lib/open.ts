@@ -90,11 +90,14 @@ export function resolveOpenTarget(
   secure = false,
   pageOrigin?: string,
 ): OpenTarget {
-  if (app.kind === 'builtin') {
+  const builtinFallback = (): OpenTarget => {
     if (!app.id) return { reason: NO_ADDRESS_MESSAGE }
     const path = `/apps/${encodeURIComponent(app.id)}/`
     if (pageOrigin && pageOrigin !== 'null') return { url: `${pageOrigin.replace(/\/+$/, '')}${path}` }
     return { url: `${secure ? 'https' : 'http'}://${hostAuthority(pageHostname)}${path}` }
+  }
+  if (app.kind === 'builtin' && !app.url && !app.local_url && !app.remote_url) {
+    return builtinFallback()
   }
   const preferRemote = secure || isRemoteHostname(pageHostname)
   // A loopback-only link found by discovery uses its HTTPS tailnet address when
@@ -114,6 +117,7 @@ export function resolveOpenTarget(
     if (nonLoopbackLocal) return { url: nonLoopbackLocal }
     if (app.url) return { url: app.url }
     if (loopbackLocal) return { url: loopbackLocal }
+    if (app.kind === 'builtin') return builtinFallback()
     return { reason: NO_ADDRESS_MESSAGE }
   }
   if (nonLoopbackLocal) return { url: nonLoopbackLocal }
@@ -121,6 +125,7 @@ export function resolveOpenTarget(
   if (app.remote_url) return { url: app.remote_url }
   if (app.url) return { url: app.url }
   if (loopbackLocal) return { url: loopbackLocal }
+  if (app.kind === 'builtin') return builtinFallback()
   return { reason: NO_ADDRESS_MESSAGE }
 }
 

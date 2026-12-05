@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"slices"
 
 	"github.com/jcstrong/hearth/internal/builtin"
@@ -61,10 +60,9 @@ func widgetsRaw(ws []WidgetDecl) string {
 //
 // An app that is missing is written whole: its row, its own size pages and
 // its icon. One that is there is left as the user made it — the name, the
-// description and the icon are theirs to change — except for its own size
-// pages, which are put back when one is missing or no longer as shipped. An
-// id that an app of the user's already has is not touched: the official app
-// then stays away, and the log says so.
+// description, the icon and the widgets are theirs to change. An id that an app
+// of the user's already has is not touched: the official app then stays away,
+// and the log says so.
 func (s *AppService) EnsureBuiltinApps(ctx context.Context) error {
 	var problems []error
 	for _, a := range builtin.Apps() {
@@ -115,54 +113,13 @@ func (s *AppService) ensureBuiltinApp(ctx context.Context, a builtin.App) error 
 			slog.Warn("builtin: an official app's row is not as it should be", "app", a.ID,
 				"kind", cur.Kind, "source", cur.Source, "owner", cur.Owner)
 		}
-		next := withBuiltinDecls(parseWidgets(cur.Widgets), decls)
-		if reflect.DeepEqual(next, parseWidgets(cur.Widgets)) {
-			return nil
-		}
-		// A widget someone attached next to the shipped ones may hold a size
-		// a shipped one needs: then the shipped pages wait rather than the
-		// other widget being dropped.
-		if err := validateWidgets("builtin", next); err != nil {
-			slog.Warn("builtin: a size page of an official app could not be put back", "app", a.ID, "err", herr.From(err).Message)
-			return nil
-		}
-		meta, err := tx.Reads.AppMeta(ctx, a.ID)
-		if err != nil {
-			return storeErr(err, "failed to read app meta")
-		}
-		meta.Widgets = widgetsRaw(next)
-		if err := tx.PutAppMeta(ctx, a.ID, meta, now); err != nil {
-			return storeErr(err, "failed to save the size pages")
-		}
-		slog.Info("builtin: the size pages of an official app were put back", "app", a.ID)
 		return nil
 	})
 }
 
-// withBuiltinDecls is ws with every shipped declaration in place as shipped:
-// one that is there under the same name is replaced, one that is missing is
-// added at the end. The others are not touched.
-func withBuiltinDecls(ws, shipped []WidgetDecl) []WidgetDecl {
-	out := slices.Clone(ws)
-	for _, d := range shipped {
-		replaced := false
-		for i := range out {
-			if out[i].Name == d.Name {
-				out[i] = d
-				replaced = true
-			}
-		}
-		if !replaced {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
-// checkBuiltinWidgets keeps the size pages the binary ships for an official
-// app in place: they are part of the app, so they cannot be replaced by
-// another declaration or dropped from its list, and no other declaration can
-// claim to ship with Hearth. Other widgets may be attached next to them.
+// checkBuiltinWidgets ensures no widget claims to ship with Hearth unless it
+// is one of the official app's shipped size pages. Other widgets may be
+// attached, modified, or removed freely.
 func checkBuiltinWidgets(appID string, ws []WidgetDecl) error {
 	shipped := shippedWidgets(appID)
 	if shipped == nil {
@@ -171,12 +128,6 @@ func checkBuiltinWidgets(appID string, ws []WidgetDecl) error {
 	for i := range ws {
 		if ws[i].EffectiveHosting() == WidgetHostingBuiltin && !isBuiltinWidget(appID, ws[i].Name) {
 			return widgetBuiltinError(appID, ws[i].Name)
-		}
-	}
-	for _, d := range shipped {
-		i := slices.IndexFunc(ws, func(w WidgetDecl) bool { return w.Name == d.Name })
-		if i < 0 || !reflect.DeepEqual(ws[i], d) {
-			return widgetBuiltinError(appID, d.Name)
 		}
 	}
 	return nil

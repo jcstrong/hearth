@@ -173,8 +173,8 @@ func TestEnsureBuiltinApps(t *testing.T) {
 		t.Errorf("the icon was put back: %+v, %v", home.Icon, err)
 	}
 
-	// A size page that went missing from the store is put back, next to a
-	// widget the user attached.
+	// A size page that was removed from an existing official app is left as the
+	// user made it on subsequent starts.
 	if _, err := e.svc.UI.UpsertWidget(bg, ActorUser, builtin.ContainersID, WidgetUpsertRequest{
 		Name: "notes", Source: WidgetSourceTemplate, Sizes: []uikit.Size{uikit.SizeS},
 		Template: &WidgetTemplate{Kind: TemplateStatus},
@@ -187,18 +187,8 @@ func TestEnsureBuiltinApps(t *testing.T) {
 		t.Fatalf("the setup left %q", got)
 	}
 	e.ensure()
-	if got := e.widgets(builtin.ContainersID); strings.Join(got, ",") != "notes,summary" {
-		t.Errorf("widgets after the start: %q, want notes then the shipped page", got)
-	}
-
-	// Where an attached widget holds a size the shipped page needs, the
-	// shipped page waits and nothing is dropped.
-	e.storeWidgets(builtin.ContainersID, []WidgetDecl{
-		{Name: "wide", Source: WidgetSourceTemplate, Sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, Template: &WidgetTemplate{Kind: TemplateMetric}},
-	})
-	e.ensure()
-	if got := e.widgets(builtin.ContainersID); strings.Join(got, ",") != "wide" {
-		t.Errorf("widgets after the start: %q, want the user's wide and nothing dropped", got)
+	if got := e.widgets(builtin.ContainersID); strings.Join(got, ",") != "notes" {
+		t.Errorf("widgets after the start: %q, want notes left as user set it", got)
 	}
 }
 
@@ -248,57 +238,19 @@ func TestBuiltinWidgetHostingIsForBuiltinApps(t *testing.T) {
 	}
 }
 
-// TestBuiltinWidgetsStayAsShipped: the size pages the binary ships are part
-// of their official app. No write replaces or removes them; a widget may be
-// attached next to them, in a size they leave free.
-func TestBuiltinWidgetsStayAsShipped(t *testing.T) {
+// TestBuiltinWidgetsEditable: official apps can modify or remove their
+// shipped size pages like any other app, while claiming hosting=builtin for a
+// nonexistent shipped page is still rejected.
+func TestBuiltinWidgetsEditable(t *testing.T) {
 	e := newBuiltinEnv(t)
 	e.ensure()
 	const sys, ctr = builtin.SystemID, builtin.ContainersID
-	other := WidgetDecl{Name: "other", Source: WidgetSourceTemplate, Sizes: []uikit.Size{uikit.SizeS}, Template: &WidgetTemplate{Kind: TemplateStatus}}
 
-	cases := []struct {
-		name string
-		run  func() error
-	}{
-		{"a list without the shipped page", func() error {
-			_, err := e.svc.UI.SetMeta(bg, ActorUser, sys, AppMetaPatch{Widgets: &[]WidgetDecl{other}}, false)
-			return err
-		}},
-		{"a list where the shipped page is another widget", func() error {
-			ws := append([]WidgetDecl(nil), shippedWidgets(sys)...)
-			ws[0].Page.Hosting = WidgetHostingHearth
-			ws[0].Page.Version = 1
-			_, err := e.svc.UI.SetMeta(bg, ActorUser, sys, AppMetaPatch{Widgets: &ws}, false)
-			return err
-		}},
-		{"an embed widget under the shipped page's name", func() error {
-			_, err := e.svc.UI.UpsertWidget(bg, ActorUser, sys, WidgetUpsertRequest{
-				Name: "overview", Source: WidgetSourceEmbed, Sizes: []uikit.Size{uikit.SizeS}, Embed: &WidgetEmbed{URL: "http://192.168.1.10:8080/"},
-			}, false)
-			return err
-		}},
-		{"the shipped page with other sizes", func() error {
-			_, err := e.svc.UI.UpsertWidget(bg, ActorUser, sys, WidgetUpsertRequest{
-				Name: "overview", Source: WidgetSourcePage, Hosting: WidgetHostingBuiltin, Sizes: []uikit.Size{uikit.SizeS, uikit.SizeM},
-			}, false)
-			return err
-		}},
-		{"another page said to ship with Hearth", func() error {
-			_, err := e.svc.UI.UpsertWidget(bg, ActorUser, sys, WidgetUpsertRequest{
-				Name: "extra", Source: WidgetSourcePage, Hosting: WidgetHostingBuiltin, Sizes: []uikit.Size{uikit.SizeS},
-			}, false)
-			return err
-		}},
-		{"removing the shipped page", func() error {
-			_, err := e.svc.UI.RemoveWidget(bg, ActorUser, sys, "overview", false)
-			return err
-		}},
-	}
-	for _, c := range cases {
-		if err := c.run(); code(err) != "widget_builtin" {
-			t.Errorf("%s: %v", c.name, err)
-		}
+	// Another page claiming to ship with Hearth is still rejected.
+	if _, err := e.svc.UI.UpsertWidget(bg, ActorUser, sys, WidgetUpsertRequest{
+		Name: "extra", Source: WidgetSourcePage, Hosting: WidgetHostingBuiltin, Sizes: []uikit.Size{uikit.SizeS},
+	}, false); code(err) != "widget_builtin" {
+		t.Errorf("another page said to ship with Hearth: %v", err)
 	}
 
 	// Asking for the shipped page as it is changes nothing.
@@ -326,6 +278,18 @@ func TestBuiltinWidgetsStayAsShipped(t *testing.T) {
 	}
 	if got := e.widgets(ctr); strings.Join(got, ",") != "summary,notes" {
 		t.Errorf("widgets after the refused write: %q", got)
+	}
+
+	// Removing or replacing the shipped page now succeeds.
+	if _, err := e.svc.UI.RemoveWidget(bg, ActorUser, sys, "overview", false); err != nil {
+		t.Errorf("removing the shipped page: %v", err)
+	}
+	if got := e.widgets(sys); len(got) != 0 {
+		t.Errorf("widgets after remove: %q", got)
+	}
+	other := WidgetDecl{Name: "other", Source: WidgetSourceTemplate, Sizes: []uikit.Size{uikit.SizeS}, Template: &WidgetTemplate{Kind: TemplateStatus}}
+	if _, err := e.svc.UI.SetMeta(bg, ActorUser, sys, AppMetaPatch{Widgets: &[]WidgetDecl{other}}, false); err != nil {
+		t.Errorf("replacing widgets via SetMeta: %v", err)
 	}
 }
 
@@ -395,31 +359,18 @@ func TestBuiltinIDsAreKept(t *testing.T) {
 	}
 }
 
-// TestBuiltinAppsAreReadOnly: an official app cannot be deleted or exposed,
-// has nothing to forward or to probe, on top of what was already so.
-func TestBuiltinAppsAreReadOnly(t *testing.T) {
+// TestBuiltinAppsLifecycle: an official app cannot be exposed by default,
+// has nothing to forward or to probe, and can be deleted and restored like any
+// other app.
+func TestBuiltinAppsLifecycle(t *testing.T) {
 	e := newBuiltinEnv(t)
 	e.ensure()
 	for _, id := range []string{builtin.SystemID, builtin.ContainersID} {
-		if _, err := e.svc.Apps.Delete(bg, id); code(err) != "app_builtin" {
-			t.Errorf("%s: delete: %v", id, err)
-		}
-		for _, keep := range []bool{false, true} {
-			if _, err := e.svc.Apps.Unpublish(bg, id, keep); code(err) != "app_builtin" {
-				t.Errorf("%s: unpublish, keep serve %v: %v", id, keep, err)
-			}
-			if _, err := e.svc.Apps.PlanUnpublish(bg, id, keep); code(err) != "app_builtin" {
-				t.Errorf("%s: the plan of an unpublish, keep serve %v: %v", id, keep, err)
-			}
-		}
 		if _, err := e.svc.Apps.Expose(bg, id); code(err) != "not_exposable" {
 			t.Errorf("%s: expose: %v", id, err)
 		}
 		if _, err := e.svc.Apps.Unexpose(bg, id); code(err) != "not_exposable" {
 			t.Errorf("%s: unexpose: %v", id, err)
-		}
-		if _, err := e.st.GetApp(bg, id); err != nil {
-			t.Errorf("%s did not survive the attempts: %v", id, err)
 		}
 		a := e.app(id)
 		if _, probed := probeApp(bg, e.svc.Apps.d, a); probed {
@@ -427,6 +378,21 @@ func TestBuiltinAppsAreReadOnly(t *testing.T) {
 		}
 		if target := e.svc.Apps.d.lanTarget(a); target != "" {
 			t.Errorf("%s has something to forward to: %q", id, target)
+		}
+		if _, err := e.svc.Apps.PlanUnpublish(bg, id, false); err != nil {
+			t.Errorf("%s: plan unpublish: %v", id, err)
+		}
+		if _, err := e.svc.Apps.Delete(bg, id); err != nil {
+			t.Errorf("%s: delete: %v", id, err)
+		}
+		if _, err := e.st.GetApp(bg, id); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s still active after delete: %v", id, err)
+		}
+		if _, err := e.svc.Apps.Restore(bg, id); err != nil {
+			t.Errorf("%s: restore: %v", id, err)
+		}
+		if _, err := e.st.GetApp(bg, id); err != nil {
+			t.Errorf("%s not restored: %v", id, err)
 		}
 	}
 }

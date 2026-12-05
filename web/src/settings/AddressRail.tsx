@@ -21,9 +21,10 @@ interface AddressRailProps {
 
 export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: AddressRailProps) {
   const hostname = window.location.hostname
+  const origin = window.location.origin
   const secure = window.location.protocol === 'https:'
 
-  const items = useMemo(() => buildAddressItems(app, hostname), [app, hostname])
+  const items = useMemo(() => buildAddressItems(app, hostname, origin), [app, hostname, origin])
   const defaultId = useMemo(() => defaultActiveAddress(items, hostname, secure), [items, hostname, secure])
 
   const [activeId, setActiveId] = useState<AddressTabId>(defaultId)

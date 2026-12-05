@@ -1188,12 +1188,12 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
       if (!validLinkUrl(patch.url)) fail(400, 'invalid_url', `地址 ${patch.url} 不合法`, URL_HINT)
     }
     if (patch.local_url !== undefined) {
-      if (base.kind !== 'link' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改局域网地址`, 'local_url only applies to link or discovered apps')
+      if (base.kind !== 'link' && base.kind !== 'builtin' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改局域网地址`, 'local_url only applies to link or discovered apps')
       const lu = patch.local_url.trim()
       if (lu !== '' && !validLinkUrl(lu)) fail(400, 'invalid_url', `地址 ${patch.local_url} 不合法`, URL_HINT)
     }
     if (patch.remote_url !== undefined) {
-      if (base.kind !== 'link' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改远程地址`, 'remote_url only applies to link or discovered apps')
+      if (base.kind !== 'link' && base.kind !== 'builtin' && base.source !== 'discovered') fail(409, 'app_kind_mismatch', `${id} 不能修改远程地址`, 'remote_url only applies to link or discovered apps')
       const ru = patch.remote_url.trim()
       if (ru !== '' && !validLinkUrl(ru)) fail(400, 'invalid_url', `地址 ${patch.remote_url} 不合法`, URL_HINT)
     }
@@ -1467,11 +1467,10 @@ function restoreApp(id: string): HomeApp {
   })
 }
 
-/** DELETE /api/apps/{id}: any kind except builtin; it goes under 已删除 and keeps its candidates. */
+/** DELETE /api/apps/{id}: moves the app under 已删除 and keeps its candidates. */
 function deleteApp(id: string): { app: HomeApp } {
   return apply(() => {
     const a = requireMockApp(id)
-    if (a.kind === 'builtin') fail(409, 'app_builtin', `${a.name} 是官方应用，不能删除`, 'official apps can be removed from the home screen but not deleted')
     const view = requireApp(id)
     for (const k of [...integrationSecrets.keys()]) {
       if (k.startsWith(`${id}\x00`)) integrationSecrets.delete(k)

@@ -503,13 +503,19 @@ func TestDelete(t *testing.T) {
 		t.Fatalf("② serve ports after delete = %v", tn.ports())
 	}
 
-	// ③ builtin cannot be deleted; ④ unknown id
+	// ③ builtin can be edited (local_url/remote_url) and deleted like normal apps; ④ unknown id
 	svc3, st3 := newV1Svc(t)
 	if err := st3.InsertApp(ctx, store.App{ID: "sys", HostID: "local", Name: "机器状态", Kind: "builtin", Owner: "hearth", Source: "builtin", Status: "active", CreatedAt: 1, UpdatedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc3.Apps.Delete(ctx, "sys"); errCode(err) != "app_builtin" {
-		t.Fatalf("③ code = %s", errCode(err))
+	if _, err := svc3.UI.SetMeta(ctx, ActorUser, "sys", AppMetaPatch{
+		LocalURL:  strp("http://192.168.1.10:7700/apps/sys/"),
+		RemoteURL: strp("https://box.ts.net/apps/sys/"),
+	}, false); err != nil {
+		t.Fatalf("③ SetMeta local/remote on builtin: %v", err)
+	}
+	if _, err := svc3.Apps.Delete(ctx, "sys"); err != nil {
+		t.Fatalf("③ Delete builtin: %v", err)
 	}
 	if _, err := svc3.Apps.Delete(ctx, "nope"); errCode(err) != "app_not_found" {
 		t.Fatalf("④ code = %s", errCode(err))
@@ -750,12 +756,14 @@ func TestPlanUnpublish(t *testing.T) {
 		t.Fatalf("link plan = %+v err = %v", plan, err)
 	}
 
-	// An official app cannot be taken down, not by the record-only variant
-	// either: it is part of Hearth and leaves the screen by being hidden.
-	for _, keep := range []bool{false, true} {
-		if _, err := svc.Apps.PlanUnpublish(ctx, "sys", keep); errCode(err) != "app_builtin" {
-			t.Fatalf("builtin, keep serve %v: %v", keep, err)
-		}
+	// An official app plans like a link app.
+	if plan, err = svc.Apps.PlanUnpublish(ctx, "sys", false); err != nil ||
+		plan.Kind != "builtin" || len(plan.ServeEntries) != 0 || !plan.ListedAsDeleted || !plan.DeletesWidgets {
+		t.Fatalf("builtin plan = %+v err = %v", plan, err)
+	}
+	if plan, err = svc.Apps.PlanUnpublish(ctx, "sys", true); err != nil ||
+		!plan.KeepServe || len(plan.ServeEntries) != 0 || plan.ListedAsDeleted || plan.DeletesWidgets {
+		t.Fatalf("builtin keep-serve plan = %+v err = %v", plan, err)
 	}
 
 	// keep_serve leaves the entry alone, so there is nothing that could fail.
