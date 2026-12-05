@@ -657,10 +657,13 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	if code(err) != "serve_write_failed" || !errors.Is(err, tailscale.ErrDenied) {
 		t.Fatalf("first pass: %v", err)
 	}
-	// What tailscaled said is in the error for REST and MCP too, and the
-	// operator hint goes with a 403.
-	if he := herr.From(err); !strings.Contains(he.Message, "HTTP 403 Forbidden: serve config denied") || !strings.Contains(he.FixHint, "operator") {
+	// What tailscaled said stays on the error for the log; what the wire
+	// carries is the one sentence that says where to see about a 403.
+	if he := herr.From(err); he.Message != deniedMessage || he.FixHint != "" {
 		t.Fatalf("first pass, as the wire carries it: %+v", he)
+	}
+	if code, body, ok := tailscale.StatusOf(err); !ok || code != http.StatusForbidden || body != "serve config denied" {
+		t.Fatalf("tailscaled's answer = %d %q %v", code, body, ok)
 	}
 	if ns := e.state(t); ns.Tailscale.State != TailnetDenied || ns.Serve != nil || len(ns.Warnings) != 0 {
 		t.Fatalf("tailscale = %+v serve = %+v", ns.Tailscale, ns.Serve)
@@ -694,13 +697,16 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 }
 
 func TestServeWriteFailureSaysWhatTailscaledSaid(t *testing.T) {
+	// A 403 is the operator, and only says where to see about it: tailscaled's
+	// words and the command are not for the message (the words are in the
+	// cause, the command on the settings page the sentence names).
 	message, hint := serveWriteFailure(&tailscale.StatusError{Code: http.StatusForbidden, Body: "serve config denied"})
-	if !strings.Contains(message, "refused") || !strings.Contains(message, "HTTP 403 Forbidden: serve config denied") || !strings.Contains(hint, "operator") {
+	if message != deniedMessage || hint != "" {
 		t.Fatalf("403: %q / %q", message, hint)
 	}
-	// A refused write remembered without the answer still gets the hint.
-	if _, hint := serveWriteFailure(fmt.Errorf("%w: the last write was refused", tailscale.ErrDenied)); !strings.Contains(hint, "operator") {
-		t.Fatalf("denied, no answer on record: %q", hint)
+	// A refused write remembered without the answer gets the same sentence.
+	if message, hint := serveWriteFailure(fmt.Errorf("%w: the last write was refused", tailscale.ErrDenied)); message != deniedMessage || hint != "" {
+		t.Fatalf("denied, no answer on record: %q / %q", message, hint)
 	}
 	// A config tailscaled will not take is not a permission problem.
 	message, hint = serveWriteFailure(&tailscale.StatusError{Code: http.StatusBadRequest, Body: "serve web handler path /x conflicts"})

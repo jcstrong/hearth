@@ -256,20 +256,18 @@ func (s *AppService) writeServe(ctx context.Context, mutate func(*tailscale.Serv
 // serveWriteFailure says why tailscaled did not take the serve config Hearth
 // sent, in the words of its answer, and what to do about it. The cause itself
 // stays in the log (herr keeps it off the wire), so what tailscaled said goes
-// into the message. Only a 403 is about the operator: before, every refusal
-// came with the operator hint, and a config tailscaled would not validate
-// read like a missing permission.
+// into the message. Only a 403 is about the operator: it is the one sentence
+// that says where to see about it, without tailscaled's words or the command
+// (both are on that page). For every other refusal the words matter, and a
+// config tailscaled would not validate would read like a missing permission if
+// it came with the operator hint.
 func serveWriteFailure(err error) (message, hint string) {
 	const unchanged = "nothing was changed"
 	code, body, answered := tailscale.StatusOf(err)
 	switch {
 	case errors.Is(err, tailscale.ErrDenied):
 		// tailscaled lets anyone read, and only the operator write.
-		message = "tailscaled refused the new serve config"
-		if answered {
-			message += " (" + answerText(code, body) + ")"
-		}
-		return message, "make sure this user is the Tailscale operator (sudo tailscale set --operator=$USER); " + unchanged
+		return deniedMessage, ""
 	case errors.Is(err, tailscale.ErrNotInstalled):
 		return "could not reach tailscaled (" + oneLine(err.Error()) + ")", "is Tailscale installed and running? " + unchanged
 	case answered && code >= http.StatusInternalServerError:

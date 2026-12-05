@@ -253,10 +253,10 @@ func TestNetworkPageWithoutTailscale(t *testing.T) {
 	}
 }
 
-func TestExposeSaysWhatTailscaledAnswered(t *testing.T) {
+func TestExposeSaysWhereToSeeAboutAPermissionProblem(t *testing.T) {
 	// The button on a machine where the user running Hearth is not the
-	// Tailscale operator: tailscaled's own words are in the body, with the
-	// one hint that fits, and nothing was written.
+	// Tailscale operator: the one sentence that names the settings page, and
+	// nothing was written.
 	srv, st, _, tn, dial := newNetworkEnv(t, "read-only", "127.0.0.1:7700")
 	dial["127.0.0.1:2283"] = true
 	code, body := post(t, srv.URL+"/api/apps/immich/expose")
@@ -268,8 +268,7 @@ func TestExposeSaysWhatTailscaledAnswered(t *testing.T) {
 	if err := json.Unmarshal(body, &flat); err != nil {
 		t.Fatalf("status = %d body = %s", code, body)
 	}
-	if code < 400 || flat.Code != "serve_write_failed" || !strings.Contains(flat.Message, "HTTP 403 Forbidden: serve config denied") ||
-		!strings.Contains(flat.FixHint, "operator") || !strings.Contains(flat.FixHint, "nothing was changed") {
+	if code < 400 || flat.Code != "serve_write_failed" || flat.Message != "Hearth 没有 Tailscale 权限：请到 设置 › 网络与远程访问 中修复" || flat.FixHint != "" {
 		t.Fatalf("status = %d body = %s", code, body)
 	}
 	if a, err := st.GetApp(context.Background(), "immich"); err != nil || a.RemoteURL != "" {

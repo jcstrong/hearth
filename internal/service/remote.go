@@ -74,6 +74,11 @@ const (
 
 	operatorHint = "the user running hearth must be the Tailscale operator: sudo tailscale set --operator=$USER"
 	operatorFix  = "sudo tailscale set --operator=$USER"
+
+	// deniedMessage is what a user is told when tailscaled lets Hearth read
+	// its serve config but not change it: where to see about it, named as the
+	// settings page is. The command is on that page, with the copy button.
+	deniedMessage = "Hearth 没有 Tailscale 权限：请到 设置 › 网络与远程访问 中修复"
 )
 
 // tailnetLook is what one glance at Tailscale found.
@@ -99,8 +104,7 @@ func classifyTailnet(st tailscale.Status, err error) tailnetLook {
 		}
 		return tailnetLook{TailnetConnected, st, nil}
 	case errors.Is(err, tailscale.ErrDenied):
-		return tailnetLook{TailnetDenied, st,
-			herr.Wrap(err, "tailscale_denied", "Tailscale would not let Hearth change its serve configuration", operatorHint)}
+		return tailnetLook{TailnetDenied, st, herr.Wrap(err, "tailscale_denied", deniedMessage, "")}
 	default:
 		return tailnetLook{TailnetUnconfigured, st,
 			herr.Wrap(err, "tailscale_unavailable", "cannot reach tailscaled LocalAPI",

@@ -208,7 +208,7 @@ export function networkView(apps: readonly (HomeApp & { noExpose?: boolean; mana
 
 const TAILNET_CODES: Record<Exclude<TailnetStateName, 'connected' | 'no_https'>, [string, string]> = {
   unconfigured: ['tailscale_unavailable', 'cannot reach tailscaled LocalAPI'],
-  denied: ['tailscale_denied', 'Tailscale would not let Hearth change its serve configuration'],
+  denied: ['tailscale_denied', 'Hearth 没有 Tailscale 权限：请到 设置 › 网络与远程访问 中修复'],
   not_running: ['tailscale_not_running', 'tailscale backend state is Stopped'],
 }
 
