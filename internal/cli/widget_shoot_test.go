@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jcstrong/hearth/internal/api"
+	"github.com/jcstrong/hearth/internal/builtin"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -296,5 +299,186 @@ func TestShootFileLintsCandidateWithoutRegistering(t *testing.T) {
 	}
 	if parsed.Status != "pending_browser" || len(parsed.LintFindings) != 1 || parsed.LintFindings[0].Code != "hardcoded_color" {
 		t.Fatalf("parsed = %+v", parsed)
+	}
+}
+
+func writeFakeShootChrome(t *testing.T, reportJSON string) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "fake-chrome")
+	dom := `<html><body><pre id="hearth-report">` + reportJSON + `</pre></body></html>`
+	script := "#!/bin/sh\n" +
+		"for arg in \"$@\"; do\n" +
+		"  case \"$arg\" in\n" +
+		"    --screenshot=*) touch \"${arg#--screenshot=}\" ;;\n" +
+		"  esac\n" +
+		"done\n" +
+		"cat <<'EOF'\n" + dom + "\nEOF\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+func TestShootChromeFailuresExitCode1(t *testing.T) {
+	cases := []struct {
+		name   string
+		html   string
+		report string
+	}{
+		{
+			name:   "overflow",
+			html:   `<!doctype html><html><head><style>.w{color:var(--t1)}</style></head><body>ok</body></html>`,
+			report: `{"type":"hearth:widget-report","size":"m","device":"desktop","viewport":"436x212","overflow_x":0,"overflow_y":12,"empty":false}`,
+		},
+		{
+			name:   "empty",
+			html:   `<!doctype html><html><head><style>.w{color:var(--t1)}</style></head><body>ok</body></html>`,
+			report: `{"type":"hearth:widget-report","size":"m","device":"desktop","viewport":"436x212","overflow_x":0,"overflow_y":0,"empty":true}`,
+		},
+		{
+			name:   "runtime_error",
+			html:   `<!doctype html><html><head><style>.w{color:var(--t1)}</style></head><body>ok</body></html>`,
+			report: `{"type":"hearth:widget-report","size":"m","device":"desktop","viewport":"436x212","overflow_x":0,"overflow_y":0,"empty":false,"runtime_error":"ReferenceError: x is not defined"}`,
+		},
+		{
+			name:   "lint_findings_with_clean_shot",
+			html:   `<!doctype html><html><head><style>.w{color:#ff0000}</style></head><body>ok</body></html>`,
+			report: `{"type":"hearth:widget-report","size":"m","device":"desktop","viewport":"436x212","overflow_x":0,"overflow_y":0,"empty":false}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			defer func(prev func() string) { service.ShootChromeFinder = prev }(service.ShootChromeFinder)
+			fake := writeFakeShootChrome(t, tc.report)
+			service.ShootChromeFinder = func() string { return fake }
+
+			dir := seedCheckApp(t, tc.html)
+			draft := filepath.Join(t.TempDir(), "draft.html")
+			if err := os.WriteFile(draft, []byte(tc.html), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, err := run(t, "widget", "shoot", "weather", "--file", draft, "--size", "m", "--mode", "light", "--json", "--out", filepath.Join(t.TempDir(), "shots"), "--data-dir", dir)
+			var ee exitError
+			if !errors.As(err, &ee) || ee.code != 1 {
+				t.Fatalf("err = %v, want exitError{code:1}; out=%s", err, out)
+			}
+			var parsed shootResult
+			if uerr := json.Unmarshal([]byte(out), &parsed); uerr != nil {
+				t.Fatalf("invalid json: %v\n%s", uerr, out)
+			}
+			if parsed.Pass {
+				t.Fatalf("expected Pass=false: %+v", parsed)
+			}
+		})
+	}
+}
+
+func TestShootRealChromeInnerOverflowRuntimeErrorScaffoldsAndBuiltins(t *testing.T) {
+	chrome := findShootChrome()
+	if chrome == "" {
+		t.Skip("no Chrome/Chromium on this machine")
+	}
+
+	ui, _ := shootTestServer(t, `<!doctype html><html><head><style>.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0}</style></head><body><div class="w">ok</div></body></html>`)
+	ctx, cancel := context.WithTimeout(context.Background(), shootBudget*2)
+	defer cancel()
+
+	// 1. Inner vertical overflow in overflow:hidden container is caught.
+	innerOverflowHTML := `<!doctype html><html><head><style>
+.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1)}
+.box{height:50px;overflow:hidden;line-height:20px}
+</style></head><body><div class="w"><div class="box">line1<br>line2<br>line3<br>line4<br>line5</div></div></body></html>`
+	res, err := ui.WidgetShoot(ctx, service.WidgetShootOptions{
+		AppID: "weather", Sizes: []string{"m"}, Modes: []string{"light"},
+		HTML: innerOverflowHTML, OutDir: filepath.Join(t.TempDir(), "shots"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Pass || len(res.Shots) != 1 || res.Shots[0].OverflowY <= 0 {
+		t.Fatalf("expected inner overflow_y > 0 and Pass=false, got %+v", res)
+	}
+
+	// 2. Guarded containers (data-clip, line-clamp, ellipsis, <=10px bar) are skipped.
+	guardedHTML := `<!doctype html><html><head><style>
+.w{display:flex;flex-direction:column;gap:4px;height:100%;padding:var(--pad);color:var(--t1)}
+.clip{height:20px;overflow:hidden}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:16px}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:18px;line-height:18px}
+.bar{height:5px;overflow:hidden}
+</style></head><body><div class="w">
+<div class="clip" data-clip>a<br>b<br>c</div>
+<div class="clamp">one two three four five six seven eight nine ten eleven twelve thirteen fourteen</div>
+<div class="ell">very long single line text that overflows horizontally</div>
+<div class="bar"><b></b></div>
+</div></body></html>`
+	res, err = ui.WidgetShoot(ctx, service.WidgetShootOptions{
+		AppID: "weather", Sizes: []string{"m"}, Modes: []string{"light"},
+		HTML: guardedHTML, OutDir: filepath.Join(t.TempDir(), "shots"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Pass || len(res.Shots) != 1 || res.Shots[0].OverflowY != 0 {
+		t.Fatalf("guarded containers should pass with overflow_y=0, got %+v", res)
+	}
+
+	// 3. Uncaught JS runtime error is captured.
+	errHTML := `<!doctype html><html><head><style>.w{color:var(--t1)}</style></head><body><div class="w">ok</div><script>nonExistentFunctionCall();</script></body></html>`
+	res, err = ui.WidgetShoot(ctx, service.WidgetShootOptions{
+		AppID: "weather", Sizes: []string{"m"}, Modes: []string{"light"},
+		HTML: errHTML, OutDir: filepath.Join(t.TempDir(), "shots"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Pass || len(res.Shots) != 1 || res.Shots[0].RuntimeError == "" {
+		t.Fatalf("expected runtime_error to be captured and Pass=false, got %+v", res)
+	}
+
+	// 4. All 4 scaffolds pass real Chrome rendering.
+	for _, sz := range []uikit.Size{uikit.SizeS, uikit.SizeM, uikit.SizeL, uikit.SizeXL} {
+		sc := service.WidgetScaffold(sz, "weather", "api")
+		res, err := ui.WidgetShoot(ctx, service.WidgetShootOptions{
+			AppID: "weather", Sizes: []string{string(sz)}, Modes: []string{"light"},
+			HTML: sc, OutDir: filepath.Join(t.TempDir(), "shots"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Pass {
+			t.Fatalf("scaffold %s failed real Chrome shoot: %+v", sz, res)
+		}
+	}
+
+	// 5. Builtin cards (system/overview, containers/summary) render with 0 runtime errors and 0 overflow.
+	for _, tc := range []struct {
+		app, widget string
+		sizes       []string
+	}{
+		{"system", "overview", []string{"s", "m", "l", "xl"}},
+		{"containers", "summary", []string{"m", "l"}},
+	} {
+		fsys, name, ok := builtin.WidgetPage(tc.app, tc.widget)
+		if !ok {
+			t.Fatalf("builtin widget %s/%s not found", tc.app, tc.widget)
+		}
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := ui.WidgetShoot(ctx, service.WidgetShootOptions{
+			Sizes: tc.sizes, Modes: []string{"light"},
+			HTML: string(raw), OutDir: filepath.Join(t.TempDir(), "shots"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, shot := range res.Shots {
+			if !shot.Measured || shot.OverflowX != 0 || shot.OverflowY != 0 || shot.Empty || shot.RuntimeError != "" {
+				t.Fatalf("builtin %s/%s (%s) failed real Chrome check: %+v", tc.app, tc.widget, shot.Size, shot)
+			}
+		}
 	}
 }

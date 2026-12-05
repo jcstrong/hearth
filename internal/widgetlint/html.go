@@ -2,6 +2,8 @@ package widgetlint
 
 import (
 	"html"
+	"net/netip"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -61,6 +63,7 @@ func (l *linter) html(name string, src []byte) {
 				continue
 			}
 			tag, attrs, selfClosing, next := readTag(s, i)
+			l.interactiveTag(name, tag, attrs, i, lines)
 			switch tag {
 			case "style":
 				// What stands in a style element is a stylesheet.
@@ -87,6 +90,9 @@ func (l *linter) html(name string, src []byte) {
 			}
 			if tag == "link" && linked < maxLinked {
 				linked += l.linkTag(name, attrs, lines)
+			}
+			if tag == "img" {
+				l.imgTag(name, attrs, lines)
 			}
 			l.tag(name, tag, attrs, inSVG > 0, lines)
 			i = next
@@ -203,13 +209,85 @@ func (l *linter) tag(file, tag string, attrs []attr, inSVG bool, lines []int) {
 			el = element(tag, attrs)
 		}
 		if a.name == "style" {
-			l.declarations(sc, file, 0, len(a.value), el, a.at, lines)
+			l.declarations(sc, file, 0, len(a.value), el, false, a.at, lines)
 			continue
 		}
 		for _, literal := range colourLiterals(sc, 0, len(a.value)) {
 			l.colour(file, lineAt(lines, a.at), el+" 的 `"+a.name+"` 写死了颜色", literal)
 		}
 	}
+}
+
+var interactiveTags = map[string]bool{
+	"button":   true,
+	"input":    true,
+	"select":   true,
+	"textarea": true,
+	"form":     true,
+}
+
+func (l *linter) interactiveTag(file, tag string, attrs []attr, at int, lines []int) {
+	if l.opt.Preview || !interactiveTags[tag] {
+		return
+	}
+	l.add(Finding{
+		Code:    CodeCardInteractive,
+		File:    file,
+		Line:    lineAt(lines, at),
+		Message: element(tag, attrs) + " 是交互控件，主屏卡片不可点击",
+		FixHint: hintCardInteractive,
+	})
+}
+
+func (l *linter) imgTag(file string, attrs []attr, lines []int) {
+	a, ok := findAttr(attrs, "src")
+	if !ok {
+		return
+	}
+	if reason, blocked := blockedImgSrc(a.value); blocked {
+		l.add(Finding{
+			Code:    CodeExternalResource,
+			File:    file,
+			Line:    lineAt(lines, a.at),
+			Message: "`<img>` " + reason + " " + brief(a.value),
+			FixHint: hintImgSrc,
+		})
+	}
+}
+
+func blockedImgSrc(raw string) (string, bool) {
+	ref := strings.TrimSpace(unquote(raw))
+	if ref == "" {
+		return "", false
+	}
+	lower := strings.ToLower(ref)
+	if strings.HasPrefix(lower, "http://") {
+		return "使用了明文 http:// 图片地址", true
+	}
+	parseTarget := ""
+	switch {
+	case strings.HasPrefix(lower, "https://"):
+		parseTarget = ref
+	case strings.HasPrefix(ref, "//"):
+		parseTarget = "https:" + ref
+	default:
+		return "", false
+	}
+	u, err := url.Parse(parseTarget)
+	if err != nil {
+		return "", false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return "指向本机或内网图片地址", true
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		addr = addr.Unmap()
+		if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsUnspecified() {
+			return "指向本机或内网图片地址", true
+		}
+	}
+	return "", false
 }
 
 // scriptTag lints a script tag: one that loads its script from another origin.

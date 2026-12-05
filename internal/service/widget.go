@@ -92,8 +92,20 @@ func widgetNotFound(appID, name string) error {
 // kitBaseLines are the fixed base rules of the widget kit.
 var kitBaseLines = []string{
 	"*{box-sizing:border-box}",
-	"html,body{margin:0;padding:0;height:100%;background:transparent;color:var(--t1);font-family:var(--font);font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased;overflow:hidden}",
+	"html,body{margin:0;padding:0;height:100%;background:transparent;color:var(--t1);font-family:var(--font);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}",
 	".w{height:100%}",
+}
+
+var kitSizeDesktopLines = []string{
+	":root[data-size=s]{--pad:14px;--hero:34px}",
+	":root[data-size=m],:root[data-size=l]{--pad:16px;--hero:40px}",
+	":root[data-size=xl]{--pad:20px;--hero:44px}",
+}
+
+var kitSizePhoneLines = []string{
+	":root[data-size=s]{--pad:12px;--hero:28px}",
+	":root[data-size=m]{--pad:12px;--hero:32px}",
+	":root[data-size=l],:root[data-size=xl]{--pad:14px;--hero:34px}",
 }
 
 // KitCSS renders the widget kit stylesheet for one mode and device: the theme
@@ -130,6 +142,11 @@ func (s *UIService) KitCSS(ctx context.Context, mode uikit.Mode, phone bool) (st
 
 	lines := []string{"/* Hearth widget kit v1 */", root.String()}
 	lines = append(lines, kitBaseLines...)
+	if phone {
+		lines = append(lines, kitSizePhoneLines...)
+	} else {
+		lines = append(lines, kitSizeDesktopLines...)
+	}
 	// web/src/styles/widget.css, line by line: desktop drops the phone-only
 	// rules, phone inlines them.
 	for _, line := range strings.Split(web.WidgetCSS, "\n") {

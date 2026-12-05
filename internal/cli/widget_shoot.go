@@ -107,7 +107,7 @@ user to open the home screen once instead. Needs hearth serve running.
 						return err
 					}
 				}
-				if res.Status == "fail" {
+				if res.Status == "fail" || !res.Pass {
 					return exitError{code: 1}
 				}
 				return nil
@@ -130,8 +130,10 @@ func shootLine(s shootShot) string {
 		return "FAIL " + s.Mode + ": " + s.Note + " → " + s.PNG
 	case s.Pass:
 		return fmt.Sprintf("PASS %s: overflow_x=%d overflow_y=%d empty=%t → %s", s.Mode, s.OverflowX, s.OverflowY, s.Empty, s.PNG)
+	case s.RuntimeError != "":
+		return fmt.Sprintf("FAIL %s: overflow_x=%d overflow_y=%d empty=%t runtime_error=%q → %s", s.Mode, s.OverflowX, s.OverflowY, s.Empty, s.RuntimeError, s.PNG)
 	default:
-		return fmt.Sprintf("WARN %s: overflow_x=%d overflow_y=%d empty=%t → %s", s.Mode, s.OverflowX, s.OverflowY, s.Empty, s.PNG)
+		return fmt.Sprintf("FAIL %s: overflow_x=%d overflow_y=%d empty=%t → %s", s.Mode, s.OverflowX, s.OverflowY, s.Empty, s.PNG)
 	}
 }
 

@@ -68,13 +68,14 @@ window.addEventListener('message', function (e) {
 
 // ShootMsg is what kit.js measures, as the harness kept it.
 type ShootMsg struct {
-	Type      string `json:"type"`
-	Size      string `json:"size"`
-	Device    string `json:"device"`
-	Viewport  string `json:"viewport"`
-	OverflowX int    `json:"overflow_x"`
-	OverflowY int    `json:"overflow_y"`
-	Empty     bool   `json:"empty"`
+	Type         string `json:"type"`
+	Size         string `json:"size"`
+	Device       string `json:"device"`
+	Viewport     string `json:"viewport"`
+	OverflowX    int    `json:"overflow_x"`
+	OverflowY    int    `json:"overflow_y"`
+	Empty        bool   `json:"empty"`
+	RuntimeError string `json:"runtime_error,omitempty"`
 }
 
 // shootReportRe cuts the kept measurement out of a dumped DOM. The DOM is
@@ -143,10 +144,11 @@ type WidgetShootShot struct {
 	Size        string `json:"size"`
 	Measured    bool   `json:"measured"`
 	Pass        bool   `json:"pass"`
-	OverflowX   int    `json:"overflow_x"`
-	OverflowY   int    `json:"overflow_y"`
-	Empty       bool   `json:"empty"`
-	PNG         string `json:"png"`
+	OverflowX    int    `json:"overflow_x"`
+	OverflowY    int    `json:"overflow_y"`
+	Empty        bool   `json:"empty"`
+	RuntimeError string `json:"runtime_error,omitempty"`
+	PNG          string `json:"png"`
 	PNGSaved    bool   `json:"png_saved"`
 	ReportSaved bool   `json:"report_saved"`
 	ElapsedMS   int64  `json:"elapsed_ms"`
@@ -378,7 +380,8 @@ func (s *UIService) WidgetShoot(ctx context.Context, opt WidgetShootOptions) (*W
 			}
 			shot.Measured = true
 			shot.OverflowX, shot.OverflowY, shot.Empty = msg.OverflowX, msg.OverflowY, msg.Empty
-			shot.Pass = !msg.Empty && msg.OverflowX == 0 && msg.OverflowY == 0
+			shot.RuntimeError = msg.RuntimeError
+			shot.Pass = !msg.Empty && msg.OverflowX == 0 && msg.OverflowY == 0 && msg.RuntimeError == ""
 			if !isDraft && !previewOnly && msg.Size != "" {
 				ox, oy, empty := msg.OverflowX, msg.OverflowY, msg.Empty
 				dev := msg.Device
@@ -495,6 +498,7 @@ func StartShootServer(hearthBase string, draftHTML []byte, previewOnly bool) (st
 	}
 	mux.Handle("/w/", proxy)
 	mux.Handle("/api/", proxy)
+	mux.Handle("/apps/", proxy)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -513,7 +517,7 @@ func shootRender(ctx context.Context, chrome, harnessURL string, w, h, waitMS in
 	defer func() { _ = os.RemoveAll(tmp) }()
 	common := []string{
 		"--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-		"--no-proxy-server",
+		"--no-proxy-server", "--disable-site-isolation-trials",
 		"--user-data-dir=" + filepath.Join(tmp, "p"),
 		"--window-size=" + shootItoa(w) + "," + shootItoa(h),
 	}

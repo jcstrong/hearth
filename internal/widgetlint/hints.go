@@ -19,4 +19,7 @@ const (
 	hintScript        = "把脚本写进页面的 <script>，或放进同一个托管目录，用相对地址引用"
 	hintIdleAnimation = "去掉 infinite：卡片常亮在主屏上，一直播放的动画费电也分散注意；" +
 		"需要动效就只在数据变化时播一次（有限次数）"
+	hintImgSrc = "远程访问（Tailscale HTTPS）下明文 http:// 会触发 Mixed Content，本机/私网 IP 跨机不可达；" +
+		"改用同源代理路径 /api/apps/<id>/integrations/<name>/proxy/<path>、托管目录相对路径或公共 https:// 图片地址"
+	hintCardInteractive = "主屏卡片外层是 pointer-events: none，交互控件收不到点击；去掉按钮与表单控件，把交互放到预览页（widget_set --as-preview）"
 )

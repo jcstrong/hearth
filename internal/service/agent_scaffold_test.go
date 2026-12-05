@@ -129,3 +129,30 @@ func TestPreviewScaffoldPassesLint(t *testing.T) {
 		t.Fatal("landscape preview scaffold should note 900×464")
 	}
 }
+
+func TestWidgetScaffoldDistinctSizeLayouts(t *testing.T) {
+	s := WidgetScaffold(uikit.SizeS, "weather", "api")
+	m := WidgetScaffold(uikit.SizeM, "weather", "api")
+	l := WidgetScaffold(uikit.SizeL, "weather", "api")
+	xl := WidgetScaffold(uikit.SizeXL, "weather", "api")
+
+	if strings.Contains(s, `class="split"`) || strings.Contains(s, `class="list"`) {
+		t.Fatal("S scaffold should be single-focus without split/list")
+	}
+	if !strings.Contains(m, `class="split"`) || !strings.Contains(m, `class="kpis stack"`) {
+		t.Fatal("M scaffold should use split + stacked kpis")
+	}
+	if !strings.Contains(l, `class="kpis"`) || !strings.Contains(l, `class="list"`) {
+		t.Fatal("L scaffold should use kpis + list")
+	}
+	if !strings.Contains(xl, `class="split"`) || !strings.Contains(xl, `class="list"`) {
+		t.Fatal("XL scaffold should use two-column split + list")
+	}
+
+	p := PreviewScaffold("portrait", "weather", "api")
+	for _, want := range []string{`class="kpis"`, `class="scroller"`, `class="actions"`, `id="refreshBtn"`, `id="openApp"`} {
+		if !strings.Contains(p, want) {
+			t.Fatalf("preview scaffold missing %q", want)
+		}
+	}
+}

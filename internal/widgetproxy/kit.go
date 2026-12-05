@@ -64,6 +64,33 @@ const kitJS = `(function () {
     return (d === 'desktop' || d === 'tablet' || d === 'phone') ? d : 'desktop';
   }
 
+  var initialSize = pickSize();
+  if (de && initialSize && !de.hasAttribute('data-size') && !de.hasAttribute('data-builtin')) {
+    de.setAttribute('data-size', initialSize);
+  }
+
+  var runtimeError = '';
+  function recordRuntimeError(raw) {
+    if (runtimeError) return;
+    var msg = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!msg) return;
+    if (msg.length > 200) msg = msg.slice(0, 200);
+    runtimeError = msg;
+    scheduleThrottled();
+  }
+
+  window.addEventListener('error', function (e) {
+    if (!e) return;
+    var msg = e.message || (e.error && e.error.message) || 'runtime error';
+    recordRuntimeError(msg);
+  });
+
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    var msg = (r && r.message) ? r.message : (r != null ? String(r) : 'unhandled rejection');
+    recordRuntimeError(msg);
+  });
+
   function isVisibleEl(el) {
     if (!el || !el.getBoundingClientRect) return false;
     var r = el.getBoundingClientRect();
@@ -100,6 +127,30 @@ const kitJS = `(function () {
     return true;
   }
 
+  function measureInnerOverflowY() {
+    var bd = document.body;
+    if (!bd || !bd.querySelectorAll || !window.getComputedStyle) return 0;
+    var maxOy = 0;
+    var nodes = bd.querySelectorAll('*');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || el.namespaceURI === 'http://www.w3.org/2000/svg') continue;
+      var tag = el.tagName;
+      if (tag === 'SVG' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IMG' || tag === 'VIDEO' || tag === 'CANVAS') continue;
+      if (el.hasAttribute && el.hasAttribute('data-clip')) continue;
+      if (el.clientHeight <= 10) continue;
+      var cs = window.getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (cs.overflowY !== 'hidden' && cs.overflowY !== 'clip') continue;
+      if (cs.textOverflow === 'ellipsis') continue;
+      var clamp = cs.webkitLineClamp || (cs.getPropertyValue ? cs.getPropertyValue('-webkit-line-clamp') : '');
+      if (clamp && clamp !== 'none' && clamp !== '0') continue;
+      var diff = Math.round(el.scrollHeight - el.clientHeight);
+      if (diff > 2 && diff > maxOy) maxOy = diff;
+    }
+    return maxOy;
+  }
+
   function measure() {
     var bd = document.body;
     var ox = 0;
@@ -112,9 +163,10 @@ const kitJS = `(function () {
       ox = Math.max(ox, Math.round(bd.scrollWidth - bd.clientWidth));
       oy = Math.max(oy, Math.round(bd.scrollHeight - bd.clientHeight));
     }
+    oy = Math.max(oy, measureInnerOverflowY());
     if (!isFinite(ox) || ox < 0) ox = 0;
     if (!isFinite(oy) || oy < 0) oy = 0;
-    return {
+    var msg = {
       type: 'hearth:widget-report',
       size: pickSize(),
       device: pickDevice(),
@@ -123,14 +175,17 @@ const kitJS = `(function () {
       overflow_y: oy,
       empty: isEmptyPage()
     };
+    if (runtimeError) msg.runtime_error = runtimeError;
+    return msg;
   }
 
   var lastKey = '';
   var sentOnce = false;
   function send(force, allowSkeletonSkip) {
+    if (!de || de.clientWidth <= 0 || de.clientHeight <= 0 || (window.innerWidth || 0) <= 0 || (window.innerHeight || 0) <= 0) return;
     var msg = measure();
     if (allowSkeletonSkip && msg.empty && hasVisibleSkeleton()) return;
-    var key = msg.size + '|' + msg.device + '|' + msg.viewport + '|' + msg.overflow_x + '|' + msg.overflow_y + '|' + msg.empty;
+    var key = msg.size + '|' + msg.device + '|' + msg.viewport + '|' + msg.overflow_x + '|' + msg.overflow_y + '|' + msg.empty + '|' + (msg.runtime_error || '');
     if (!force && sentOnce && key === lastKey) return;
     sentOnce = true;
     lastKey = key;

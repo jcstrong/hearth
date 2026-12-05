@@ -609,11 +609,11 @@ func taskRules(in taskOpenInput) string {
 			in.canvasW, in.canvasH))
 	}
 	b.WriteString("- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。\n")
-	b.WriteString("- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats；变量 --font --pad --hero。\n")
+	b.WriteString("- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats .dot .kpis .kpi .split .skel；变量 --font --pad --hero。\n")
 	if in.task == TaskPreview {
-		b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；预览页允许内部滚动（overflow-y:auto）；不要无限循环动画。\n")
+		b.WriteString("- 不外链 CDN/字体/样式/脚本；`<img src>` 仅允许同源代理、托管相对路径或公共 `https://` 媒体图（禁止 `http://` 与本机/私网 IP）；预览页允许内部滚动（overflow-y:auto）；不要无限循环动画。\n")
 	} else {
-		b.WriteString("- 不引用任何外部资源（CDN、字体、图片）；不要 overflow:auto/scroll；不要无限循环动画。\n")
+		b.WriteString("- 不外链 CDN/字体/样式/脚本；`<img src>` 仅允许同源代理、托管相对路径或公共 `https://` 媒体图（禁止 `http://` 与本机/私网 IP）；不要 overflow:auto/scroll；不要无限循环动画。\n")
 	}
 	switch in.task {
 	case TaskPreview:

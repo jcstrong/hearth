@@ -168,13 +168,13 @@ func (l *linter) stylesheet(file, s string, base int, lines []int) {
 		lines = lineStarts(s)
 	}
 	sc := scanCSS(s)
-	l.rules(sc, file, 0, len(s), "", base, lines)
+	l.rules(sc, file, 0, len(s), "", false, base, lines)
 }
 
 // rules lints what stands between from and to of a stylesheet's text: rules
 // with their declarations, and statements of their own such as @import.
 // where is the selector of the rule this text is inside, "" at the top.
-func (l *linter) rules(sc cssScan, file string, from, to int, where string, base int, lines []int) {
+func (l *linter) rules(sc cssScan, file string, from, to int, where string, qualified bool, base int, lines []int) {
 	i := from
 	for i < to {
 		for i < to && isSpaceByte(sc.mask[i]) {
@@ -185,18 +185,19 @@ func (l *linter) rules(sc cssScan, file string, from, to int, where string, base
 		}
 		end, kind := nextSpecial(sc.mask, i, to)
 		if kind != '{' {
-			l.statement(sc, file, i, end, where, base, lines)
+			l.statement(sc, file, i, end, where, qualified, base, lines)
 			i = end + 1
 			continue
 		}
 		prelude := brief(sc.src[i:end])
+		ruleQualified := qualified || isSizeQualified(prelude)
 		body := end + 1
 		bodyEnd := matchBrace(sc.mask, body, to)
 		if strings.IndexByte(sc.mask[body:bodyEnd], '{') >= 0 {
 			// At-rules hold rules of their own, and so does a rule under nesting.
-			l.rules(sc, file, body, bodyEnd, prelude, base, lines)
+			l.rules(sc, file, body, bodyEnd, prelude, ruleQualified, base, lines)
 		} else {
-			l.declarations(sc, file, body, bodyEnd, prelude, base, lines)
+			l.declarations(sc, file, body, bodyEnd, prelude, ruleQualified, base, lines)
 		}
 		i = bodyEnd + 1
 	}
@@ -205,7 +206,7 @@ func (l *linter) rules(sc cssScan, file string, from, to int, where string, base
 // statement lints the text from from to end, which ends at a semicolon or at
 // the end of its block: an @-rule of its own, or a declaration that stands in
 // a block of rules (CSS nesting).
-func (l *linter) statement(sc cssScan, file string, from, end int, where string, base int, lines []int) {
+func (l *linter) statement(sc cssScan, file string, from, end int, where string, qualified bool, base int, lines []int) {
 	text := sc.mask[from:end]
 	if text[0] == '@' {
 		l.atRule(sc, file, from, end, base, lines)
@@ -216,7 +217,7 @@ func (l *linter) statement(sc cssScan, file string, from, end int, where string,
 		return
 	}
 	if c := indexAtDepth0(text, ':'); c >= 0 {
-		l.declaration(sc, file, where, from, from+c, end, base, lines)
+		l.declaration(sc, file, where, qualified, from, from+c, end, base, lines)
 	}
 }
 
@@ -247,7 +248,7 @@ func (l *linter) atRule(sc cssScan, file string, from, end, base int, lines []in
 
 // declarations lints the declarations between from and to, the block of the
 // rule whose selector is where.
-func (l *linter) declarations(sc cssScan, file string, from, to int, where string, base int, lines []int) {
+func (l *linter) declarations(sc cssScan, file string, from, to int, where string, qualified bool, base int, lines []int) {
 	i := from
 	for i < to {
 		for i < to && isSpaceByte(sc.mask[i]) {
@@ -256,7 +257,7 @@ func (l *linter) declarations(sc cssScan, file string, from, to int, where strin
 		end, _ := nextSpecial(sc.mask, i, to)
 		if text := sc.mask[i:end]; strings.TrimSpace(text) != "" {
 			if c := indexAtDepth0(text, ':'); c >= 0 {
-				l.declaration(sc, file, where, i, i+c, end, base, lines)
+				l.declaration(sc, file, where, qualified, i, i+c, end, base, lines)
 			}
 		}
 		i = end + 1
@@ -265,7 +266,7 @@ func (l *linter) declarations(sc cssScan, file string, from, to int, where strin
 
 // declaration lints one declaration: the text from from to end, with its
 // colon at colon.
-func (l *linter) declaration(sc cssScan, file, where string, from, colon, end, base int, lines []int) {
+func (l *linter) declaration(sc cssScan, file, where string, qualified bool, from, colon, end, base int, lines []int) {
 	prop := strings.ToLower(strings.TrimSpace(sc.mask[from:colon]))
 	a, b := colon+1, end
 	for a < b && isSpaceByte(sc.src[a]) {
@@ -277,11 +278,11 @@ func (l *linter) declaration(sc cssScan, file, where string, from, colon, end, b
 	if prop == "" || a >= b {
 		return
 	}
-	l.value(sc, file, where, prop, a, b, lineAt(lines, base+from))
+	l.value(sc, file, where, qualified, prop, a, b, lineAt(lines, base+from))
 }
 
 // value lints the value of one declaration, between a and b, on line.
-func (l *linter) value(sc cssScan, file, where, prop string, a, b, line int) {
+func (l *linter) value(sc cssScan, file, where string, qualified bool, prop string, a, b, line int) {
 	text := strings.TrimSpace(sc.opaque(a, b))
 	// !important changes nothing that is checked here.
 	if lower := strings.ToLower(text); strings.HasSuffix(lower, "!important") {
@@ -293,16 +294,28 @@ func (l *linter) value(sc cssScan, file, where, prop string, a, b, line int) {
 
 	switch prop {
 	case "width", "min-width", "inline-size", "min-inline-size":
-		if px, ok := pxLength(text); ok && px > float64(l.width) {
-			l.add(Finding{Code: CodeOversizeWidth, File: file, Line: line,
-				Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布宽度 " + strconv.Itoa(l.width) + "px",
-				FixHint: hintOversizeWidth})
+		if px, ok := pxLength(text); ok {
+			if px > float64(l.width) {
+				l.add(Finding{Code: CodeOversizeWidth, File: file, Line: line,
+					Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布宽度 " + strconv.Itoa(l.width) + "px",
+					FixHint: hintOversizeWidth})
+			} else if !qualified && px > float64(l.minWidth) {
+				l.add(Finding{Code: CodeOversizeWidth, File: file, Line: line,
+					Message: named + " 是 " + text + "，超过了 " + string(l.minWidthSize) + " 卡片的画布宽度 " + strconv.Itoa(l.minWidth) + "px",
+					FixHint: hintOversizeWidth})
+			}
 		}
 	case "height", "min-height", "block-size", "min-block-size":
-		if px, ok := pxLength(text); ok && px > float64(l.height) {
-			l.add(Finding{Code: CodeOversizeHeight, File: file, Line: line,
-				Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布高度 " + strconv.Itoa(l.height) + "px，放不下的部分会被裁掉",
-				FixHint: hintOversizeHeight})
+		if px, ok := pxLength(text); ok {
+			if px > float64(l.height) {
+				l.add(Finding{Code: CodeOversizeHeight, File: file, Line: line,
+					Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布高度 " + strconv.Itoa(l.height) + "px，放不下的部分会被裁掉",
+					FixHint: hintOversizeHeight})
+			} else if !qualified && px > float64(l.minHeight) {
+				l.add(Finding{Code: CodeOversizeHeight, File: file, Line: line,
+					Message: named + " 是 " + text + "，超过了 " + string(l.minHeightSize) + " 卡片的画布高度 " + strconv.Itoa(l.minHeight) + "px，放不下的部分会被裁掉",
+					FixHint: hintOversizeHeight})
+			}
 		}
 	case "overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block":
 		if l.opt.Preview {
@@ -379,6 +392,31 @@ func colourLiterals(sc cssScan, a, b int) []string {
 		out = append(out, literal)
 	}
 	return out
+}
+
+func isSizeQualified(prelude string) bool {
+	lower := strings.ToLower(strings.TrimSpace(prelude))
+	if strings.HasPrefix(lower, "@media") || strings.HasPrefix(lower, "@container") {
+		return true
+	}
+	if strings.Contains(lower, "[data-size") {
+		return true
+	}
+	for _, cls := range []string{".tp-s", ".tp-m", ".tp-l", ".tp-xl"} {
+		idx := 0
+		for {
+			k := strings.Index(lower[idx:], cls)
+			if k < 0 {
+				break
+			}
+			after := idx + k + len(cls)
+			if after == len(lower) || !isNameChar(lower[after]) {
+				return true
+			}
+			idx = after
+		}
+	}
+	return false
 }
 
 // pxLength reads a value that is one length in px and nothing else.

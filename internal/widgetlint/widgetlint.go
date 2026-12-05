@@ -36,12 +36,15 @@ const (
 	CodeExternalResource = "external_resource"
 	// CodeIdleAnimation: an animation that never stops.
 	CodeIdleAnimation = "idle_animation"
+	// CodeCardInteractive: an interactive control inside a home-screen card,
+	// which is non-interactive because the outer frame sets pointer-events: none.
+	CodeCardInteractive = "card_interactive"
 )
 
 // Codes lists every code, in the order the agent docs describe them.
 var Codes = []string{
 	CodeHardcodedColor, CodeOversizeWidth, CodeOversizeHeight, CodeScrollbar,
-	CodeExternalFont, CodeExternalResource, CodeIdleAnimation,
+	CodeExternalFont, CodeExternalResource, CodeIdleAnimation, CodeCardInteractive,
 }
 
 // Finding is one thing a page gets wrong: where, what, and how to put it
@@ -122,6 +125,34 @@ func (o Options) canvas() (size uikit.Size, width, height int) {
 	return size, width, height
 }
 
+// minCanvas returns the smallest declared width and height across o.Sizes
+// (each tracked independently, since e.g. m is 436×212 while l is 436×436).
+// When Preview is true or no valid card size is declared, it falls back to
+// o.canvas().
+func (o Options) minCanvas() (minWSize uikit.Size, minW int, minHSize uikit.Size, minH int) {
+	if o.Preview {
+		sz, w, h := o.canvas()
+		return sz, w, sz, h
+	}
+	for _, sz := range o.Sizes {
+		if !sz.Valid() || sz == uikit.SizeIcon {
+			continue
+		}
+		w, h := Canvas(sz)
+		if minW == 0 || w < minW {
+			minWSize, minW = sz, w
+		}
+		if minH == 0 || h < minH {
+			minHSize, minH = sz, h
+		}
+	}
+	if minW == 0 {
+		sz, w, h := o.canvas()
+		return sz, w, sz, h
+	}
+	return minWSize, minW, minHSize, minH
+}
+
 // HTML checks the page in the file name, the entry of a widget's package:
 // its style elements, the style and colour attributes of its tags, what its
 // link and script tags load, and the stylesheets of its own package that it
@@ -143,18 +174,33 @@ func CSS(name string, src []byte, opt Options) []Finding {
 // linter is one check at work: its options, the canvas it judges against and
 // what it has found so far.
 type linter struct {
-	opt      Options
-	size     uikit.Size
-	width    int
-	height   int
-	findings []Finding
+	opt           Options
+	size          uikit.Size
+	width         int
+	height        int
+	minWidthSize  uikit.Size
+	minWidth      int
+	minHeightSize uikit.Size
+	minHeight     int
+	findings      []Finding
 	// seen holds the files already checked, so that links in a circle end.
 	seen map[string]bool
 }
 
 func newLinter(opt Options) *linter {
 	size, width, height := opt.canvas()
-	return &linter{opt: opt, size: size, width: width, height: height, seen: map[string]bool{}}
+	minWSz, minW, minHSz, minH := opt.minCanvas()
+	return &linter{
+		opt:           opt,
+		size:          size,
+		width:         width,
+		height:        height,
+		minWidthSize:  minWSz,
+		minWidth:      minW,
+		minHeightSize: minHSz,
+		minHeight:     minH,
+		seen:          map[string]bool{},
+	}
 }
 
 // add notes a finding unless the list is full.

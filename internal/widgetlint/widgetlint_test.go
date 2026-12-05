@@ -123,7 +123,8 @@ func TestLint(t *testing.T) {
 		{name: "colour/a named colour is not in the rule", css: `.a{color:white;background:black}`},
 		{name: "colour/in a script", html: `<script>document.body.innerHTML='<div style="color:#fff">x</div>';var a="#abc";</script><style>.b{color:var(--t1)}</style>`},
 		{name: "colour/in a comment", html: `<!-- <div style="color:#fff"></div> -->`},
-		{name: "colour/in a textarea", html: `<textarea>.a{color:#fff}</textarea>`},
+		{name: "colour/in a textarea", html: `<textarea>.a{color:#fff}</textarea>`,
+			want: []found{{CodeCardInteractive, "", 1, "<textarea>", "预览页"}}},
 		{name: "colour/in text", html: `<p>Use #fff for white, and rgb(0,0,0) for black.</p>`},
 		{name: "colour/svg attribute with a token", html: `<svg><path fill="var(--t1)" stroke="var(--x,#fff)" stop-color="currentColor"/></svg>`},
 		{name: "colour/svg attribute outside svg", html: `<div fill="#fff"></div>`},
@@ -140,6 +141,14 @@ func TestLint(t *testing.T) {
 			want: []found{{CodeOversizeWidth, "", 1, "超过了 xl 卡片的画布宽度 884px", ""}}},
 		{name: "size/no size means xl, at it", css: `.a{width:884px;height:436px}`},
 		{name: "size/judged by the largest declared size, fits", sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, css: `.tp-l .a{height:300px}`},
+		{name: "size/unqualified in multi-size judged by smallest height", sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, css: `.a{height:300px}`,
+			want: []found{{CodeOversizeHeight, "", 1, "超过了 m 卡片的画布高度 212px", ""}}},
+		{name: "size/unqualified in multi-size judged by smallest width", sizes: []uikit.Size{uikit.SizeS, uikit.SizeM}, css: `.a{width:300px}`,
+			want: []found{{CodeOversizeWidth, "", 1, "超过了 s 卡片的画布宽度 212px", ""}}},
+		{name: "size/qualified by media query in multi-size fits", sizes: []uikit.Size{uikit.SizeS, uikit.SizeM}, css: `@media (min-width: 300px){.a{width:300px}}`},
+		{name: "size/qualified by data-size in multi-size fits", sizes: []uikit.Size{uikit.SizeS, uikit.SizeM}, css: `[data-size=m] .a{width:300px}`},
+		{name: "size/tp-main is not a size qualifier", sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, css: `.tp-main{height:300px}`,
+			want: []found{{CodeOversizeHeight, "", 1, "超过了 m 卡片的画布高度 212px", ""}}},
 		{name: "size/judged by the largest declared size, past it", sizes: []uikit.Size{uikit.SizeL, uikit.SizeM}, css: `.a{height:440px}`,
 			want: []found{{CodeOversizeHeight, "", 1, "超过了 l 卡片的画布高度 436px", ""}}},
 		{name: "size/inline", html: `<div style="width:1000px">x</div>`,
@@ -208,7 +217,33 @@ func TestLint(t *testing.T) {
 		{name: "external/data address", css: `.a{background:url(data:image/png;base64,AAAA)}`},
 		{name: "external/reference into the page", css: `.a{mask:url(#m);clip-path:url(#c);fill:url(#grad)}`},
 		{name: "external/local file", css: `.a{background:url(./a.png);cursor:url(a.cur),pointer}`},
-		{name: "external/img is not in the rule", html: `<img src="https://example.com/a.png" alt="">`},
+		{name: "external/img https is allowed", html: `<img src="https://example.com/a.png" alt="">`},
+		{name: "external/img http blocked", html: `<img src="http://example.com/a.png" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "明文 http://", "Mixed Content"}}},
+		{name: "external/img loopback ip blocked", html: `<img src="https://127.0.0.1:8080/a.png" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img localhost blocked", html: `<img src="https://localhost:3000/a.png" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img lan ip blocked", html: `<img src="https://192.168.1.20/poster.jpg" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img 10.x ip blocked", html: `<img src="https://10.0.0.5/poster.jpg" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img ipv6 loopback blocked", html: `<img src="https://[::1]/a.png" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img protocol-relative lan ip blocked", html: `<img src="//192.168.1.20/a.png" alt="">`,
+			want: []found{{CodeExternalResource, "", 1, "本机或内网", ""}}},
+		{name: "external/img proxy path allowed", html: `<img src="/api/apps/plex/integrations/p/proxy/thumb.jpg" alt="">`},
+		{name: "external/img relative and data allowed", html: `<img src="./poster.png" alt=""><img src="data:image/png;base64,AAAA" alt="">`},
+
+		// ---- interactive elements on home-screen cards -------------------
+		{name: "interactive/button blocked", html: `<button type="button">刷新</button>`,
+			want: []found{{CodeCardInteractive, "", 1, "<button> 是交互控件", "预览页"}}},
+		{name: "interactive/input select form blocked", html: `<form><input type="text"><select><option>a</option></select></form>`,
+			want: []found{
+				{CodeCardInteractive, "", 1, "<form> 是交互控件", ""},
+				{CodeCardInteractive, "", 1, "<input> 是交互控件", ""},
+				{CodeCardInteractive, "", 1, "<select> 是交互控件", ""},
+			}},
 		{name: "external/local link without files to read", html: `<link rel="stylesheet" href="app.css">`},
 		{name: "external/local link that is not there", html: `<link rel="stylesheet" href="app.css">`, files: map[string]string{}},
 		{name: "external/link above the package", html: `<link rel="stylesheet" href="../app.css">`, files: map[string]string{"../app.css": ".b{color:#fff}"}},
@@ -324,7 +359,7 @@ func TestEveryCodeHasAHint(t *testing.T) {
 	seen := map[string]bool{}
 	page := `<style>.a{color:#fff;width:900px;height:900px;overflow:auto;animation:x 1s infinite;` +
 		`background:url(https://example.com/a.png)}@font-face{font-family:X;src:url(https://example.com/x.woff)}</style>` +
-		`<script src="https://example.com/a.js"></script>`
+		`<script src="https://example.com/a.js"></script><button>go</button>`
 	for _, f := range HTML("index.html", []byte(page), Options{}) {
 		seen[f.Code] = true
 		if f.FixHint == "" || f.Message == "" || f.Line != 1 || f.File != "index.html" {
@@ -392,5 +427,12 @@ func TestPreviewAllowsScrollbarAndUsesPreviewCanvas(t *testing.T) {
 	landscape := HTML("index.html", []byte(src), Options{Preview: true, PreviewOrientation: "landscape"})
 	if len(landscape) != 1 || landscape[0].Code != CodeOversizeHeight {
 		t.Fatalf("landscape preview findings = %s, want 1 oversize_height", show(landscape))
+	}
+}
+
+func TestPreviewAllowsInteractiveControls(t *testing.T) {
+	src := `<form><input type="text"><select><option>1</option></select><textarea></textarea><button type="button">Go</button></form>`
+	if got := HTML("index.html", []byte(src), Options{Preview: true}); len(got) != 0 {
+		t.Fatalf("preview should allow interactive controls, got:\n%s", show(got))
 	}
 }

@@ -231,11 +231,11 @@ func (d *Deps) probeEmbedRefused(ctx context.Context, v string, framers []string
 // client, so the machine's proxy settings apply, the probe's own timeout, and
 // no redirect to another origin.
 func (d *Deps) embedClient() *http.Client {
-	c := &http.Client{Timeout: d.embedCheckTimeout(), CheckRedirect: sameOriginRedirect}
-	if d.HTTP != nil {
-		c.Transport = d.HTTP.Transport
+	return &http.Client{
+		Timeout:       d.embedCheckTimeout(),
+		Transport:     localBypassTransport(d.HTTP),
+		CheckRedirect: sameOriginRedirect,
 	}
-	return c
 }
 
 // sameOriginRedirect is the redirect policy of an embed probe: follow inside

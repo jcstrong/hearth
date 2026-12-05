@@ -11,13 +11,13 @@ import (
 	"github.com/jcstrong/hearth/internal/widgetlint"
 )
 
-// The starting page `hearth widget scaffold` prints. It passes every lint
-// check of every size — a test keeps that true — and shows the shape a card
-// needs: header row, hero, two rows, footer, the read-only proxy as the only
-// data channel, and a「待配置」state instead of an error when the key is not
-// in yet.
-const widgetScaffoldHTML = `<!doctype html>
-<html lang="zh-CN">
+// The starting pages `hearth widget scaffold` prints. Each size (s, m, l, xl)
+// has its own golden skeleton that passes every lint check and shows the
+// intended hierarchy: single focus on S, split KPIs on M, cockpit list on L,
+// and two-column dashboard on XL, with the read-only proxy as the only data
+// channel and a「待配置」state instead of an error when the key is not in yet.
+const widgetScaffoldHead = `<!doctype html>
+<html lang="zh-CN" data-size="__SIZE__">
 <head>
 <meta charset="utf-8">
 <title>组件</title>
@@ -26,36 +26,36 @@ const widgetScaffoldHTML = `<!doctype html>
    常用 kit 变量：文字 --t1/--t2/--t3 ｜ 强调 --accent ｜ 状态 --ok/--warn/--bad ｜ 面与线 --card-2/--line-2/--track ｜ 半透明 color-mix(in oklch, var(--accent) 18%, transparent) */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0}
-.wh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--t2);min-width:0}
-.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);white-space:nowrap}
-.body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);font-variant-numeric:tabular-nums;min-width:0}
+.wh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--t2);height:18px;flex:none;min-width:0}
+.wh .ttl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh .meta{margin-left:auto;font-weight:400;color:var(--t3);white-space:nowrap;flex:none}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:8px;margin-top:8px}
 .hero{font-size:var(--hero);font-weight:600;letter-spacing:-.03em;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:4px}
-.capn{font-size:13px;color:var(--t2);margin-top:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row{display:flex;align-items:center;min-height:20px;font-size:12px;color:var(--t2);min-width:0}
-.row .m{margin-left:auto;color:var(--t3);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.foot{margin-top:8px;font-size:11px;color:var(--t3);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.capn{font-size:12.5px;color:var(--t2);margin-top:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
+.split>.col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.kpis.stack{grid-template-columns:1fr;gap:6px}
+.kpi{background:var(--card-2);border-radius:9px;padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi span{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.1;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sect{font-size:11px;color:var(--t3);flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;margin-top:4px}
+.row{display:flex;align-items:center;gap:8px;min-height:26px;flex:1 1 0;font-size:12.5px;color:var(--t1);border-top:1px solid var(--line-2);min-width:0}
+.row:first-child{border-top:0}
+.row .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{margin-left:auto;font-size:11px;color:var(--t3);white-space:nowrap;flex:none}
+.foot{margin-top:auto;padding-top:6px;font-size:11px;color:var(--t3);flex:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex:none}
 .dot.ok{background:var(--ok)}
 .dot.warn{background:var(--warn)}
 .dot.bad{background:var(--bad)}
 </style>
-</head>
-<body>
-<div class="w">
-  <div class="wh"><span class="dot" id="dot"></span><span id="title">应用名</span><span class="meta" id="meta"></span></div>
-  <div class="body">
-    <div>
-      <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
-      <div class="capn" id="capn">加载中</div>
-    </div>
-    <div class="row"><span>一项</span><span class="m" id="row1">—</span></div>
-    <div class="row"><span>另一项</span><span class="m" id="row2">—</span></div>
-  </div>
-  <div class="foot" id="foot"></div>
-</div>
-<script>
+</head>`
+
+const widgetScaffoldScript = `<script>
 // 数据只经 Hearth 只读代理（相对路径，页面内免密，密钥由服务端注入）；只能 GET。
 // 拿不到数据时显示「待配置」，不报错、不重试风暴。
 __PROXY_NOTE__
@@ -67,16 +67,18 @@ function getJSON(path){
   });
 }
 function $(id){ return document.getElementById(id); }
+function setText(id, v){ var el = $(id); if (el) el.textContent = v; }
 function setDot(kind){ $('dot').className = 'dot' + (kind ? ' ' + kind : ''); }
 function clock(d){ function two(n){ return (n < 10 ? '0' : '') + n; } return two(d.getHours()) + ':' + two(d.getMinutes()); }
 function load(){
   getJSON('').then(function(d){
     // TODO: 按真实字段填下面几项
-    $('hero').textContent = '—'; $('unit').textContent = ''; $('capn').textContent = '';
-    $('row1').textContent = '—'; $('row2').textContent = '—';
-    $('meta').textContent = clock(new Date()); setDot('ok');
+    setText('hero', '—'); setText('unit', ''); setText('capn', '已连接');
+    setText('kpi1', '—'); setText('kpi2', '—');
+    setText('row1', '—'); setText('row2', '—'); setText('row3', '—'); setText('row4', '—');
+    setText('meta', clock(new Date())); setDot('ok');
   }).catch(function(e){
-    $('capn').textContent = e.status === 401 ? '待配置密钥：设置 › 应用详情 › 集成的 API' : ('取数失败：HTTP ' + (e.status || '?'));
+    setText('capn', e.status === 401 ? '待配置密钥：设置 › 应用详情 › 集成的 API' : ('取数失败：HTTP ' + (e.status || '?')));
     setDot('warn');
   });
 }
@@ -85,6 +87,96 @@ load();
 </body>
 </html>
 `
+
+const widgetScaffoldS = widgetScaffoldHead + `
+<body>
+<div class="w">
+  <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
+  <div class="body">
+    <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
+    <div class="capn" id="capn">加载中</div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+` + widgetScaffoldScript
+
+const widgetScaffoldM = widgetScaffoldHead + `
+<body>
+<div class="w">
+  <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
+  <div class="split">
+    <div class="col">
+      <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
+      <div class="capn" id="capn">加载中</div>
+    </div>
+    <div class="kpis stack">
+      <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
+      <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+    </div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+` + widgetScaffoldScript
+
+const widgetScaffoldL = widgetScaffoldHead + `
+<body>
+<div class="w">
+  <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
+  <div class="kpis" style="margin-top:8px">
+    <div class="kpi"><span>核心指标</span><strong id="kpi1">—</strong></div>
+    <div class="kpi"><span>次要指标</span><strong id="kpi2">—</strong></div>
+  </div>
+  <div class="capn" id="capn">加载中</div>
+  <div class="list">
+    <div class="row"><span class="x">项目一</span><span class="m" id="row1">—</span></div>
+    <div class="row"><span class="x">项目二</span><span class="m" id="row2">—</span></div>
+    <div class="row"><span class="x">项目三</span><span class="m" id="row3">—</span></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+` + widgetScaffoldScript
+
+const widgetScaffoldXL = widgetScaffoldHead + `
+<body>
+<div class="w">
+  <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
+  <div class="split">
+    <div class="col">
+      <div>
+        <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
+        <div class="capn" id="capn">加载中</div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
+        <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+      </div>
+    </div>
+    <div class="col" style="height:100%">
+      <div class="sect">明细列表</div>
+      <div class="list">
+        <div class="row"><span class="x">项目一</span><span class="m" id="row1">—</span></div>
+        <div class="row"><span class="x">项目二</span><span class="m" id="row2">—</span></div>
+        <div class="row"><span class="x">项目三</span><span class="m" id="row3">—</span></div>
+        <div class="row"><span class="x">项目四</span><span class="m" id="row4">—</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+` + widgetScaffoldScript
+
+func scaffoldTemplateForSize(size uikit.Size) string {
+	switch size {
+	case uikit.SizeS:
+		return widgetScaffoldS
+	case uikit.SizeL:
+		return widgetScaffoldL
+	case uikit.SizeXL:
+		return widgetScaffoldXL
+	default:
+		return widgetScaffoldM
+	}
+}
 
 // WidgetScaffold renders the starting page for one size. appID and
 // integration fill the proxy path; empty ones stay as the placeholders
@@ -111,7 +203,7 @@ func WidgetScaffold(size uikit.Size, appID, integration string) string {
 		"__APP__", orPlaceholder(url.PathEscape(appID), "<app_id>"),
 		"__INTEGRATION__", orPlaceholder(url.PathEscape(integration), "<integration>"),
 	)
-	return r.Replace(widgetScaffoldHTML)
+	return r.Replace(scaffoldTemplateForSize(size))
 }
 
 func orPlaceholder(v, ph string) string {
@@ -154,7 +246,7 @@ func ScaffoldLintFindings(size uikit.Size, appID, integration string) []widgetli
 }
 
 const previewScaffoldHTML = `<!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-orient="__ORIENT__">
 <head>
 <meta charset="utf-8">
 <title>交互预览</title>
@@ -163,16 +255,26 @@ const previewScaffoldHTML = `<!doctype html>
    常用 kit 变量：文字 --t1/--t2/--t3 ｜ 强调 --accent ｜ 状态 --ok/--warn/--bad ｜ 面与线 --card-2/--line-2/--track ｜ 半透明 color-mix(in oklch, var(--accent) 18%, transparent) */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);min-width:0;gap:10px}
+.w{display:flex;flex-direction:column;height:100%;padding:var(--pad);color:var(--t1);font-family:var(--font);font-variant-numeric:tabular-nums;min-width:0;gap:10px}
 .hd{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--t1);flex:none;min-width:0}
-.hd .meta{margin-left:auto;font-size:11px;font-weight:400;color:var(--t3);white-space:nowrap}
+.hd .ttl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .meta{margin-left:auto;font-size:11px;font-weight:400;color:var(--t3);white-space:nowrap;flex:none}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;min-width:0}
+.kpi{background:var(--card-2);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi span{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.1;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scroller{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+[data-orient=landscape] .scroller{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
 .item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--card-2);border:1px solid var(--line-2);color:inherit;text-decoration:none;min-width:0}
 .item:hover{border-color:var(--accent)}
 .item .main{flex:1;min-width:0}
 .item .t{font-size:13px;font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .sub{font-size:11px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .m{font-size:11px;color:var(--t3);white-space:nowrap;flex:none}
+.actions{display:flex;align-items:center;gap:8px;flex:none;padding-top:4px;border-top:1px solid var(--line-2)}
+.act{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--card-2);color:var(--t1);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.act:hover{border-color:var(--accent)}
+.act.pri{margin-left:auto;background:var(--accent);border-color:var(--accent);color:var(--canvas)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex:none}
 .dot.ok{background:var(--ok)}
 .dot.warn{background:var(--warn)}
@@ -181,8 +283,16 @@ html,body{height:100%}
 </head>
 <body>
 <div class="w">
-  <div class="hd"><span class="dot" id="dot"></span><span id="title">交互预览</span><span class="meta" id="meta"></span></div>
+  <div class="hd"><span class="dot" id="dot"></span><span class="ttl" id="title">交互预览</span><span class="meta" id="meta"></span></div>
+  <div class="kpis">
+    <div class="kpi"><span>概览一</span><strong id="kpi1">—</strong></div>
+    <div class="kpi"><span>概览二</span><strong id="kpi2">—</strong></div>
+  </div>
   <div class="scroller" id="list"><div class="state" id="state">加载中</div></div>
+  <div class="actions">
+    <button type="button" class="act" id="refreshBtn">刷新</button>
+    <a class="act pri" id="openApp" href="#" target="_blank" rel="noopener">打开应用 ↗</a>
+  </div>
 </div>
 <script>
 // 数据只经 Hearth 只读代理（相对路径，页面内免密，密钥由服务端注入）；只能 GET。
@@ -199,7 +309,8 @@ function $(id){ return document.getElementById(id); }
 function setDot(kind){ $('dot').className = 'dot' + (kind ? ' ' + kind : ''); }
 function load(){
   getJSON('').then(function(d){
-    // TODO: 按真实字段渲染列表项，每项可用 <a class="item" href="..." target="_blank" rel="noopener">
+    // TODO: 按真实字段填摘要并渲染列表项，每项可用 <a class="item" href="..." target="_blank" rel="noopener">
+    $('kpi1').textContent = '—'; $('kpi2').textContent = '—';
     $('state').textContent = '已连接（待填充字段）';
     setDot('ok');
   }).catch(function(e){
@@ -207,6 +318,7 @@ function load(){
     setDot('warn');
   });
 }
+$('refreshBtn').addEventListener('click', load);
 load();
 </script>
 </body>

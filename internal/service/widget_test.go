@@ -34,6 +34,18 @@ func TestKitCSS(t *testing.T) {
 			t.Errorf("missing base rule %q", base)
 		}
 	}
+	if !strings.Contains(desktop, "font-variant-numeric:tabular-nums") {
+		t.Error("kit base must enable tabular-nums")
+	}
+	for _, want := range []string{
+		":root[data-size=s]{--pad:14px;--hero:34px}",
+		":root[data-size=xl]{--pad:20px;--hero:44px}",
+		".kpis{", ".kpi{", ".split{", ".skel{", ".dot.warn{",
+	} {
+		if !strings.Contains(desktop, want) {
+			t.Errorf("desktop output missing %q", want)
+		}
+	}
 	if strings.Contains(desktop, ".stats strong{font-size:18px}") {
 		t.Error("desktop must drop the phone-only .stats rule")
 	}
@@ -55,7 +67,13 @@ func TestKitCSS(t *testing.T) {
 	if !strings.HasSuffix(lines[1], `--pad:12px;--hero:32px}`) {
 		t.Fatalf("root line tail = %q", lines[1])
 	}
-	for _, want := range []string{".stats strong{font-size:18px}", ".spark{height:38%}"} {
+	for _, want := range []string{
+		".stats strong{font-size:18px}",
+		".spark{height:38%}",
+		".kpi strong{font-size:17px}",
+		":root[data-size=s]{--pad:12px;--hero:28px}",
+		":root[data-size=l],:root[data-size=xl]{--pad:14px;--hero:34px}",
+	} {
 		if !strings.Contains(phone, want) {
 			t.Errorf("phone output missing %q", want)
 		}

@@ -96,10 +96,7 @@ func NewWidgetDataPuller(ui *UIService, every time.Duration) *WidgetDataPuller {
 	// The process client's transport, so the machine's proxy settings apply;
 	// the puller's own timeout; a redirect is not followed, because where it
 	// leads is another address than the one declared.
-	var transport http.RoundTripper
-	if ui.d.HTTP != nil {
-		transport = ui.d.HTTP.Transport
-	}
+	transport := localBypassTransport(ui.d.HTTP)
 	return &WidgetDataPuller{
 		ui: ui, every: every, timeout: timeout,
 		client: &http.Client{
