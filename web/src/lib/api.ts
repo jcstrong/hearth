@@ -1,4 +1,5 @@
 import type {
+  AgentConnectInfo,
   AppContext,
   AppearancePatch,
   AppMetaPatch,
@@ -149,6 +150,7 @@ const appOf = (call: Promise<HomeApp>): Promise<HomeApp> => call.then(normalizeH
 /** Every call is a thin wrapper over one route in batch plan §3.4. */
 export const api = {
   systemInfo: () => request<SystemInfo>('GET', '/api/system/info'),
+  agentConnect: () => request<AgentConnectInfo>('GET', '/api/agent/connect'),
   uiSpec: () => request<UISpec>('GET', '/api/ui/spec'),
   homeApps: async (): Promise<HomeApp[]> => (await request<HomeApp[]>('GET', '/api/ui/apps')).map(normalizeHomeApp),
   appContext: async (id: string): Promise<AppContext> => {

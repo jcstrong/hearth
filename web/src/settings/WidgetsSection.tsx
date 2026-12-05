@@ -472,9 +472,20 @@ function EmbedCheckLine({ appId, name, app }: { appId: string; name: string; app
       <span className="st-lb">检查</span>
       <span className={kind === 'blocked' ? 'ap-refused' : undefined}>{embedCheckText(check)}</span>
       {kind === 'blocked' && (
-        <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
-          打开应用
-        </button>
+        <>
+          {app.kind !== 'builtin' && (
+            <button
+              type="button"
+              className="btn sm pri"
+              onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 agent 的提示词')}
+            >
+              改让 agent 制作同源预览
+            </button>
+          )}
+          <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
+            打开应用
+          </button>
+        </>
       )}
     </div>
   )

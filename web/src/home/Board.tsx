@@ -91,7 +91,7 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
   const horizontal = metrics.bandRows > 0
   const phone = metrics.device === 'phone'
   const items = draftItems ?? layout?.items ?? NO_ITEMS
-  const empty = apps.length === 0
+  const empty = !editing && items.length === 0
   const { cols, bandRows, cell, gap } = metrics
 
   // The layout's grid as this screen packs it: the same layout can have

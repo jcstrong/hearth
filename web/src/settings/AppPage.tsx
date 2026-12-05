@@ -91,8 +91,8 @@ const MUTE_SEGMENTS = [
 ] as const
 
 /** Copies and says so; a copy that did not work says that too. */
-function copy(text: string): void {
-  void copyText(text).then((ok) => showToast(ok ? '已复制' : '复制失败，请手动复制'))
+function copy(text: string, done = '已复制'): void {
+  void copyText(text).then((ok) => showToast(ok ? done : '复制失败，请手动复制'))
 }
 
 export function AppPage({ appId }: { appId: string }) {
@@ -606,6 +606,10 @@ function AppPageBody({
           <div className="st-meta">{heroMeta(ctx, now)}</div>
         </div>
         <div className="st-hero-act">
+          <button type="button" className="btn sm pri" onClick={() => copy(ctx.prompt, '已复制给 agent 的提示词')}>
+            <CopyIcon />
+            复制给 agent
+          </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
             打开应用
             <ExternalIcon />
@@ -934,20 +938,9 @@ function AppPageBody({
         </div>
       </section>
 
-      <section>
-        <div className="st-card">
-          <div className="st-danger-zone">
-            <div className="st-tx">
-              <div className="st-tt">
-                <span className="st-nm">继续制作或修改这个应用</span>
-              </div>
-              <div className="st-ds">复制一段短提示词，把 agent 送到 hearth task open 接手这个应用</div>
-            </div>
-            <button type="button" className="btn pri" onClick={() => copy(ctx.prompt)}>
-              复制给 agent 的提示词
-            </button>
-          </div>
-          {app.kind !== 'builtin' && (
+      {app.kind !== 'builtin' && (
+        <section>
+          <div className="st-card">
             <div className="st-danger-zone">
               <div className="st-tx">
                 <div className="st-tt ap-bad">
@@ -965,9 +958,9 @@ function AppPageBody({
                 删除应用
               </button>
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </>
   )
 }

@@ -4,7 +4,7 @@ import { MenuShell, type MenuClose } from '../home/ContextMenu'
 import { refocus } from '../home/keyboard'
 import { CloseIcon } from '../home/icons'
 import { api } from '../lib/api'
-import { copyText } from '../lib/clipboard'
+import { copyAsyncText, copyText } from '../lib/clipboard'
 import { appSource, sourceLine } from '../lib/source'
 import type { Candidate, DeletedApp, HomeApp } from '../lib/types'
 import { shortUrl } from '../panels/format'
@@ -78,6 +78,24 @@ function useAdopt(): { adopting: string | null; adopt: (c: Candidate) => Promise
     }
   }
   return { adopting, adopt }
+}
+
+/** Adopts a discovery candidate, places it on the board, and copies the widget prompt. */
+async function adoptAndCopyForAgent(c: Candidate): Promise<void> {
+  try {
+    const { ok, text } = await copyAsyncText(async () => {
+      const app = await api.adoptCandidate(c.id)
+      markAdopted(app.id)
+      await refreshApps()
+      addFromLibrary({ kind: 'app', appId: app.id })
+      void refreshCandidates()
+      return api.agentPrompt(app.id, 'widget')
+    })
+    if (ok) showToast('已采纳并复制组件需求')
+    else showToast('已采纳，但复制失败，点此重试复制', { copyable: true, copyText: text })
+  } catch (e) {
+    toastError(e)
+  }
 }
 
 /** Brings a deleted app back from「发现 · 未采纳」and places it on the board. */
@@ -647,6 +665,18 @@ function CandidateEntries({ c }: { c: Candidate }) {
         }}
       >
         添加到主屏
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="mi"
+        aria-busy={adopting === c.id || undefined}
+        onClick={() => {
+          closeLibraryMenu()
+          void adoptAndCopyForAgent(c)
+        }}
+      >
+        采纳并复制给 agent
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void openCandidateSettings(c)}>
         应用设置…

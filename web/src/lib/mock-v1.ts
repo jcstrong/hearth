@@ -7,6 +7,7 @@ import { libIconUrl } from './favicon'
 import { MOCK_HOSTNAME, MOCK_LAN_IP, networkScenario } from './mock-network'
 import { pushConfigured } from './mock-push-routes'
 import type {
+  AgentConnectInfo,
   BarkDevice,
   Candidate,
   DiagnosticCheck,
@@ -754,6 +755,72 @@ export function agentPromptText(appId: string, name: string, task: AgentPromptTa
     '',
     '我的需求：',
   ].join('\n')
+}
+
+/** The mock's copy of GET /api/agent/connect (internal/service/agent_connect.go). */
+export function agentConnectView(displayName?: string): AgentConnectInfo {
+  const host = HOSTNAME
+  const name = displayName || host
+  const exe = MOCK_AGENT_EXE
+  const lanUrl = `http://${MOCK_LAN_IP}:7700/`
+  const remoteUrl = `https://${HOSTNAME}.${REMOTE_HOST}/`
+  const mcpLocal = `claude mcp add hearth -- ${exe} mcp`
+  const mcpSSH = `claude mcp add hearth -- ssh hearth ${exe} mcp`
+  const skillCmd = `${exe} skill`
+  const hostBlock = [
+    `- 宿主机：${name}（${host}）`,
+    `- 局域网地址：${lanUrl}`,
+    `- 远程 HTTPS 地址（Tailscale）：${remoteUrl}`,
+    `- Hearth 二进制路径：${exe}`,
+  ].join('\n')
+  const sshSelfHeal = [
+    `1. 优先确认是否已挂载 Hearth MCP（\`mcp__hearth__*\` 工具存在）或就在这台宿主机本机运行（可执行 \`${exe}\`）。`,
+    '2. 若你在我的个人电脑（非宿主机）上，先静默探测已有 `~/.ssh/config`（优先 `Host hearth` 别名）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。已通则直接执行第 4 步，不要打扰我。',
+    '3. 若 SSH 尚未免密打通，**严格红线：严禁在对话中索要服务器密码或执行明文密码登录**：',
+    '   - 若还不知道目标地址，只向我询问 `<user>@<host>`；',
+    '   - 检查 `~/.ssh/id_ed25519.pub`，没有就运行 `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；',
+    '   - 在 `~/.ssh/config` 自动追加 `Host hearth` 块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`）；',
+    '   - 只给我唯一一行命令让我在自己终端敲一次：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；',
+    '   - 等我回复「好了」后，自动复测 `ssh -o BatchMode=yes hearth true`。',
+    '4. 连接打通后，优先把 Hearth 挂成 MCP 方便后续对话直接调用：',
+    `   - 本机：\`${mcpLocal}\``,
+    `   - 跨机 SSH：\`${mcpSSH}\``,
+    `   完成后调用一次 \`app_list\`（或 \`${exe} app list\`）确认接入成功并向我汇报。`,
+  ].join('\n')
+
+  return {
+    hostname: host,
+    display_name: name,
+    exe,
+    lan_url: lanUrl,
+    remote_url: remoteUrl,
+    mcp_command_local: mcpLocal,
+    mcp_command_ssh: mcpSSH,
+    skill_command: skillCmd,
+    connect_prompt: [
+      '请帮我把你连接到我的 Hearth（个人主屏与应用底座），以后我让你做个人网页、小工具或仪表盘时，都直接托管到这台 Hearth 上。',
+      '',
+      hostBlock,
+      '',
+      '请按以下顺序自动完成接入与自检：',
+      sshSelfHeal,
+    ].join('\n'),
+    publish_prompt: [
+      '【Hearth 任务】在我的 Hearth 上构建并发布第一个自建应用。',
+      '',
+      hostBlock,
+      '',
+      '接入方式（先选通一种）：',
+      sshSelfHeal,
+      '',
+      '构建与发布规范：',
+      `- 静态站点用 \`app_publish\`（\`static_path\`）或 \`${exe} app publish --static <dir> --name "<Name>"\`；带后端的服务只监听 \`127.0.0.1:<port>\` 并用 \`app_publish\` / \`hearth app publish --port <port>\` 发布。`,
+      '- 预览地址 `preview_url` 统一填 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP / Tailscale HTTPS 自动重写）；若使用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。',
+      '- 顺手给新应用配一个伴生主屏组件（优先 `source=template` 的 `metric`/`list`/`status`，需要自定义视觉时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check`）。',
+      '',
+      '我想做的第一个应用：',
+    ].join('\n'),
+  }
 }
 
 // ------------------------------------------------------- region pages

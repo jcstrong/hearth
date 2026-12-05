@@ -2,10 +2,12 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { HearthLogo } from '../home/Topbar'
 import { TimeMachineIcon } from '../home/icons'
 import { api } from '../lib/api'
+import { copyAsyncText, copyText } from '../lib/clipboard'
+import type { AgentConnectInfo } from '../lib/types'
 import { toastError } from '../panels/revert'
 import { closeSettings, setState, setUI, showToast, useStore } from '../state/store'
 import { IconPicker } from './IconPicker'
-import { SlidersIcon } from './icons'
+import { CodeIcon, CopyIcon, SlidersIcon } from './icons'
 import { lookSummary, modeLabel } from './look'
 import { Footnote, Lead, LeadRight, SectionHead } from './parts'
 import { nameHint, schemeName } from './shell'
@@ -23,6 +25,20 @@ export function GeneralPage() {
   const [name, setName] = useState(() => settings?.display_name ?? '')
   // Whether the icon picker is open in a row under the Favicon row.
   const [iconOpen, setIconOpen] = useState(false)
+  const [connect, setConnect] = useState<AgentConnectInfo | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api
+      .agentConnect()
+      .then((info) => {
+        if (live) setConnect(info)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [settings?.display_name])
 
   // An outside change (a revert in the change log, another tab) refreshes the
   // field; typing is not clobbered because the value only moves when it differs.
@@ -64,6 +80,29 @@ export function GeneralPage() {
   const openSnapshots = (): void => {
     closeSettings()
     setUI({ panel: 'snapshots' })
+  }
+
+  const copyConnectPrompt = (): void => {
+    if (connect) {
+      void copyText(connect.connect_prompt).then((ok) => {
+        if (ok) showToast('已复制接入指令')
+        else showToast('复制失败，点此重试复制', { copyable: true, copyText: connect.connect_prompt })
+      })
+      return
+    }
+    void copyAsyncText(() => api.agentConnect().then((info) => info.connect_prompt))
+      .then(({ ok, text }) => {
+        if (ok) showToast('已复制接入指令')
+        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      })
+      .catch(toastError)
+  }
+
+  const copyCommand = (cmd: string): void => {
+    void copyText(cmd).then((ok) => {
+      if (ok) showToast('已复制命令')
+      else showToast('复制失败，点此重试复制', { copyable: true, copyText: cmd })
+    })
   }
 
   return (
@@ -116,6 +155,72 @@ export function GeneralPage() {
               <IconPicker value={favicon} onChange={saveFavicon} />
             </div>
           )}
+        </div>
+      </section>
+      <section>
+        <SectionHead title="连接 AI Agent" meta="MCP / CLI / SSH" />
+        <div className="st-card">
+          <Lead
+            icon={<CodeIcon />}
+            title="连接 AI Agent"
+            desc="把接入指令发给 Claude Code 等 Agent，自动完成本机或跨机 SSH 免密连接与 MCP 挂载"
+          />
+          <div className="st-sub">
+            <div className="st-actions">
+              <button type="button" className="btn pri" onClick={copyConnectPrompt}>
+                <CopyIcon />
+                复制接入指令（发给你的 Agent 自动配置）
+              </button>
+            </div>
+            <details className="st-agent-details">
+              <summary>手动配置命令（MCP / Skill）</summary>
+              {connect ? (
+                <div className="st-agent-cmds">
+                  <div className="st-agent-cmd">
+                    <span className="st-lb">本机 MCP</span>
+                    <code className="st-code">{connect.mcp_command_local}</code>
+                    <button
+                      type="button"
+                      className="btn sm icon-only"
+                      aria-label="复制本机 MCP 命令"
+                      title="复制本机 MCP 命令"
+                      onClick={() => copyCommand(connect.mcp_command_local)}
+                    >
+                      <CopyIcon />
+                    </button>
+                  </div>
+                  <div className="st-agent-cmd">
+                    <span className="st-lb">跨机 SSH</span>
+                    <code className="st-code">{connect.mcp_command_ssh}</code>
+                    <button
+                      type="button"
+                      className="btn sm icon-only"
+                      aria-label="复制跨机 SSH MCP 命令"
+                      title="复制跨机 SSH MCP 命令"
+                      onClick={() => copyCommand(connect.mcp_command_ssh)}
+                    >
+                      <CopyIcon />
+                    </button>
+                  </div>
+                  <div className="st-agent-cmd">
+                    <span className="st-lb">内置 Skill</span>
+                    <code className="st-code">{connect.skill_command}</code>
+                    <button
+                      type="button"
+                      className="btn sm icon-only"
+                      aria-label="复制 Skill 命令"
+                      title="复制 Skill 命令"
+                      onClick={() => copyCommand(connect.skill_command)}
+                    >
+                      <CopyIcon />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="st-note">加载中…</p>
+              )}
+            </details>
+          </div>
         </div>
       </section>
       <section>

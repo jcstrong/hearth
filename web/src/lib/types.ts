@@ -877,6 +877,18 @@ export interface SystemInfo {
   version: string
   display_name: string
 }
+export interface AgentConnectInfo {
+  hostname: string
+  display_name: string
+  exe: string
+  lan_url?: string
+  remote_url?: string
+  mcp_command_local: string
+  mcp_command_ssh: string
+  skill_command: string
+  connect_prompt: string
+  publish_prompt: string
+}
 export interface UISpec {
   version: string
   sizes: Record<Size, [number, number]>

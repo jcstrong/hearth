@@ -240,5 +240,5 @@ html:has(.home[data-flow=horizontal]) { overscroll-behavior-y: none; }
 .brand .hp .dot.warn{background:var(--warn-dot)}
 .brand .hp .dot.bad{background:var(--bad)}
 .home-head .tb .ib[aria-expanded=true]{background:var(--card-2)}
-.empty .acts{display:flex;gap:8px;margin-top:auto}
+.empty .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .empty .acts .btn{margin-top:0}

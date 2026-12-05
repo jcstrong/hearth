@@ -55,6 +55,14 @@
 
 ## 快速开始
 
+### 推荐：把 Skill 交给你的 AI Agent 自动安装并接入
+
+还没安装 Hearth？直接把本仓库的 [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md) 交给 Claude Code、Cursor、Codex 等 AI Agent，说一句：
+
+> 「按这份 Skill 帮我把 Hearth 装到我的机器上并接入。」
+
+Agent 会自动检测本机或跨机环境；如果是跨机部署，会静默探测 SSH 并在**绝不索要服务器密码**的前提下引导你完成一次 `ssh-copy-id`，随后自动安装启动 Hearth 并挂载 MCP。
+
 ### 从源码构建
 
 需要 **Go 1.27+** 与 **Node.js 24+**（仅构建前端需要，运行时无需 Node）。
@@ -92,7 +100,7 @@ make build
 
 ## 连接你的 AI Agent
 
-Hearth 从第一天起就围绕「让 Agent 顺手使用」而设计。以 Claude Code 为例，只需接入 MCP：
+Hearth 从第一天起就围绕「让 Agent 顺手使用」而设计。安装启动后，可以在 **设置 › 通用 ›「连接 AI Agent」** 一键复制接入指令发给 Agent 自动配置，也可以运行 `hearth skill` 输出完整 [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md) 与当前宿主机信息，或直接手动挂载 MCP：
 
 ```bash
 claude mcp add hearth -- hearth mcp

@@ -421,6 +421,32 @@ test('mock agent prompt matches the Go contract fixture word for word', async ()
   assert.equal(bad.status, 400)
 })
 
+test('contract: mock GET /api/agent/connect returns AgentConnectInfo', async () => {
+  const r = await mockRequest('GET', '/api/agent/connect')
+  assert.equal(r.status, 200)
+  const info = r.body as Record<string, string>
+  for (const key of [
+    'hostname',
+    'display_name',
+    'exe',
+    'lan_url',
+    'remote_url',
+    'mcp_command_local',
+    'mcp_command_ssh',
+    'skill_command',
+    'connect_prompt',
+    'publish_prompt',
+  ]) {
+    assert.ok(typeof info[key] === 'string' && info[key].length > 0, `expected non-empty ${key}`)
+  }
+  assert.ok(info.connect_prompt.includes('ssh-copy-id'))
+  assert.ok(info.connect_prompt.includes('BatchMode=yes'))
+  assert.ok(info.connect_prompt.includes('Host hearth'))
+  assert.ok(info.connect_prompt.includes(info.mcp_command_local))
+  assert.ok(info.publish_prompt.includes('local_url'))
+  assert.ok(info.publish_prompt.includes('widget_set --as-preview'))
+})
+
 test('mock region page HTML (batch plan §4.6)', () => {
   const tokens = { t1: 'x', accent: 'y' }
   const html = (size: 's' | 'm' | 'l' | 'xl', device: 'desktop' | 'phone' = 'desktop') => mockWidgetHtml('jjz', '进京证 <管家>', 'status', size, device, 'dark', tokens)

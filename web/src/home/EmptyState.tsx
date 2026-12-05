@@ -1,23 +1,21 @@
-import { copyText } from '../lib/clipboard'
-import { enterEdit, setUI, showToast } from '../state/store'
+import { api } from '../lib/api'
+import { copyAsyncText } from '../lib/clipboard'
+import { toastError } from '../panels/revert'
+import { openSettings, showToast } from '../state/store'
 
-export const AGENT_DOCS_COMMAND = 'hearth agent-docs'
-
-async function copyCommand(): Promise<void> {
-  if (await copyText(AGENT_DOCS_COMMAND)) showToast('已复制')
-  else showToast(`复制失败，请手动输入 ${AGENT_DOCS_COMMAND}`)
-}
-
-/** 「添加应用」: start editing with the add-app drawer open (batch plan §3.11). */
-function addApp(): void {
-  if (enterEdit()) setUI({ panel: 'library' })
+function copyPublishPrompt(): void {
+  void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
+    .then(({ ok, text }) => {
+      if (ok) showToast('已复制给 agent 的提示词')
+      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+    })
+    .catch(toastError)
 }
 
 /**
- * Shown in the grid when there is no app at all: one m-size card (visual
- * direction §10.5). The slot is positioned by the caller, like a tile. Two
- * buttons share the bottom row: copy the agent-docs command, or go straight
- * into 「添加应用」.
+ * Shown in the grid when there is no placed block while not editing: one
+ * m-size card (visual direction §10.5). The slot is positioned by the caller,
+ * like a tile.
  */
 export function EmptyState({ left, top, width, height }: { left: number; top: number; width: number; height: number }) {
   return (
@@ -27,13 +25,13 @@ export function EmptyState({ left, top, width, height }: { left: number; top: nu
     >
       <div className="t w">
         <h2>还没有应用</h2>
-        <p>让你的 agent 运行 {AGENT_DOCS_COMMAND}，按说明发布网页</p>
+        <p>复制提示词给你的 AI Agent 发布第一个应用，或先打开设置连接 Agent</p>
         <div className="acts">
-          <button type="button" className="btn" onClick={() => void copyCommand()}>
-            复制命令
+          <button type="button" className="btn pri" onClick={copyPublishPrompt}>
+            复制给 agent 发布首个应用
           </button>
-          <button type="button" className="btn pri" onClick={addApp}>
-            添加应用
+          <button type="button" className="btn" onClick={() => openSettings({ page: 'general' })}>
+            打开设置连接 Agent
           </button>
         </div>
       </div>
