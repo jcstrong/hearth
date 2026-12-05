@@ -140,19 +140,19 @@ const ShootBudget = 60 * time.Second
 
 // WidgetShootShot is one size × mode rendering outcome.
 type WidgetShootShot struct {
-	Mode        string `json:"mode"`
-	Size        string `json:"size"`
-	Measured    bool   `json:"measured"`
-	Pass        bool   `json:"pass"`
+	Mode         string `json:"mode"`
+	Size         string `json:"size"`
+	Measured     bool   `json:"measured"`
+	Pass         bool   `json:"pass"`
 	OverflowX    int    `json:"overflow_x"`
 	OverflowY    int    `json:"overflow_y"`
 	Empty        bool   `json:"empty"`
 	RuntimeError string `json:"runtime_error,omitempty"`
 	PNG          string `json:"png"`
-	PNGSaved    bool   `json:"png_saved"`
-	ReportSaved bool   `json:"report_saved"`
-	ElapsedMS   int64  `json:"elapsed_ms"`
-	Note        string `json:"note,omitempty"`
+	PNGSaved     bool   `json:"png_saved"`
+	ReportSaved  bool   `json:"report_saved"`
+	ElapsedMS    int64  `json:"elapsed_ms"`
+	Note         string `json:"note,omitempty"`
 }
 
 // WidgetShootResult is the structured result returned by WidgetShoot.
