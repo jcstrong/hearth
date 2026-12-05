@@ -42,6 +42,7 @@ func (m *memTailnet) SetServeConfig(_ context.Context, raw []byte, _ string) err
 	m.raw = string(raw)
 	return nil
 }
+func (m *memTailnet) Refused(context.Context) (bool, error) { return false, nil }
 
 type prober map[int]netprobe.Binding
 

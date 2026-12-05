@@ -66,7 +66,8 @@ const (
 	// shows the network state does not wait on a stuck daemon.
 	tailnetLookTimeout = 3 * time.Second
 	// deniedMemory is how long a refused write counts as "no permission"
-	// after the fact. Reads may stay allowed, so nothing else shows it.
+	// after the fact. Reads may stay allowed, so where tailscaled's rule
+	// cannot be read in advance nothing else shows it.
 	deniedMemory = 10 * time.Minute
 	// settingRemoteSelf is the JSON selfRecord of the entry Hearth wrote
 	// for itself; "" when Hearth has none.
@@ -130,20 +131,38 @@ func (s *AppService) tailnetStatus(ctx context.Context) (tailscale.Status, error
 	return l.Status, l.Err
 }
 
-// tailnetLookForUse is lookTailnet with a recent refused write taken into
-// account: tailscaled keeps answering reads while refusing writes to a user
-// who is not the operator, and for everything Hearth does with the result
-// that is the "denied" state all the same.
+// tailnetLookForUse is lookTailnet with what is known about writing taken
+// into account: tailscaled keeps answering reads while refusing writes to a
+// user who is not the operator, and for everything Hearth does with the result
+// that is the "denied" state all the same. A refused write is remembered for
+// deniedMemory; where tailscaled's rule can be read in advance it is read at
+// every look, so nothing has to fail first and the state does not go away
+// with time, until a change of Hearth's was taken.
 func (s *AppService) tailnetLookForUse(ctx context.Context) tailnetLook {
 	l := s.lookTailnet(ctx)
-	if l.Err == nil && s.deniedRecently() {
-		return classifyTailnet(l.Status, fmt.Errorf("%w: the last write was refused", tailscale.ErrDenied))
+	if l.Err != nil {
+		return l
+	}
+	why := ""
+	if s.deniedRecently() {
+		why = "the last write was refused"
+	} else if !s.wrote.Load() {
+		cctx, cancel := context.WithTimeout(ctx, tailnetLookTimeout)
+		refused, err := s.d.Tailnet.Refused(cctx)
+		cancel()
+		// An answer that could not be had is no answer: a refused write will say.
+		if err == nil && refused {
+			why = "this user is not the operator"
+		}
+	}
+	if why != "" {
+		return classifyTailnet(l.Status, fmt.Errorf("%w: %s", tailscale.ErrDenied, why))
 	}
 	return l
 }
 
-func (s *AppService) noteDenied()  { s.deniedAt.Store(s.d.Now().UnixMilli()) }
-func (s *AppService) clearDenied() { s.deniedAt.Store(0) }
+func (s *AppService) noteDenied()  { s.deniedAt.Store(s.d.Now().UnixMilli()); s.wrote.Store(false) }
+func (s *AppService) clearDenied() { s.deniedAt.Store(0); s.wrote.Store(true) }
 
 func (s *AppService) deniedRecently() bool {
 	at := s.deniedAt.Load()

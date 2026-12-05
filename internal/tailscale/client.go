@@ -12,6 +12,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"os/user"
+	"runtime"
+	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -68,6 +73,8 @@ func StatusOf(err error) (code int, body string, ok bool) {
 // Client is a LocalAPI client bound to one unix socket.
 type Client struct {
 	http *http.Client
+	// socket is the daemon's socket, whose owner is the user it runs as.
+	socket string
 }
 
 // NewClient returns a client for socket; an empty path means DefaultSocket.
@@ -81,7 +88,7 @@ func NewClient(socket string) *Client {
 			return d.DialContext(ctx, "unix", socket)
 		},
 	}
-	return &Client{http: &http.Client{Transport: tr, Timeout: 10 * time.Second}}
+	return &Client{http: &http.Client{Transport: tr, Timeout: 10 * time.Second}, socket: socket}
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body []byte, hdr map[string]string) ([]byte, http.Header, error) {
@@ -175,4 +182,78 @@ func (c *Client) SetServeConfig(ctx context.Context, raw []byte, etag string) er
 	}
 	_, _, err := c.do(ctx, http.MethodPost, "/localapi/v0/serve-config", raw, hdr)
 	return err
+}
+
+// Prefs is the subset of /localapi/v0/prefs Hearth needs.
+type Prefs struct {
+	// OperatorUser is the user tailscale was told may operate it without
+	// root; "" when there is none.
+	OperatorUser string `json:"OperatorUser"`
+}
+
+// Prefs reads the daemon's preferences. Like every read, this is allowed to
+// any local user, not only the operator.
+func (c *Client) Prefs(ctx context.Context) (Prefs, error) {
+	var p Prefs
+	body, _, err := c.do(ctx, http.MethodGet, "/localapi/v0/prefs", nil, nil)
+	if err != nil {
+		return p, err
+	}
+	if err := json.Unmarshal(body, &p); err != nil {
+		return p, fmt.Errorf("localapi prefs: decode: %w", err)
+	}
+	return p, nil
+}
+
+// Refused reports whether tailscaled is known to refuse a change from this
+// process. On Linux its rule can be read in advance (writeRefused): the
+// preferences name the operator, and the owner of its socket is the user it
+// runs as. Anywhere else nothing is known until a change is tried, so this
+// answers false.
+func (c *Client) Refused(ctx context.Context) (bool, error) {
+	if runtime.GOOS != "linux" {
+		return false, nil
+	}
+	info, err := os.Stat(c.socket)
+	if err != nil {
+		return false, err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false, nil
+	}
+	p, err := c.Prefs(ctx)
+	if err != nil {
+		return false, err
+	}
+	return writeRefused(uint32(os.Getuid()), st.Uid, p.OperatorUser, uidOfUser), nil
+}
+
+// writeRefused is tailscaled's rule on Linux for a change from a process run
+// by me: root may, so may the operator by name, and so may the user tailscaled
+// itself runs as when that is not root; anyone else may only read. It has no
+// local admin group to ask.
+func writeRefused(me, daemon uint32, operator string, operatorUID func(string) (uint32, bool)) bool {
+	if me == 0 || (daemon != 0 && me == daemon) {
+		return false
+	}
+	if operator == "" {
+		return true
+	}
+	uid, ok := operatorUID(operator)
+	return !ok || uid != me
+}
+
+// uidOfUser is the uid of a user by name, looked up the way tailscaled looks
+// its operator up.
+func uidOfUser(name string) (uint32, bool) {
+	u, err := user.Lookup(name)
+	if err != nil {
+		return 0, false
+	}
+	uid, err := strconv.ParseUint(u.Uid, 10, 32)
+	if err != nil {
+		return 0, false
+	}
+	return uint32(uid), true
 }

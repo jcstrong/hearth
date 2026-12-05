@@ -25,6 +25,10 @@ type fakeTailnet struct {
 	writes int
 	// denied makes every call answer 403, as tailscaled does for a user who is not the operator.
 	denied bool
+	// knownRefused makes Refused say tailscaled would refuse a change from
+	// this process: its rule read in advance, for a user who is not the
+	// operator, before any write has failed.
+	knownRefused bool
 	// conflictOnce makes the first write fail with 412 to exercise the retry.
 	conflictOnce bool
 	down         bool
@@ -49,6 +53,8 @@ func (f *fakeTailnet) Status(context.Context) (tailscale.Status, error) {
 	st.Self.TailscaleIPs = f.ips
 	return st, nil
 }
+
+func (f *fakeTailnet) Refused(context.Context) (bool, error) { return f.knownRefused, nil }
 
 func (f *fakeTailnet) GetServeConfig(context.Context) ([]byte, string, error) {
 	return []byte(f.raw), itoa(f.etag), nil

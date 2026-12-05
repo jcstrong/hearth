@@ -33,6 +33,10 @@ type Tailnet interface {
 	Status(ctx context.Context) (tailscale.Status, error)
 	GetServeConfig(ctx context.Context) (raw []byte, etag string, err error)
 	SetServeConfig(ctx context.Context, raw []byte, etag string) error
+	// Refused says whether tailscaled is known in advance to refuse a change
+	// from this process. False where that cannot be told; a refused write is
+	// then how Hearth finds out.
+	Refused(ctx context.Context) (bool, error)
 }
 
 // Deps are the external capabilities injected into the services.
@@ -233,8 +237,13 @@ type AppService struct {
 	// deniedAt is when tailscaled last refused a write from this process
 	// (ms), 0 if it never did. Reading the serve config may be allowed where
 	// changing it is not, so a refused write is how Hearth finds out that
-	// this user is not the operator.
+	// this user is not the operator where its rule cannot be read in advance.
 	deniedAt atomic.Int64
+	// wrote is set once tailscaled has taken a change from this process, and
+	// cleared when it refuses one. While it is set its rule is not read: the
+	// change it took settles the question, whatever the rule looks like from
+	// here.
+	wrote atomic.Bool
 }
 
 // List returns all non-deleted apps. The result is never nil.

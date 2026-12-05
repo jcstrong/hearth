@@ -154,3 +154,60 @@ func TestOtherStatusesStayStatusErrors(t *testing.T) {
 		t.Fatalf("err = %v, want a plain *StatusError 500", err)
 	}
 }
+
+func TestPrefsReadsTheOperator(t *testing.T) {
+	c := startFake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/localapi/v0/prefs" || r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"OperatorUser":"alice","RunSSH":false,"WantUpdate":true}`))
+	})
+	p, err := c.Prefs(context.Background())
+	if err != nil || p.OperatorUser != "alice" {
+		t.Fatalf("got %+v, %v", p, err)
+	}
+	// Without an operator tailscaled leaves the field out altogether.
+	c = startFake(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"RunSSH":false}`)) })
+	if p, err = c.Prefs(context.Background()); err != nil || p.OperatorUser != "" {
+		t.Fatalf("no operator: got %+v, %v", p, err)
+	}
+}
+
+// The socket of the fake is the test's own, so a daemon running as this user
+// takes its changes whoever the operator is; where nothing can be read in
+// advance that reads the same. A socket that is not there is no answer.
+func TestRefusedOnASocketOfMyOwn(t *testing.T) {
+	c := startFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"OperatorUser":"someone-else"}`))
+	})
+	if refused, err := c.Refused(context.Background()); err != nil || refused {
+		t.Fatalf("Refused = %v, %v", refused, err)
+	}
+	if refused, _ := NewClient(filepath.Join(t.TempDir(), "missing.sock")).Refused(context.Background()); refused {
+		t.Fatal("a missing socket does not say refused")
+	}
+}
+
+func TestWriteRefusedIsTailscaledsRule(t *testing.T) {
+	uids := map[string]uint32{"alice": 1000, "bob": 1001}
+	operatorUID := func(name string) (uint32, bool) { uid, ok := uids[name]; return uid, ok }
+	for _, tc := range []struct {
+		name       string
+		me, daemon uint32
+		operator   string
+		want       bool
+	}{
+		{"root", 0, 0, "", false},
+		{"another user, no operator", 1000, 0, "", true},
+		{"the operator", 1000, 0, "alice", false},
+		{"someone else's operator", 1001, 0, "alice", true},
+		{"an operator that is gone", 1000, 0, "carol", true},
+		{"tailscaled run by me", 1000, 1000, "", false},
+		{"tailscaled run by me, another operator", 1000, 1000, "bob", false},
+	} {
+		if got := writeRefused(tc.me, tc.daemon, tc.operator, operatorUID); got != tc.want {
+			t.Errorf("%s: writeRefused = %v", tc.name, got)
+		}
+	}
+}

@@ -696,6 +696,68 @@ func TestAReservedWriteIsTheDeniedState(t *testing.T) {
 	}
 }
 
+func TestNoPermissionIsKnownBeforeAWriteFails(t *testing.T) {
+	// tailscaled's rule, read from its preferences, says this user is not
+	// the operator: the state is "denied" from the first look, at every look.
+	// Nothing has to fail first, and the reconcile does not try.
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.knownRefused, e.tn.writeDenied = true, true
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied || e.tn.writes != 0 {
+		t.Fatalf("tailscale = %+v after %d writes", ns.Tailscale, e.tn.writes)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied {
+		t.Fatalf("second look = %+v, want denied again", ns.Tailscale)
+	}
+	if err := e.svc.NewReconciler(time.Hour, time.Hour).Reconcile(bg); code(err) != "tailscale_denied" || e.tn.writes != 0 {
+		t.Fatalf("reconcile: %v after %d writes", err, e.tn.writes)
+	}
+	// A request of the user's still asks tailscaled itself, and gets refused.
+	e.seed(t, store.App{ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/", Port: 8333})
+	e.dial["127.0.0.1:8333"] = true
+	if _, err := e.svc.Apps.Expose(bg, "ssnm"); code(err) != "serve_write_failed" || !errors.Is(err, tailscale.ErrDenied) {
+		t.Fatalf("Expose with the rule and the write both refusing: %v", err)
+	}
+	if err := e.svc.Apps.ExposeSelf(bg); code(err) != "serve_write_failed" {
+		t.Fatalf("ExposeSelf with the rule and the write both refusing: %v", err)
+	}
+	// Granted: a change is taken, and the next look says connected.
+	e.tn.knownRefused, e.tn.writeDenied = false, false
+	if err := e.svc.Apps.ExposeSelf(bg); err != nil {
+		t.Fatalf("ExposeSelf once granted: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetConnected {
+		t.Fatalf("tailscale once granted = %+v, want connected", ns.Tailscale)
+	}
+}
+
+func TestAChangeTakenOutranksTheRule(t *testing.T) {
+	// The rule as read from here says refused, but tailscaled takes the
+	// change all the same (another version, another rule): from then on it is
+	// not said to refuse one, until it does.
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.knownRefused = true
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied {
+		t.Fatalf("tailscale under the rule = %+v, want denied", ns.Tailscale)
+	}
+	e.seed(t, store.App{ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/", Port: 8333})
+	e.dial["127.0.0.1:8333"] = true
+	if _, err := e.svc.Apps.Expose(bg, "ssnm"); err != nil {
+		t.Fatalf("Expose, the change taken all the same: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetConnected {
+		t.Fatalf("tailscale after the change was taken = %+v, want connected", ns.Tailscale)
+	}
+	e.tn.writeDenied = true
+	if _, err := e.svc.Apps.Unexpose(bg, "ssnm"); code(err) != "serve_write_failed" {
+		t.Fatalf("Unexpose, refused for real: %v", err)
+	}
+	if ns := e.state(t); ns.Tailscale.State != TailnetDenied {
+		t.Fatalf("tailscale after a refusal = %+v, want denied", ns.Tailscale)
+	}
+}
+
 func TestServeWriteFailureSaysWhatTailscaledSaid(t *testing.T) {
 	// A 403 is the operator, and only says where to see about it: tailscaled's
 	// words and the command are not for the message (the words are in the
