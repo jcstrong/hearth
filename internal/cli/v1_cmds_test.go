@@ -737,7 +737,7 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 		"--t1, --t2", "--scrim / --plate", "--font, --pad and --hero",
 		".w .wh .mini .meta .hero .capn .foot .bar .stats .spark .list .row .x .m",
 		"m 436x212, l 436x436, xl 884x436", "436x436", "width: 100% or flex",
-		"k = max(cardWidth / canvasWidth", "transform: scale(k), transform-origin: 0 0", "var(--pad)",
+		"k = min(1, cardWidth / canvasWidth", "transform: scale(k), transform-origin: 0 0", "var(--pad)",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)

@@ -33,14 +33,21 @@ html,body{height:100%}
 .body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:8px;margin-top:8px}
 .hero{font-size:var(--hero);font-weight:600;letter-spacing:-.03em;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:4px}
+/* .hero 仅放纯数字/比值；节点名、容器名、状态词等文本主焦点改用 .lead */
+.lead{font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .capn{font-size:12.5px;color:var(--t2);margin-top:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
+.split.m-split{grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);align-items:stretch}
 .split>.col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;align-content:center}
 .kpis.stack{grid-template-columns:1fr;gap:6px}
-.kpi{background:var(--card-2);border-radius:9px;padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi{background:var(--card-2);border-radius:9px;padding:6px 9px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kpi span{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi strong{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.1;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong{font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.15;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong.ok{color:var(--ok)}
+.kpi strong.warn{color:var(--warn)}
+.kpi strong.bad{color:var(--bad)}
+.panel{background:var(--card-2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .sect{font-size:11px;color:var(--t3);flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;margin-top:4px}
 .row{display:flex;align-items:center;gap:8px;min-height:26px;flex:1 1 0;font-size:12.5px;color:var(--t1);border-top:1px solid var(--line-2);min-width:0}
@@ -74,7 +81,7 @@ function load(){
   getJSON('').then(function(d){
     // TODO: 按真实字段填下面几项
     setText('hero', '—'); setText('unit', ''); setText('capn', '已连接');
-    setText('kpi1', '—'); setText('kpi2', '—');
+    setText('kpi1', '—'); setText('kpi2', '—'); setText('kpi3', '—'); setText('kpi4', '—');
     setText('row1', '—'); setText('row2', '—'); setText('row3', '—'); setText('row4', '—');
     setText('meta', clock(new Date())); setDot('ok');
   }).catch(function(e){
@@ -96,7 +103,10 @@ const widgetScaffoldS = widgetScaffoldHead + `
     <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
     <div class="capn" id="capn">加载中</div>
   </div>
-  <div class="foot" id="foot"></div>
+  <div class="kpis" style="flex:none;margin-top:auto">
+    <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
+    <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+  </div>
 </div>
 ` + widgetScaffoldScript
 
@@ -104,17 +114,21 @@ const widgetScaffoldM = widgetScaffoldHead + `
 <body>
 <div class="w">
   <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
-  <div class="split">
+  <div class="split m-split">
     <div class="col">
-      <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
-      <div class="capn" id="capn">加载中</div>
+      <div>
+        <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
+        <div class="capn" id="capn">加载中</div>
+      </div>
+      <div class="foot" id="foot"></div>
     </div>
-    <div class="kpis stack">
+    <div class="kpis">
       <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
       <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+      <div class="kpi"><span>指标三</span><strong id="kpi3">—</strong></div>
+      <div class="kpi"><span>指标四</span><strong id="kpi4">—</strong></div>
     </div>
   </div>
-  <div class="foot" id="foot"></div>
 </div>
 ` + widgetScaffoldScript
 
@@ -122,15 +136,19 @@ const widgetScaffoldL = widgetScaffoldHead + `
 <body>
 <div class="w">
   <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
-  <div class="kpis" style="margin-top:8px">
-    <div class="kpi"><span>核心指标</span><strong id="kpi1">—</strong></div>
-    <div class="kpi"><span>次要指标</span><strong id="kpi2">—</strong></div>
+  <div class="kpis" style="margin-top:8px;flex:none">
+    <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
+    <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+    <div class="kpi"><span>指标三</span><strong id="kpi3">—</strong></div>
+    <div class="kpi"><span>指标四</span><strong id="kpi4">—</strong></div>
   </div>
-  <div class="capn" id="capn">加载中</div>
-  <div class="list">
-    <div class="row"><span class="x">项目一</span><span class="m" id="row1">—</span></div>
-    <div class="row"><span class="x">项目二</span><span class="m" id="row2">—</span></div>
-    <div class="row"><span class="x">项目三</span><span class="m" id="row3">—</span></div>
+  <div class="panel" style="flex:1;margin-top:8px">
+    <div class="sect" id="capn">加载中</div>
+    <div class="list">
+      <div class="row"><span class="x">项目一</span><span class="m" id="row1">—</span></div>
+      <div class="row"><span class="x">项目二</span><span class="m" id="row2">—</span></div>
+      <div class="row"><span class="x">项目三</span><span class="m" id="row3">—</span></div>
+    </div>
   </div>
   <div class="foot" id="foot"></div>
 </div>
@@ -140,7 +158,7 @@ const widgetScaffoldXL = widgetScaffoldHead + `
 <body>
 <div class="w">
   <div class="wh"><span class="dot" id="dot"></span><span class="ttl" id="title">应用名</span><span class="meta" id="meta"></span></div>
-  <div class="split">
+  <div class="split" style="align-items:stretch">
     <div class="col">
       <div>
         <div class="hero"><span id="hero">—</span><small id="unit"></small></div>
@@ -149,9 +167,12 @@ const widgetScaffoldXL = widgetScaffoldHead + `
       <div class="kpis">
         <div class="kpi"><span>指标一</span><strong id="kpi1">—</strong></div>
         <div class="kpi"><span>指标二</span><strong id="kpi2">—</strong></div>
+        <div class="kpi"><span>指标三</span><strong id="kpi3">—</strong></div>
+        <div class="kpi"><span>指标四</span><strong id="kpi4">—</strong></div>
       </div>
+      <div class="foot" id="foot"></div>
     </div>
-    <div class="col" style="height:100%">
+    <div class="col panel">
       <div class="sect">明细列表</div>
       <div class="list">
         <div class="row"><span class="x">项目一</span><span class="m" id="row1">—</span></div>
@@ -161,7 +182,6 @@ const widgetScaffoldXL = widgetScaffoldHead + `
       </div>
     </div>
   </div>
-  <div class="foot" id="foot"></div>
 </div>
 ` + widgetScaffoldScript
 

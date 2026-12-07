@@ -136,17 +136,17 @@ func TestWidgetScaffoldDistinctSizeLayouts(t *testing.T) {
 	l := WidgetScaffold(uikit.SizeL, "weather", "api")
 	xl := WidgetScaffold(uikit.SizeXL, "weather", "api")
 
-	if strings.Contains(s, `class="split"`) || strings.Contains(s, `class="list"`) {
-		t.Fatal("S scaffold should be single-focus without split/list")
+	if !strings.Contains(s, `class="kpis"`) || strings.Contains(s, `class="split`) || strings.Contains(s, `class="list"`) {
+		t.Fatal("S scaffold should pair hero with bottom kpis without split/list")
 	}
-	if !strings.Contains(m, `class="split"`) || !strings.Contains(m, `class="kpis stack"`) {
-		t.Fatal("M scaffold should use split + stacked kpis")
+	if !strings.Contains(m, `class="split m-split"`) || !strings.Contains(m, `class="kpis"`) || !strings.Contains(m, `id="kpi4"`) {
+		t.Fatal("M scaffold should use split + 2x2 kpis")
 	}
-	if !strings.Contains(l, `class="kpis"`) || !strings.Contains(l, `class="list"`) {
-		t.Fatal("L scaffold should use kpis + list")
+	if !strings.Contains(l, `class="kpis"`) || !strings.Contains(l, `class="panel"`) || !strings.Contains(l, `class="list"`) {
+		t.Fatal("L scaffold should use kpis + panel list")
 	}
-	if !strings.Contains(xl, `class="split"`) || !strings.Contains(xl, `class="list"`) {
-		t.Fatal("XL scaffold should use two-column split + list")
+	if !strings.Contains(xl, `class="split"`) || !strings.Contains(xl, `class="col panel"`) || !strings.Contains(xl, `class="list"`) {
+		t.Fatal("XL scaffold should use two-column split + panel list")
 	}
 
 	p := PreviewScaffold("portrait", "weather", "api")

@@ -33,9 +33,9 @@ test('the home box is what is left of the viewport after the safe areas; the fra
 
 test('boardMetrics: desktop horizontal fixes the cell by the height', () => {
   const table: { w: number; h: number; gap: number; cell: number }[] = [
-    { w: 1440, h: 900, gap: 12, cell: 120 }, // (900-60-20-40-60)/6 = 120
+    { w: 1440, h: 900, gap: 12, cell: 100 }, // (900-60-20-40-60)/6 = 120, capped at 100
     { w: 1280, h: 720, gap: 12, cell: 90 }, // (720-60-20-40-60)/6
-    { w: 1920, h: 1080, gap: 12, cell: 120 }, // capped
+    { w: 1920, h: 1080, gap: 12, cell: 100 }, // capped
     { w: 1280, h: 720, gap: 24, cell: 80 }, // (720-60-20-40-120)/6
     { w: 1280, h: 600, gap: 24, cell: 76 }, // floored
   ]
@@ -50,7 +50,7 @@ test('boardMetrics: desktop horizontal fixes the cell by the height', () => {
     assert.equal(m.padBottom, 40)
   }
   // A narrow window does not shrink the cell: the board scrolls sideways.
-  assert.equal(metrics('desktop', 'desktop-horizontal', 700, 900).cell, 120)
+  assert.equal(metrics('desktop', 'desktop-horizontal', 700, 900).cell, 100)
 })
 
 test('horizontalMinHeight: six rows of the smallest cell under the top bar', () => {
@@ -82,13 +82,13 @@ test('chooseLayout: a desktop follows the flow setting, a tablet how it is held,
 })
 
 test('boardMetrics: desktop vertical sizes the cell by the width and centres at the cap', () => {
-  const m = metrics('desktop', 'desktop-vertical', 1440, 900)
-  close(m.cell, (1440 - 64 - 11 * 12) / 12, 'cell at 1440')
+  const m = metrics('desktop', 'desktop-vertical', 1280, 900)
+  close(m.cell, (1280 - 64 - 11 * 12) / 12, 'cell at 1280')
   assert.equal(m.bandRows, 0)
   close(m.padLeft, 32, 'no centring below the cap')
   const wide = metrics('desktop', 'desktop-vertical', 2560, 1300)
-  assert.equal(wide.cell, 120)
-  close(wide.padLeft, (2560 - (12 * 120 + 11 * 12)) / 2, 'centred at the cap')
+  assert.equal(wide.cell, 100)
+  close(wide.padLeft, (2560 - (12 * 100 + 11 * 12)) / 2, 'centred at the cap')
   assert.equal(wide.padLeft, wide.padRight)
 })
 
@@ -118,7 +118,7 @@ test('boardMetrics: a tablet held upright shows desktop-vertical on 8 columns', 
   const side = metrics('tablet', 'desktop-horizontal', 1180, 820)
   assert.equal(side.cols, 12)
   assert.equal(side.bandRows, 6)
-  close(side.cell, (820 - 60 - 20 - 40 - 60) / 6, 'cell on a tablet on its side')
+  assert.equal(side.cell, 100, 'capped at CELL_MAX on a tablet on its side')
 })
 
 test('boardMetrics: phone vertical', () => {
@@ -130,8 +130,8 @@ test('boardMetrics: phone vertical', () => {
   assert.equal(m.padTop, 14)
   assert.equal(m.padLeft, 16)
   const wide = metrics('phone', 'phone-vertical', 820, 1180, 12, 0)
-  assert.equal(wide.cell, 120)
-  close(wide.padLeft, (820 - (4 * 120 + 3 * 9)) / 2, 'centred at the cap')
+  assert.equal(wide.cell, 100)
+  close(wide.padLeft, (820 - (4 * 100 + 3 * 9)) / 2, 'centred at the cap')
   // Narrower than four cells of the usual floor: the cells shrink to fit.
   const tiny = metrics('phone', 'phone-vertical', 280, 600, 12, 0)
   close(tiny.cell, (280 - 32 - 27) / 4, 'cell at 280')
@@ -200,9 +200,15 @@ test('gridExtent', () => {
 test('resolveBandRows and configurable horizontal row counts (4-8 & adaptive)', () => {
   assert.equal(resolveBandRows(undefined, 900, 12), 6)
   assert.equal(resolveBandRows(4, 1200, 12), 4)
+  assert.equal(resolveBandRows(5, 1200, 12), 5)
+  assert.equal(resolveBandRows(7, 700, 12), 7)
   assert.equal(resolveBandRows(8, 700, 12), 8)
-  // Adaptive (0) scales between 4 and 8 based on available height
+  // Adaptive (0) picks even rows (8/6/4) based on available height
   assert.equal(resolveBandRows(0, 480, 12), 4)
+  assert.equal(resolveBandRows(0, 720 - TOPBAR_BLOCK, 12), 6)
+  assert.equal(resolveBandRows(0, 731 - TOPBAR_BLOCK, 12), 6)
+  assert.equal(resolveBandRows(0, 820 - TOPBAR_BLOCK, 12), 6)
+  assert.equal(resolveBandRows(0, 860 - TOPBAR_BLOCK, 12), 8)
   assert.equal(resolveBandRows(0, 1100, 12), 8)
   assert.equal(boardMetrics({ cls: 'desktop', id: 'desktop-horizontal', vp: { width: 1280, height: 1080 }, gap: 12, bandRows: 0, frame: { top: TOPBAR_BLOCK, bottom: 0 } }).bandRows, 8)
 })

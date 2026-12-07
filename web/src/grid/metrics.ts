@@ -22,21 +22,24 @@ export const LANDSCAPE_ROWS = 4
 export const BAND_ROWS = 6
 export const BAND_ROWS_MIN = 4
 export const BAND_ROWS_MAX = 8
-export const CELL_TARGET_ADAPTIVE = 92
+export const ADAPTIVE_EVEN_ROWS = [8, 6, 4] as const
+export const CELL_TARGET_ADAPTIVE = 82
 /** Smallest cell each tier is normally drawn at. */
 export const CELL_MIN_DESKTOP = 76
 export const CELL_MIN_PHONE = 60
-export const CELL_MAX = 120
+export const CELL_MAX = 100
 /** Below its usual floor a cell keeps shrinking so the board fits the screen; never past this. */
 const CELL_HARD_MIN = 40
 
-/** Resolves desktop horizontal row count: 4–8 when fixed, adaptive 4–8 by height when 0, or BAND_ROWS (6) when omitted. */
+/** Resolves desktop horizontal row count: 4–8 when fixed, adaptive even rows (8/6/4) by height when 0, or BAND_ROWS (6) when omitted. */
 export function resolveBandRows(configured: number | undefined, availH: number, gap: number): number {
   if (configured === undefined) return BAND_ROWS
   if (configured >= BAND_ROWS_MIN && configured <= BAND_ROWS_MAX) return configured
   const innerH = availH - MARGIN.top - MARGIN.bottom
-  const rows = Math.floor((innerH + gap) / (CELL_TARGET_ADAPTIVE + gap))
-  return Math.min(BAND_ROWS_MAX, Math.max(BAND_ROWS_MIN, rows))
+  for (const r of ADAPTIVE_EVEN_ROWS) {
+    if (r * CELL_TARGET_ADAPTIVE + (r - 1) * gap <= innerH) return r
+  }
+  return BAND_ROWS_MIN
 }
 
 /**
@@ -143,15 +146,15 @@ export interface MetricsInput {
 
 /**
  * Cell size and margins for a layout on a screen.
- *  - desktop-horizontal: (height - 60 - 20 - 40 - 5 gap) / 6, 76–120. The
+ *  - desktop-horizontal: (height - 60 - 20 - 40 - 5 gap) / 6, 76–100. The
  *    cell is fixed by the height; a narrow window scrolls the board sideways.
- *  - desktop-vertical: (width - 64 - 11 gap) / 12, 76–120; at the cap the board
+ *  - desktop-vertical: (width - 64 - 11 gap) / 12, 76–100; at the cap the board
  *    is centred. On a tablet held upright: 8 columns, the same margins.
- *  - phone-vertical: (width - 32 - 3 g) / 4 with g = 0.75 gap, 60–120; at the
+ *  - phone-vertical: (width - 32 - 3 g) / 4 with g = 0.75 gap, 60–100; at the
  *    cap the board is centred.
  *  - phone-horizontal: the smaller of what the height allows for 4 rows
  *    (14 above and below) and what the width allows for 8 columns (16 each
- *    side), 60–120; the first band is centred in the width and the board
+ *    side), 60–100; the first band is centred in the width and the board
  *    scrolls sideways.
  * A panel docked beside the home screen does not change any of this: the board
  * keeps its size and the narrower area scrolls it.

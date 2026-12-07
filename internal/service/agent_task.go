@@ -609,7 +609,7 @@ func taskRules(in taskOpenInput) string {
 			in.canvasW, in.canvasH))
 	}
 	b.WriteString("- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。\n")
-	b.WriteString("- 可用类：.w .wh .meta .hero .capn .bar .list .row .m .foot .chip .stats .dot .kpis .kpi .split .skel；变量 --font --pad --hero。\n")
+	b.WriteString("- 可用类：.w .wh .meta .hero .lead .capn .bar .list .row .m .foot .chip .stats .dot .kpis .kpi .panel .split .skel；变量 --font --pad --hero。\n")
 	if in.task == TaskPreview {
 		b.WriteString("- 不外链 CDN/字体/样式/脚本；`<img src>` 仅允许同源代理、托管相对路径或公共 `https://` 媒体图（禁止 `http://` 与本机/私网 IP）；预览页允许内部滚动（overflow-y:auto）；不要无限循环动画。\n")
 	} else {
@@ -621,9 +621,10 @@ func taskRules(in taskOpenInput) string {
 		b.WriteString("- 排版铁律 2（防横向溢出与等宽数字）：单行标题与 flex 子项配 `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，数字/时间用 `font-variant-numeric: tabular-nums`。\n")
 		b.WriteString("- 排版铁律 3（兜底态与交互边界）：加载/空态/401 缺密钥皆有简洁占位态；可使用筛选、切换或外链等只读交互控件，写操作做成「打开应用」的 target=\"_blank\" 链接。\n")
 	case TaskWidget:
-		b.WriteString("- 排版铁律 1（单主焦点与信息密度）：S ≤ 2 行、M ≤ 3 行、L/XL 分栏分层，留足 `var(--pad)` 呼吸感，不塞满文字。\n")
-		b.WriteString("- 排版铁律 2（防裁切与等宽数字）：单行文本与 flex 子项配 `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，容器 `flex:1; min-height:0`，数字/时间用 `font-variant-numeric: tabular-nums`。\n")
-		b.WriteString("- 排版铁律 3（兜底态与零硬编码）：加载/空态/401 缺密钥皆有简洁占位态，主屏卡片严禁放 `<button>/<input>/<form>` 等交互控件。\n")
+		b.WriteString("- 排版铁律 1（Bento 分区与尺寸构图）：拒绝裸文字单列堆砌，善用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）分区——S 为「主焦点 + 底部 2 列微指标/进度条」（禁中段大片死白）；M 严禁通栏单列竖排纯文本，必须横向展开（`.split` 左主焦点+右 2×2 `.kpis`，或 2×2 / 4 列 Bento 矩阵）；L/XL 为多模块驾驶舱（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。\n")
+		b.WriteString("- 排版铁律 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字/比值/百分比（如 `45/58`、`23%`、`68ms`），英文 ID/节点名等文本主状态改用 `.lead`（`18–22px`）或放入副标题/胶囊（`.chip`）；`--bad`/`--warn` 仅点缀具体异常项（圆点、胶囊或单个异常 `.kpi`），严禁整行混合文本全刷红，顶栏状态点须与文案语义一致。\n")
+		b.WriteString("- 排版铁律 3（防裁切与等宽数字）：单行文本与 flex/grid 子项配 `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，纵向弹性区 `flex:1; min-height:0`，数字/时间用 `font-variant-numeric: tabular-nums`。\n")
+		b.WriteString("- 排版铁律 4（兜底态与只读边界）：加载/空态/401 缺密钥皆有简洁占位态，主屏卡片严禁放 `<button>/<input>/<form>` 等交互控件。\n")
 	}
 	b.WriteString("- 组件名 [a-z0-9][a-z0-9-]{0,31}。\n")
 	return b.String()

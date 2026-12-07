@@ -335,7 +335,7 @@ func TestAgentTaskOpenInjectsLintAndOverflowStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, unwanted := range []string{"S ≤ 2 行", "严禁放 `<button>"} {
+	for _, unwanted := range []string{"严禁通栏单列竖排", "严禁放 `<button>"} {
 		if strings.Contains(prevRes.Text, unwanted) {
 			t.Fatalf("preview task_open should not contain %q:\n%s", unwanted, prevRes.Text)
 		}

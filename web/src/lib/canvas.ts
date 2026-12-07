@@ -23,7 +23,7 @@ export function usesLogicalCanvas(decl: Pick<WidgetDecl, 'source' | 'page'>): bo
 }
 
 /**
- * Uniform scale factor covering `box` from the size's logical canvas, or null
+ * Uniform scale factor fitting `box` without magnifying above 1:1, or null
  * when the container has not been measured yet (width or height <= 0).
  */
 export function canvasScale(size: WidgetSize, box: BoxSize): number | null {
@@ -31,21 +31,23 @@ export function canvasScale(size: WidgetSize, box: BoxSize): number | null {
     return null
   }
   const c = LOGICAL_CANVAS[size]
-  return Math.max(box.width / c.w, box.height / c.h)
+  return Math.min(1, box.width / c.w, box.height / c.h)
 }
 
 /**
- * Inline iframe style placing the logical canvas at the top-left corner and
- * scaling it uniformly so it covers the outer `.wf` container (which clips
- * any overflow). Returns null when scaling cannot be computed yet.
+ * Inline iframe style placing the logical canvas at the top-left corner when
+ * the container is smaller than the logical canvas (`k < 1`), expanding the
+ * internal layout viewport (`box / k`) so it scales down to fill `box` with
+ * zero clipping. Returns null when unmeasured or when `box` is at least the
+ * logical canvas size (`k >= 1`), letting CSS `width: 100%; height: 100%`
+ * render natively at 1:1.
  */
 export function canvasFrameStyle(size: WidgetSize, box: BoxSize): CSSProperties | null {
   const k = canvasScale(size, box)
-  if (k === null) return null
-  const c = LOGICAL_CANVAS[size]
+  if (k === null || k >= 1) return null
   return {
-    width: `${c.w}px`,
-    height: `${c.h}px`,
+    width: `${box.width / k}px`,
+    height: `${box.height / k}px`,
     right: 'auto',
     bottom: 'auto',
     transform: `scale(${k})`,

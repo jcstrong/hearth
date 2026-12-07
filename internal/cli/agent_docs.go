@@ -269,13 +269,14 @@ existing page is for a page that already shows what they want.
    - The canvas and scaling. source=page widgets (both Hearth-hosted and app-hosted) are laid
      out on a fixed logical canvas: s 212x212, m 436x212, l 436x436, xl 884x436 (and 436x436
      when xl degrades to l on a phone). Hearth's static check also judges a page against this
-     logical canvas, taking the largest size the widget declares. The home screen and preview
-     frame scale the iframe uniformly in a single layer by k = max(cardWidth / canvasWidth,
-     cardHeight / canvasHeight) (transform: scale(k), transform-origin: 0 0), filling the card
-     and clipping any slight excess on the right or bottom edge. Lay the page out to fill the
-     logical canvas responsively (width: 100% or flex, and flex: 1; min-height: 0 for height)
-     rather than fixed pixel dimensions, and keep key text padded with var(--pad) away from
-     the bottom-right edge.
+     logical canvas, taking the largest size the widget declares. When a card is smaller than
+     its logical canvas, the home screen and preview frame shrink the iframe uniformly by
+     k = min(1, cardWidth / canvasWidth, cardHeight / canvasHeight)
+     (transform: scale(k), transform-origin: 0 0) with an expanded internal layout box
+     (cardWidth / k × cardHeight / k) so it fills the card with zero clipping; cards at or above the logical canvas render
+     natively at 1:1 (width: 100%; height: 100%). Lay the page out to fill the logical canvas
+     responsively (width: 100% or flex, and flex: 1; min-height: 0 for height) rather than
+     fixed pixel dimensions, and keep key text padded with var(--pad).
 
 Dry runs
 Every write takes a dry run (CLI --dry-run, MCP dry_run, REST "dry_run": true) and goes the
