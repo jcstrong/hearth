@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { DndState, DndWindow, HomeApp, RecentNotifications } from '../lib/types'
 import { MUTED_FOREVER } from './appform'
 import { toWindows } from './dnd'
-import { MUTE_OPTIONS, appNotifyMeta, barkDeviceDesc, dndSilencedCount, dndStep, failureDetail, howToNotify, minuteOf, mutedCount, mutePill, notifyBanner, sameDnd, windowAt, withWindows } from './notify'
+import { MUTE_OPTIONS, appNotifyMeta, barkDeviceDesc, dndSilencedCount, dndStep, failureDetail, hasNotifyActivity, howToNotify, minuteOf, mutedCount, mutePill, notifyBanner, partitionNotifyApps, sameDnd, windowAt, withWindows } from './notify'
 
 const w = (start: string, end: string): DndWindow => ({ start, end })
 const HOUR = 3_600_000
@@ -219,4 +219,22 @@ test('howToNotify: the command names where the page is open, and the key stays a
   assert.equal(far.barkNote.server, 'https://home-server.tail8e2c.ts.net/bark')
   assert.equal(t.command.split('\n').length, 4, 'four lines, as the card shows it')
   assert.equal(t.command.split('\n').filter((l) => l.endsWith(' \\')).length, 3, 'every line but the last continues')
+})
+
+test('hasNotifyActivity, partitionNotifyApps, and appNotifyMeta with notify_note', () => {
+  const now = new Date(2026, 10, 26, 9, 30).getTime()
+  const withNote = { notify_note: '到期前 1 天提醒', notify_7d: 0 }
+  const withRecent = { notify_7d: 2, notify_last_at: now }
+  const withUnread = { unread: 1, notify_7d: 0 }
+  const plain = { notify_7d: 0 }
+  assert.equal(hasNotifyActivity(withNote), true)
+  assert.equal(hasNotifyActivity(withRecent), true)
+  assert.equal(hasNotifyActivity(withUnread), true)
+  assert.equal(hasNotifyActivity(plain), false)
+
+  const { active, others } = partitionNotifyApps([plain, withNote, withRecent])
+  assert.deepEqual(active, [withNote, withRecent])
+  assert.deepEqual(others, [plain])
+  assert.equal(appNotifyMeta(withNote, now), '到期前 1 天提醒')
+  assert.equal(appNotifyMeta({ ...withNote, unread: 2 }, now), '到期前 1 天提醒 · 2 条未读')
 })

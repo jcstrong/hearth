@@ -149,8 +149,11 @@ func TestAuthAndMissingOutlet(t *testing.T) {
 	if _, err := e.svc.Notify.SendForApp(ctx, "ghost", NotifyRequest{Title: "x"}); code(err) != "not_found" {
 		t.Fatalf("unknown app err = %v", err)
 	}
-	if _, err := e.svc.Notify.SendForKey(ctx, "testkey", NotifyRequest{Title: "x"}); code(err) != "no_outlet_configured" {
-		t.Fatalf("no device err = %v", err)
+	if res, err := e.svc.Notify.SendForKey(ctx, "testkey", NotifyRequest{Title: "x"}); err != nil || !res.NoOutlet || res.Warning == "" {
+		t.Fatalf("no device res = %+v, err = %v", res, err)
+	}
+	if _, err := e.svc.Notify.TestDevices(ctx); code(err) != "no_outlet_configured" {
+		t.Fatalf("TestDevices without device err = %v", err)
 	}
 	// after unpublish the key stops working
 	if _, err := e.svc.Notify.AddDevice(ctx, "iphone", "DEVICEKEY123456", ""); err != nil {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_ADDRESS_MESSAGE, lanAddress, resolveOpenTarget } from './open'
+import { NO_ADDRESS_MESSAGE, lanAddress, mergeAppSubpath, resolveOpenTarget } from './open'
 import type { HomeApp } from './types'
 
 const REMOTE = 'https://box.tailnet-name.ts.net:8443/'
@@ -131,4 +131,14 @@ test('lanAddress', () => {
   assert.equal(lanAddress({ lan_port: 8501 }, 'mybox.local'), 'http://mybox.local:8501/')
   assert.equal(lanAddress({}, LAN), undefined, 'no access port')
   assert.equal(lanAddress({ lan_port: 0 }, LAN), undefined)
+})
+
+test('mergeAppSubpath merges relative paths and loopback URLs onto resolved app origin', () => {
+  const lanBase = `http://${LAN}:8501/`
+  const tsBase = 'https://box.tailnet-name.ts.net:8443/'
+  assert.equal(mergeAppSubpath(lanBase), lanBase)
+  assert.equal(mergeAppSubpath(lanBase, '/?renew=1#top'), `http://${LAN}:8501/?renew=1#top`)
+  assert.equal(mergeAppSubpath(tsBase, '/?renew=1'), 'https://box.tailnet-name.ts.net:8443/?renew=1')
+  assert.equal(mergeAppSubpath(tsBase, 'http://127.0.0.1:5111/renew?id=3'), 'https://box.tailnet-name.ts.net:8443/renew?id=3')
+  assert.equal(mergeAppSubpath(lanBase, 'https://example.com/external'), 'https://example.com/external')
 })

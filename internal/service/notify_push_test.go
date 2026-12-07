@@ -530,10 +530,10 @@ func TestSubscriptionsAloneAreAnOutlet(t *testing.T) {
 	if err != nil || !res.Muted || len(e.fp.sent) != 0 || len(e.fo.sent) != 0 {
 		t.Fatalf("muted: muted = %v, pushes = %d, bark = %d, err %v", res.Muted, len(e.fp.sent), len(e.fo.sent), err)
 	}
-	// Nothing at all is still no outlet.
+	// Nothing at all records in the bell center with NoOutlet=true (explicit test still fails).
 	bare := newPushEnv(t, false, nil)
-	if _, err := bare.send(t, "x", "active"); code(err) != "no_outlet_configured" {
-		t.Errorf("without any outlet: err = %v", err)
+	if res, err := bare.send(t, "x", "active"); err != nil || !res.NoOutlet || res.Warning == "" {
+		t.Errorf("without any outlet: res = %+v, err = %v", res, err)
 	}
 	// The Bark test push stays about Bark devices.
 	if _, err := e.svc.Notify.TestDevices(ctx); code(err) != "no_outlet_configured" {
