@@ -155,7 +155,9 @@
 .ms .lioc{background:var(--card-2);border-radius:9px;padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .ms .lioc>span{font-size:10.5px;color:var(--t3);white-space:nowrap}
 .ms .lioc .netline b{font-size:12px}
-.ms .lchart{background:var(--card-2);border-radius:10px;padding:9px 11px;margin-top:8px;display:flex;flex-direction:column;flex:1 1 0;min-height:66px;overflow:hidden}
+/* 曲线卡的最小高度就是它内容的高度：上下内边距 + 标题行 + 曲线框（最小 40px）。以前写 66px，比内容矮，
+   各块放不下时它是唯一被压缩的，曲线底部被裁掉；cardL 按同一组数字决定档位和磁盘行数。 */
+.ms .lchart{background:var(--card-2);border-radius:10px;padding:9px 11px;margin-top:8px;display:flex;flex-direction:column;flex:1 1 0;min-height:78px;overflow:hidden}
 .ms .lchart .sect{margin-top:0;height:15px}
 .ms .lchart .sparkbox{margin-top:5px;flex:1 1 0;min-height:40px;position:relative}   /* 曲线右端的小圆点相对曲线框定位（它伸出右缘 2.5px，落在曲线卡的内边距里；没有这一行时相对整张卡定位，会伸出卡片右缘） */
 .ms .ldisks{margin-top:8px;display:flex;flex-direction:column;min-width:0}
@@ -167,10 +169,12 @@
 .ms[data-size=l][data-v=compact] .lio{gap:6px;margin-top:6px}
 .ms[data-size=l][data-v=compact] .lioc{padding:6px 9px}
 .ms[data-size=l][data-v=compact] .lioc .netline b{font-size:11px}
-.ms[data-size=l][data-v=compact] .lchart{padding:7px 9px;margin-top:6px}
+.ms[data-size=l][data-v=compact] .lchart{padding:7px 9px;margin-top:6px;min-height:83px}   /* 紧凑档的标题行多 10px 上边距 */
 .ms[data-size=l][data-v=nano] .lio{display:none}
 .ms[data-size=l][data-v=nano] .lkpi .mc-sub{display:none}
 .ms[data-size=l][data-v=nano] .lkpi .mc-v strong{font-size:18px}
+/* 极简档里连曲线卡都放不下（内容区不足 201，见 cardL）：不画曲线 */
+.ms[data-size=l][data-nocurve] .lchart,.ms[data-size=l][data-nocurve] .skel-big{display:none}
 .ms[data-size=l] .foot{margin-top:8px}
 .ms[data-size=l][data-v=compact] .foot,.ms[data-size=l][data-v=nano] .foot{margin-top:6px}
 .ms .skel-grid2{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -706,9 +710,12 @@ function cardM(w, h0, tier, v, ds){
 /* l（4×4）：双 KPI 面板 → 吞吐双栏 → 5 分钟平滑双曲线 → 磁盘列表 → 脚注 */
 function cardL(w, h0, tier, v, ds){
   const pad = tier === 'phone' ? 12 : 16, ih = h0 - 2 * pad, iw = w - 2 * pad, ph = tier === 'phone';
-  const V = ih < 236 ? 'nano' : ih < (ph ? 316 : 340) ? 'compact' : 'full';
+  /* 分档以各块放得下为准（高度按样式实际画出来的算，见下表，每块另留 3px 给各平台的字体）：
+     完整档内容区 340 起（手机档 316 起），紧凑档 264 起，再矮是极简档；极简档里曲线卡的内容（78px）也放不下（不足 201）就不画曲线。 */
+  const V = ih < (ph ? 316 : 340) ? (ih < 264 ? 'nano' : 'compact') : 'full';
   ds.v = V;
   if(iw < 250) ds.slim = '1';
+  if(V === 'nano' && ih < 201) ds.nocurve = '1';
   if(v.error) return errBody(v);
   if(!v.F) return [h('div', {class: 'skel'},
     h('i', {style: {width: '32%'}}),
@@ -721,14 +728,19 @@ function cardL(w, h0, tier, v, ds){
     h('i', {style: {width: '100%'}}),
   )];
   const F = v.F, mounts = F.disks.mounts, mem = F.memory, mp = mem && mem.percent;
-  const compact = V !== 'full';
-  const kpiH = V === 'nano' ? 54 : compact ? 64 : 74;
-  const ioH = V === 'nano' ? 0 : compact ? 52 : 58;
-  const chartMin = V === 'nano' ? 76 : compact ? 92 : 110;
-  const rowH = compact ? 24 : 28;
-  const footH = (compact ? 6 : 8) + 15.4;
-  const fixedH = 18 + (compact ? 8 : 10) + kpiH + ioH + (compact ? 6 : 8) + chartMin + footH;
-  const diskBudget = ih - fixedH - (mounts.length ? (compact ? 24 : 26) : 0);
+  const full = V === 'full', nano = V === 'nano';
+  /* 各块的高度与样式逐项对应（完整 / 紧凑 / 极简）。以前按偏小的估值算（极简档的 KPI 面板按 54 算、实际 62；
+     磁盘区标题按 24 算、实际 34–42），放不下时也排得下一行磁盘，曲线卡被压得比内容还矮。 */
+  const kpiH = full ? 68.7 : nano ? 62.4 : 60.7;                  /* 抬头行 + 数字 + 条 */
+  const ioH = full ? 61.7 : nano ? 0 : 57.2;                      /* 吞吐双栏 */
+  const curve = !ds.nocurve;
+  const chartMin = !curve ? 0 : full ? 96 : nano ? 78 : 83;       /* 曲线卡：内容最少 78（紧凑档 83）；完整档 96，磁盘行数与原来一致 */
+  const rowH = full ? 28 : 24;
+  const diskHead = full || nano ? 34 : 42;                        /* 磁盘区：上边距 + 标题行 + 列表的上边距 */
+  const footH = (full ? 8 : 6) + 15.4;
+  /* 各块的上边距：KPI 面板（完整、极简 10，紧凑 8）、吞吐双栏与曲线卡（完整、极简 8，紧凑 6） */
+  const fixedH = 18 + (full || nano ? 10 : 8) + kpiH + (ioH ? ioH + (full ? 8 : 6) : 0) + (chartMin ? chartMin + (full || nano ? 8 : 6) : 0) + footH;
+  const diskBudget = ih - fixedH - (mounts.length ? diskHead : 0);
   const nDisk = mounts.length ? clamp(Math.floor(diskBudget / rowH), 0, 3) : 0;
   const rows = mounts.slice(0, nDisk);
   const hasMore = rows.length < mounts.length;
@@ -759,7 +771,7 @@ function cardL(w, h0, tier, v, ds){
       ),
     ));
   }
-  out.push(h('div', {class: 'lchart'},
+  if(curve) out.push(h('div', {class: 'lchart'},
     h('div', {class: 'sect'}, `最近 5 分钟 · ${F.history.length} 帧`, legendEl()),
     h('div', {class: 'sparkbox'}, sparkDual(F.history)),
   ));
