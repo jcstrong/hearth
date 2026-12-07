@@ -114,10 +114,28 @@
 .ms .mc-rates .netline b u{font-size:10.5px;margin-right:3px}
 .ms[data-size=m][data-v=compact] .mgrid,.ms[data-size=m][data-v=nano] .mgrid{gap:6px;margin-top:6px}
 .ms[data-size=m][data-v=compact] .mcard,.ms[data-size=m][data-v=nano] .mcard{padding:6px 9px;border-radius:8px;gap:2px}
-.ms[data-size=m][data-v=compact] .mc-v strong{font-size:18px}
-.ms[data-size=m][data-v=compact] .mc-rates .netline b,.ms[data-size=m][data-v=nano] .mc-rates .netline b{font-size:11px}
-.ms[data-size=m][data-v=nano] .mc-v strong{font-size:16px}
-.ms[data-size=m][data-v=nano] .mc-v .bar,.ms[data-size=m][data-v=nano] .mc-sub{display:none}
+.ms[data-size=m][data-v=compact] .mc-v strong,.ms[data-size=m][data-v=nano] .mc-v strong{font-size:18px}
+.ms[data-size=m][data-v=compact] .mc-rates .netline b{font-size:11px}
+/* 紧凑档的格子不够高时（见 cardM，内容区不足 152）：两行速率放不下；矮卡同时也窄（半格只有 125–150px，两个速率并排要 155px），
+   所以磁盘、网络并成一个通栏的宽格，读 / 写并成一行（data-io1）。
+   数字格放不下「抬头 + 数字 + 条」时去掉条、数字 16px（data-bare）。 */
+.ms[data-size=m][data-io1] .mio,.ms[data-size=m][data-io1] .skel-io{grid-column:1 / -1}
+.ms[data-size=m][data-io1] .mio{justify-content:center;gap:1px}
+.ms .io-line{display:flex;align-items:baseline;gap:10px;min-width:0}
+.ms .io-l{display:flex;align-items:baseline;gap:6px;flex:0 1 auto;min-width:0;font-size:11px;font-weight:500;color:var(--t3);white-space:nowrap}
+.ms .io-line .netline{flex-direction:row;justify-content:flex-end;gap:14px;flex:1 0 auto}
+/* 放不下时先省略网卡名这一类副标题，速率最后才省略 */
+.ms .io-l .mc-sub{flex:0 1 auto}
+.ms .io-line .netline b{font-size:11px;line-height:1.22;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ms .io-line .netline b u{font-size:10.5px;margin-right:3px}
+.ms[data-size=m][data-bare] .mc-v .bar{display:none}
+.ms[data-size=m][data-v=compact][data-bare] .mc-v strong{font-size:16px}
+/* 极简档（内容区不足 126）：2×2 连「抬头 + 一行」都放不下，只留一行两格（CPU、内存），同 XL 的极简档。
+   一格放不下「抬头 + 数字 + 条」时去掉条（data-bare），连「抬头 + 数字」也放不下时两者排成一行（data-bare="2"） */
+.ms[data-size=m][data-v=nano] .mgrid,.ms[data-size=m][data-v=nano] .skel-grid2{grid-template-rows:minmax(0,1fr)}
+.ms[data-size=m][data-v=nano][data-bare="2"] .mcard{flex-direction:row;align-items:baseline;justify-content:space-between}
+.ms[data-size=m][data-v=nano][data-bare="2"] .mc-sub{display:none}
+.ms[data-size=m][data-v=nano][data-bare="2"] .mc-v strong{font-size:16px}   /* 最矮的卡只有约 60px 一格：标签加「100%」要放得下 */
 /* 完整档而内容区不足 198（标准画布 436×212 的内容区是 180）：默认那套间距放不下——格子内容区只有 44px，
    「抬头 + 数字 + 条」要 48px、「抬头 + 两行速率」要 50px，多出来的会吃进格子的下内边距。改用收紧的一套：
    格子内边距 6px、抬头行高 1.25、速率行高 1.15，网格与脚注各让出几像素；内容区 198 起仍是默认那套。 */
@@ -614,26 +632,42 @@ function cardS(w, h0, tier, v, ds){
   ];
 }
 
-/* m（4×2）：2×2 Bento 指标矩阵（CPU / 内存 / 磁盘 / 网络） */
+/* m（4×2）：2×2 Bento 指标矩阵（CPU / 内存 / 磁盘 / 网络）；极简档只有一行 CPU、内存 */
 function mCard(label, sub, body, cls){
   return h('div', {class: 'mcard' + (cls ? ' ' + cls : '')},
     h('div', {class: 'mc-h'}, h('span', null, label), sub != null ? h('span', {class: 'mc-sub', title: sub}, sub) : null),
     body,
   );
 }
+/* 矮格子里磁盘、网络各占一行的通栏格：标签在左，两个速率并成一行在右 */
+function ioLine(label, sub, first, second){
+  return h('div', {class: 'io-line'},
+    h('span', {class: 'io-l'}, label, sub ? h('span', {class: 'mc-sub', title: sub}, sub) : null),
+    h('div', {class: 'netline'}, rateB(first[0], first[1]), rateB(second[0], second[1])),
+  );
+}
 function cardM(w, h0, tier, v, ds){
   const pad = tier === 'phone' ? 12 : 16, ih = h0 - 2 * pad, iw = w - 2 * pad;
   /* 分档按内容区的高度，以格子放得下自己的内容为准（每格另留 3px 给各平台的字体）：
-     紧凑档（去脚注）126–175，完整档 176 起；完整档里 198 起用宽松的一套间距，176–197 用收紧的一套（data-tight，见样式）。 */
+     极简档（一行两格）不足 126，紧凑档 126–175，完整档 176 起；完整档里 198 起用默认的一套间距，176–197 用收紧的一套（data-tight，见样式）。 */
   const V = ih < 126 ? 'nano' : ih < 176 ? 'compact' : 'full';
   ds.v = V;
   if(V === 'full' && ih < 198) ds.tight = '1';
+  /* 紧凑档一格的高是 (ih − 30) / 2：带条的数字格要 55px、两行速率要 58px 才放得下（各含上下内边距 12px） */
+  if(V === 'compact'){
+    if(ih < 152) ds.io1 = '1';               /* 格子不足 61px：两行速率放不下，磁盘、网络并成通栏一格、读写各一行 */
+    if(ih < 146) ds.bare = '1';              /* 格子不足 58px：数字格去条 */
+  } else if(V === 'nano'){
+    /* 一行两格时一格的高是 ih − 24 */
+    if(ih < 82) ds.bare = '1';              /* 不足 58px：去条 */
+    if(ih < 75) ds.bare = '2';              /* 不足 51px：标签与数字同一行 */
+  }
   if(v.error) return errBody(v);
   if(!v.F){
-    const skCard = () => h('div', {class: 'skel-card'}, h('i', {style: {width: '40%'}}), h('i', {class: 'b', style: {width: '55%'}}));
+    const skCard = cls => h('div', {class: 'skel-card' + (cls ? ' ' + cls : '')}, h('i', {style: {width: '40%'}}), h('i', {style: {width: '55%'}}));
     return [h('div', {class: 'skel'},
       h('i', {style: {width: '32%'}}),
-      h('div', {class: 'skel-grid2'}, skCard(), skCard(), skCard(), skCard()),
+      h('div', {class: 'skel-grid2'}, skCard(), skCard(), V === 'nano' ? null : ds.io1 ? skCard('skel-io') : [skCard(), skCard()]),
     )];
   }
   const F = v.F, root = F.disks.mounts.find(x => x.mount === '/') || F.disks.mounts[0], rp = root && root.usage ? root.usage.percent : null;
@@ -649,10 +683,15 @@ function cardM(w, h0, tier, v, ds){
         h('div', {class: 'mc-v'}, h('strong', {class: 'n'}, pctNode(F.cpu.percent), h('small', null, '%')), barEl(F.cpu.percent, hotAt(F.cpu.percent), true))),
       mCard('内存', memSub,
         h('div', {class: 'mc-v'}, h('strong', {class: 'n'}, pctNode(mp), h('small', null, '%')), barEl(mp, hotAt(mp), true))),
-      mCard('磁盘', rp == null ? null : `/ ${Math.round(rp)}%`,
-        h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('读', F.disks.read), rateB('写', F.disks.write)))),
-      mCard('网络', netIf || null,
-        h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('↓', F.net.rx), rateB('↑', F.net.tx)))),
+      V === 'nano' ? null : ds.io1 ? h('div', {class: 'mcard mio'},
+        ioLine('磁盘', rp == null ? null : `/ ${Math.round(rp)}%`, ['读', F.disks.read], ['写', F.disks.write]),
+        ioLine('网络', netIf || null, ['↓', F.net.rx], ['↑', F.net.tx]),
+      ) : [
+        mCard('磁盘', rp == null ? null : `/ ${Math.round(rp)}%`,
+          h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('读', F.disks.read), rateB('写', F.disks.write)))),
+        mCard('网络', netIf || null,
+          h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('↓', F.net.rx), rateB('↑', F.net.tx)))),
+      ],
     ),
   ];
   if(V === 'full'){
