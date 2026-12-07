@@ -677,7 +677,8 @@ func (s *AppService) reconcileApps(ctx context.Context, look tailnetLook) error 
 			}
 			return err
 		}
-		if err := s.d.Store.ExposeTx(ctx, a.ID, *exp, a.Port, exp.URL, "", s.d.Now().Unix()); err != nil {
+		altURLs := preserveHTTPRemote(a.AltURLs, a.RemoteURL, exp.URL)
+		if err := s.d.Store.ExposeTx(ctx, a.ID, *exp, a.Port, exp.URL, "", altURLs, s.d.Now().Unix()); err != nil {
 			s.undoServeEntry(ctx, exp)
 			if errors.Is(err, store.ErrNotFound) {
 				continue // deleted in the meantime

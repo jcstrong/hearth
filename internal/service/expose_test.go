@@ -347,3 +347,38 @@ func TestExposeAndUnexposeBypassDeniedCacheAndClearOnSuccess(t *testing.T) {
 		t.Fatalf("state after Unexpose recovery = %q, want connected", ns.Tailscale.State)
 	}
 }
+
+func TestExposePreservesHTTPRemoteURLInAltURLs(t *testing.T) {
+	e := newRemoteEnv(t, emptyServe)
+	e.tn.ips = []string{"100.64.0.2"}
+	e.dial["127.0.0.1:8333"] = true
+	e.src.listeners = []discover.Listen{{Port: 8333, Bind: discover.BindAll}}
+	e.seed(t, store.App{
+		ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
+		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/",
+		RemoteURL: "http://100.64.0.2:8333/", Port: 8333,
+	})
+
+	app, err := e.svc.Apps.Expose(bg, "ssnm")
+	if err != nil {
+		t.Fatalf("Expose: %v", err)
+	}
+	if app.RemoteURL != "https://box.tailnet-name.ts.net:8333/" {
+		t.Fatalf("remote_url = %q", app.RemoteURL)
+	}
+	if len(app.AltURLs) != 1 || app.AltURLs[0] != "http://100.64.0.2:8333/" {
+		t.Fatalf("alt_urls after expose = %v, want [http://100.64.0.2:8333/]", app.AltURLs)
+	}
+
+	// Unexpose restores the direct HTTP URL as remote_url and removes it from alt_urls.
+	unexposed, err := e.svc.Apps.Unexpose(bg, "ssnm")
+	if err != nil {
+		t.Fatalf("Unexpose: %v", err)
+	}
+	if unexposed.RemoteURL != "http://100.64.0.2:8333/" {
+		t.Fatalf("remote_url after unexpose = %q", unexposed.RemoteURL)
+	}
+	if len(unexposed.AltURLs) != 0 {
+		t.Fatalf("alt_urls after unexpose = %v, want empty", unexposed.AltURLs)
+	}
+}

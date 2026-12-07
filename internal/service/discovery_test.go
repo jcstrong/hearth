@@ -1105,6 +1105,59 @@ func TestScanMergesAndListsAltPorts(t *testing.T) {
 	}
 }
 
+func TestScanMergesAltURLsAndSyncsToAdoptedApp(t *testing.T) {
+	var now int64 = 1763100000000
+	src := &fakeSource{
+		lan: "192.168.1.10",
+		containers: []discover.Container{{
+			Name:  "plex",
+			Image: "plexinc/p-docker:latest",
+			Ports: []discover.ContainerPort{
+				{Public: 32400, Bind: discover.BindAll},
+				{Public: 32469, Bind: discover.BindAll},
+			},
+		}},
+	}
+	src.probeFn = func(_ context.Context, _ string) (discover.Probe, error) {
+		return discover.Probe{HTML: true, Status: 200, Title: "Plex"}, nil
+	}
+	svc, st := newDiscSvc(t, src, newFakeTailnet(""), nil, &now)
+	res, err := svc.Discovery.Scan(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 1 {
+		t.Fatalf("candidates = %+v", res.Candidates)
+	}
+	if len(res.Candidates[0].AltURLs) != 1 || res.Candidates[0].AltURLs[0] != "http://192.168.1.10:32469/" {
+		t.Fatalf("candidate alt_urls = %v, want [http://192.168.1.10:32469/]", res.Candidates[0].AltURLs)
+	}
+
+	app, err := svc.Discovery.Adopt(bg, ActorUser, res.Candidates[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(app.AltURLs) != 1 || app.AltURLs[0] != "http://192.168.1.10:32469/" {
+		t.Fatalf("adopted app alt_urls = %v", app.AltURLs)
+	}
+
+	// Rescanning with a third port adds its address to the adopted app's alt_urls.
+	src.mu.Lock()
+	src.containers[0].Ports = append(src.containers[0].Ports, discover.ContainerPort{Public: 32470, Bind: discover.BindAll})
+	src.mu.Unlock()
+	now += 60_000
+	if _, err := svc.Discovery.Scan(bg); err != nil {
+		t.Fatal(err)
+	}
+	gotApp, err := st.GetApp(bg, app.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotApp.AltURLs) != 2 || gotApp.AltURLs[0] != "http://192.168.1.10:32469/" || gotApp.AltURLs[1] != "http://192.168.1.10:32470/" {
+		t.Fatalf("synced app alt_urls = %v", gotApp.AltURLs)
+	}
+}
+
 // TestSchedulerRescansWhenPortsMove: between the scheduled scans the
 // scheduler reads the listening ports; a change triggers a scan, but not
 // more often than once a minute. Each pass also purges candidates that went

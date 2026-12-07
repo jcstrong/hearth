@@ -153,6 +153,49 @@ func TestCandidateAltPortsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCandidateAndAppAltURLsRoundTrip(t *testing.T) {
+	st := openTest(t)
+	ctx := context.Background()
+	multi := candidateRow("docker:jellyfin:8096", 8096, "Jellyfin")
+	multi.AltURLs = []string{"http://192.168.1.10:8920/", "http://100.64.0.2:8920/"}
+	if err := st.UpsertCandidates(ctx, 1, []CandidateRow{multi}); err != nil {
+		t.Fatal(err)
+	}
+	gotCand, err := st.Reads().GetCandidate(ctx, "docker:jellyfin:8096")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotCand.AltURLs) != 2 || gotCand.AltURLs[0] != "http://192.168.1.10:8920/" || gotCand.AltURLs[1] != "http://100.64.0.2:8920/" {
+		t.Fatalf("candidate alt_urls = %v", gotCand.AltURLs)
+	}
+
+	app := App{
+		ID: "jellyfin", HostID: "local", Name: "Jellyfin", Kind: "link",
+		Owner: "user", Source: "discovered", Status: "active",
+		AltURLs: []string{"http://100.64.0.2:8096/", "http://192.168.1.10:8920/"},
+	}
+	if err := st.InsertApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	gotApp, err := st.GetApp(ctx, "jellyfin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotApp.AltURLs) != 2 || gotApp.AltURLs[0] != "http://100.64.0.2:8096/" || gotApp.AltURLs[1] != "http://192.168.1.10:8920/" {
+		t.Fatalf("app alt_urls = %v", gotApp.AltURLs)
+	}
+	if err := st.SetAppAltURLs(ctx, "jellyfin", []string{"http://100.64.0.2:8096/"}, 2); err != nil {
+		t.Fatal(err)
+	}
+	gotApp, err = st.GetApp(ctx, "jellyfin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotApp.AltURLs) != 1 || gotApp.AltURLs[0] != "http://100.64.0.2:8096/" {
+		t.Fatalf("app alt_urls after SetAppAltURLs = %v", gotApp.AltURLs)
+	}
+}
+
 func TestDeleteStaleCandidates(t *testing.T) {
 	st := openTest(t)
 	ctx := context.Background()

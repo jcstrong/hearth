@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ type Candidate struct {
 	Source    string   `json:"source"`
 	Port      int      `json:"port"`
 	AltPorts  []int    `json:"alt_ports,omitempty"` // other ports merged into this candidate
+	AltURLs   []string `json:"alt_urls,omitempty"`  // other URLs merged into this candidate
 	Bind      string   `json:"bind"`
 	Name      string   `json:"name"`
 	Title     string   `json:"title,omitempty"`
@@ -225,6 +227,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
 	}
+	s.syncAppAltURLs(ctx, apps, rows, s.d.Now().Unix())
 	s.followServeEntries(ctx, apps, serve, fallback, s.d.Now().Unix())
 	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
@@ -301,6 +304,12 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		if changed {
+			if isHTTPURL(a.RemoteURL) && isHTTPSURL(url) {
+				altURLs := preserveHTTPRemote(a.AltURLs, a.RemoteURL, url)
+				if err := s.d.Store.SetAppAltURLs(ctx, a.ID, altURLs, now); err != nil {
+					slog.Warn("discovery: failed to preserve previous HTTP remote address", "app", a.ID, "err", err.Error())
+				}
+			}
 			switch {
 			case url == "":
 				slog.Info("discovery: an app forgets its tailnet address: the entry behind it is gone", "app", a.ID, "was", a.RemoteURL)
@@ -752,8 +761,9 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 // two "python3" processes are not one service.
 func mergeCandidates(ds []draft) []store.CandidateRow {
 	type group struct {
-		primary int   // index in ds of the candidate that stands for the service
-		alts    []int // ports folded into it so far, ascending
+		primary int      // index in ds of the candidate that stands for the service
+		alts    []int    // ports folded into it so far, ascending
+		altURLs []string // addresses from folded candidates
 	}
 	candidateID := func(row *store.CandidateRow) string {
 		if row.Source == "docker" {
@@ -791,7 +801,9 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 			folded[g.primary] = true
 			g.alts = append(g.alts, head.Port)
 			sort.Ints(g.alts)
+			g.altURLs = mergeAltURLs(g.altURLs, candidateRowURLs(*head)...)
 			d.row.AltPorts = append([]int(nil), g.alts...)
+			d.row.AltURLs = filterAltURLs(g.altURLs, d.row.URL, d.row.LocalURL, d.row.RemoteURL)
 			if d.row.AppID == "" {
 				d.row.AppID = head.AppID
 			}
@@ -801,7 +813,9 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 		folded[i] = true
 		g.alts = append(g.alts, d.row.Port)
 		sort.Ints(g.alts)
+		g.altURLs = mergeAltURLs(g.altURLs, candidateRowURLs(d.row)...)
 		head.AltPorts = append([]int(nil), g.alts...)
+		head.AltURLs = filterAltURLs(g.altURLs, head.URL, head.LocalURL, head.RemoteURL)
 		if head.AppID == "" {
 			head.AppID = d.row.AppID
 		}
@@ -813,6 +827,29 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 		}
 	}
 	return out
+}
+
+func (s *DiscoveryService) syncAppAltURLs(ctx context.Context, apps []App, rows []store.CandidateRow, now int64) {
+	byID := make(map[string]App, len(apps))
+	for _, a := range apps {
+		byID[a.ID] = a
+	}
+	for _, row := range rows {
+		if row.AppID == "" || len(row.AltURLs) == 0 {
+			continue
+		}
+		a, ok := byID[row.AppID]
+		if !ok {
+			continue
+		}
+		next := filterAltURLs(mergeAltURLs(a.AltURLs, row.AltURLs...), a.URL, a.LocalURL, a.RemoteURL)
+		if slices.Equal(next, a.AltURLs) {
+			continue
+		}
+		if err := s.d.Store.SetAppAltURLs(ctx, a.ID, next, now); err != nil {
+			slog.Warn("discovery: failed to sync alt urls", "app", a.ID, "err", err.Error())
+		}
+	}
 }
 
 // isTailscaleCGNAT reports whether ip is an IPv4 address in 100.64.0.0/10.
@@ -1097,7 +1134,7 @@ func candidateIconPath(id string) string {
 
 func (s *DiscoveryService) candidateView(ctx context.Context, r store.CandidateRow) (Candidate, error) {
 	c := Candidate{
-		ID: r.ID, Source: r.Source, Port: r.Port, AltPorts: r.AltPorts, Bind: r.Bind, Name: r.Name,
+		ID: r.ID, Source: r.Source, Port: r.Port, AltPorts: r.AltPorts, AltURLs: r.AltURLs, Bind: r.Bind, Name: r.Name,
 		Title: r.Title, Process: r.Process, Container: r.Container, Image: r.Image,
 		URL: r.URL, LocalURL: r.LocalURL, RemoteURL: r.RemoteURL, AppID: r.AppID,
 		Other:     r.Visibility == "other" || (r.Visibility == "" && r.NonHTML),

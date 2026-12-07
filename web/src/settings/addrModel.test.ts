@@ -187,3 +187,64 @@ test('patchForAddressEdit validates, clears when allowed, and skips no-op edits'
     patch: { url: 'https://gitlab.com/' },
   })
 })
+
+test('buildAddressItems: single preserved HTTP remote appears as usable 其他', () => {
+  const items = buildAddressItems(
+    {
+      kind: 'link',
+      source: 'discovered',
+      local_url: 'http://192.168.1.10:2283/',
+      remote_url: 'https://box.ts.net:8443/',
+      alt_urls: ['http://100.64.0.2:2283/'],
+    },
+    '192.168.1.10',
+  )
+  assert.deepEqual(
+    items.map((it) => ({ id: it.id, label: it.label, url: it.url, unusable: Boolean(it.unusable) })),
+    [
+      { id: 'lan', label: '局域网', url: 'http://192.168.1.10:2283/', unusable: false },
+      { id: 'remote', label: '远程', url: 'https://box.ts.net:8443/', unusable: false },
+      { id: 'other', label: '其他', url: 'http://100.64.0.2:2283/', unusable: false },
+    ],
+  )
+})
+
+test('buildAddressItems: multiple extra addresses render as 其他1, 其他2 and deduplicate primary URLs', () => {
+  const items = buildAddressItems(
+    {
+      kind: 'link',
+      source: 'discovered',
+      local_url: 'http://127.0.0.1:32400/',
+      remote_url: 'https://box.ts.net:8443/',
+      lan_port: 8501,
+      alt_urls: [
+        'http://100.64.0.2:32400/',
+        'http://192.168.1.10:32469/',
+        'https://box.ts.net:8443/', // duplicate of remote_url -> skipped
+        'http://192.168.1.10:8501/', // duplicate of hearthUrl -> skipped
+        'http://100.64.0.2:32400/', // duplicate within alt_urls -> skipped
+      ],
+    },
+    '192.168.1.10',
+  )
+  assert.deepEqual(
+    items.map((it) => ({ id: it.id, label: it.label, url: it.url, unusable: Boolean(it.unusable) })),
+    [
+      { id: 'lan', label: '局域网', url: '', unusable: false },
+      { id: 'remote', label: '远程', url: 'https://box.ts.net:8443/', unusable: false },
+      { id: 'hearth', label: 'Hearth 访问端口', url: 'http://192.168.1.10:8501/', unusable: false },
+      { id: 'other-1', label: '其他1', url: 'http://127.0.0.1:32400/', unusable: true },
+      { id: 'other-2', label: '其他2', url: 'http://100.64.0.2:32400/', unusable: false },
+      { id: 'other-3', label: '其他3', url: 'http://192.168.1.10:32469/', unusable: false },
+    ],
+  )
+  assert.equal(defaultActiveAddress(items, '192.168.1.10', false), 'hearth')
+  assert.equal(
+    defaultActiveAddress(
+      items.filter((it) => it.id.startsWith('other-')),
+      '192.168.1.10',
+      false,
+    ),
+    'other-1',
+  )
+})

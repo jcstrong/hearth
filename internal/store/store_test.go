@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -33,8 +34,8 @@ func TestMigrationsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 14 || got[0] != "0001" || got[1] != "0002" || got[2] != "0003" || got[3] != "0004" || got[4] != "0005" || got[5] != "0006" || got[6] != "0007" || got[7] != "0008" || got[8] != "0009" || got[9] != "0010" || got[10] != "0011" || got[11] != "0012" || got[12] != "0013" || got[13] != "0014" {
-			t.Fatalf("open #%d: applied = %v, want [0001 … 0014]", i+1, got)
+		if len(got) != 15 || got[0] != "0001" || got[1] != "0002" || got[2] != "0003" || got[3] != "0004" || got[4] != "0005" || got[5] != "0006" || got[6] != "0007" || got[7] != "0008" || got[8] != "0009" || got[9] != "0010" || got[10] != "0011" || got[11] != "0012" || got[12] != "0013" || got[13] != "0014" || got[14] != "0015" {
+			t.Fatalf("open #%d: applied = %v, want [0001 … 0015]", i+1, got)
 		}
 		_ = st.Close()
 	}
@@ -172,7 +173,7 @@ func TestAppsCRUD(t *testing.T) {
 	// health to 'unknown'.
 	want := a
 	want.Widgets, want.Integrations, want.Health = "[]", "[]", "unknown"
-	if len(apps) != 1 || apps[0] != want {
+	if len(apps) != 1 || !reflect.DeepEqual(apps[0], want) {
 		t.Fatalf("got %#v, want [%#v]", apps, want)
 	}
 

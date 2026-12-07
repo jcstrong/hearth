@@ -225,7 +225,8 @@ func appFromCandidate(row store.CandidateRow, owner string, now int64) App {
 	return App{
 		HostID: "local", Name: row.Name, Kind: "link",
 		URL: row.URL, LocalURL: row.LocalURL, RemoteURL: row.RemoteURL, Port: row.Port,
-		Owner: owner, Source: "discovered", Status: "active",
+		AltURLs: append([]string(nil), row.AltURLs...),
+		Owner:   owner, Source: "discovered", Status: "active",
 		Container: row.Container, Image: row.Image, Process: row.Process, IconSlug: row.IconSlug,
 		CreatedAt: now, UpdatedAt: now,
 	}

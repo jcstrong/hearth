@@ -1320,7 +1320,14 @@ function exposeApp(id: string): HomeApp {
       fail(409, 'not_exposable', `${a.name} 不能暴露到 tailnet`, why)
     }
     const port = portOf(a.local_url) ?? 8443
-    a.remote_url = `https://${HOSTNAME}.${REMOTE_HOST}:${port}/`
+    const nextRemote = `https://${HOSTNAME}.${REMOTE_HOST}:${port}/`
+    const prevRemote = (a.remote_url ?? '').trim()
+    if (prevRemote.toLowerCase().startsWith('http://') && prevRemote !== nextRemote) {
+      const alts = [...(a.alt_urls ?? [])]
+      if (!alts.includes(prevRemote)) alts.push(prevRemote)
+      a.alt_urls = alts
+    }
+    a.remote_url = nextRemote
     // Asked for a tailnet address here and now: no longer one that is left out.
     a.no_expose = undefined
     a.managed_expose = true
@@ -1496,6 +1503,7 @@ function appFromCandidate(c: Candidate, owner: string): MockApp {
     url: c.url,
     local_url: c.local_url,
     remote_url: c.remote_url,
+    alt_urls: c.alt_urls ? [...c.alt_urls] : undefined,
     icon: c.icon,
     kind: 'link',
     source: 'discovered',

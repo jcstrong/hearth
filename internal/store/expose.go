@@ -9,7 +9,7 @@ import (
 // app's remote address while keeping its identity (kind, url, managed):
 // port and remote_url are filled, no_expose is cleared; notify_key is
 // replaced only when newKey is not empty. now is seconds.
-func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port int, remoteURL, newKey string, now int64) error {
+func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port int, remoteURL, newKey string, altURLs []string, now int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
@@ -17,11 +17,11 @@ func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port i
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
 		`UPDATE apps SET
-			port = ?, remote_url = ?, no_expose = 0,
+			port = ?, remote_url = ?, alt_urls = ?, no_expose = 0,
 			notify_key = CASE WHEN ? = '' THEN notify_key ELSE ? END,
 			updated_at = ?
 		WHERE id = ? AND deleted_at IS NULL`,
-		port, remoteURL, newKey, newKey, now, appID)
+		port, remoteURL, encodeStrings(altURLs), newKey, newKey, now, appID)
 	if err != nil {
 		return fmt.Errorf("expose app %q: %w", appID, err)
 	}
@@ -39,7 +39,7 @@ func (s *Store) ExposeTx(ctx context.Context, appID string, exp Exposure, port i
 // clears it; a direct Tailscale IP URL restores HTTP direct access) and, with
 // noExpose, the app is left out of automatic exposure from then on. updated_at
 // is bumped so apps.changed fires.
-func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []string, noExpose bool, fallbackRemoteURL string, now int64) error {
+func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []string, noExpose bool, fallbackRemoteURL string, altURLs []string, now int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
@@ -51,8 +51,8 @@ func (s *Store) UnexposeTx(ctx context.Context, appID string, exposureIDs []stri
 		}
 	}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE apps SET remote_url = ?, no_expose = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
-		nullString(fallbackRemoteURL), boolToInt(noExpose), now, appID)
+		`UPDATE apps SET remote_url = ?, alt_urls = ?, no_expose = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+		nullString(fallbackRemoteURL), encodeStrings(altURLs), boolToInt(noExpose), now, appID)
 	if err != nil {
 		return fmt.Errorf("unexpose app %q: %w", appID, err)
 	}
@@ -85,6 +85,15 @@ func (s *Store) SetAppRemoteURL(ctx context.Context, id, remoteURL string, now i
 	if _, err := s.db.ExecContext(ctx,
 		`UPDATE apps SET remote_url = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, nullString(remoteURL), now, id); err != nil {
 		return fmt.Errorf("set remote url of %q: %w", id, err)
+	}
+	return nil
+}
+
+// SetAppAltURLs records the extra addresses of an app. updated_at is bumped so apps.changed fires.
+func (s *Store) SetAppAltURLs(ctx context.Context, id string, altURLs []string, now int64) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE apps SET alt_urls = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, encodeStrings(altURLs), now, id); err != nil {
+		return fmt.Errorf("set alt urls of %q: %w", id, err)
 	}
 	return nil
 }

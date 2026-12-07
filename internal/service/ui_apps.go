@@ -58,11 +58,12 @@ type IconResolver interface {
 
 // HomeApp is an app as the home screen sees it.
 type HomeApp struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	LocalURL    string `json:"local_url,omitempty"`
-	RemoteURL   string `json:"remote_url,omitempty"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	LocalURL    string   `json:"local_url,omitempty"`
+	RemoteURL   string   `json:"remote_url,omitempty"`
+	AltURLs     []string `json:"alt_urls,omitempty"`
 	// LanPort is the port Hearth listens on for this app and forwards to it,
 	// so that devices on the LAN reach it: http://<this machine>:<lan_port>/.
 	// 0 for official apps and links elsewhere.
@@ -199,7 +200,7 @@ func (s *UIService) homeAppWith(ctx context.Context, app App, def IconDef, lan m
 		return HomeApp{}, herr.Wrap(err, "icon_error", "failed to resolve the icon of "+app.ID, "retry; if it persists check the icon cache directory")
 	}
 	h := HomeApp{ID: app.ID, Name: app.Name, Description: app.Description,
-		LocalURL: app.LocalURL, RemoteURL: app.RemoteURL, Icon: meta,
+		LocalURL: app.LocalURL, RemoteURL: app.RemoteURL, AltURLs: app.AltURLs, Icon: meta,
 		Kind: appKind(app), Source: app.Source, URL: app.URL, LanPort: lanPort,
 		Widgets: parseWidgets(app.Widgets), Health: app.Health,
 	}

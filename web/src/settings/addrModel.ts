@@ -2,7 +2,7 @@ import { lanAddress } from '../lib/open'
 import type { AppMetaPatch, HomeApp } from '../lib/types'
 import { validLinkUrl } from './appform'
 
-export type AddressTabId = 'lan' | 'remote' | 'hearth' | 'other'
+export type AddressTabId = 'lan' | 'remote' | 'hearth' | 'other' | `other-${number}`
 export type AddressField = 'local_url' | 'remote_url' | 'url'
 
 export interface AddressRailItem {
@@ -95,7 +95,8 @@ export function isLanAddress(raw: string): boolean {
  * under Hearth when no custom address is stored.
  */
 export function buildAddressItems(
-  app: Pick<HomeApp, 'kind' | 'source' | 'url' | 'local_url' | 'remote_url' | 'lan_port'> & Partial<Pick<HomeApp, 'id'>>,
+  app: Pick<HomeApp, 'kind' | 'source' | 'url' | 'local_url' | 'remote_url' | 'lan_port' | 'alt_urls'> &
+    Partial<Pick<HomeApp, 'id'>>,
   pageHostname: string,
   pageOrigin?: string,
 ): AddressRailItem[] {
@@ -109,13 +110,14 @@ export function buildAddressItems(
   let lanField: AddressField = 'local_url'
   let remoteUrl = ''
   let remoteField: AddressField = 'remote_url'
-  let otherUrl = ''
+  const rawOthers: string[] = []
 
   if (rawLocal !== '') {
     if (isUnusableAddress(rawLocal)) {
-      otherUrl = rawLocal
+      rawOthers.push(rawLocal)
     } else if (isTailscaleAddress(rawLocal)) {
       if (rawRemote === '') remoteUrl = rawLocal
+      else if (rawLocal !== rawRemote) rawOthers.push(rawLocal)
     } else {
       lanUrl = rawLocal
       lanField = 'local_url'
@@ -127,21 +129,30 @@ export function buildAddressItems(
     remoteField = 'remote_url'
   }
 
-  if (rawUrl !== '' && rawUrl !== lanUrl && rawUrl !== remoteUrl && rawUrl !== otherUrl) {
+  if (rawUrl !== '' && rawUrl !== lanUrl && rawUrl !== remoteUrl) {
     if (isUnusableAddress(rawUrl)) {
-      if (otherUrl === '') otherUrl = rawUrl
+      rawOthers.push(rawUrl)
     } else if (isLanAddress(rawUrl)) {
       if (lanUrl === '') {
         lanUrl = rawUrl
         lanField = 'url'
+      } else {
+        rawOthers.push(rawUrl)
       }
     } else if (remoteUrl === '') {
       remoteUrl = rawUrl
       remoteField = 'url'
+    } else {
+      rawOthers.push(rawUrl)
     }
   }
 
-  if (app.kind === 'builtin' && app.id && lanUrl === '' && remoteUrl === '' && otherUrl === '') {
+  for (const alt of app.alt_urls ?? []) {
+    const u = alt.trim()
+    if (u !== '') rawOthers.push(u)
+  }
+
+  if (app.kind === 'builtin' && app.id && lanUrl === '' && remoteUrl === '' && rawOthers.length === 0) {
     const origin =
       pageOrigin && pageOrigin !== 'null'
         ? pageOrigin.replace(/\/+$/, '')
@@ -154,10 +165,18 @@ export function buildAddressItems(
     }
   }
 
+  const others: string[] = []
+  const seenOthers = new Set<string>()
+  for (const u of rawOthers) {
+    if (u === '' || u === lanUrl || u === remoteUrl || u === hearthUrl || seenOthers.has(u)) continue
+    seenOthers.add(u)
+    others.push(u)
+  }
+
   const hasOtherUsable = (exclude: AddressTabId): boolean => {
     if (exclude !== 'lan' && lanUrl !== '') return true
     if (exclude !== 'remote' && remoteUrl !== '') return true
-    if (exclude !== 'other' && otherUrl !== '') return true
+    if (exclude !== 'other' && !exclude.startsWith('other-') && others.length > 0) return true
     return false
   }
 
@@ -199,16 +218,21 @@ export function buildAddressItems(
     })
   }
 
-  if (otherUrl !== '') {
+  others.forEach((u, i) => {
+    const id: AddressTabId = others.length === 1 ? 'other' : `other-${i + 1}`
+    const label = others.length === 1 ? '其他' : `其他${i + 1}`
+    const unusable = isUnusableAddress(u)
     items.push({
-      id: 'other',
-      label: '其他',
-      url: otherUrl,
+      id,
+      label,
+      url: u,
       editable: false,
-      unusable: true,
-      hint: '仅本机可用或不可直接访问的地址（扫描/发布时自动填入）',
+      unusable,
+      hint: unusable
+        ? '仅本机可用或不可直接访问的地址（扫描/发布时自动填入）'
+        : '该应用的其他可用地址（如原 HTTP 远程地址或扫描合并的其他端口地址）',
     })
-  }
+  })
 
   return items
 }
@@ -224,11 +248,15 @@ export function defaultActiveAddress(
   secure: boolean,
 ): AddressTabId {
   const preferRemote = secure || isTailscaleHost(pageHostname)
-  const order: readonly AddressTabId[] = preferRemote
+  const order: readonly string[] = preferRemote
     ? ['remote', 'hearth', 'lan', 'other']
     : ['lan', 'hearth', 'remote', 'other']
   for (const id of order) {
-    const found = items.find((it) => it.id === id && it.url !== '')
+    const found = items.find((it) =>
+      id === 'other'
+        ? (it.id === 'other' || it.id.startsWith('other-')) && it.url !== ''
+        : it.id === id && it.url !== '',
+    )
     if (found) return found.id
   }
   return items[0]?.id ?? 'lan'

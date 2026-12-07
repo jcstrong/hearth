@@ -39,6 +39,65 @@ func isHTTPSURL(raw string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "https://")
 }
 
+func mergeAltURLs(base []string, add ...string) []string {
+	out := make([]string, 0, len(base)+len(add))
+	seen := make(map[string]bool, len(base)+len(add))
+	for _, u := range base {
+		u = strings.TrimSpace(u)
+		if u == "" || seen[u] {
+			continue
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	for _, u := range add {
+		u = strings.TrimSpace(u)
+		if u == "" || seen[u] {
+			continue
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func filterAltURLs(urls []string, exclude ...string) []string {
+	skip := make(map[string]bool, len(exclude))
+	for _, u := range exclude {
+		u = strings.TrimSpace(u)
+		if u != "" {
+			skip[u] = true
+		}
+	}
+	var out []string
+	seen := make(map[string]bool, len(urls))
+	for _, u := range urls {
+		u = strings.TrimSpace(u)
+		if u == "" || skip[u] || seen[u] {
+			continue
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	return out
+}
+
+func preserveHTTPRemote(altURLs []string, oldRemote, newRemote string) []string {
+	oldTrim := strings.TrimSpace(oldRemote)
+	newTrim := strings.TrimSpace(newRemote)
+	if isHTTPURL(oldTrim) && oldTrim != newTrim {
+		altURLs = mergeAltURLs(altURLs, oldTrim)
+	}
+	return filterAltURLs(altURLs, newTrim)
+}
+
+func candidateRowURLs(r store.CandidateRow) []string {
+	return mergeAltURLs(nil, r.URL, r.LocalURL, r.RemoteURL)
+}
+
 // exposable checks whether an app could get a tailnet entry right now:
 //
 //   - service / static: no entry of Hearth's yet, and no HTTPS tailnet address
@@ -163,7 +222,9 @@ func (s *AppService) Expose(ctx context.Context, appID string) (App, error) {
 	if app.NotifyKey == "" {
 		newKey = s.d.NewKey()
 	}
-	if err := s.d.Store.ExposeTx(ctx, appID, *exp, port, withPath(exp.URL, path), newKey, s.d.Now().Unix()); err != nil {
+	newRemote := withPath(exp.URL, path)
+	altURLs := preserveHTTPRemote(app.AltURLs, app.RemoteURL, newRemote)
+	if err := s.d.Store.ExposeTx(ctx, appID, *exp, port, newRemote, newKey, altURLs, s.d.Now().Unix()); err != nil {
 		// roll back the serve entry we just added so nothing dangles
 		s.undoServeEntry(ctx, exp)
 		if errors.Is(err, store.ErrNotFound) {
@@ -227,7 +288,7 @@ func (s *AppService) Unexpose(ctx context.Context, appID string) (App, error) {
 	}
 	fallbackURL := s.directTailnetForPort(ctx, s.d.appLocalPort(app), look.Status.TailscaleIPv4(), s.d.appPagePath(app))
 	published := kind == "service" || kind == "static"
-	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, fallbackURL, s.d.Now().Unix()); err != nil {
+	if err := s.d.Store.UnexposeTx(ctx, appID, ids, published, fallbackURL, filterAltURLs(app.AltURLs, fallbackURL), s.d.Now().Unix()); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return App{}, appNotFound(appID)
 		}
@@ -341,8 +402,15 @@ func (s *AppService) restoreServeEntry(ctx context.Context, app App, recorded st
 	// path of the app's page.
 	remote := withPath(exp.URL, s.d.appPagePath(app))
 	if app.RemoteURL != remote {
-		if err := s.d.Store.SetAppRemoteURL(ctx, app.ID, remote, s.d.Now().Unix()); err != nil {
+		now := s.d.Now().Unix()
+		if err := s.d.Store.SetAppRemoteURL(ctx, app.ID, remote, now); err != nil {
 			return storeErr(err, "failed to save the remote address")
+		}
+		if isHTTPURL(app.RemoteURL) {
+			altURLs := preserveHTTPRemote(app.AltURLs, app.RemoteURL, remote)
+			if err := s.d.Store.SetAppAltURLs(ctx, app.ID, altURLs, now); err != nil {
+				return storeErr(err, "failed to save the alt addresses")
+			}
 		}
 	}
 	return nil
@@ -373,11 +441,18 @@ func (s *AppService) followManualEntry(ctx context.Context, app App) (string, er
 	if !isHTTPSURL(url) {
 		return "", nil
 	}
-	changed, err := s.d.Store.FollowServeEntry(ctx, app.ID, url, s.d.Now().Unix())
+	now := s.d.Now().Unix()
+	changed, err := s.d.Store.FollowServeEntry(ctx, app.ID, url, now)
 	if err != nil {
 		return "", storeErr(err, "failed to save the remote address")
 	}
 	if changed {
+		if isHTTPURL(app.RemoteURL) {
+			altURLs := preserveHTTPRemote(app.AltURLs, app.RemoteURL, url)
+			if err := s.d.Store.SetAppAltURLs(ctx, app.ID, altURLs, now); err != nil {
+				return "", storeErr(err, "failed to save the alt addresses")
+			}
+		}
 		slog.Info("remote: an app takes the tailnet address of an entry the user made", "app", app.ID, "url", url)
 	}
 	return url, nil

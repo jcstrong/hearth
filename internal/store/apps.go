@@ -54,9 +54,14 @@ type App struct {
 	// NoExpose is set by a publish that asked not to be put on the tailnet:
 	// the remote reconcile leaves the app alone.
 	NoExpose bool `json:"no_expose,omitempty"`
+
+	// AltURLs holds extra addresses associated with the app (e.g. a previous
+	// HTTP remote_url preserved when upgrading to HTTPS, or addresses from
+	// deduplicated discovery ports).
+	AltURLs []string `json:"alt_urls,omitempty"`
 }
 
-const appColumns = `id, host_id, name, icon, description, kind, local_url, remote_url, port, workdir, owner, source, status, managed, notify_key, created_at, updated_at, url, widgets, integrations, static_version, muted_until, health, health_checked_at, container, image, process, icon_slug, no_expose, preview_url, preview_orientation`
+const appColumns = `id, host_id, name, icon, description, kind, local_url, remote_url, port, workdir, owner, source, status, managed, notify_key, created_at, updated_at, url, widgets, integrations, static_version, muted_until, health, health_checked_at, container, image, process, icon_slug, no_expose, preview_url, preview_orientation, alt_urls`
 
 func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
@@ -79,13 +84,13 @@ func scanApp(r rowScanner, extra ...any) (App, error) {
 	var a App
 	var icon, desc, local, remote, workdir, nkey sql.NullString
 	var u, widgets, integrations, health sql.NullString
-	var container, image, process, iconSlug sql.NullString
+	var container, image, process, iconSlug, altURLs sql.NullString
 	var port, staticVersion, mutedUntil, healthCheckedAt sql.NullInt64
 	var managed, noExpose int
 	err := r.Scan(append([]any{&a.ID, &a.HostID, &a.Name, &icon, &desc, &a.Kind, &local, &remote, &port, &workdir,
 		&a.Owner, &a.Source, &a.Status, &managed, &nkey, &a.CreatedAt, &a.UpdatedAt,
 		&u, &widgets, &integrations, &staticVersion, &mutedUntil, &health, &healthCheckedAt,
-		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation}, extra...)...)
+		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation, &altURLs}, extra...)...)
 	if err != nil {
 		return a, err
 	}
@@ -97,6 +102,7 @@ func scanApp(r rowScanner, extra ...any) (App, error) {
 	a.MutedUntil, a.HealthCheckedAt = mutedUntil.Int64, healthCheckedAt.Int64
 	a.Container, a.Image, a.Process, a.IconSlug = container.String, image.String, process.String, iconSlug.String
 	a.NoExpose = noExpose != 0
+	a.AltURLs = decodeStrings(altURLs.String)
 	return a, nil
 }
 
@@ -128,14 +134,14 @@ func insertApp(ctx context.Context, db execer, a App) error {
 		health = "unknown"
 	}
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO apps (`+appColumns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO apps (`+appColumns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ID, a.HostID, a.Name, nullString(a.Icon), nullString(a.Description), a.Kind, nullString(a.LocalURL), nullString(a.RemoteURL),
 		nullInt(a.Port), nullString(a.Workdir), a.Owner, a.Source, a.Status, boolToInt(a.Managed), nullString(a.NotifyKey), a.CreatedAt, a.UpdatedAt,
 		nullString(a.URL), widgets, integrations, nullInt(a.StaticVersion),
 		sql.NullInt64{Int64: a.MutedUntil, Valid: a.MutedUntil != 0}, health,
 		sql.NullInt64{Int64: a.HealthCheckedAt, Valid: a.HealthCheckedAt != 0},
 		nullString(a.Container), nullString(a.Image), nullString(a.Process), nullString(a.IconSlug), boolToInt(a.NoExpose),
-		a.PreviewURL, a.PreviewOrientation)
+		a.PreviewURL, a.PreviewOrientation, encodeStrings(a.AltURLs))
 	if err != nil {
 		return fmt.Errorf("insert app %q: %w", a.ID, err)
 	}

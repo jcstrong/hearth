@@ -198,6 +198,7 @@ export interface HomeApp {
   description?: string
   local_url?: string
   remote_url?: string
+  alt_urls?: string[]
   /** 局域网访问端口：Hearth 在这个端口上监听并转发到应用，同一网络里的设备打开 http://<本机>:<lan_port>/。官方应用与外部链接没有。 */
   lan_port?: number
   icon: IconMeta
@@ -404,6 +405,7 @@ export interface NewLinkApp {
   url?: string
   local_url?: string
   remote_url?: string
+  alt_urls?: string[]
   description?: string
   icon?: string
   preview_url?: string
@@ -421,6 +423,7 @@ export interface RegistryApp {
   kind: string
   local_url?: string
   remote_url?: string
+  alt_urls?: string[]
   port?: number
   workdir?: string
   owner: string
@@ -474,6 +477,8 @@ export interface Candidate {
   port: number
   /** 并入这个候选的其余端口 */
   alt_ports?: number[]
+  /** 并入这个候选的其余地址 */
+  alt_urls?: string[]
   bind: 'loopback' | 'all' | 'ip'
   name: string
   title?: string
