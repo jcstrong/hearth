@@ -60,8 +60,8 @@ export function seenAtOpen(): number {
  * seen_id for the 「new」 markers, then — opening reads everything — marks the
  * list seen and updates `unread` and `recent.seen_id` from the reply.
  */
-export async function openBell(): Promise<void> {
-  setUI({ bell: true, menu: null })
+export async function openBell(focusId?: number): Promise<void> {
+  setUI({ bell: true, bellHighlightId: focusId && focusId > 0 ? focusId : null, menu: null })
   await refreshRecent()
   seenAt = getState().recent?.seen_id ?? 0
   const items = getState().recent?.items ?? []
@@ -75,5 +75,5 @@ export async function openBell(): Promise<void> {
 }
 
 export function closeBell(): void {
-  setUI({ bell: false })
+  setUI({ bell: false, bellHighlightId: null })
 }

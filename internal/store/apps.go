@@ -59,9 +59,12 @@ type App struct {
 	// HTTP remote_url preserved when upgrading to HTTPS, or addresses from
 	// deduplicated discovery ports).
 	AltURLs []string `json:"alt_urls,omitempty"`
+
+	// NotifyNote is a short human-readable description of when this app sends notifications.
+	NotifyNote string `json:"notify_note,omitempty"`
 }
 
-const appColumns = `id, host_id, name, icon, description, kind, local_url, remote_url, port, workdir, owner, source, status, managed, notify_key, created_at, updated_at, url, widgets, integrations, static_version, muted_until, health, health_checked_at, container, image, process, icon_slug, no_expose, preview_url, preview_orientation, alt_urls`
+const appColumns = `id, host_id, name, icon, description, kind, local_url, remote_url, port, workdir, owner, source, status, managed, notify_key, created_at, updated_at, url, widgets, integrations, static_version, muted_until, health, health_checked_at, container, image, process, icon_slug, no_expose, preview_url, preview_orientation, alt_urls, notify_note`
 
 func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
@@ -90,7 +93,7 @@ func scanApp(r rowScanner, extra ...any) (App, error) {
 	err := r.Scan(append([]any{&a.ID, &a.HostID, &a.Name, &icon, &desc, &a.Kind, &local, &remote, &port, &workdir,
 		&a.Owner, &a.Source, &a.Status, &managed, &nkey, &a.CreatedAt, &a.UpdatedAt,
 		&u, &widgets, &integrations, &staticVersion, &mutedUntil, &health, &healthCheckedAt,
-		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation, &altURLs}, extra...)...)
+		&container, &image, &process, &iconSlug, &noExpose, &a.PreviewURL, &a.PreviewOrientation, &altURLs, &a.NotifyNote}, extra...)...)
 	if err != nil {
 		return a, err
 	}
@@ -134,14 +137,14 @@ func insertApp(ctx context.Context, db execer, a App) error {
 		health = "unknown"
 	}
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO apps (`+appColumns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO apps (`+appColumns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		a.ID, a.HostID, a.Name, nullString(a.Icon), nullString(a.Description), a.Kind, nullString(a.LocalURL), nullString(a.RemoteURL),
 		nullInt(a.Port), nullString(a.Workdir), a.Owner, a.Source, a.Status, boolToInt(a.Managed), nullString(a.NotifyKey), a.CreatedAt, a.UpdatedAt,
 		nullString(a.URL), widgets, integrations, nullInt(a.StaticVersion),
 		sql.NullInt64{Int64: a.MutedUntil, Valid: a.MutedUntil != 0}, health,
 		sql.NullInt64{Int64: a.HealthCheckedAt, Valid: a.HealthCheckedAt != 0},
 		nullString(a.Container), nullString(a.Image), nullString(a.Process), nullString(a.IconSlug), boolToInt(a.NoExpose),
-		a.PreviewURL, a.PreviewOrientation, encodeStrings(a.AltURLs))
+		a.PreviewURL, a.PreviewOrientation, encodeStrings(a.AltURLs), a.NotifyNote)
 	if err != nil {
 		return fmt.Errorf("insert app %q: %w", a.ID, err)
 	}

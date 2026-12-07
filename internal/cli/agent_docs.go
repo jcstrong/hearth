@@ -35,7 +35,7 @@ This machine runs Hearth. When you build a web page or small service here:
 2. Run it as a systemd user service so it survives reboots.
 3. Publish it once:
 
-       hearth app publish --name "<display name>" --id <slug> --port <port> --agent <your-agent-name> --workdir <code dir>
+       hearth app publish --name "<display name>" --id <slug> --port <port> --agent <your-agent-name> --workdir <code dir> [--notify-note "<summary>"]
 
    Hearth checks the port and gives the app an access port of Hearth's own that
    forwards to it. It prints:
@@ -69,22 +69,41 @@ tailnet by itself, within a minute of a change; an app published with
 		title: "## Sending notifications (Hearth)",
 		body: `
 Never call Bark (api.day.app) directly. Hearth applies quiet hours, keeps the
-history and makes a tap open the app. From the app's own code or any script:
+history, deduplicates alerts and makes a tap open the app.
+
+Preferred on the Hearth host (zero key-juggling; auto-forwards to local hearth serve):
+
+    hearth notify send --app <slug> --title "<short title>" --body "<detail>" --url "/?renew=1" --dedupe-key "<key>"
+
+From any HTTP client or container using the app's notify_key:
 
     curl -s -X POST <hearth>/api/notify \
       -H "Authorization: Bearer $HEARTH_NOTIFY_KEY" -H "Content-Type: application/json" \
-      -d '{"title":"<short title>","body":"<detail>","level":"active"}'
+      -d '{"title":"<short title>","body":"<detail>","level":"active","url":"/?renew=1","dedupe_key":"<key>"}'
 
 - <hearth> is Hearth's address; from the machine itself <hearth-local> works
   too. Code that runs in the user's browser (a script inside the app's page)
   must use <hearth> exactly as printed: when Hearth listens on the LAN it is
   the LAN address, the only one another device can reach.
-- HEARTH_NOTIFY_KEY is the notify_key printed by "hearth app publish".
+- HEARTH_NOTIFY_KEY is the notify_key printed by "hearth app publish" (for
+  adopted or link apps without a key yet, issue one via MCP app_notify_key or
+  'hearth app rotate-key <slug>').
 - level: passive, active (default), timeSensitive, critical. Do not implement
   your own quiet hours; Hearth lowers everything to passive at night.
-- The tap-through link defaults to the app's tailnet address, or to its LAN
-  address when it has none; pass "url" to override.
-- From a shell without the key: hearth notify send --app <slug> --title "..." --body "..."
+- dedupe_key: optional idempotency key (<=128 chars) + dedupe_window (seconds,
+  default 86400). Use it so periodic pollers never spam the user.
+- url: prefer relative paths (e.g. "/?renew=1") so Hearth merges them with
+  LAN or Tailscale origin dynamically; never hardcode 127.0.0.1.
+- notify_note: record a <=120-char summary via --notify-note on publish/meta so
+  users see why this app notifies in Settings -> Notifications.
+- Stateful reminder paradigm: never use browser localStorage for cross-device
+  reminder state. Run a lightweight 127.0.0.1 host service sharing local JSON/
+  SQLite + /api/hearth/summary + in-process ticker (or host systemd --user
+  hearth-watch-<app_id>.timer for third-party apps; never schedule on a client
+  laptop). After state changes, call POST <hearth-local>/api/apps/<slug>/widgets/refresh
+  (or 'hearth app widget refresh <slug>') to update the home-screen card immediately.
+- If no Web Push or Bark outlet is configured yet, Hearth records the alert in
+  the bell center and returns no_outlet=true (guide the user to Settings > Notifications).
 - Migration only: code that already talks to a Bark server can keep its format: set the server to <hearth>/bark and use the notify_key as the device key.
 
 `,

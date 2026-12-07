@@ -27,10 +27,14 @@ type (
 )
 
 const (
-	maxTitle    = 256
-	maxBody     = 3000
-	rateLimit   = 60 // notifications per app per minute
-	settingDevs = "bark.devices"
+	maxTitle         = 256
+	maxBody          = 3000
+	maxDedupeKey     = 128
+	defaultDedupeWin = 86400
+	minDedupeWin     = 60
+	maxDedupeWin     = 7 * 86400
+	rateLimit        = 60 // notifications per app per minute
+	settingDevs      = "bark.devices"
 )
 
 var levelNames = map[string]string{
@@ -49,11 +53,13 @@ func normLevel(l string) (string, error) {
 
 // NotifyRequest is one notification an app or script wants delivered.
 type NotifyRequest struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
-	Level string `json:"level"`
-	URL   string `json:"url"`
-	Group string `json:"group"`
+	Title        string `json:"title"`
+	Body         string `json:"body"`
+	Level        string `json:"level"`
+	URL          string `json:"url"`
+	Group        string `json:"group"`
+	DedupeKey    string `json:"dedupe_key,omitempty"`
+	DedupeWindow int    `json:"dedupe_window,omitempty"`
 	// Ingress records the entry point: api | bark-compat | cli | mcp.
 	Ingress string `json:"-"`
 }
@@ -78,6 +84,13 @@ type NotifyResult struct {
 	// Muted is true when the app is muted: the notification was only recorded,
 	// nothing was delivered.
 	Muted bool `json:"muted,omitempty"`
+	// NoOutlet is true when no Web Push or Bark outlet is configured: the
+	// notification was recorded in the bell center without pushing.
+	NoOutlet bool `json:"no_outlet,omitempty"`
+	// Deduplicated is true when an identical app_id + dedupe_key was already
+	// recorded within the dedupe window.
+	Deduplicated bool   `json:"deduplicated,omitempty"`
+	Warning      string `json:"warning,omitempty"`
 }
 
 // DeviceInfo is a Bark device as shown to users: the key is only a hint, and
@@ -434,8 +447,48 @@ func (s *NotifyService) SendTest(ctx context.Context, appID string) (*NotifyResu
 	}, true)
 }
 
-// send validates, applies the mute and quiet-hours rules and delivers. bypass
-// (the test notification) skips the mute check and the quiet-hours downgrade.
+// resolveNotifyLinks normalizes a notification URL for storage (BellPanel) and
+// external push (Bark). Relative paths stay relative in storedURL so BellPanel
+// merges them with the active LAN/Tailscale origin, while pushURL joins them
+// onto the app's reachable base URL. Loopback URLs matching the app's own
+// local port are rewritten to relative paths so phones never receive 127.0.0.1.
+func (s *NotifyService) resolveNotifyLinks(ctx context.Context, app App, rawURL string) (storedURL, pushURL string) {
+	base := app.RemoteURL
+	if base == "" {
+		base = s.d.appLanURL(ctx, app.ID, s.d.appPagePath(app))
+	}
+	raw := strings.TrimSpace(rawURL)
+	if raw == "" {
+		return base, base
+	}
+	rel := ""
+	if strings.HasPrefix(raw, "/") {
+		rel = raw
+	} else if u, err := url.Parse(raw); err == nil && (u.Scheme == "http" || u.Scheme == "https") && isLoopbackHost(strings.ToLower(u.Hostname())) {
+		if app.Port > 0 && u.Port() == strconv.Itoa(app.Port) {
+			rel = u.RequestURI()
+			if u.Fragment != "" {
+				rel += "#" + u.Fragment
+			}
+		}
+	}
+	if rel == "" {
+		return raw, raw
+	}
+	if base == "" {
+		return rel, rel
+	}
+	bu, err := url.Parse(base)
+	ru, rerr := url.Parse(rel)
+	if err != nil || rerr != nil {
+		return rel, base
+	}
+	return rel, bu.ResolveReference(ru).String()
+}
+
+// send validates, applies dedupe, mute and quiet-hours rules and delivers.
+// bypass (the test notification) skips the dedupe check, the mute check, the
+// quiet-hours downgrade and the no-outlet bell fallback.
 func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, bypass bool) (*NotifyResult, error) {
 	req.Title, req.Body = strings.TrimSpace(req.Title), strings.TrimSpace(req.Body)
 	if req.Title == "" && req.Body == "" {
@@ -447,26 +500,85 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 	if utf8.RuneCountInString(req.Title) > maxTitle || utf8.RuneCountInString(req.Body) > maxBody {
 		return nil, herr.New("invalid_argument", fmt.Sprintf("title is limited to %d and body to %d characters", maxTitle, maxBody), "shorten the text and put the details behind url")
 	}
+	dedupeKey := strings.TrimSpace(req.DedupeKey)
+	if utf8.RuneCountInString(dedupeKey) > maxDedupeKey {
+		return nil, herr.New("invalid_argument", fmt.Sprintf("dedupe_key is limited to %d characters", maxDedupeKey), "use a short key such as jjz-2026-12-14-d1")
+	}
+	if req.DedupeWindow < 0 {
+		return nil, herr.New("invalid_argument", "dedupe_window must be non-negative", "pass seconds (60-604800) or omit for 86400")
+	}
 	requested, err := normLevel(req.Level)
 	if err != nil {
 		return nil, err
+	}
+	now := s.d.Now()
+	if !bypass && dedupeKey != "" {
+		win := req.DedupeWindow
+		if win == 0 {
+			win = defaultDedupeWin
+		} else if win < minDedupeWin {
+			win = minDedupeWin
+		} else if win > maxDedupeWin {
+			win = maxDedupeWin
+		}
+		if ex, ok, err := s.d.Store.FindRecentDedupe(ctx, app.ID, dedupeKey, now.Unix()-int64(win)); err != nil {
+			return nil, herr.Wrap(err, "store_error", "failed to check dedupe key", "")
+		} else if ok {
+			return &NotifyResult{
+				ID: ex.ID, AppID: app.ID, RequestedLevel: ex.RequestedLevel, Level: ex.Level,
+				DNDApplied: ex.DNDApplied, URL: ex.URL, Deliveries: []DeliveryResult{},
+				Muted: ex.Muted, Deduplicated: true,
+			}, nil
+		}
 	}
 	if !s.allow(app.ID) {
 		return nil, herr.New("rate_limited", fmt.Sprintf("app %s sent more than %d notifications in a minute", app.ID, rateLimit),
 			"batch the events into one notification, or check for a loop in the app")
 	}
-	now := s.d.Now()
+	storedURL, pushURL := s.resolveNotifyLinks(ctx, app, req.URL)
+	group := strings.TrimSpace(req.Group)
+	if group == "" {
+		group = app.ID
+	}
+	ingress := req.Ingress
+	if ingress == "" {
+		ingress = "api"
+	}
 	// A muted app only gets a record: no delivery, no outlet check and no
 	// quiet-hours judgement, so muted notifications never join the digest.
 	if !bypass && app.MutedUntil > now.UnixMilli() {
-		return s.recordMuted(ctx, app, req, requested, now)
+		return s.recordMuted(ctx, app, req, requested, storedURL, group, ingress, dedupeKey, now)
 	}
 	o, err := s.outlets(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if o.empty() {
-		return nil, noOutlet()
+		if bypass {
+			return nil, noOutlet()
+		}
+		level, dnd := requested, false
+		quiet, err := s.quiet(ctx, now)
+		if err != nil {
+			return nil, err
+		}
+		if quiet && requested != "passive" {
+			level, dnd = "passive", true
+		}
+		n := store.Notification{
+			AppID: app.ID, Title: req.Title, Body: req.Body, URL: storedURL, Group: group,
+			RequestedLevel: requested, Level: level, DNDApplied: dnd, Ingress: ingress,
+			CreatedAt: now.Unix(), DedupeKey: dedupeKey,
+		}
+		id, err := s.d.Store.InsertNotification(ctx, n)
+		if err != nil {
+			return nil, herr.Wrap(err, "store_error", "the notification could not be recorded", "check that the data directory is writable")
+		}
+		return &NotifyResult{
+			ID: id, AppID: app.ID, RequestedLevel: requested, Level: level, DNDApplied: dnd,
+			URL: storedURL, Deliveries: []DeliveryResult{}, NoOutlet: true,
+			Warning: "通知已记入 Hearth 通知中心，但尚未配置 Web Push 或 Bark 推送设备",
+		}, nil
 	}
 
 	level, dnd := requested, false
@@ -479,28 +591,13 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 			level, dnd = "passive", true
 		}
 	}
-	link := strings.TrimSpace(req.URL)
-	if link == "" {
-		link = app.RemoteURL
-	}
-	if link == "" {
-		// No tailnet address (no Tailscale, or not exposed): the LAN one.
-		link = s.d.appLanURL(ctx, app.ID, s.d.appPagePath(app))
-	}
-	group := strings.TrimSpace(req.Group)
-	if group == "" {
-		group = app.ID
-	}
-	ingress := req.Ingress
-	if ingress == "" {
-		ingress = "api"
-	}
 
 	n := store.Notification{
-		AppID: app.ID, Title: req.Title, Body: req.Body, URL: link, Group: group,
-		RequestedLevel: requested, Level: level, DNDApplied: dnd, Ingress: ingress, CreatedAt: now.Unix(),
+		AppID: app.ID, Title: req.Title, Body: req.Body, URL: storedURL, Group: group,
+		RequestedLevel: requested, Level: level, DNDApplied: dnd, Ingress: ingress,
+		CreatedAt: now.Unix(), DedupeKey: dedupeKey,
 	}
-	results, err := s.dispatch(ctx, &n, o, outlet.Message{Title: req.Title, Body: req.Body, Level: level, URL: link, Group: group})
+	results, err := s.dispatch(ctx, &n, o, outlet.Message{Title: req.Title, Body: req.Body, Level: level, URL: pushURL, Group: group})
 	if err != nil {
 		return nil, herr.Wrap(err, "store_error", "the notification could not be recorded", "check that the data directory is writable")
 	}
@@ -520,33 +617,17 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 		return nil, herr.New("delivery_failed", "no device accepted the notification ("+strings.Join(parts, "; ")+")",
 			"check the Bark devices with `hearth bark test` and the Web Push subscriptions on the notification settings page; the attempt is recorded as notification #"+strconv.FormatInt(n.ID, 10))
 	}
-	return &NotifyResult{ID: n.ID, AppID: app.ID, RequestedLevel: requested, Level: level, DNDApplied: dnd, URL: link, Deliveries: results}, nil
+	return &NotifyResult{ID: n.ID, AppID: app.ID, RequestedLevel: requested, Level: level, DNDApplied: dnd, URL: storedURL, Deliveries: results}, nil
 }
 
 // recordMuted stores a notification of a muted app without delivering it. The
 // level keeps the requested one and no quiet-hours judgement is made, so the
 // row never joins the digest.
-func (s *NotifyService) recordMuted(ctx context.Context, app App, req NotifyRequest, requested string, now time.Time) (*NotifyResult, error) {
-	link := strings.TrimSpace(req.URL)
-	if link == "" {
-		link = app.RemoteURL
-	}
-	if link == "" {
-		// No tailnet address (no Tailscale, or not exposed): the LAN one.
-		link = s.d.appLanURL(ctx, app.ID, s.d.appPagePath(app))
-	}
-	group := strings.TrimSpace(req.Group)
-	if group == "" {
-		group = app.ID
-	}
-	ingress := req.Ingress
-	if ingress == "" {
-		ingress = "api"
-	}
+func (s *NotifyService) recordMuted(ctx context.Context, app App, req NotifyRequest, requested, link, group, ingress, dedupeKey string, now time.Time) (*NotifyResult, error) {
 	n := store.Notification{
 		AppID: app.ID, Title: req.Title, Body: req.Body, URL: link, Group: group,
 		RequestedLevel: requested, Level: requested, DNDApplied: false, Muted: true,
-		Ingress: ingress, CreatedAt: now.Unix(),
+		Ingress: ingress, CreatedAt: now.Unix(), DedupeKey: dedupeKey,
 	}
 	id, err := s.d.Store.InsertNotification(ctx, n)
 	if err != nil {

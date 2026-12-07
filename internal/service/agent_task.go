@@ -244,6 +244,9 @@ func renderTaskOpen(in taskOpenInput) string {
 	if in.app.Workdir != "" {
 		b.WriteString("- 代码目录: " + in.app.Workdir + "\n")
 	}
+	if in.app.NotifyNote != "" {
+		b.WriteString("- 通知说明: " + in.app.NotifyNote + "\n")
+	}
 	b.WriteString(taskWidgetLines(in))
 	b.WriteString(taskIntegrationLines(in.integrations))
 	b.WriteString("- 预览状态: " + taskPreviewLine(in.preview, in.appID) + "\n")

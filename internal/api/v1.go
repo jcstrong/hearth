@@ -31,6 +31,7 @@ func (h *handler) registerV1(mux *http.ServeMux) {
 	// those measurements say: the settings page's marks come from here.
 	mux.HandleFunc("POST /api/apps/{id}/widgets/{name}/reports", h.postWidgetReports)
 	mux.HandleFunc("GET /api/apps/{id}/widgets/{name}/check", h.widgetCheck)
+	mux.HandleFunc("POST /api/apps/{id}/widgets/refresh", h.refreshWidgets)
 	mux.HandleFunc("DELETE /api/apps/{id}/widgets/{name}", h.deleteWidget)
 	mux.HandleFunc("POST /api/apps/{id}/expose", h.exposeApp)
 	// Taking an app off the tailnet is the user's: an agent cannot undo it
@@ -213,6 +214,22 @@ type widgetReportsSaved struct {
 func (h *handler) widgetCheck(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.UI.WidgetCheck(r.Context(), r.PathValue("id"), r.PathValue("name"))
 	h.reply(w, out, err)
+}
+
+func (h *handler) refreshWidgets(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	app, err := h.svc.Apps.Get(r.Context(), id)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if key := bearer(r); key != "" && key != app.NotifyKey {
+		h.writeError(w, herr.New("unauthorized", "unknown or invalid notify key",
+			"send the app's notify_key as `Authorization: Bearer <key>`"))
+		return
+	}
+	h.svc.UI.RequestWidgetData(id, "")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "app_id": id})
 }
 
 func (h *handler) exposeApp(w http.ResponseWriter, r *http.Request) {

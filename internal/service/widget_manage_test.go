@@ -184,10 +184,16 @@ func TestDuplicateInterceptionOnPublishAndAddLink(t *testing.T) {
 		t.Fatalf("publish dup port err = %v (hint=%q)", err, fixHint(err))
 	}
 
-	// Publish hitting unadopted candidate port is rejected with candidate_id + candidate_adopt hint.
-	_, err = svc.Apps.Publish(ctx, PublishRequest{Name: "Fake JJZ", ID: "fake-jjz", Port: 5111, NoExpose: true})
-	if errCode(err) != "candidate_exists_for_port" || !strings.Contains(fixHint(err), "port:5111") || !strings.Contains(fixHint(err), "candidate_adopt") {
-		t.Fatalf("publish dup candidate err = %v (hint=%q)", err, fixHint(err))
+	// Publish hitting unadopted loopback port candidate smoothly takes over the candidate.
+	pubRes, err := svc.Apps.Publish(ctx, PublishRequest{Name: "Fake JJZ", ID: "fake-jjz", Port: 5111, NoExpose: true})
+	if err != nil || pubRes.NotifyKey == "" {
+		t.Fatalf("publish takeover loopback candidate err = %v, res = %+v", err, pubRes)
+	}
+	candsAfter, _ := svc.Discovery.Candidates(ctx)
+	for _, c := range candsAfter {
+		if c.ID == "port:5111" && c.AppID != "fake-jjz" {
+			t.Fatalf("taken-over candidate port:5111 app_id = %q, want fake-jjz", c.AppID)
+		}
 	}
 
 	// AddLink hitting existing app's subpath or loopback port is rejected.
@@ -202,9 +208,15 @@ func TestDuplicateInterceptionOnPublishAndAddLink(t *testing.T) {
 		}
 	}
 
-	// AddLink hitting unadopted candidate is rejected.
-	_, err = svc.Apps.AddLink(ctx, AgentActor("openclaw"), NewLinkApp{Name: "JJZ", URL: "http://192.168.1.5:5111/"})
-	if errCode(err) != "candidate_exists_for_url" || !strings.Contains(fixHint(err), "port:5111") {
+	// AddLink hitting an unadopted candidate is rejected.
+	if err := st.UpsertCandidates(ctx, 1000, []store.CandidateRow{{
+		ID: "port:5112", Source: "port", Port: 5112, Bind: "loopback",
+		Name: "Unadopted", LocalURL: "http://127.0.0.1:5112/", URL: "http://192.168.1.5:5112/",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Apps.AddLink(ctx, AgentActor("openclaw"), NewLinkApp{Name: "JJZ", URL: "http://192.168.1.5:5112/"})
+	if errCode(err) != "candidate_exists_for_url" || !strings.Contains(fixHint(err), "port:5112") {
 		t.Fatalf("AddLink candidate err = %v (hint=%q)", err, fixHint(err))
 	}
 

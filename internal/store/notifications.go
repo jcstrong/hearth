@@ -20,6 +20,7 @@ type Notification struct {
 	Muted          bool       `json:"muted"`
 	Ingress        string     `json:"ingress"`
 	CreatedAt      int64      `json:"created_at"`
+	DedupeKey      string     `json:"dedupe_key,omitempty"`
 	Deliveries     []Delivery `json:"deliveries"`
 }
 
@@ -61,10 +62,10 @@ func (s *Store) InsertNotificationRows(ctx context.Context, n Notification) (int
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO notifications (app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO notifications (app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at, dedupe_key)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
 		nullString(n.AppID), n.Title, n.Body, nullString(n.URL), nullString(n.Group),
-		n.RequestedLevel, n.Level, boolToInt(n.DNDApplied), boolToInt(n.Muted), n.Ingress, n.CreatedAt)
+		n.RequestedLevel, n.Level, boolToInt(n.DNDApplied), boolToInt(n.Muted), n.Ingress, n.CreatedAt, nullString(n.DedupeKey))
 	if err != nil {
 		return 0, nil, fmt.Errorf("insert notification: %w", err)
 	}
@@ -105,7 +106,7 @@ func (s *Store) ListNotifications(ctx context.Context, appID string, limit int) 
 	if limit > 200 {
 		limit = 200
 	}
-	q := `SELECT id, app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at FROM notifications`
+	q := `SELECT id, app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at, dedupe_key FROM notifications`
 	args := []any{}
 	if appID != "" {
 		q += ` WHERE app_id = ?`
@@ -121,13 +122,13 @@ func (s *Store) ListNotifications(ctx context.Context, appID string, limit int) 
 	out := []Notification{}
 	for rows.Next() {
 		var n Notification
-		var app, url, group sql.NullString
+		var app, url, group, dedupeKey sql.NullString
 		var dnd, muted int
-		if err := rows.Scan(&n.ID, &app, &n.Title, &n.Body, &url, &group, &n.RequestedLevel, &n.Level, &dnd, &muted, &n.Ingress, &n.CreatedAt); err != nil {
+		if err := rows.Scan(&n.ID, &app, &n.Title, &n.Body, &url, &group, &n.RequestedLevel, &n.Level, &dnd, &muted, &n.Ingress, &n.CreatedAt, &dedupeKey); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("scan notification: %w", err)
 		}
-		n.AppID, n.URL, n.Group, n.DNDApplied, n.Muted = app.String, url.String, group.String, dnd != 0, muted != 0
+		n.AppID, n.URL, n.Group, n.DNDApplied, n.Muted, n.DedupeKey = app.String, url.String, group.String, dnd != 0, muted != 0, dedupeKey.String
 		n.Deliveries = []Delivery{}
 		out = append(out, n)
 	}
@@ -214,4 +215,31 @@ func (s *Store) GetAppByNotifyKey(ctx context.Context, key string) (App, error) 
 		return App{}, fmt.Errorf("get app by key: %w", err)
 	}
 	return a, nil
+}
+
+// FindRecentDedupe returns the newest notification for appID with dedupeKey
+// created at or after since (unix seconds), or false if none exists.
+func (s *Store) FindRecentDedupe(ctx context.Context, appID, dedupeKey string, since int64) (Notification, bool, error) {
+	if appID == "" || dedupeKey == "" {
+		return Notification{}, false, nil
+	}
+	var n Notification
+	var app, url, group, dk sql.NullString
+	var dnd, muted int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at, dedupe_key
+		 FROM notifications
+		 WHERE app_id = ? AND dedupe_key = ? AND created_at >= ?
+		 ORDER BY id DESC LIMIT 1`,
+		appID, dedupeKey, since).
+		Scan(&n.ID, &app, &n.Title, &n.Body, &url, &group, &n.RequestedLevel, &n.Level, &dnd, &muted, &n.Ingress, &n.CreatedAt, &dk)
+	if err == sql.ErrNoRows {
+		return Notification{}, false, nil
+	}
+	if err != nil {
+		return Notification{}, false, fmt.Errorf("find recent dedupe: %w", err)
+	}
+	n.AppID, n.URL, n.Group, n.DNDApplied, n.Muted, n.DedupeKey = app.String, url.String, group.String, dnd != 0, muted != 0, dk.String
+	n.Deliveries = []Delivery{}
+	return n, true, nil
 }

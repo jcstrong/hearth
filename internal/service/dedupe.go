@@ -100,21 +100,23 @@ func targetMatchesApp(target parsedTarget, a App) bool {
 }
 
 // checkDuplicatePort refuses publishing a new service app on a port already
-// owned by an existing live app or an unadopted discovery candidate.
-func (s *AppService) checkDuplicatePort(ctx context.Context, port int) error {
+// owned by an existing live app or an unadopted discovery candidate. A
+// freshly-started loopback port candidate discovered by background scanning is
+// returned for smooth takeover instead of blocking publish.
+func (s *AppService) checkDuplicatePort(ctx context.Context, port int) (string, error) {
 	apps, err := s.d.Store.ListApps(ctx)
 	if err != nil {
-		return storeErr(err, "failed to list apps")
+		return "", storeErr(err, "failed to list apps")
 	}
 	for _, a := range apps {
 		if a.Port == port {
-			return herr.New("app_already_exists_for_port",
+			return "", herr.New("app_already_exists_for_port",
 				fmt.Sprintf("port %d is already used by existing app %s (%s)", port, a.ID, a.Name),
 				fmt.Sprintf("do not create a new app; attach a widget directly to app_id=%s with widget_set (hearth app widget set %s ...)", a.ID, a.ID))
 		}
 		for _, raw := range []string{a.URL, a.LocalURL} {
 			if t, ok := parseTargetURL(raw); ok && t.loopback && t.port == port {
-				return herr.New("app_already_exists_for_port",
+				return "", herr.New("app_already_exists_for_port",
 					fmt.Sprintf("port %d is already used by existing app %s (%s)", port, a.ID, a.Name),
 					fmt.Sprintf("do not create a new app; attach a widget directly to app_id=%s with widget_set (hearth app widget set %s ...)", a.ID, a.ID))
 			}
@@ -122,16 +124,19 @@ func (s *AppService) checkDuplicatePort(ctx context.Context, port int) error {
 	}
 	cands, err := s.d.Store.Reads().ListCandidates(ctx)
 	if err != nil {
-		return storeErr(err, "failed to list candidates")
+		return "", storeErr(err, "failed to list candidates")
 	}
 	for _, c := range cands {
 		if c.AppID == "" && candidateHasPort(c, port) {
-			return herr.New("candidate_exists_for_port",
+			if c.Source == "port" && c.Bind == "loopback" && c.Port == port {
+				return c.ID, nil
+			}
+			return "", herr.New("candidate_exists_for_port",
 				fmt.Sprintf("port %d is already discovered as candidate %s (%s)", port, c.ID, c.Name),
 				fmt.Sprintf("adopt candidate_id=%s with candidate_adopt first, then attach a widget with widget_set instead of publishing a duplicate app", c.ID))
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // candidateHasPort reports whether a candidate covers the port: as its own

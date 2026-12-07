@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { HearthLogo } from '../home/Topbar'
 import { AppIcon } from '../icon/AppIcon'
-import { openApp } from '../lib/open'
+import { openAppWithUrl } from '../lib/open'
 import type { HomeApp, NotificationItem } from '../lib/types'
 import { openSettings, showToast, useStore } from '../state/store'
 import { bellWarning, closeBell, isNew, metaParts, seenAtOpen } from './bell'
@@ -27,6 +27,7 @@ export function BellPanel() {
 function Panel() {
   const recent = useStore((s) => s.recent)
   const apps = useStore((s) => s.apps)
+  const highlightId = useStore((s) => s.ui.bellHighlightId)
   const ref = useRef<HTMLDivElement>(null)
   const openedAt = seenAtOpen()
 
@@ -59,7 +60,7 @@ function Panel() {
 
   const openRow = (item: NotificationItem) => {
     const app = item.app_id ? apps.find((a) => a.id === item.app_id) : undefined
-    if (app) openApp(app, (m) => void showToast(m))
+    if (app) openAppWithUrl(app, item.url, (m) => void showToast(m))
     else if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer')
     closeBell()
   }
@@ -86,7 +87,7 @@ function Panel() {
       ) : (
         <ul className="bell-list">
           {items.map((item) => (
-            <Row key={item.id} item={item} apps={apps} openedAt={openedAt} now={now} onOpen={openRow} />
+            <Row key={item.id} item={item} apps={apps} openedAt={openedAt} now={now} highlighted={highlightId === item.id} onOpen={openRow} />
           ))}
         </ul>
       )}
@@ -99,14 +100,20 @@ function Row({
   apps,
   openedAt,
   now,
+  highlighted,
   onOpen,
 }: {
   item: NotificationItem
   apps: HomeApp[]
   openedAt: number
   now: number
+  highlighted: boolean
   onOpen: (item: NotificationItem) => void
 }) {
+  const rowRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [highlighted])
   const app = item.app_id ? apps.find((a) => a.id === item.app_id) : undefined
   const { text, failed } = metaParts(item, now)
   // The 「投递失败」 marker is the only one rendered in colour; it sits first
@@ -124,7 +131,8 @@ function Row({
     ) : null
   return (
     <li
-      className="bell-row"
+      ref={rowRef}
+      className={highlighted ? 'bell-row hl' : 'bell-row'}
       role="button"
       tabIndex={0}
       aria-label={item.title}

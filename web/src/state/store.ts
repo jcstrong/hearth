@@ -87,6 +87,8 @@ export interface UIState {
   toast: ToastState | null
   /** The bell panel is open. */
   bell: boolean
+  /** Notification row id to highlight when opened from a push tap. */
+  bellHighlightId: number | null
   /** The settings window and its page; null when closed. */
   settings: SettingsRoute | null
   /** Read when the settings window closes; see SettingsReturn. */
@@ -167,6 +169,7 @@ function initialState(): AppState {
       focusKey: null,
       toast: null,
       bell: false,
+      bellHighlightId: null,
       settings: null,
       settingsReturn: null,
       libraryMenu: null,

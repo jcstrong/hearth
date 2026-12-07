@@ -248,6 +248,7 @@ type AppMetaPatch struct {
 	// agent, through the same check of the page.
 	PreviewURL         *string `json:"preview_url,omitempty"`
 	PreviewOrientation *string `json:"preview_orientation,omitempty"`
+	NotifyNote         *string `json:"notify_note,omitempty"`
 }
 
 const previewOrientations = "auto | portrait | landscape"
@@ -948,6 +949,7 @@ type appSnap struct {
 
 	PreviewURL         string `json:"preview_url"`
 	PreviewOrientation string `json:"preview_orientation"`
+	NotifyNote         string `json:"notify_note,omitempty"`
 }
 
 func appSnapOf(m store.AppMeta) appSnap {
@@ -955,7 +957,7 @@ func appSnapOf(m store.AppMeta) appSnap {
 		Name: m.Name, Icon: IconDef{}, Description: m.Description, URL: m.URL,
 		LocalURL: m.LocalURL, RemoteURL: m.RemoteURL, Workdir: m.Workdir,
 		Widgets: parseWidgets(m.Widgets), Integrations: parseIntegrations(m.Integrations),
-		PreviewURL: m.PreviewURL, PreviewOrientation: m.PreviewOrientation,
+		PreviewURL: m.PreviewURL, PreviewOrientation: m.PreviewOrientation, NotifyNote: m.NotifyNote,
 	}
 }
 
@@ -965,6 +967,7 @@ func (a appSnap) sameExcept(b appSnap) bool {
 	return a.Icon == b.Icon && a.Description == b.Description && a.URL == b.URL &&
 		a.LocalURL == b.LocalURL && a.RemoteURL == b.RemoteURL &&
 		a.PreviewURL == b.PreviewURL && a.PreviewOrientation == b.PreviewOrientation &&
+		a.NotifyNote == b.NotifyNote &&
 		reflect.DeepEqual(a.Widgets, b.Widgets) && reflect.DeepEqual(a.Integrations, b.Integrations)
 }
 
@@ -983,6 +986,7 @@ type appSnapFields struct {
 
 	PreviewURL         *string `json:"preview_url"`
 	PreviewOrientation *string `json:"preview_orientation"`
+	NotifyNote         *string `json:"notify_note"`
 }
 
 // settingsSnap is the snapshot of the change target "settings".
@@ -1044,8 +1048,8 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		return zero, err
 	}
 	if p.Name == nil && p.Description == nil && p.URL == nil && p.LocalURL == nil && p.RemoteURL == nil && p.Workdir == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
-		p.PreviewURL == nil && p.PreviewOrientation == nil {
-		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, workdir, icon, widgets, integrations, preview_url and/or preview_orientation")
+		p.PreviewURL == nil && p.PreviewOrientation == nil && p.NotifyNote == nil {
+		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, workdir, icon, widgets, integrations, preview_url, preview_orientation and/or notify_note")
 	}
 	var name *string
 	if p.Name != nil {
@@ -1098,6 +1102,14 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 				"use auto, portrait or landscape, or an empty string for auto")
 		}
 		previewOrientation = &v
+	}
+	var notifyNote *string
+	if p.NotifyNote != nil {
+		v, err := validateNotifyNote(*p.NotifyNote)
+		if err != nil {
+			return zero, err
+		}
+		notifyNote = &v
 	}
 	var normIntegrations []Integration
 	if p.Integrations != nil {
@@ -1263,6 +1275,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		if previewOrientation != nil {
 			next.PreviewOrientation = *previewOrientation
 		}
+		if notifyNote != nil {
+			next.NotifyNote = *notifyNote
+		}
 		next.IconDef = iconDefRaw(nextDef)
 		if p.Widgets != nil {
 			// A declaration sent without its crops keeps the ones it had, as
@@ -1393,6 +1408,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	app.LocalURL, app.RemoteURL = next.LocalURL, next.RemoteURL
 	app.PreviewURL, app.PreviewOrientation = next.PreviewURL, next.PreviewOrientation
 	app.Widgets, app.Integrations = next.Widgets, next.Integrations
+	app.NotifyNote = next.NotifyNote
 	h, err := s.homeApp(ctx, app, nextDef)
 	if err != nil {
 		return zero, err
@@ -1439,6 +1455,21 @@ func (s *AppService) RotateNotifyKey(ctx context.Context, appID string) (string,
 		return "", storeErr(err, "failed to save the notify key")
 	}
 	return key, nil
+}
+
+// EnsureNotifyKey issues a notify key for an app that does not have one yet
+// (such as adopted or link apps), or regenerates it when rotate is true.
+func (s *AppService) EnsureNotifyKey(ctx context.Context, appID string, rotate bool) (string, error) {
+	app, err := s.Get(ctx, appID)
+	if err != nil {
+		return "", err
+	}
+	if app.NotifyKey != "" && !rotate {
+		return "", herr.New("notify_key_exists",
+			"app "+appID+" already has a notify key (only shown once at creation)",
+			"pass rotate=true to regenerate a new key (old key stops working immediately), or use `hearth notify send --app "+appID+"` on the host")
+	}
+	return s.RotateNotifyKey(ctx, appID)
 }
 
 // Delete removes an app of any kind and leaves it under「已删除」. Link apps

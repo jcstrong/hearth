@@ -17,6 +17,7 @@
 .bell-row{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:9px 10px;border-top:1px solid var(--line);cursor:pointer}
 .bell-row:first-child{border-top:0}
 .bell-row:hover,.bell-row:focus-visible{background:var(--card-2)}
+.bell-row.hl{background:color-mix(in oklch,var(--accent) 12%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
 .bell-t{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bell-t .new{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .bell-b{margin-top:2px;font-size:12px;line-height:1.45;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

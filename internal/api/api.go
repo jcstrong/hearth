@@ -251,7 +251,7 @@ func applyBarkParams(req *service.NotifyRequest, p map[string]string) {
 	if sub := p["subtitle"]; sub != "" {
 		req.Body = strings.TrimSpace(sub + "\n" + req.Body)
 	}
-	req.Level, req.URL, req.Group = p["level"], p["url"], p["group"]
+	req.Level, req.URL, req.Group, req.DedupeKey = p["level"], p["url"], p["group"], p["dedupe_key"]
 }
 
 // barkPath handles GET|POST /bark/{key}[/{body}|/{title}/{body}|/{title}/{subtitle}/{body}].

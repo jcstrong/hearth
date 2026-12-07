@@ -252,17 +252,18 @@ func TestNotifyToolOverMCP(t *testing.T) {
 		t.Fatal("notify tool is not registered")
 	}
 
-	// no Bark device yet: a parseable error with a fix_hint
+	// no Bark/WebPush device yet: records in bell center with no_outlet=true
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "notify", Arguments: map[string]any{"app_id": "demo", "title": "hi"}})
-	if err != nil || !res.IsError {
+	if err != nil || res.IsError {
 		t.Fatalf("err=%v res=%+v", err, res)
 	}
-	var e struct {
-		Code    string `json:"code"`
-		FixHint string `json:"fix_hint"`
+	var noOut struct {
+		ID       int64  `json:"id"`
+		NoOutlet bool   `json:"no_outlet"`
+		Warning  string `json:"warning"`
 	}
-	if json.Unmarshal([]byte(text(t, res)), &e) != nil || e.Code != "no_outlet_configured" || e.FixHint == "" {
-		t.Fatalf("error text = %q", text(t, res))
+	if json.Unmarshal([]byte(text(t, res)), &noOut) != nil || noOut.ID <= 0 || !noOut.NoOutlet || noOut.Warning == "" {
+		t.Fatalf("no_outlet response = %q", text(t, res))
 	}
 
 	if _, err := svc.Notify.AddDevice(ctx, "iphone", "DEVICEKEY123456", ""); err != nil {

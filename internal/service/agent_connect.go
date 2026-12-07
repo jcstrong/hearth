@@ -131,6 +131,7 @@ func BuildAgentConnect(hostname, displayName, exe, lanURL, remoteURL string) Age
 		"- 静态站点用 `app_publish`（`static_path`）或 `" + exe + " app publish --static <dir> --name \"<Name>\"`；带后端的服务只监听 `127.0.0.1:<port>` 并用 `app_publish` / `hearth app publish --port <port>` 发布。",
 		"- 预览地址 `preview_url` 统一填 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP / Tailscale HTTPS 自动重写）；若使用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。",
 		"- 顺手给新应用配一个伴生主屏组件（优先 `source=template` 的 `metric`/`list`/`status`，需要自定义视觉时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check`）。",
+		"- 通知直觉与有状态提醒范式：若应用带**有效期/续期、阈值巡检或慢任务**，主动用具体默认方案提议一次是否接入 Hearth 通知（纯计算/静态工具勿打扰）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本宿主机 `127.0.0.1` 轻量单文件服务（共享本地状态文件 + `/api/hearth/summary` + 同进程 Ticker），严禁在客户端电脑建定时任务；发信优先走宿主机 `hearth notify send --app <id> --dedupe-key <key>`，传相对 `url`（如 `/?renew=1`），并在 `notify_note` 写清触发规则。",
 		"",
 		"我想做的第一个应用：",
 	}, "\n")

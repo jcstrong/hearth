@@ -225,6 +225,8 @@ export interface HomeApp {
   process?: string
   /** 指纹识别出的服务在图标库里的 slug */
   icon_slug?: string
+  /** 通知触发说明（纯展示文本） */
+  notify_note?: string
 }
 /** 「添加应用 › 发现 · 未采纳」里的一条已删除应用：应用在家屏上的样子（没有访问端口），加上删除的时间。 */
 export interface DeletedApp extends HomeApp {
@@ -262,6 +264,8 @@ export interface AppContext {
     endpoint?: string
     /** 可直接粘贴的 curl */
     example?: string
+    /** 通知触发说明 */
+    note?: string
   }
   exposure: { remote_url: string; remote_port: number; managed: boolean } | null
   static_version?: number
@@ -318,6 +322,8 @@ export interface AppMetaPatch {
   /** 设为 "" 清除，回到与打开应用的地址相同 */
   preview_url?: string
   preview_orientation?: PreviewOrientation
+  /** 通知触发说明（≤120 字；"" 清除） */
+  notify_note?: string
 }
 /** PUT /api/apps/{id}/widgets/{name} 的请求体；名字取自路径。 */
 export interface WidgetUpsertRequest {
@@ -441,6 +447,7 @@ export interface RegistryApp {
   image?: string
   process?: string
   icon_slug?: string
+  notify_note?: string
 }
 /** One remote entry point Hearth knows about. */
 export interface Exposure {
@@ -579,6 +586,9 @@ export interface NotifyResult {
   url?: string
   deliveries: DeliveryResult[]
   muted?: boolean
+  no_outlet?: boolean
+  deduplicated?: boolean
+  warning?: string
 }
 
 // ---- Web Push（GET /api/notify/push 及其写接口）----

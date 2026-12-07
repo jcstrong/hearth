@@ -107,7 +107,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 	}, writeV1(get, func(in setMetaIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in setMetaIn) (any, error) {
 			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL, LocalURL: in.LocalURL, RemoteURL: in.RemoteURL, Workdir: in.Workdir,
-				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation}
+				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation, NotifyNote: in.NotifyNote}
 			if in.Icon != nil {
 				p.Icon = &service.IconPatch{Src: in.Icon.Src, Dark: in.Icon.Dark, Mono: in.Icon.Mono, Glyph: in.Icon.Glyph}
 			}
@@ -200,6 +200,23 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 				return nil, err
 			}
 			return homeApp(ctx, svc, app.ID)
+		}))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "app_notify_key",
+		Description: "Issue a notify key for an existing app that does not have one yet (such as adopted or link apps), or rotate an existing key when rotate=true. " +
+			"The key is returned once and the old key stops working immediately on rotation.",
+	}, writeV1(get, func(in notifyKeyIn) string { return in.Agent },
+		func(ctx context.Context, svc *service.Services, a service.Actor, in notifyKeyIn) (any, error) {
+			key, err := svc.Apps.EnsureNotifyKey(ctx, in.AppID, in.Rotate)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]string{
+				"app_id":     in.AppID,
+				"notify_key": key,
+				"endpoint":   svc.UI.LoopbackBase(ctx) + "/api/notify",
+			}, nil
 		}))
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -403,6 +420,7 @@ type setMetaIn struct {
 	PreviewURL         *string          `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address (for Hearth-managed local services/static apps always use local_url http://127.0.0.1:<port>/ — Hearth rewrites it dynamically for LAN HTTP and Tailscale HTTPS; never hardcode lan_url or remote_url), a Hearth-hosted page /w/<app_id>/<widget> (widget_set as_preview, recommended for --no-expose), or \"\" for the default preview. A page seen refusing to be framed is not kept: preview_not_embeddable, look first with app_preview_check"`
 	PreviewOrientation *string          `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
 	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts (as app_preview_check takes from)"`
+	NotifyNote         *string          `json:"notify_note,omitempty" jsonschema:"human-readable summary of when this app sends notifications (<=120 chars; empty clears)"`
 	DryRun             bool             `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
 }
 
@@ -415,6 +433,12 @@ type previewCheckIn struct {
 type exposeIn struct {
 	Agent string `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
 	AppID string `json:"app_id" jsonschema:"the app id"`
+}
+
+type notifyKeyIn struct {
+	Agent  string `json:"agent,omitempty" jsonschema:"required. your agent name, [a-z0-9._-]{1,32}; recorded as the author of the change"`
+	AppID  string `json:"app_id" jsonschema:"the app id"`
+	Rotate bool   `json:"rotate,omitempty" jsonschema:"true to regenerate a new key when the app already has one (invalidates the old key immediately)"`
 }
 
 type adoptIn struct {

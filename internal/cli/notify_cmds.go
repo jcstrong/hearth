@@ -2,8 +2,12 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -41,7 +45,7 @@ link (the app's tailnet address) are handled for you; never call Bark directly.`
 			}
 			defer func() { _ = st.Close() }()
 			req.Ingress = "cli"
-			res, err := svc.Notify.SendForApp(cmd.Context(), appID, req)
+			res, err := sendNotifyViaServeOrDirect(cmd.Context(), svc, appID, req)
 			if err != nil {
 				return err
 			}
@@ -49,6 +53,14 @@ link (the app's tailnet address) are handled for you; never call Bark directly.`
 				return writeJSON(cmd.OutOrStdout(), res)
 			}
 			w := cmd.OutOrStdout()
+			switch {
+			case res.Deduplicated:
+				fmt.Fprintf(w, "deduplicated #%d (already sent within window)\n", res.ID)
+				return nil
+			case res.NoOutlet:
+				fmt.Fprintf(w, "recorded #%d level=%s (no push device configured)\n", res.ID, res.Level)
+				return nil
+			}
 			fmt.Fprintf(w, "sent #%d level=%s", res.ID, res.Level)
 			if res.DNDApplied {
 				fmt.Fprintf(w, " (quiet hours lowered it from %s)", res.RequestedLevel)
@@ -65,11 +77,56 @@ link (the app's tailnet address) are handled for you; never call Bark directly.`
 	f.StringVar(&req.Title, "title", "", "notification title")
 	f.StringVar(&req.Body, "body", "", "notification body")
 	f.StringVar(&req.Level, "level", "", "passive, active (default), timeSensitive or critical")
-	f.StringVar(&req.URL, "url", "", "link opened on tap (default: the app's tailnet address)")
+	f.StringVar(&req.URL, "url", "", "link opened on tap (default: the app's tailnet address; relative paths like /?renew=1 are supported)")
 	f.StringVar(&req.Group, "group", "", "grouping label (default: the app id)")
+	f.StringVar(&req.DedupeKey, "dedupe-key", "", "optional idempotency key to avoid duplicate alerts within the window")
+	f.IntVar(&req.DedupeWindow, "dedupe-window", 0, "dedupe window in seconds (default 86400)")
 	f.BoolVar(&asJSON, "json", false, "output JSON")
 	_ = cmd.MarkFlagRequired("app")
 	return cmd
+}
+
+var localNotifyClient = &http.Client{
+	Timeout:   5 * time.Second,
+	Transport: &http.Transport{Proxy: nil},
+}
+
+// sendNotifyViaServeOrDirect prefers forwarding to the running hearth serve
+// process over loopback when the app has a notify key, so rate limits and the
+// Web Push proxy cache are shared in-process. Falls back to direct SendForApp
+// if hearth serve is not reachable or the app has no notify key.
+func sendNotifyViaServeOrDirect(ctx context.Context, svc *service.Services, appID string, req service.NotifyRequest) (*service.NotifyResult, error) {
+	app, err := svc.Apps.Get(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+	if app.NotifyKey != "" {
+		base := svc.UI.LoopbackBase(ctx)
+		if body, merr := json.Marshal(req); merr == nil {
+			httpReq, rerr := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/notify", bytes.NewReader(body))
+			if rerr == nil {
+				httpReq.Header.Set("Authorization", "Bearer "+app.NotifyKey)
+				httpReq.Header.Set("Content-Type", "application/json")
+				if resp, derr := localNotifyClient.Do(httpReq); derr == nil {
+					defer func() { _ = resp.Body.Close() }()
+					raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+					if resp.StatusCode == http.StatusOK {
+						var res service.NotifyResult
+						if json.Unmarshal(raw, &res) == nil {
+							return &res, nil
+						}
+					}
+					var errWrap struct {
+						Error *herr.Error `json:"error"`
+					}
+					if json.Unmarshal(raw, &errWrap) == nil && errWrap.Error != nil && errWrap.Error.Code != "" {
+						return nil, errWrap.Error
+					}
+				}
+			}
+		}
+	}
+	return svc.Notify.SendForApp(ctx, appID, req)
 }
 
 func newNotifyListCmd(cfg *config.Config) *cobra.Command {

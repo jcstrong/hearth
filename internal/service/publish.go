@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/netprobe"
@@ -39,6 +40,7 @@ type PublishRequest struct {
 	Entry        string        `json:"entry,omitempty"`
 	Widgets      []WidgetDecl  `json:"widgets,omitempty"`
 	Integrations []Integration `json:"integrations,omitempty"`
+	NotifyNote   string        `json:"notify_note,omitempty"`
 	// DryRun validates and plans but writes nothing.
 	DryRun bool `json:"dry_run,omitempty"`
 }
@@ -108,6 +110,18 @@ func slugify(name string) string {
 	return strings.Trim(b.String(), "-")
 }
 
+const maxNotifyNote = 120
+
+func validateNotifyNote(raw string) (string, error) {
+	note := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(note) > maxNotifyNote {
+		return "", herr.New("invalid_argument",
+			fmt.Sprintf("notify_note is limited to %d characters", maxNotifyNote),
+			"keep the notification summary concise (e.g. 到期前 1 天 20:00 及当天 09:00 未续期时提醒)")
+	}
+	return note, nil
+}
+
 func (s *AppService) validate(req *PublishRequest) error {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
@@ -146,6 +160,11 @@ func (s *AppService) validate(req *PublishRequest) error {
 	if req.Source == "" {
 		req.Source = "cli"
 	}
+	note, err := validateNotifyNote(req.NotifyNote)
+	if err != nil {
+		return err
+	}
+	req.NotifyNote = note
 	return nil
 }
 
@@ -471,7 +490,8 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 	if _, err := s.d.Store.GetApp(ctx, req.ID); err == nil {
 		return nil, herr.New("already_exists", "an app with id "+req.ID+" already exists", "pick another --id, or `hearth app unpublish "+req.ID+"` first")
 	}
-	if err := s.checkDuplicatePort(ctx, req.Port); err != nil {
+	takeoverCand, err := s.checkDuplicatePort(ctx, req.Port)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.checkLocalPort(ctx, req.Port); err != nil {
@@ -486,7 +506,7 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 		Kind: "service", LocalURL: target, Port: req.Port, Workdir: req.Workdir, Owner: req.Owner,
 		Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(), NoExpose: req.NoExpose,
 		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
-		CreatedAt: now, UpdatedAt: now,
+		NotifyNote: req.NotifyNote, CreatedAt: now, UpdatedAt: now,
 	}
 	res := &PublishResult{DryRun: req.DryRun}
 	if w := workdirWarning(app.Workdir); w != "" {
@@ -524,6 +544,11 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 	}
 	if err := s.storePublishIntegrationSecrets(ctx, app.ID, toPut, now); err != nil {
 		return nil, herr.Wrap(err, "store_error", "failed to save integration secret", "check that the data directory is writable")
+	}
+	if takeoverCand != "" {
+		if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error { return tx.SetCandidateApp(ctx, takeoverCand, app.ID) }); err != nil {
+			slog.Warn("publish: failed to link taken-over candidate", "candidate", takeoverCand, "app", app.ID, "err", err.Error())
+		}
 	}
 	res.App = app
 	res.Exposure = exp

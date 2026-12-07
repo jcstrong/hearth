@@ -74,6 +74,11 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 	if req.Source == "" {
 		req.Source = "cli"
 	}
+	note, err := validateNotifyNote(req.NotifyNote)
+	if err != nil {
+		return nil, err
+	}
+	req.NotifyNote = note
 	if err := validateWidgets("static", req.Widgets); err != nil {
 		return nil, err
 	}
@@ -130,7 +135,7 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		Kind: "static", LocalURL: target + "/", Port: port, StaticVersion: 1, Workdir: req.Workdir,
 		Owner: req.Owner, Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(),
 		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
-		CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
+		NotifyNote: req.NotifyNote, CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
 	}
 	res := &PublishResult{DryRun: req.DryRun}
 	if w := workdirWarning(app.Workdir); w != "" {

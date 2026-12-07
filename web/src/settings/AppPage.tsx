@@ -357,6 +357,8 @@ function AppPageBody({
   useEffect(() => setName(app.name), [app.name])
   const [desc, setDesc] = useState(app.description ?? '')
   useEffect(() => setDesc(app.description ?? ''), [app.description])
+  const [notifyNote, setNotifyNote] = useState(app.notify_note ?? '')
+  useEffect(() => setNotifyNote(app.notify_note ?? ''), [app.notify_note])
 
   /**
    * One meta write: apply the returned app, toast「已保存」; errors go to a
@@ -395,6 +397,10 @@ function AppPageBody({
 
   const saveDesc = (): void => {
     if ((app.description ?? '') !== desc) void saveMeta({ description: desc })
+  }
+  const saveNotifyNote = (): void => {
+    const t = notifyNote.trim()
+    if ((app.notify_note ?? '') !== t) void saveMeta({ notify_note: t })
   }
   const iconValue = app.icon.type === 'emoji' ? (app.icon.emoji ?? '') : (app.icon.src ?? '')
 
@@ -741,6 +747,23 @@ function AppPageBody({
             right={<span className="st-m">{muteStatus(mutedUntil, now)}</span>}
           />
           <div className="st-sub">
+            <div className="st-detail-line">
+              <label className="st-lb" htmlFor="ap-notify-note">
+                通知说明
+              </label>
+              <input
+                id="ap-notify-note"
+                className="st-inp"
+                maxLength={120}
+                placeholder="例如：到期前 1 天 20:00 及当天 09:00 未续期时提醒"
+                value={notifyNote}
+                onChange={(e) => setNotifyNote(e.target.value)}
+                onBlur={saveNotifyNote}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveNotifyNote()
+                }}
+              />
+            </div>
             <div className="st-detail-line">
               <span className="st-lb">通知 key</span>
               {notify.key_hint ? <code className="st-code">{keyHintText(notify.key_hint)}</code> : <span className="st-val">无</span>}

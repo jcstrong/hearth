@@ -48,12 +48,39 @@ export function failureDetail(failure: { error: string; outlet?: string; device?
  * there are any. Nothing for an app of a server that does not count, with
  * nothing unread.
  */
-export function appNotifyMeta(app: Pick<HomeApp, 'unread' | 'notify_7d' | 'notify_last_at'>, now: number): string | undefined {
+export type NotifyAppSummary = Pick<HomeApp, 'unread' | 'notify_7d' | 'notify_last_at' | 'notify_note'>
+
+/** True when the app has an explicit notify_note or any notification activity/history. */
+export function hasNotifyActivity(app: NotifyAppSummary): boolean {
+  if (app.notify_note?.trim()) return true
+  if (app.unread !== undefined && app.unread > 0) return true
+  if (app.notify_7d !== undefined && app.notify_7d > 0) return true
+  return Boolean(app.notify_last_at)
+}
+
+/** Splits apps into those actively using notifications and the rest. */
+export function partitionNotifyApps<T extends NotifyAppSummary>(apps: readonly T[]): { active: T[]; others: T[] } {
+  const active: T[] = []
+  const others: T[] = []
+  for (const app of apps) {
+    if (hasNotifyActivity(app)) active.push(app)
+    else others.push(app)
+  }
+  return { active, others }
+}
+
+/**
+ * What an app's row says about its notifications, in the sample's words:
+ * "近 7 天 7 条 · 08:00", "近 7 天没有通知"; notify_note and unread ones come first.
+ */
+export function appNotifyMeta(app: NotifyAppSummary, now: number): string | undefined {
   const parts: string[] = []
+  const note = app.notify_note?.trim()
+  if (note) parts.push(note)
   if (app.unread !== undefined && app.unread > 0) parts.push(`${app.unread} 条未读`)
   if (app.notify_7d !== undefined) {
     if (app.notify_7d > 0) parts.push(`近 7 天 ${app.notify_7d} 条${app.notify_last_at ? ` · ${formatTime(app.notify_last_at, now)}` : ''}`)
-    else parts.push('近 7 天没有通知')
+    else if (!note) parts.push('近 7 天没有通知')
   }
   return parts.length > 0 ? parts.join(' · ') : undefined
 }

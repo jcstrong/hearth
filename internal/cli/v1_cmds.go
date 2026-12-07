@@ -224,7 +224,7 @@ func newAppWidgetCmd(cfg *config.Config) *cobra.Command {
 		Use:   "widget",
 		Short: "Attach, update or remove widgets on any existing app (including link / discovered services)",
 	}
-	w.AddCommand(newAppWidgetSetCmd(cfg), newAppWidgetRmCmd(cfg), newAppWidgetClearCropCmd(cfg))
+	w.AddCommand(newAppWidgetSetCmd(cfg), newAppWidgetRmCmd(cfg), newAppWidgetClearCropCmd(cfg), newAppWidgetRefreshCmd(cfg))
 	return w
 }
 
@@ -466,6 +466,47 @@ change; revert with hearth change revert <change_id>.`,
 	return cmd
 }
 
+func newAppWidgetRefreshCmd(cfg *config.Config) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "refresh <app_id>",
+		Short: "Ask the running Hearth server to refresh an app's template widget data immediately",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			svc, st, err := openServices(cmd.Context(), *cfg)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			appID := args[0]
+			if _, err := svc.Apps.Get(cmd.Context(), appID); err != nil {
+				return err
+			}
+			base := svc.UI.LoopbackBase(cmd.Context())
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, base+"/api/apps/"+url.PathEscape(appID)+"/widgets/refresh", nil)
+			if err != nil {
+				return err
+			}
+			resp, err := localNotifyClient.Do(req)
+			if err != nil {
+				return herr.Wrap(err, "serve_unreachable", "could not reach hearth serve on "+base, "start hearth serve first")
+			}
+			defer func() { _ = resp.Body.Close() }()
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			if resp.StatusCode != http.StatusOK {
+				return herr.New("refresh_failed", fmt.Sprintf("hearth serve answered HTTP %d", resp.StatusCode), "")
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), map[string]any{"ok": true, "app_id": appID})
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "requested widget refresh for %s\n", appID)
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
+	return cmd
+}
+
 func newAppAddCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
 	var req service.NewLinkApp
@@ -551,7 +592,7 @@ func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
 
 func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
-	var name, description, url, localURL, remoteURL, icon, workdir, previewURL, previewOrientation string
+	var name, description, url, localURL, remoteURL, icon, workdir, previewURL, previewOrientation, notifyNote string
 	var previewFrom []string
 	var integrationFlags []string
 	var keyFlags, keyEnvFlags []string
@@ -633,6 +674,9 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			if fl.Changed("preview-orientation") {
 				p.PreviewOrientation = &previewOrientation
 			}
+			if fl.Changed("notify-note") {
+				p.NotifyNote = &notifyNote
+			}
 			if len(integrationFlags) > 0 || clearIntegrations || len(keyFlags) > 0 || len(keyEnvFlags) > 0 {
 				xs, err := parseIntegrationFlags(integrationFlags)
 				if err != nil {
@@ -665,6 +709,7 @@ at, so a page that names hosts in frame-ancestors is kept only with
 	fl := cmd.Flags()
 	fl.StringVar(&name, "name", "", "display name (1–40 characters)")
 	fl.StringVar(&description, "description", "", "one-line description")
+	fl.StringVar(&notifyNote, "notify-note", "", "human-readable summary of when this app sends notifications (<=120 chars)")
 	fl.StringVar(&url, "url", "", "open address (link apps only)")
 	fl.StringVar(&localURL, "local-url", "", "LAN address (link or discovered apps)")
 	fl.StringVar(&remoteURL, "remote-url", "", "remote address (link or discovered apps)")

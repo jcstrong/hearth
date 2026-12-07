@@ -129,9 +129,41 @@ export function resolveOpenTarget(
   return { reason: NO_ADDRESS_MESSAGE }
 }
 
+/**
+ * Merges a notification's itemUrl onto the app's resolved baseUrl.
+ * Relative paths (e.g. "/?renew=1") and loopback URLs (e.g. "http://127.0.0.1:5111/?renew=1")
+ * have their path/query/hash applied onto baseUrl so LAN and Tailscale clients
+ * land on the right subpath. Different external origins are returned as-is.
+ */
+export function mergeAppSubpath(baseUrl: string, itemUrl?: string): string {
+  const raw = itemUrl?.trim()
+  if (!raw) return baseUrl
+  try {
+    const base = new URL(baseUrl)
+    if (raw.startsWith('/')) {
+      return new URL(raw, base.origin).href
+    }
+    const u = new URL(raw)
+    if (isLocalHost(u.hostname)) {
+      return new URL(`${u.pathname}${u.search}${u.hash}`, base.origin).href
+    }
+    if (u.host === base.host) {
+      return new URL(`${u.pathname}${u.search}${u.hash}`, base.origin).href
+    }
+    return raw
+  } catch {
+    return baseUrl
+  }
+}
+
 /** Opens the app in a new tab, or calls notify with the reason it cannot be opened. */
 export function openApp(app: HomeApp, notify: (message: string) => void): void {
+  openAppWithUrl(app, undefined, notify)
+}
+
+/** Opens the app in a new tab, merging a notification's subpath/query when present. */
+export function openAppWithUrl(app: HomeApp, itemUrl: string | undefined, notify: (message: string) => void): void {
   const t = resolveOpenTarget(app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
-  if ('url' in t) window.open(t.url, '_blank', 'noopener,noreferrer')
+  if ('url' in t) window.open(mergeAppSubpath(t.url, itemUrl), '_blank', 'noopener,noreferrer')
   else notify(t.reason)
 }

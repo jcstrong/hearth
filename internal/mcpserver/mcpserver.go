@@ -39,6 +39,7 @@ Measure rendered cards in real Chrome with widget_shoot before finishing with ta
 A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key and a browser measurement are the user's to supply, never retry those yourself.
 Never create a new app just to attach a widget; use widget_set on the existing app_id.
 Never handle API keys: the server injects them; the user fills them in Hearth Settings.
+For personal tools with expiry, renewal, thresholds, or slow async jobs, proactively suggest Hearth notifications once with a concrete default schedule, and record notify_note. Never use browser localStorage for cross-device reminder state or create scheduled jobs on a remote client laptop.
 On error, do what fix_hint says; do not retry in a loop.`
 
 // newServer builds the server. A gate makes its calls run one at a time, in
@@ -79,10 +80,10 @@ func newServer(get Provider, gate *callGate) *mcp.Server {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "notify",
-		Description: "Send a push notification to the user's phone through Hearth on behalf of an app (use the id from app_publish or app_list). " +
-			"Hearth applies quiet hours (levels above passive are lowered at night), records history and makes a tap open the app. " +
-			"For notifications your app sends at runtime, do not call this tool: use the notify_key with POST /api/notify (see `hearth agent-docs`). " +
-			"Fails with no_outlet_configured until the user has added a Bark device.",
+		Description: "Send a notification to the user's phone (Web Push and Bark) and bell center through Hearth on behalf of an app (use the id from app_publish or app_list). " +
+			"Hearth applies quiet hours (levels above passive are lowered at night), records history (falling back to bell-center only when no push outlet is configured) and makes a tap open the app. " +
+			"Pass dedupe_key (optional, e.g. jjz-2026-12-14-d1) to prevent duplicate alerts within dedupe_window (default 86400s), and relative url paths like /?renew=1 for one-tap deep-links. " +
+			"For notifications your app sends at runtime, use `hearth notify send --app <id>` on the host or the notify_key with POST /api/notify.",
 	}, notifyTool(get))
 
 	registerUITools(srv, get)
@@ -140,6 +141,7 @@ type publishIn struct {
 	Entry        string          `json:"entry,omitempty" jsonschema:"static page entry file; default index.html"`
 	Widgets      []widgetIn      `json:"widgets,omitempty" jsonschema:"size pages the app serves at /hearth/widget/<name>"`
 	Integrations []integrationIn `json:"integrations,omitempty" jsonschema:"APIs the app reads data from (supports optional write-only key when already known)"`
+	NotifyNote   string          `json:"notify_note,omitempty" jsonschema:"short human-readable summary of when this app sends notifications (<=120 chars)"`
 	DryRun       bool            `json:"dry_run,omitempty" jsonschema:"validate and return the plan without changing anything"`
 }
 
@@ -182,6 +184,7 @@ func publishTool(get Provider) func(context.Context, *mcp.CallToolRequest, publi
 			Entry:        in.Entry,
 			Widgets:      widgetDecls(in.Widgets),
 			Integrations: integrationDecls(in.Integrations),
+			NotifyNote:   in.NotifyNote,
 		})
 		if err != nil {
 			return toolError(err), nil, nil
@@ -254,12 +257,14 @@ func toolError(err error) *mcp.CallToolResult {
 }
 
 type notifyIn struct {
-	AppID string `json:"app_id" jsonschema:"the id of the app this notification is from"`
-	Title string `json:"title" jsonschema:"short title"`
-	Body  string `json:"body,omitempty" jsonschema:"detail text"`
-	Level string `json:"level,omitempty" jsonschema:"passive, active (default), timeSensitive or critical"`
-	URL   string `json:"url,omitempty" jsonschema:"link opened on tap; defaults to the app's tailnet address"`
-	Group string `json:"group,omitempty" jsonschema:"grouping label; defaults to the app id"`
+	AppID        string `json:"app_id" jsonschema:"the id of the app this notification is from"`
+	Title        string `json:"title" jsonschema:"short title"`
+	Body         string `json:"body,omitempty" jsonschema:"detail text"`
+	Level        string `json:"level,omitempty" jsonschema:"passive, active (default), timeSensitive or critical"`
+	URL          string `json:"url,omitempty" jsonschema:"link opened on tap (relative path like /?renew=1 preferred); defaults to the app's reachable address"`
+	Group        string `json:"group,omitempty" jsonschema:"grouping label; defaults to the app id"`
+	DedupeKey    string `json:"dedupe_key,omitempty" jsonschema:"optional idempotency key to prevent duplicate alerts within dedupe_window"`
+	DedupeWindow int    `json:"dedupe_window,omitempty" jsonschema:"dedupe window in seconds (default 86400)"`
 }
 
 func notifyTool(get Provider) func(context.Context, *mcp.CallToolRequest, notifyIn) (*mcp.CallToolResult, *service.NotifyResult, error) {
@@ -269,7 +274,8 @@ func notifyTool(get Provider) func(context.Context, *mcp.CallToolRequest, notify
 			return toolError(err), nil, nil
 		}
 		res, err := svc.Notify.SendForApp(ctx, in.AppID, service.NotifyRequest{
-			Title: in.Title, Body: in.Body, Level: in.Level, URL: in.URL, Group: in.Group, Ingress: "mcp",
+			Title: in.Title, Body: in.Body, Level: in.Level, URL: in.URL, Group: in.Group,
+			DedupeKey: in.DedupeKey, DedupeWindow: in.DedupeWindow, Ingress: "mcp",
 		})
 		if err != nil {
 			return toolError(err), nil, nil

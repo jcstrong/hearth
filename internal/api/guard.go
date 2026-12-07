@@ -66,10 +66,18 @@ func keyed(r *http.Request) bool {
 	if p == "/bark" || strings.HasPrefix(p, "/bark/") {
 		return true
 	}
-	if p != "/api/notify" {
+	if p == "/api/notify" || isWidgetRefreshPath(p) {
+		return isPreflight(r) || (r.Method == http.MethodPost && bearer(r) != "")
+	}
+	return false
+}
+
+func isWidgetRefreshPath(p string) bool {
+	if !strings.HasPrefix(p, "/api/apps/") || !strings.HasSuffix(p, "/widgets/refresh") {
 		return false
 	}
-	return isPreflight(r) || (r.Method == http.MethodPost && bearer(r) != "")
+	mid := strings.TrimSuffix(strings.TrimPrefix(p, "/api/apps/"), "/widgets/refresh")
+	return mid != "" && !strings.Contains(mid, "/")
 }
 
 func isPreflight(r *http.Request) bool {

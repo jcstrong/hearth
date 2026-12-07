@@ -96,6 +96,8 @@ type HomeApp struct {
 	Image     string `json:"image,omitempty"`
 	Process   string `json:"process,omitempty"`
 	IconSlug  string `json:"icon_slug,omitempty"` // icon library slug of the fingerprinted service
+
+	NotifyNote string `json:"notify_note,omitempty"`
 }
 
 // IconDef is what app_set_appearance stores in apps.icon_def.
@@ -212,6 +214,7 @@ func (s *UIService) homeAppWith(ctx context.Context, app App, def IconDef, lan m
 		h.MutedUntil = &until
 	}
 	h.Container, h.Image, h.Process, h.IconSlug = app.Container, app.Image, app.Process, app.IconSlug
+	h.NotifyNote = app.NotifyNote
 	h.PreviewURL, h.PreviewOrientation = app.PreviewURL, app.PreviewOrientation
 	if h.PreviewOrientation == "" {
 		h.PreviewOrientation = previewAuto

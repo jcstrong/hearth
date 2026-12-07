@@ -11,14 +11,15 @@ import { deepLinkId, isTapMessage, withoutDeepLink } from './push'
  */
 export function useNotificationEntry(): void {
   useEffect(() => {
-    if (deepLinkId(window.location.search) !== null) {
+    const deepId = deepLinkId(window.location.search)
+    if (deepId !== null) {
       const { pathname, search, hash } = window.location
       window.history.replaceState(window.history.state, '', pathname + withoutDeepLink(search) + hash)
-      void openBell()
+      void openBell(deepId)
     }
     if (!('serviceWorker' in navigator)) return
     const onTap = (event: MessageEvent): void => {
-      if (isTapMessage(event.data)) void openBell()
+      if (isTapMessage(event.data)) void openBell(event.data.id)
     }
     navigator.serviceWorker.addEventListener('message', onTap)
     return () => navigator.serviceWorker.removeEventListener('message', onTap)
