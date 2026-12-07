@@ -129,6 +129,29 @@ func (f *pullFixture) waitHits(n int32) {
 	}
 }
 
+// waitTried waits until the puller has recorded its last try of the widget
+// and is no longer fetching it. Being asked is only the start of a fetch: on
+// a slow machine the try is still stamped with the clock after the test
+// moved it, and the next look finds the widget not due.
+func (f *pullFixture) waitTried(id, name string) {
+	f.t.Helper()
+	k := widgetKey{id, name}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		f.p.mu.Lock()
+		_, tried := f.p.tried[k]
+		busy := f.p.busy[k]
+		f.p.mu.Unlock()
+		if tried && !busy {
+			return
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatalf("the fetch of %s/%s was never recorded", id, name)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 func (f *pullFixture) hitsAre(n int32) {
 	f.t.Helper()
 	if got := f.hits.Load(); got != n {
@@ -360,16 +383,19 @@ func TestWidgetDataPullerRunAnswersAPage(t *testing.T) {
 
 	// Started: fetched at once, and recorded as tried.
 	f.waitHits(1)
+	f.waitTried("app", "now")
 
 	// The period is over and no tick is coming: a page asking is a look.
 	f.advance(time.Minute)
 	f.svc.RequestWidgetData("app", "now")
 	f.waitHits(2)
+	f.waitTried("app", "now")
 
 	// So is asking for every widget, as the server does when apps change.
 	f.advance(time.Minute)
 	f.svc.RequestWidgetData("", "")
 	f.waitHits(3)
+	f.waitTried("app", "now")
 
 	// Asking before the period is over changes nothing.
 	f.svc.RequestWidgetData("app", "now")
