@@ -23,10 +23,10 @@ import (
 //     ever does, while a cross-site HTML form can only produce form or plain
 //     text bodies. Anything else is 415.
 //
-// /bark/* and POST /api/notify with a Bearer key are exempt from both: they
-// are authenticated by the key, and scripts on pages Hearth hosts for other
-// origins have to be able to call them. They get a permissive CORS answer
-// instead.
+// /bark/*, POST /api/notify with a Bearer key and POST /api/apps/{id}/widgets/refresh
+// with a Bearer key are exempt from both: they are authenticated by the key,
+// and scripts on pages Hearth hosts for other origins have to be able to
+// call them. They get a permissive CORS answer instead.
 //
 // Deliberately not here: an allow-list of Host values (DNS rebinding).
 func guard(next http.Handler) http.Handler {

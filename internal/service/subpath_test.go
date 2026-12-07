@@ -33,7 +33,7 @@ func recording(src *fakeSource, answer func(rawURL string) (discover.Probe, erro
 
 // A port whose root answers HTTP (200..499) without HTML (e.g. a mihomo
 // controller answering 401 JSON) is probed once at "/" and lands under
-// 「发现 · 其他」(Other: true) instead of being dropped or brute-forced.
+// 「发现 · 未采纳」(Other: true) instead of being dropped or brute-forced.
 func TestScanPlacesNonHTMLLiveHTTPInOther(t *testing.T) {
 	var now int64 = 1763100000000
 	src := &fakeSource{
@@ -69,7 +69,7 @@ func TestScanPlacesNonHTMLLiveHTTPInOther(t *testing.T) {
 		t.Fatalf("addresses = %+v", c)
 	}
 
-	// Restoring it from「发现 · 其他」moves it back into「发现」and survives a rescan.
+	// Restoring it from「发现 · 未采纳」moves it back into「发现」and survives a rescan.
 	restored, err := svc.Discovery.RestoreCandidate(bg, "port:9090")
 	if err != nil {
 		t.Fatal(err)
@@ -303,7 +303,7 @@ func TestExposeKeepsThePagePath(t *testing.T) {
 
 // A tailscale serve frontend listener on the tailnet CGNAT IP (e.g. 10443
 // proxying to Docker 5244) must not be probed as a standalone service and must
-// not land in「发现 · 其他」. When serve shares a port with a loopback service
+// not land in「发现 · 未采纳」. When serve shares a port with a loopback service
 // (e.g. 8096), only loopback is probed.
 func TestScanSkipsTailscaleServeFrontendPort(t *testing.T) {
 	var now int64 = 1763100000000

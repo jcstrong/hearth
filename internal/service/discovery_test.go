@@ -943,7 +943,7 @@ func TestScanFallsBackToLoopback(t *testing.T) {
 	if row.Bind != "loopback" || row.BindIP != "" || row.LocalURL != "http://127.0.0.1:8096/" || row.URL != "" || row.Process != "jellyfin" || row.Name != "Media Server" {
 		t.Fatalf("the candidate must be the loopback service (loopback-only, so no outside url): %+v", row)
 	}
-	// The LAN-bound JSON API is probed once at root (and lands in 发现 · 其他);
+	// The LAN-bound JSON API is probed once at root (and lands in 发现 · 未采纳);
 	// never through loopback, where it has no socket.
 	for host, n := range map[string]int{"100.64.0.1:8096": 1, "127.0.0.1:8096": 1, "192.168.1.10:8081": 1, "127.0.0.1:8081": 0} {
 		if probes[host] != n {

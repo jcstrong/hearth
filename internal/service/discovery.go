@@ -351,7 +351,7 @@ const loopbackHost = "127.0.0.1"
 // and the port also has a loopback socket, it is probed again on 127.0.0.1
 // (tailscale serve holds the same port on the tailnet address in front of a
 // loopback service). Ports that answered HTTP (200..499) land in out: those
-// with HTML become normal candidates and non-HTML ones land under「发现 · 其他」.
+// with HTML become normal candidates and non-HTML ones land under「发现 · 未采纳」.
 // viaLoop marks those that answered through the loopback fallback.
 func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, out map[int]discover.Probe, viaLoop map[int]bool) {
 	var (
@@ -430,7 +430,7 @@ func answersAsPage(p discover.Probe, err error) bool {
 
 // answersAsHTTP reports whether a probe result answered HTTP (2xx, 3xx or 4xx),
 // regardless of whether the root returned HTML. Non-HTML live HTTP services
-// become candidates under「发现 · 其他」instead of being dropped.
+// become candidates under「发现 · 未采纳」instead of being dropped.
 func answersAsHTTP(p discover.Probe, err error) bool {
 	return err == nil && p.Status >= 200 && p.Status <= 499
 }
@@ -699,7 +699,7 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 			row.Name = row.Process
 		default:
 			row.Name = fmt.Sprintf("端口 %d", p)
-			// Unnamed "端口 N" services also default into「发现 · 其他」.
+			// Unnamed "端口 N" services also default into「发现 · 未采纳」.
 			row.NonHTML = true
 		}
 		row.IconSlug = d.slug
