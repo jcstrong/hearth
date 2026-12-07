@@ -4,14 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -603,4 +608,136 @@ func TestShootRealChromeBuiltinCardsWithAFullFrame(t *testing.T) {
 			}
 		}
 	}
+}
+
+// shortFrame is one frame of a card below the logical canvas: the size it
+// lays out for, the frame's pixels and the tier the kit is served for.
+type shortFrame struct {
+	size string
+	w, h int
+	tier string
+}
+
+// shortFrames are the heights at which the machine status card changes its
+// layout between the smallest cell the grid allows and the logical canvas:
+// the one-row nano tiers of the m card, the compact m card with disk and
+// network on one line each, the compact one with two, and the l card without
+// its curve, with a disk row and at the height where a second row once
+// squeezed the curve. A home screen reports whatever height its cells give
+// the card, so these are the layouts a phone in landscape or a split view
+// really gets.
+var shortFrames = []shortFrame{
+	{"m", 196, 92, "desktop"}, {"m", 228, 108, "desktop"}, {"m", 300, 150, "desktop"},
+	{"m", 332, 160, "desktop"}, {"m", 372, 180, "desktop"}, {"m", 388, 188, "desktop"},
+	{"m", 276, 132, "phone"}, {"m", 339, 163, "phone"}, {"m", 367, 178, "phone"},
+	{"l", 228, 228, "desktop"}, {"l", 276, 276, "desktop"}, {"l", 292, 292, "desktop"},
+	{"l", 348, 348, "desktop"}, {"l", 284, 284, "phone"},
+}
+
+// The machine status card below the logical canvas, rendered the way
+// `hearth widget shoot` renders: the production harness holds the page at the
+// frame's size, one headless Chrome opens it with the shoot's flags, and the
+// measurement kit.js posts is read back. The cards chose their tiers by
+// numbers smaller than what the stylesheet draws, so at these heights content
+// was cut off by cells, and the l curve by its own card. Skipped where no
+// browser is installed.
+func TestShootRealChromeBuiltinCardsAtShortHeights(t *testing.T) {
+	chrome := findShootChrome()
+	if chrome == "" {
+		t.Skip("no Chrome/Chromium on this machine")
+	}
+	dir := t.TempDir()
+	st, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := service.New(service.Deps{Store: st, DataDir: dir, HostMetrics: &fullHost{frame: fullFrame(time.Now())}})
+	_, base := shootStandIn(t, svc, dir)
+	fsys, name, ok := builtin.WidgetPage("system", "overview")
+	if !ok {
+		t.Fatal("builtin widget system/overview not found")
+	}
+	raw, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srvURL, shutdown, err := startShootServer(base, raw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(shutdown)
+
+	// Four browsers at a time, as a shoot of several sizes and modes runs them.
+	// Each frame gets the shoot's own budget: on a loaded machine a browser
+	// starts slowly, and one deadline for all of them cut the later ones off.
+	slots := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for _, f := range shortFrames {
+		wg.Add(1)
+		go func(f shortFrame) {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			ctx, cancel := context.WithTimeout(context.Background(), shootBudget)
+			defer cancel()
+			msg, err := shootChromeOnce(ctx, chrome, srvURL, f)
+			switch {
+			case err != nil:
+				t.Errorf("system/overview at %dx%d (%s): %v", f.w, f.h, f.tier, err)
+			case msg.OverflowX != 0 || msg.OverflowY != 0 || msg.Empty || msg.RuntimeError != "":
+				t.Errorf("system/overview at %dx%d (%s) overflows: %+v", f.w, f.h, f.tier, msg)
+			}
+		}(f)
+	}
+	wg.Wait()
+}
+
+// shootChromeOnce is `hearth widget shoot` for a frame of any size: the draft
+// page the shoot server holds, framed at w×h by the harness, opened once by
+// headless Chrome, and the measurement kit.js posted read out of the DOM.
+func shootChromeOnce(ctx context.Context, chrome, srvURL string, f shortFrame) (service.ShootMsg, error) {
+	root := shootTempRoot()
+	tmp, err := os.MkdirTemp(root, "hs-")
+	if err != nil {
+		return service.ShootMsg{}, err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	src := url.QueryEscape("/_draft?size=" + f.size + "&device=" + f.tier + "&mode=light")
+	harness := srvURL + "/_harness?src=" + src + "&w=" + strconv.Itoa(f.w) + "&h=" + strconv.Itoa(f.h)
+	// The window is never smaller than 600×400. In a window under about 150px
+	// high Chrome spends the whole virtual-time budget before the page's data
+	// request answers, and the card is measured on its skeleton. The frame
+	// keeps its own size whatever the window, so the layout is the same.
+	ww, wh := f.w, f.h
+	if ww < 600 {
+		ww = 600
+	}
+	if wh < 400 {
+		wh = 400
+	}
+	cmd := exec.CommandContext(ctx, chrome,
+		"--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", "--no-proxy-server",
+		"--disable-site-isolation-trials", "--user-data-dir="+filepath.Join(tmp, "p"),
+		"--window-size="+strconv.Itoa(ww)+","+strconv.Itoa(wh),
+		"--virtual-time-budget=6000", "--dump-dom", harness)
+	cmd.Env = shootChromeEnv(root)
+	out, err := cmd.Output()
+	if err != nil {
+		return service.ShootMsg{}, err
+	}
+	msg, ok := parseShootReport(string(out))
+	if !ok {
+		return service.ShootMsg{}, fmt.Errorf("no measurement for %s at %dx%d", f.size, f.w, f.h)
+	}
+	return msg, nil
+}
+
+// shootTempRoot is where the shoot keeps Chrome's profile directory: a short
+// path, because Chrome's internal sockets do not survive a long TMPDIR.
+func shootTempRoot() string {
+	if _, err := os.Stat("/tmp"); err == nil {
+		return "/tmp"
+	}
+	return os.TempDir()
 }
