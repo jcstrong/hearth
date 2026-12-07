@@ -7,7 +7,7 @@
 <meta name="description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。整个项目编译成单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖；局域网打开即用，配了 Tailscale 也能从外面连回来。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Hearth — 把自建服务和 AI 写的小工具，收进同一块常亮主屏">
-<meta property="og:description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 自动打通远程。">
+<meta property="og:description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 打通远程。">
 <meta property="og:image" content="assets/icon-512.png">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -57,7 +57,7 @@
   <p class="lede">家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 隔三差五写出来的小网页。Hearth 把它们收到一块主屏上：单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。</p>
   <div class="cta">
     <a class="btn btn-primary" href="https://github.com/jcstrong/hearth">在 GitHub 查看</a>
-    <a class="btn" href="#quickstart">从源码构建</a>
+    <a class="btn" href="#quickstart">一行安装</a>
   </div>
 
   <figure class="hero-screen" id="screen">
@@ -291,8 +291,8 @@
   <dl class="bounds">
     <div><dt>规则一次说清</dt><dd><code>hearth agent-docs</code> 与 <code>hearth ui spec</code> 提供完整约定与尺寸范围，减少试错。</dd></div>
     <div><dt>只读优先</dt><dd>端口、Docker 与系统指标只读探测，仅管理 Hearth 自己创建的托管条目。</dd></div>
-    <div><dt>密钥隔离</dt><dd>外部集成密钥仅由用户在设置页录入，保存在本地隔离存储中，不落日志、不进变更快照与提示词。</dd></div>
-    <div><dt>改动可回溯</dt><dd>每次写入生成一条变更记录，支持随时撤销或回滚快照。</dd></div>
+    <div><dt>密钥隔离</dt><dd>外部集成密钥由服务端单独保存，经 CLI、MCP 与界面一律只写不读，不落日志、不进变更快照与提示词（只露掩码）。</dd></div>
+    <div><dt>改动可回溯</dt><dd>每次装修类写入生成一条变更记录，支持随时撤销或回滚快照。</dd></div>
   </dl>
 </section>
 
@@ -302,7 +302,7 @@
     <div class="sec-text">
       <p class="kicker">04 · 可回溯</p>
       <h2>改坏了，一键回去</h2>
-      <p>你和 Agent 的每一次改动都会记入变更记录，支持单步撤销；主屏停稳 5 分钟后自动保存快照（最多 10 份），还原前可先预览——不会把主屏改乱后无路可退。</p>
+      <p>你和 Agent 对主屏的每一次装修类改动都会记入变更记录，支持单步撤销；主屏停稳 10 分钟后自动保存快照（最多 10 份），还原前可先预览——不会把主屏改乱后无路可退。</p>
       <p>还原本身也是一条变更，可以再还原，也就是重做。</p>
     </div>
     <div class="sec-visual">
@@ -311,7 +311,7 @@
         <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">把 demo-a 改为 m</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
         <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
         <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1">撤销</button></div>
-        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 5 分钟 · 自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1">预览</button><button type="button" class="pill" tabindex="-1">还原</button></span></div>
+        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟 · 自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1">预览</button><button type="button" class="pill" tabindex="-1">还原</button></span></div>
       </div>
     </div>
   </div>
@@ -325,7 +325,7 @@
   </div>
   <dl class="feats">
     <div><dt>统一通知中心</dt><dd>所有脚本与网页往同一个 <code>/api/notify</code> 发消息（也兼容 Bark 请求格式）。免打扰（支持多时段）、按应用静音与历史记录统一管理，再经 PWA Web Push 与 Bark 双出口送达。</dd></div>
-    <div><dt>局域网即用，Tailscale 自动打通远程</dt><dd>没有 Tailscale 就在局域网内使用；接上 Tailscale 后，Hearth 连同它上面托管的网页一起获得远程 HTTPS 访问地址，且只管理自己创建的条目，不擅动你原有的系统配置。</dd></div>
+    <div><dt>局域网即用，Tailscale 打通远程</dt><dd>没有 Tailscale 就在局域网内使用；接上 Tailscale、开启 MagicDNS 与 HTTPS 证书、并把运行 Hearth 的用户设为 operator 后，Hearth 连同它上面托管的网页一起获得远程 HTTPS 访问地址，且只管理自己创建的条目，不擅动你原有的系统配置。</dd></div>
     <div><dt>开箱内置应用与克制外观</dt><dd>内置「机器状态」与「容器」官方应用。界面采用现代 Bento 网格，不做毛玻璃也不铺大面积色块，提供亮、暗与纯黑夜间三档模式，内置纸墨、青瓷、群青、暮紫四套配色，也支持按 OKLCH 微调并由服务端校验对比度。本页右上角就能切换三档模式。</dd></div>
   </dl>
 </section>
@@ -335,25 +335,19 @@
   <div class="sec-grid">
     <div class="sec-text">
       <p class="kicker">快速开始</p>
-      <h2>两分钟，在局域网里跑起来</h2>
-      <p>需要 <b>Go 1.27+</b> 与 <b>Node.js 24+</b>（仅构建前端需要，运行时无需 Node）。</p>
-      <p><code>make run</code> 默认只监听本机并使用临时目录，适合先体验。在 Linux 上可以用 <code>./bin/hearth service install</code> 装成 systemd 用户服务（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>./bin/hearth doctor</code> 一键自检通知出口、Docker、端口扫描、静态托管与应用健康。</p>
+      <h2>一行命令，在局域网里跑起来</h2>
+      <p>Linux（amd64 / arm64），不需要 root，也不需要在机器上装 Go 或 Node。</p>
+      <p>脚本下载最新正式版、核对 sha256 通过后装成 systemd 用户服务并启动（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>hearth doctor</code> 一键自检通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 linger。无桌面或只通过 SSH 管理的机器，装完执行一次 <code>loginctl enable-linger $USER</code>（需要时加 sudo）让它常驻。想从源码构建，见仓库 README。</p>
       <p>在 iPhone 或 iPad 上用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。</p>
     </div>
     <div class="sec-visual">
       <div class="code">
-<pre><code><span class="c"># 克隆并构建前端资源（将内嵌进 Go 二进制）</span>
-git clone https://github.com/jcstrong/hearth.git
-cd hearth
-make web
+<pre><code><span class="c"># 一行安装：下载、校验、装成 systemd 用户服务并启动</span>
+curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh
 
-<span class="c"># 编译并以临时数据目录启动 → http://127.0.0.1:7700</span>
-make run
-
-<span class="c"># 正式在局域网中使用</span>
-make build
-./bin/hearth serve --listen 0.0.0.0:7700</code></pre>
-        <button type="button" class="copy" data-copy="git clone https://github.com/jcstrong/hearth.git">复制</button>
+<span class="c"># 无桌面或只通过 SSH 管理的机器：让它常驻、开机自启</span>
+loginctl enable-linger $USER</code></pre>
+        <button type="button" class="copy" data-copy="curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh">复制</button>
       </div>
       <div class="code">
 <pre><code><span class="c"># 把 Agent 接进来（以 Claude Code 为例）</span>
