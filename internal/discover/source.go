@@ -120,7 +120,7 @@ type Source interface {
 type System struct {
 	ProcRoot     string       // "" → "/proc"
 	DockerSocket string       // "" → HEARTH_DOCKER_SOCKET, else /var/run/docker.sock
-	Client       *http.Client // probe client; nil → 2s timeout, redirects handled in Probe
+	Client       *http.Client // probe client; nil → 2s timeout, redirects handled in Probe; no transport → nothing goes through a proxy for this machine or its tailnet
 }
 
 // interface guard: System must always satisfy Source.

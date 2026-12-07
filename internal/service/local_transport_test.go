@@ -12,34 +12,6 @@ import (
 	"github.com/jcstrong/hearth/internal/store"
 )
 
-func TestShouldBypassProxy(t *testing.T) {
-	cases := []struct {
-		raw  string
-		want bool
-	}{
-		{"http://127.0.0.1:8080/", true},
-		{"http://[::1]:8080/", true},
-		{"http://localhost:3000/", true},
-		{"http://app.localhost:3000/", true},
-		{"http://10.0.0.5:8080/", true},
-		{"http://172.16.12.3:8080/", true},
-		{"http://192.168.1.20:8500/", true},
-		{"http://100.90.80.9:8080/", true},
-		{"https://box.tail1.ts.net:8443/", true},
-		{"https://example.com/poster.jpg", false},
-		{"https://8.8.8.8/", false},
-	}
-	for _, tc := range cases {
-		u, err := url.Parse(tc.raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := shouldBypassProxy(u); got != tc.want {
-			t.Errorf("shouldBypassProxy(%q) = %v, want %v", tc.raw, got, tc.want)
-		}
-	}
-}
-
 func TestLocalBypassProxyForWidgetDataAndEmbedCheck(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

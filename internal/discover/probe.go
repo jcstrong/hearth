@@ -23,13 +23,17 @@ const probeRedirects = 2
 // Probe fetches rawURL and reports whether it answers with a web page. It
 // sends Accept: text/html and User-Agent Hearth-Discovery/<version>, follows
 // at most 2 redirects and only redirects that stay on the original host;
-// anything else stops at the 3xx. The body read is capped at 64 KiB.
+// anything else stops at the 3xx. The body read is capped at 64 KiB. A client
+// without a transport of its own sends nothing to the proxy environment.
 func (s System) Probe(ctx context.Context, rawURL string) (Probe, error) {
 	base := s.Client
 	if base == nil {
 		base = &http.Client{Timeout: 2 * time.Second}
 	}
 	client := *base
+	if client.Transport == nil {
+		client.Transport = probeTransport
+	}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > probeRedirects {
 			return http.ErrUseLastResponse
