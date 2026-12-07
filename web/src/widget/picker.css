@@ -20,16 +20,22 @@
 
 /* ---- the page and the card beside it ---- */
 .pk-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--pk-side,420px)}
-.pk-body{overflow:auto;background:var(--canvas);padding:40px 24px 24px;display:flex}
-/* margin:auto, not justify-content: a page wider than this area starts at its left edge, where the scrolling begins. */
-.pk-canvas{position:relative;flex:none;margin:auto;background:var(--card);box-shadow:var(--shadow-lift);user-select:none;touch-action:none;contain:layout}
+.pk-pane{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+.pk-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--canvas);padding:40px 24px 0;display:flex}
+/* margin:auto, not justify-content: a page wider than this area starts at its left edge, where the scrolling begins. Bottom padding lives on .pk-stage so WebKit/Chromium both include it in scrollHeight. */
+.pk-stage{display:flex;flex-direction:column;gap:12px;flex:none;margin:auto;padding-bottom:24px}
+.pk-canvas{position:relative;flex:none;background:var(--card);box-shadow:var(--shadow-lift);user-select:none;touch-action:pan-x pan-y;contain:layout}
 .pk-page{width:100%;height:100%;border:0;display:block;pointer-events:none;background:var(--card)}
-.pk-overlay{position:absolute;inset:0;cursor:crosshair;touch-action:none;overflow:hidden;outline:none}
+.pk-overlay{position:absolute;inset:0;cursor:crosshair;touch-action:pan-x pan-y;overflow:hidden;outline:none}
+.pk-more{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:11.5px;color:var(--t3)}
+.pk-more-info{font-variant-numeric:tabular-nums}
+.pk-float-bring{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--accent);background:var(--menu);color:var(--t1);font-size:12px;font-weight:500;white-space:nowrap;box-shadow:var(--shadow-lift);cursor:pointer}
+.pk-float-bring:hover{background:var(--card)}
 .pk-dim{position:absolute;background:var(--scrim);pointer-events:none}
 .pk-rect{position:absolute;border:2px solid var(--accent);cursor:move;touch-action:none;z-index:1}
 .pk-coords{position:absolute;left:0;top:-26px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:500;padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none}
 .pk-rect.is-low .pk-coords{top:auto;bottom:-26px}
-.pk-handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:var(--shadow);z-index:2}
+.pk-handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:var(--shadow);touch-action:none;z-index:2}
 .pk-handle::before{content:"";position:absolute;inset:-5px;border-radius:inherit}
 .pk-handle.nw{left:-9px;top:-9px;cursor:nwse-resize}
 .pk-handle.ne{right:-9px;top:-9px;cursor:nesw-resize}
@@ -142,7 +148,8 @@
 :root[data-device=phone] .pk-scrim{padding:0}
 :root[data-device=phone] .pk-modal{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 :root[data-device=phone] .pk-top{padding:6px 10px;gap:6px}
-:root[data-device=phone] .pk-body{padding:16px}
+:root[data-device=phone] .pk-body{padding:16px 16px 0}
+:root[data-device=phone] .pk-stage{padding-bottom:16px}
 :root[data-device=phone] .pk-side-in{padding:12px}
 /* Held sideways it is wide but not tall: two columns, a narrower one on the right. */
 :root[data-device=phone][data-rail] .pk-main{grid-template-columns:minmax(0,1fr) min(36vw,300px)}
@@ -151,7 +158,8 @@
 :root[data-narrow] .pk-scrim{padding:0}
 :root[data-narrow] .pk-modal{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 :root[data-narrow] .pk-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,46%) minmax(0,1fr)}
-:root[data-narrow] .pk-body{padding:16px}
+:root[data-narrow] .pk-body{padding:16px 16px 0}
+:root[data-narrow] .pk-stage{padding-bottom:16px}
 :root[data-narrow] .pk-side{border-left:0;border-top:1px solid var(--line-2)}
 :root[data-narrow] .pk-top .pk-pill.pk-acc{display:none}
 /* Held upright, the banner does not fit one line: it wraps rather than losing its end, and the tools sit under it. A phone has its own way to take a screenshot. */

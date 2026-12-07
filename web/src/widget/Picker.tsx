@@ -11,6 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type Ref,
+  type WheelEvent as ReactWheelEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoardGeometry } from '../home/geometry'
@@ -19,11 +20,14 @@ import { usePrefersDark } from '../icon/useIconMetrics'
 import {
   HANDLES,
   PICKER_PAGE_HEIGHT,
+  REF_HEIGHTS,
+  REF_HEIGHT_RANGE,
   REF_WIDTHS,
   REF_WIDTH_RANGE,
   TIME_STRIP,
   cardBox,
   cardRatio,
+  clampRefHeight,
   clientToPage,
   constrainRect,
   cropContain,
@@ -31,6 +35,7 @@ import {
   cropProblem,
   displayScale,
   drawRect,
+  expandRefHeight,
   fitWidth,
   fromCrop,
   initialRect,
@@ -43,6 +48,7 @@ import {
   sizeText,
   toCrop,
   toRatio,
+  trimRefHeight,
   type Handle,
   type Point,
   type Rect,
@@ -174,6 +180,18 @@ function schemeStatusText(scheme: CropEdgeScheme | undefined): string {
 const hasManualScheme = (scheme: CropEdgeScheme | undefined): boolean =>
   scheme?.source === 'manual' && hasEdges(scheme.edges)
 
+function readableContentHeight(doc: Document, curHeight: number): number {
+  let h = Math.max(doc.documentElement?.scrollHeight ?? 0, doc.body?.scrollHeight ?? 0)
+  if (doc.body) {
+    for (const el of doc.body.querySelectorAll<HTMLElement>('*')) {
+      if (el.clientHeight >= curHeight * 0.4 && el.scrollHeight > el.clientHeight + 2) {
+        h = Math.max(h, curHeight + (el.scrollHeight - el.clientHeight))
+      }
+    }
+  }
+  return h
+}
+
 export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onClose }: PickerProps & { ref?: Ref<PickerHandle> }) {
   const titleId = useId()
   const confirmTitleId = useId()
@@ -195,11 +213,13 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   // The proportion of the card's page area when locked.
   const locked = cardRatio(card)
   const firstCrop = cropFor(regionOf(app, first)?.embed, first)
+  const firstHeight = clampRefHeight(firstCrop?.ref_height ?? PICKER_PAGE_HEIGHT)
   const [mode, setMode] = useState<'lock' | 'free'>(() => (isFreeCrop(firstCrop, cardRatio(cardBox(first, cell, gap, phone))) ? 'free' : 'lock'))
   const [refWidth, setRefWidth] = useState(() => cropFor(region?.embed, size)?.ref_width ?? DEFAULT_REF)
+  const [refHeight, setRefHeight] = useState(firstHeight)
   const [rect, setRect] = useState<Rect>(() => {
     const saved = cropFor(region?.embed, size)
-    return saved ? fromCrop(saved) : initialRect(locked, { width: refWidth, height: PICKER_PAGE_HEIGHT })
+    return saved ? fromCrop(saved) : initialRect(locked, { width: refWidth, height: firstHeight })
   })
   const [fill, setFill] = useState<CropFillMode>(() => firstCrop?.fill ?? 'edge')
   const [schemes, setSchemes] = useState<CropSchemes>(() => initialSchemesForCrop(firstCrop, activeMode))
@@ -219,8 +239,12 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const [saving, setSaving] = useState(false)
   const [refText, setRefText] = useState(String(refWidth))
   const [refBad, setRefBad] = useState(false)
+  const [refHeightText, setRefHeightText] = useState(String(firstHeight))
+  const [refHeightBad, setRefHeightBad] = useState(false)
+  const [offscreenDir, setOffscreenDir] = useState<'above' | 'below' | null>(null)
   const [availWidth, setAvailWidth] = useState(0)
 
+  const bodyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const pageFrameRef = useRef<HTMLIFrameElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
@@ -236,17 +260,23 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const handPickedRef = useRef<Partial<Record<CropColorMode, true>>>({})
   const flashTimerRef = useRef<number | null>(null)
   const drag = useRef<Drag | null>(null)
+  const lastPointerRef = useRef<{ clientX: number; clientY: number } | null>(null)
+  const refHeightRef = useRef(firstHeight)
+  const manualHeightRef = useRef(firstCrop !== null && firstHeight !== PICKER_PAGE_HEIGHT)
+  const pendingScrollByRef = useRef(0)
+  const pendingRevealRef = useRef<Rect | 'top' | null>(firstCrop ? fromCrop(firstCrop) : null)
+  const rectRef = useRef(rect)
   const alive = useRef(true)
 
   const sysPicker = hasSystemEyeDropper()
 
-  const page = { width: refWidth, height: PICKER_PAGE_HEIGHT }
+  const page = useMemo(() => ({ width: refWidth, height: refHeight }), [refWidth, refHeight])
   const lockActive = mode === 'lock' ? !shift : shift
   const ratio = lockActive ? locked : 0
   const fitMode = mode === 'free' ? 'contain' : 'cover'
   const crop = useMemo(
-    () => toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined),
-    [rect, refWidth, fitMode, fill, schemes],
+    () => toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined, refHeight),
+    [rect, refWidth, refHeight, fitMode, fill, schemes],
   )
   const contain = useMemo(
     () => (mode === 'free' ? cropContain({ width: card.width, height: card.height - TIME_STRIP }, rect) : null),
@@ -271,10 +301,82 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   useEffect(() => {
     if (!lockActive) return
     setRect((r) => {
-      const next = toRatio(r, locked, { width: refWidth, height: PICKER_PAGE_HEIGHT })
+      const next = toRatio(r, locked, { width: refWidth, height: refHeight })
       return sameRect(next, r) ? r : next
     })
-  }, [lockActive, locked, refWidth])
+  }, [lockActive, locked, refWidth, refHeight])
+
+  useLayoutEffect(() => {
+    refHeightRef.current = refHeight
+  }, [refHeight])
+
+  useLayoutEffect(() => {
+    rectRef.current = rect
+  }, [rect])
+
+  const updateOffscreen = useCallback(() => {
+    const bodyEl = bodyRef.current
+    const canvasEl = canvasRef.current
+    if (!bodyEl || !canvasEl) return
+    const bb = bodyEl.getBoundingClientRect()
+    const cb = canvasEl.getBoundingClientRect()
+    const visTop = bb.top - cb.top
+    const visBottom = bb.bottom - cb.top
+    if (visBottom <= visTop) {
+      setOffscreenDir(null)
+      return
+    }
+    const cur = rectRef.current
+    if (cur.y + cur.h < visTop + 20) setOffscreenDir('above')
+    else if (cur.y > visBottom - 20) setOffscreenDir('below')
+    else setOffscreenDir(null)
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    const reveal = pendingRevealRef.current
+    if (reveal !== null) {
+      pendingRevealRef.current = null
+      pendingScrollByRef.current = 0
+      if (reveal === 'top') {
+        el.scrollTop = 0
+      } else {
+        const canvasEl = canvasRef.current
+        if (canvasEl) {
+          const bb = el.getBoundingClientRect()
+          const cb = canvasEl.getBoundingClientRect()
+          const visTop = bb.top - cb.top
+          const visBottom = bb.bottom - cb.top
+          if (reveal.y < visTop || reveal.y + reveal.h > visBottom) {
+            const targetCenter = reveal.y + reveal.h / 2
+            const canvasOffsetInScroll = cb.top - bb.top + el.scrollTop
+            el.scrollTop = Math.max(0, Math.round(canvasOffsetInScroll + targetCenter - el.clientHeight / 2))
+          }
+        }
+      }
+      updateOffscreen()
+      return
+    }
+    const delta = pendingScrollByRef.current
+    if (delta !== 0) {
+      pendingScrollByRef.current = 0
+      el.scrollTop += delta
+    }
+    updateOffscreen()
+  }, [refHeight, size, updateOffscreen])
+
+  useLayoutEffect(() => {
+    updateOffscreen()
+  }, [rect, refWidth, updateOffscreen])
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(updateOffscreen)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [updateOffscreen])
 
   // Shift, while it is held and from wherever the pointer is.
   useEffect(() => {
@@ -479,20 +581,42 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
 
   // ---- what the pointer does on the page ----
 
-  const pointOf = (e: { clientX: number; clientY: number }): Point => {
-    const b = canvasRef.current?.getBoundingClientRect()
-    return clientToPage({ x: e.clientX, y: e.clientY }, { left: b?.left ?? 0, top: b?.top ?? 0, width: b?.width || refWidth }, refWidth)
-  }
+  const pointOf = useCallback(
+    (e: { clientX: number; clientY: number }): Point => {
+      const b = canvasRef.current?.getBoundingClientRect()
+      return clientToPage({ x: e.clientX, y: e.clientY }, { left: b?.left ?? 0, top: b?.top ?? 0, width: b?.width || refWidth }, refWidth)
+    },
+    [refWidth],
+  )
+
+  const applyDragPoint = useCallback(
+    (client: { clientX: number; clientY: number }): void => {
+      const d = drag.current
+      if (!d) return
+      const p = pointOf(client)
+      if (Math.hypot(p.x - d.start.x, p.y - d.start.y) > 3) d.moved = true
+      if (!d.moved) return
+      const curPage = { width: refWidth, height: refHeightRef.current }
+      if (d.mode === 'resize') setRect(resizeRect(d.rect, d.handle, p, ratio, curPage))
+      else if (d.mode === 'move') setRect(moveRect(d.rect, p.x - d.start.x, p.y - d.start.y, curPage))
+      else setRect(drawRect(d.start, p, ratio, curPage))
+    },
+    [pointOf, ratio, refWidth],
+  )
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (drag.current !== null) return // one pointer draws at a time
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const el = e.target instanceof HTMLElement ? e.target : null
-    const p = pointOf(e)
     const handle = el?.closest<HTMLElement>('[data-handle]')?.dataset.handle as Handle | undefined
+    const inRect = Boolean(el?.closest('.pk-rect'))
+    // On touch screens, swiping outside the selection box scrolls the page so below-the-fold regions can be reached.
+    if (e.pointerType === 'touch' && !handle && !inRect) return
+    const p = pointOf(e)
+    lastPointerRef.current = { clientX: e.clientX, clientY: e.clientY }
     drag.current = handle
       ? { mode: 'resize', handle, start: p, rect, moved: false }
-      : el?.closest('.pk-rect')
+      : inRect
         ? { mode: 'move', start: p, rect, moved: false }
         : { mode: 'draw', start: p, rect, moved: false }
     // The focus stays in the dialog: the overlay is not a stop for Tab, but it can hold the focus.
@@ -504,19 +628,16 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
 
   const onMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    const d = drag.current
-    if (!d) return
-    const p = pointOf(e)
-    if (Math.hypot(p.x - d.start.x, p.y - d.start.y) > 3) d.moved = true
-    if (!d.moved) return
-    if (d.mode === 'resize') setRect(resizeRect(d.rect, d.handle, p, ratio, page))
-    else if (d.mode === 'move') setRect(moveRect(d.rect, p.x - d.start.x, p.y - d.start.y, page))
-    else setRect(drawRect(d.start, p, ratio, page))
+    if (!drag.current) return
+    const ptr = { clientX: e.clientX, clientY: e.clientY }
+    lastPointerRef.current = ptr
+    applyDragPoint(ptr)
   }
 
   const onUp = (): void => {
     const d = drag.current
     drag.current = null
+    lastPointerRef.current = null
     // A pointer that never went down here ends nothing: one the eyedropper's layer took, whose going up lands here once that layer is gone.
     if (!d) return
     setDragging(false)
@@ -527,30 +648,109 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
     if (mode === 'free' && d.moved && !hasManualScheme(schemes[activeMode])) {
       if (sameOriginDoc(pageFrameRef.current) !== null) {
-        requestAnimationFrame(() => sampleEdgesFromFrame(rect, {}, activeMode))
+        requestAnimationFrame(() => sampleEdgesFromFrame(rectRef.current, {}, activeMode))
       }
     }
   }
 
+  // Auto-scroll the page container (and grow height when reaching the bottom) while dragging near its top or bottom edge.
+  useEffect(() => {
+    if (!dragging) return
+    let raf = 0
+    const step = () => {
+      const bodyEl = bodyRef.current
+      const ptr = lastPointerRef.current
+      const d = drag.current
+      if (bodyEl && ptr && d && d.moved) {
+        const bb = bodyEl.getBoundingClientRect()
+        const zone = 44
+        let vy = 0
+        if (ptr.clientY < bb.top + zone) {
+          vy = -Math.min(18, Math.ceil(((bb.top + zone - ptr.clientY) / zone) * 14))
+        } else if (ptr.clientY > bb.bottom - zone) {
+          vy = Math.min(18, Math.ceil(((ptr.clientY - (bb.bottom - zone)) / zone) * 14))
+        }
+        if (vy !== 0) {
+          const prevScroll = bodyEl.scrollTop
+          bodyEl.scrollTop += vy
+          let movedScroll = bodyEl.scrollTop !== prevScroll
+          if (!movedScroll && vy > 0) {
+            const curH = refHeightRef.current
+            const doc = sameOriginDoc(pageFrameRef.current)
+            if (curH < REF_HEIGHT_RANGE.max && (doc === null || readableContentHeight(doc, curH) > curH + 2)) {
+              const nextH = clampRefHeight(curH + vy)
+              const added = nextH - curH
+              if (added > 0) {
+                refHeightRef.current = nextH
+                pendingScrollByRef.current += added
+                setRefHeight(nextH)
+                setRefHeightText(String(nextH))
+                setRefHeightBad(false)
+                movedScroll = true
+              }
+            }
+          }
+          if (movedScroll) applyDragPoint(ptr)
+        }
+      }
+      raf = window.requestAnimationFrame(step)
+    }
+    raf = window.requestAnimationFrame(step)
+    return () => window.cancelAnimationFrame(raf)
+  }, [dragging, applyDragPoint])
+
+  const onBodyWheel = (e: ReactWheelEvent<HTMLDivElement>): void => {
+    if (e.ctrlKey || e.metaKey) return
+    if (e.deltaY <= 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    const el = bodyRef.current
+    if (!el) return
+    const curH = refHeightRef.current
+    if (curH >= REF_HEIGHT_RANGE.max) return
+    const doc = sameOriginDoc(pageFrameRef.current)
+    if (doc !== null && readableContentHeight(doc, curH) <= curH + 2) return
+    const rawDy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * 360 : e.deltaY
+    const remaining = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)
+    if (rawDy <= remaining + 2) return
+    const overflowDy = rawDy - remaining
+    const nextH = clampRefHeight(curH + Math.max(1, Math.ceil(overflowDy)))
+    const added = nextH - curH
+    if (added <= 0) return
+    refHeightRef.current = nextH
+    pendingScrollByRef.current += added
+    setRefHeight(nextH)
+    setRefHeightText(String(nextH))
+    setRefHeightBad(false)
+  }
+
   // ---- what the controls do ----
 
-  /** What another size starts from: the region it already has, else the usual width. */
-  const cropOfNext = (next: WidgetSize): { width: number; crop: WidgetCrop | null } => {
+  /** What another size starts from: the region it already has, else the usual width and height. */
+  const cropOfNext = (next: WidgetSize): { width: number; height: number; crop: WidgetCrop | null } => {
     const c = cropFor(regionOf(app, next)?.embed, next)
-    return { width: c?.ref_width ?? DEFAULT_REF, crop: c }
+    return {
+      width: c?.ref_width ?? DEFAULT_REF,
+      height: clampRefHeight(c?.ref_height ?? PICKER_PAGE_HEIGHT),
+      crop: c,
+    }
   }
   const chooseSize = (next: WidgetSize): void => {
     if (next === size) return
     const saved = cropOfNext(next)
     const nextLocked = cardRatio(cardBox(next, cell, gap, phone))
     const nextMode = isFreeCrop(saved.crop, nextLocked) ? 'free' : 'lock'
-    const nextRect = saved.crop ? fromCrop(saved.crop) : initialRect(nextLocked, { width: saved.width, height: PICKER_PAGE_HEIGHT })
+    const nextRect = saved.crop ? fromCrop(saved.crop) : initialRect(nextLocked, { width: saved.width, height: saved.height })
     const nextSchemes = initialSchemesForCrop(saved.crop, activeMode)
+    refHeightRef.current = saved.height
+    manualHeightRef.current = saved.crop !== null && saved.height !== PICKER_PAGE_HEIGHT
+    pendingRevealRef.current = saved.crop ? nextRect : 'top'
     setSize(next)
     setMode(nextMode)
     setRefWidth(saved.width)
     setRefText(String(saved.width))
     setRefBad(false)
+    setRefHeight(saved.height)
+    setRefHeightText(String(saved.height))
+    setRefHeightBad(false)
     setRect(nextRect)
     setFill(saved.crop?.fill ?? 'edge')
     setSchemes(nextSchemes)
@@ -571,24 +771,93 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     }
   }
 
+  const syncReadableHeight = useCallback((curWidth: number, curRatio: number): void => {
+    if (manualHeightRef.current) return
+    const doc = sameOriginDoc(pageFrameRef.current)
+    if (!doc) return
+    const fullH = readableContentHeight(doc, refHeightRef.current)
+    if (fullH <= refHeightRef.current + 2) return
+    const nextH = clampRefHeight(fullH)
+    if (nextH === refHeightRef.current) return
+    refHeightRef.current = nextH
+    setRefHeight(nextH)
+    setRefHeightText(String(nextH))
+    setRefHeightBad(false)
+    setRect((r) => constrainRect(r, curRatio, { width: curWidth, height: nextH }))
+  }, [])
+
   const takeRef = (width: number): void => {
     setRefText(String(width))
     setRefBad(false)
     if (width === refWidth) return
-    const nextRect = constrainRect(rect, ratio, { width, height: PICKER_PAGE_HEIGHT })
+    const nextRect = constrainRect(rect, ratio, { width, height: refHeight })
     setRefWidth(width)
     setRect(nextRect)
-    if (mode === 'free' && !hasManualScheme(schemes[activeMode])) {
-      window.setTimeout(() => {
+    window.setTimeout(() => {
+      syncReadableHeight(width, ratio)
+      if (mode === 'free' && !hasManualScheme(schemes[activeMode])) {
         if (sameOriginDoc(pageFrameRef.current) !== null) sampleEdgesFromFrame(nextRect, {}, activeMode)
-      }, 60)
-    }
+      }
+    }, 60)
   }
   const commitRef = (): void => {
     const t = refText.trim()
     const n = Number(t)
     if (t !== '' && Number.isInteger(n) && n >= REF_WIDTH_RANGE.min && n <= REF_WIDTH_RANGE.max) takeRef(n)
     else setRefBad(true)
+  }
+  const takeRefHeight = (height: number, opts?: { scrollBy?: number; manual?: boolean }): void => {
+    const clamped = clampRefHeight(height)
+    setRefHeightText(String(clamped))
+    setRefHeightBad(false)
+    if (opts?.manual ?? true) manualHeightRef.current = true
+    if (clamped === refHeightRef.current) return
+    refHeightRef.current = clamped
+    if (opts?.scrollBy) pendingScrollByRef.current += opts.scrollBy
+    const nextRect = constrainRect(rect, ratio, { width: refWidth, height: clamped })
+    setRefHeight(clamped)
+    setRect(nextRect)
+    if (mode === 'free' && !sameRect(nextRect, rect) && !hasManualScheme(schemes[activeMode])) {
+      window.setTimeout(() => {
+        if (sameOriginDoc(pageFrameRef.current) !== null) sampleEdgesFromFrame(nextRect, {}, activeMode)
+      }, 60)
+    }
+  }
+  const commitRefHeight = (): void => {
+    const t = refHeightText.trim()
+    const n = Number(t)
+    if (t !== '' && Number.isInteger(n) && n >= REF_HEIGHT_RANGE.min && n <= REF_HEIGHT_RANGE.max) takeRefHeight(n)
+    else setRefHeightBad(true)
+  }
+  const expandMore = (): void => {
+    const cur = refHeightRef.current
+    const next = expandRefHeight(cur, PICKER_PAGE_HEIGHT)
+    const added = next - cur
+    if (added <= 0) return
+    const viewStep = Math.min(added, Math.round((bodyRef.current?.clientHeight ?? 480) * 0.65))
+    takeRefHeight(next, { scrollBy: viewStep, manual: true })
+  }
+  const minTrimHeight = trimRefHeight(rect, PICKER_PAGE_HEIGHT)
+  const trimExtraHeight = (): void => {
+    takeRefHeight(minTrimHeight, { manual: true })
+  }
+  const bringRectToView = (): void => {
+    const bodyEl = bodyRef.current
+    const canvasEl = canvasRef.current
+    if (!bodyEl || !canvasEl) return
+    const bb = bodyEl.getBoundingClientRect()
+    const cb = canvasEl.getBoundingClientRect()
+    const visTop = Math.max(0, bb.top - cb.top)
+    const visBottom = Math.min(refHeightRef.current, bb.bottom - cb.top)
+    if (visBottom <= visTop) return
+    const centerY = (visTop + visBottom) / 2
+    const nextRect = moveRect(rect, 0, centerY - (rect.y + rect.h / 2), page)
+    setRect(nextRect)
+    if (mode === 'free' && !hasManualScheme(schemes[activeMode])) {
+      if (sameOriginDoc(pageFrameRef.current) !== null) {
+        requestAnimationFrame(() => sampleEdgesFromFrame(nextRect, {}, activeMode))
+      }
+    }
   }
   const fit = (): void => {
     const nextRect = fitWidth(rect, ratio, page)
@@ -605,7 +874,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     Promise.resolve(
       onSaved({
         size,
-        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes: schemesToSave } : undefined),
+        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes: schemesToSave } : undefined, refHeight),
       }),
     )
       .catch(() => {})
@@ -764,63 +1033,87 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
           </button>
         </div>
         <div className="pk-main">
-          <div className="pk-body">
-            {target.kind === 'url' ? (
-              <div ref={canvasRef} className="pk-canvas" style={{ width: page.width, height: page.height }}>
-                <iframe
-                  ref={pageFrameRef}
-                  className="pk-page"
-                  title="目标页面"
-                  tabIndex={-1}
-                  sandbox={pageSandbox}
-                  src={pageDoc === undefined ? pageUrl : undefined}
-                  srcDoc={pageDoc}
-                  onLoad={() => {
-                    setPageReadable(sameOriginDoc(pageFrameRef.current) !== null)
-                    if (mode === 'free' && !hasEdges(edges)) {
-                      sampleEdgesFromFrame(rect, manual, activeMode)
-                    }
-                  }}
-                />
-                <div
-                  className={dragging ? 'pk-overlay is-dragging' : 'pk-overlay'}
-                  tabIndex={-1}
-                  onPointerDown={onDown}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                  onPointerCancel={onUp}
-                >
-                  {(['n', 's', 'w', 'e'] as const).map((d) => {
-                    const [left, top, width, height] = dims[d]
-                    return <i key={d} className="pk-dim" style={{ left, top, width, height }} />
-                  })}
-                  <div
-                    className={r.y < 32 ? 'pk-rect is-low' : 'pk-rect'}
-                    style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-                  >
-                    <span className="pk-coords">{coords}</span>
-                    <span className="pk-guides" aria-hidden="true">
-                      <i className="v1" />
-                      <i className="v2" />
-                      <i className="h1" />
-                      <i className="h2" />
-                    </span>
-                    {HANDLES.map((h) => (
-                      <span key={h} className={`pk-handle ${h}`} data-handle={h} />
-                    ))}
+          <div className="pk-pane">
+            {target.kind === 'url' && offscreenDir !== null && (
+              <button type="button" className="pk-float-bring" onClick={bringRectToView}>
+                选框在{offscreenDir === 'above' ? '上方' : '下方'} · 移到当前视野
+              </button>
+            )}
+            <div ref={bodyRef} className="pk-body" onScroll={updateOffscreen} onWheel={onBodyWheel}>
+              {target.kind === 'url' ? (
+                <div className="pk-stage">
+                  <div ref={canvasRef} className="pk-canvas" style={{ width: page.width, height: page.height }}>
+                    <iframe
+                      ref={pageFrameRef}
+                      className="pk-page"
+                      title="目标页面"
+                      tabIndex={-1}
+                      sandbox={pageSandbox}
+                      src={pageDoc === undefined ? pageUrl : undefined}
+                      srcDoc={pageDoc}
+                      onLoad={() => {
+                        const readable = sameOriginDoc(pageFrameRef.current) !== null
+                        setPageReadable(readable)
+                        if (readable) syncReadableHeight(refWidth, ratio)
+                        if (mode === 'free' && !hasEdges(edges)) {
+                          sampleEdgesFromFrame(rect, manual, activeMode)
+                        }
+                      }}
+                    />
+                    <div
+                      className={dragging ? 'pk-overlay is-dragging' : 'pk-overlay'}
+                      tabIndex={-1}
+                      onPointerDown={onDown}
+                      onPointerMove={onMove}
+                      onPointerUp={onUp}
+                      onPointerCancel={onUp}
+                    >
+                      {(['n', 's', 'w', 'e'] as const).map((d) => {
+                        const [left, top, width, height] = dims[d]
+                        return <i key={d} className="pk-dim" style={{ left, top, width, height }} />
+                      })}
+                      <div
+                        className={r.y < 32 ? 'pk-rect is-low' : 'pk-rect'}
+                        style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+                      >
+                        <span className="pk-coords">{coords}</span>
+                        <span className="pk-guides" aria-hidden="true">
+                          <i className="v1" />
+                          <i className="v2" />
+                          <i className="h1" />
+                          <i className="h2" />
+                        </span>
+                        {HANDLES.map((h) => (
+                          <span key={h} className={`pk-handle ${h}`} data-handle={h} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pk-more">
+                    <span className="pk-more-info">页面高度 {refHeight}px</span>
+                    {refHeight < REF_HEIGHT_RANGE.max && (
+                      <button type="button" className="pk-btn-xs" onClick={expandMore}>
+                        + 展开下方内容
+                      </button>
+                    )}
+                    {refHeight > minTrimHeight && (
+                      <button type="button" className="pk-btn-xs" onClick={trimExtraHeight}>
+                        收起多余高度
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
-            ) : (
-              <p className="pk-nopage">{blocked}</p>
-            )}
+              ) : (
+                <p className="pk-nopage">{blocked}</p>
+              )}
+            </div>
           </div>
           <div className="pk-side">
             <div className="pk-side-in" ref={innerRef}>
               <h4>操作</h4>
               <p>
-                拖选框内<b>移动</b>；拖四角<b>等比缩放</b>；拖四边中点<b>调整</b>；空白处拖动<b>重新框选</b>。按住 <b>Shift</b>{' '}
-                临时切换比例锁定。
+                上下滚动浏览网页；拖选框内<b>移动</b>；拖四角<b>等比缩放</b>；拖四边中点<b>调整</b>；空白处拖动<b>重新框选</b>。按住{' '}
+                <b>Shift</b> 临时切换比例锁定。
               </p>
               <p className={level === 'tiny' ? 'pk-warn' : undefined}>{fitNote}</p>
               <h4>页面宽度</h4>
@@ -858,6 +1151,48 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                 {refBad
                   ? `填 ${REF_WIDTH_RANGE.min}–${REF_WIDTH_RANGE.max} 之间的整数。`
                   : '裁剪按这个宽度记下；卡片上照同样的宽度排版，再按显示比例缩放。'}
+              </p>
+              <h4>页面高度</h4>
+              <div className="pk-row">
+                <div className="pk-seg" role="group" aria-label="页面高度的预设">
+                  {REF_HEIGHTS.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      className={h === refHeight ? 'on' : undefined}
+                      aria-pressed={h === refHeight}
+                      onClick={() => takeRefHeight(h)}
+                    >
+                      {h}
+                    </button>
+                  ))}
+                </div>
+                <label className="pk-ref">
+                  <input
+                    className={refHeightBad ? 'pk-inp is-bad' : 'pk-inp'}
+                    inputMode="numeric"
+                    aria-invalid={refHeightBad || undefined}
+                    aria-label="页面高度"
+                    value={refHeightText}
+                    onChange={(e) => {
+                      setRefHeightText(e.target.value)
+                      setRefHeightBad(false)
+                    }}
+                    onBlur={commitRefHeight}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        commitRefHeight()
+                      }
+                    }}
+                  />
+                  px
+                </label>
+              </div>
+              <p className="pk-hint">
+                {refHeightBad
+                  ? `填 ${REF_HEIGHT_RANGE.min}–${REF_HEIGHT_RANGE.max} 之间的整数。`
+                  : '向下滚动网页会自动展开下方内容，也可点画布底部的「+ 展开下方内容」或在此指定。'}
               </p>
               <h4>
                 {previewK < 1

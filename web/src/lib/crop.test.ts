@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import {
   HANDLES,
   PICKER_PAGE_HEIGHT,
+  REF_HEIGHTS,
+  REF_HEIGHT_RANGE,
   REF_WIDTHS,
   TIME_STRIP,
   agoText,
   cardBox,
   cardRatio,
+  clampRefHeight,
   clientToPage,
   constrainRect,
   cropContain,
@@ -16,6 +19,7 @@ import {
   cropProblem,
   displayScale,
   drawRect,
+  expandRefHeight,
   fitWidth,
   frameStyle,
   fromCrop,
@@ -29,6 +33,7 @@ import {
   sizeText,
   toCrop,
   toRatio,
+  trimRefHeight,
   type Handle,
   type Rect,
 } from './crop'
@@ -93,9 +98,18 @@ test('scaleLevel: the thresholds of the samples, only a hint', () => {
   }
 })
 
-test('the page the picker shows: four widths to choose from, 860 tall', () => {
+test('the page the picker shows: four widths to choose from, 860 default height, expandable to 8192', () => {
   assert.deepEqual(REF_WIDTHS, [390, 430, 768, 1024])
+  assert.deepEqual(REF_HEIGHTS, [860, 1600, 3200, 6400])
+  assert.deepEqual(REF_HEIGHT_RANGE, { min: 200, max: 8192 })
   assert.equal(PICKER_PAGE_HEIGHT, 860)
+  assert.equal(clampRefHeight(120), 200)
+  assert.equal(clampRefHeight(1840.4), 1840)
+  assert.equal(clampRefHeight(9999), 8192)
+  assert.equal(expandRefHeight(860), 1720)
+  assert.equal(expandRefHeight(8000, 860), 8192)
+  assert.equal(trimRefHeight({ y: 120, h: 200 }), 860, 'keeps at least the 860 floor for top selections')
+  assert.equal(trimRefHeight({ y: 1420.2, h: 310.3 }), 1731, 'keeps enough height to contain a below-the-fold selection')
 })
 
 test('initialRect: nine tenths of the page, centred, at the ratio', () => {
@@ -204,6 +218,16 @@ test('toCrop: integers, each edge rounded once, so one on the page edge stays on
   const edge = toCrop({ x: 20.5, y: 0, w: 369.5, h: 100 }, 390)
   assert.deepEqual([edge.x, edge.w, edge.x + edge.w], [21, 369, 390])
   assert.deepEqual(fromCrop(edge), { x: 21, y: 0, w: 369, h: 100 })
+  const belowFold = toCrop({ x: 16, y: 1820.4, w: 358, h: 180.2 }, 390, 'cover', undefined, 2400)
+  assert.deepEqual(belowFold, {
+    ref_width: 390,
+    ref_height: 2400,
+    x: 16,
+    y: 1820,
+    w: 358,
+    h: 181,
+  })
+  assert.equal(cropProblem(belowFold), null)
 })
 
 test('cropFor: the crop drawn for the size, else the default, else none', () => {

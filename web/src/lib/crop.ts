@@ -31,12 +31,26 @@ export const TIME_STRIP = 16
 export const PICKER_PAGE_HEIGHT = 860
 /** The widths the picker offers for the page; any other in the server's range can be typed. */
 export const REF_WIDTHS: readonly number[] = [390, 430, 768, 1024]
+/** The heights the picker offers for framing content further down a tall page. */
+export const REF_HEIGHTS: readonly number[] = [860, 1600, 3200, 6400]
 /** The reference viewport the server accepts: 200–4096 wide, 200–8192 tall. */
 export const REF_WIDTH_RANGE = { min: 200, max: 4096 } as const
+export const REF_HEIGHT_RANGE = { min: 200, max: 8192 } as const
 /** The smallest selection the picker draws. The server takes 20, so a selection never has to be refused. */
 export const MIN_SELECT = { w: 60, h: 40 } as const
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+/** Clamps a page reference height into the server's accepted range as an integer. */
+export const clampRefHeight = (h: number): number => clamp(Math.round(h), REF_HEIGHT_RANGE.min, REF_HEIGHT_RANGE.max)
+
+/** Grows the picker's reference page height by `step` (one default page height by default), capped at the server maximum. */
+export const expandRefHeight = (current: number, step: number = PICKER_PAGE_HEIGHT): number =>
+  clampRefHeight(current + Math.max(1, step))
+
+/** Smallest reference height that still holds `rect` and is at least `floor` (default 860px). */
+export const trimRefHeight = (rect: Pick<Rect, 'y' | 'h'>, floor: number = PICKER_PAGE_HEIGHT): number =>
+  clampRefHeight(Math.max(floor, Math.ceil(rect.y + rect.h)))
 
 /**
  * The box a card of `size` fills on a board drawn with `cell` and `gap`,
@@ -295,6 +309,7 @@ export function toCrop(
   refWidth: number,
   fit: 'cover' | 'contain' = 'cover',
   fillOptions?: CropFillOptions,
+  refHeight: number = PICKER_PAGE_HEIGHT,
 ): WidgetCrop {
   const x = Math.round(rect.x)
   const y = Math.round(rect.y)
@@ -304,7 +319,7 @@ export function toCrop(
   const corners = !schemes && fit === 'contain' && fill === 'edge' && hasKeys(fillOptions?.corners) ? fillOptions?.corners : undefined
   return {
     ref_width: refWidth,
-    ref_height: PICKER_PAGE_HEIGHT,
+    ref_height: Math.round(refHeight),
     x,
     y,
     w: Math.max(1, Math.round(rect.x + rect.w) - x),
@@ -348,8 +363,8 @@ export function cropProblem(crop: WidgetCrop): 'viewport' | 'small' | 'outside' 
   if (
     crop.ref_width < REF_WIDTH_RANGE.min ||
     crop.ref_width > REF_WIDTH_RANGE.max ||
-    crop.ref_height < 200 ||
-    crop.ref_height > 8192
+    crop.ref_height < REF_HEIGHT_RANGE.min ||
+    crop.ref_height > REF_HEIGHT_RANGE.max
   ) {
     return 'viewport'
   }
