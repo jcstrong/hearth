@@ -17,6 +17,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/api"
 	"github.com/jcstrong/hearth/internal/builtin"
+	"github.com/jcstrong/hearth/internal/hoststat"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -120,6 +121,14 @@ func shootTestServer(t *testing.T, html string) (*service.UIService, string) {
 	}, false); err != nil {
 		t.Fatal(err)
 	}
+	return shootStandIn(t, svc, dir)
+}
+
+// shootStandIn is the server half of shootTestServer for any service: the
+// real API handler over an httptest listener, and the service's loopback
+// address pointed at it.
+func shootStandIn(t *testing.T, svc *service.Services, dir string) (*service.UIService, string) {
+	t.Helper()
 	srv := httptest.NewServer(api.NewHandlerWith(svc, nil, api.Options{}))
 	t.Cleanup(srv.Close)
 	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
@@ -478,6 +487,119 @@ func TestShootRealChromeInnerOverflowRuntimeErrorScaffoldsAndBuiltins(t *testing
 		for _, shot := range res.Shots {
 			if !shot.Measured || shot.OverflowX != 0 || shot.OverflowY != 0 || shot.Empty || shot.RuntimeError != "" {
 				t.Fatalf("builtin %s/%s (%s) failed real Chrome check: %+v", tc.app, tc.widget, shot.Size, shot)
+			}
+		}
+	}
+}
+
+// fullHost is the machine as a collector that has run for a while hands it to
+// the official apps: the frame it was given, as often as it is asked.
+type fullHost struct{ frame *hoststat.Frame }
+
+func (h *fullHost) Latest() *hoststat.Frame { return h.frame }
+func (h *fullHost) Running() bool           { return true }
+func (h *fullHost) Run(context.Context)     {}
+
+// fullFrame is a frame in which every block of the two official cards has
+// something to lay out: rates, a history long enough for the 5-minute curves,
+// five mounts with one nearly full and one of a size the formatting prints
+// wide, containers in several states. The values are generic.
+func fullFrame(now time.Time) *hoststat.Frame {
+	f64 := func(v float64) *float64 { return &v }
+	u64 := func(v uint64) *uint64 { return &v }
+	usage := func(total, used uint64, pct float64) *hoststat.Usage {
+		return &hoststat.Usage{Total: total, Used: used, Free: total - used, Percent: pct}
+	}
+	const mib, gib = 1 << 20, 1 << 30
+	hist := make([]hoststat.Point, 0, 60)
+	for i := 0; i < 60; i++ {
+		hist = append(hist, hoststat.Point{
+			At: now.Add(time.Duration(i-59) * 5 * time.Second), CPU: float64(18 + (i*7)%57), Mem: float64(61 + (i*3)%9),
+		})
+	}
+	container := func(name, state string, current uint64) hoststat.Container {
+		return hoststat.Container{
+			ID: name, Name: name, Image: "example/" + name + ":1", State: state,
+			Memory: &hoststat.ContainerMemory{Current: current, Anon: current / 2, InactiveFile: current / 8, Limit: 2 * gib},
+		}
+	}
+	return &hoststat.Frame{
+		At: now, Supported: true, Hostname: "nas",
+		CPU:     hoststat.CPU{Cores: 4, Model: "Example CPU E1234 @ 2.40GHz", Percent: f64(37.4)},
+		Memory:  usage(16*gib, 11*gib+300*mib, 69.8),
+		Load:    &hoststat.Load{Load1: 1.23, Load5: 0.98, Load15: 0.76},
+		Uptime:  u64(80*86400 + 11*3600 + 25*60),
+		System:  hoststat.System{OS: "Linux 6.8.0", Kernel: "6.8.0-generic", Arch: "x86_64"},
+		Docker:  &hoststat.Docker{State: hoststat.DockerOK},
+		History: hist,
+		Disks: hoststat.Disks{
+			Mounts: []hoststat.Disk{
+				{Mount: "/", Device: "/dev/sda2", FSType: "ext4", Usage: usage(120*gib, 104*gib, 86.6)},
+				{Mount: "/boot/efi", Device: "/dev/sda1", FSType: "vfat", Usage: usage(1*gib, 6*mib, 0.6)},
+				{Mount: "/mnt/data", Device: "/dev/sdb1", FSType: "ext4", Usage: usage(3*1024*gib, 2*1024*gib+220*gib, 83.3)},
+				{Mount: "/mnt/backup", Device: "/dev/sdc1", FSType: "ext4", Usage: usage(1<<50, 0, 0)},
+				{Mount: "/mnt/media", Device: "/dev/sdd1", FSType: "ext4", Usage: usage(4*1024*gib, 3*1024*gib+850*gib, 95)},
+			},
+			Read: f64(66.13 * mib), Write: f64(90.11 * mib),
+		},
+		Net:        hoststat.Net{Interfaces: []string{"enp3s0"}, Rx: f64(24.56 * mib), Tx: f64(158 * 1024)},
+		Containers: &hoststat.Containers{List: []hoststat.Container{container("web", "running", 620*mib), container("database", "running", 356*mib), container("cache", "running", 232*mib), container("worker", "restarting", 0), container("old-backup-job", "exited", 0)}},
+	}
+}
+
+// The official cards drawn from a full frame, in real Chrome. On a machine
+// without /proc the machine status card shows its「读不到 /proc」page, so the
+// check above never lays out the blocks that only data brings in — and both
+// of its cards once overflowed only there: the m cells held more than their
+// content box, and the end dot of the l curve was placed against the whole
+// card and hung 2.5px past its right edge. Skipped where no browser is
+// installed.
+func TestShootRealChromeBuiltinCardsWithAFullFrame(t *testing.T) {
+	chrome := findShootChrome()
+	if chrome == "" {
+		t.Skip("no Chrome/Chromium on this machine")
+	}
+	dir := t.TempDir()
+	st, err := store.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := service.New(service.Deps{Store: st, DataDir: dir, HostMetrics: &fullHost{frame: fullFrame(time.Now())}})
+	ui, _ := shootStandIn(t, svc, dir)
+	ctx, cancel := context.WithTimeout(context.Background(), shootBudget*4)
+	defer cancel()
+
+	for _, tc := range []struct {
+		app, widget string
+		sizes       []string
+	}{
+		{"system", "overview", []string{"s", "m", "l", "xl"}},
+		{"containers", "summary", []string{"m", "l"}},
+	} {
+		fsys, name, ok := builtin.WidgetPage(tc.app, tc.widget)
+		if !ok {
+			t.Fatalf("builtin widget %s/%s not found", tc.app, tc.widget)
+		}
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []string{"light", "dark"} {
+			res, err := ui.WidgetShoot(ctx, service.WidgetShootOptions{
+				Sizes: tc.sizes, Modes: []string{mode},
+				HTML: string(raw), OutDir: filepath.Join(t.TempDir(), "shots"),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(res.Shots) != len(tc.sizes) {
+				t.Fatalf("builtin %s/%s (%s): %d shots, want %d", tc.app, tc.widget, mode, len(res.Shots), len(tc.sizes))
+			}
+			for _, shot := range res.Shots {
+				if !shot.Measured || shot.OverflowX != 0 || shot.OverflowY != 0 || shot.Empty || shot.RuntimeError != "" {
+					t.Fatalf("builtin %s/%s (%s %s) failed with a full frame: %+v", tc.app, tc.widget, shot.Size, mode, shot)
+				}
 			}
 		}
 	}
