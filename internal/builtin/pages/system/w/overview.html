@@ -118,6 +118,14 @@
 .ms[data-size=m][data-v=compact] .mc-rates .netline b,.ms[data-size=m][data-v=nano] .mc-rates .netline b{font-size:11px}
 .ms[data-size=m][data-v=nano] .mc-v strong{font-size:16px}
 .ms[data-size=m][data-v=nano] .mc-v .bar,.ms[data-size=m][data-v=nano] .mc-sub{display:none}
+/* 完整档而内容区不足 198（标准画布 436×212 的内容区是 180）：默认那套间距放不下——格子内容区只有 44px，
+   「抬头 + 数字 + 条」要 48px、「抬头 + 两行速率」要 50px，多出来的会吃进格子的下内边距。改用收紧的一套：
+   格子内边距 6px、抬头行高 1.25、速率行高 1.15，网格与脚注各让出几像素；内容区 198 起仍是默认那套。 */
+.ms[data-size=m][data-tight] .mgrid{margin-top:6px}
+.ms[data-size=m][data-tight] .mcard{padding:6px 11px;gap:3px}
+.ms[data-size=m][data-tight] .mc-h>span:first-child,.ms[data-size=m][data-tight] .mc-sub{line-height:1.25}
+.ms[data-size=m][data-tight] .mc-rates .netline b{line-height:1.15}
+.ms[data-size=m][data-tight] .foot{margin-top:6px}
 .ms[data-size=m] .foot{margin-top:8px}
 .ms[data-size=m][data-v=compact] .foot,.ms[data-size=m][data-v=nano] .foot{display:none}
 
@@ -615,8 +623,11 @@ function mCard(label, sub, body, cls){
 }
 function cardM(w, h0, tier, v, ds){
   const pad = tier === 'phone' ? 12 : 16, ih = h0 - 2 * pad, iw = w - 2 * pad;
-  const V = ih < 126 ? 'nano' : ih < (tier === 'phone' ? 148 : 158) ? 'compact' : 'full';
+  /* 分档按内容区的高度，以格子放得下自己的内容为准（每格另留 3px 给各平台的字体）：
+     紧凑档（去脚注）126–175，完整档 176 起；完整档里 198 起用宽松的一套间距，176–197 用收紧的一套（data-tight，见样式）。 */
+  const V = ih < 126 ? 'nano' : ih < 176 ? 'compact' : 'full';
   ds.v = V;
+  if(V === 'full' && ih < 198) ds.tight = '1';
   if(v.error) return errBody(v);
   if(!v.F){
     const skCard = () => h('div', {class: 'skel-card'}, h('i', {style: {width: '40%'}}), h('i', {class: 'b', style: {width: '55%'}}));
