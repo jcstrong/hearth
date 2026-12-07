@@ -131,7 +131,7 @@
 .ms .lioc .netline b{font-size:12px}
 .ms .lchart{background:var(--card-2);border-radius:10px;padding:9px 11px;margin-top:8px;display:flex;flex-direction:column;flex:1 1 0;min-height:66px;overflow:hidden}
 .ms .lchart .sect{margin-top:0;height:15px}
-.ms .lchart .sparkbox{margin-top:5px;flex:1 1 0;min-height:40px}
+.ms .lchart .sparkbox{margin-top:5px;flex:1 1 0;min-height:40px;position:relative}   /* 曲线右端的小圆点相对曲线框定位（它伸出右缘 2.5px，落在曲线卡的内边距里；没有这一行时相对整张卡定位，会伸出卡片右缘） */
 .ms .ldisks{margin-top:8px;display:flex;flex-direction:column;min-width:0}
 .ms .ldisks .sect{margin-top:0;margin-bottom:2px}
 .ms .ldisks .drow+.drow{border-top:1px solid var(--line-2)}
