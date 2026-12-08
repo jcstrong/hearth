@@ -36,9 +36,9 @@ const serverInstructions = `Hearth is the home screen for the user's machine: th
 Before making or changing a widget or preview page, call task_open with the app_id, the task (widget | preview | adapt) and the size (s|m|l|xl): it returns the app's live facts, the data-channel rules and the steps as ready-to-run commands. Follow them.
 Start every page from widget_scaffold - it passes every lint check of the size.
 Measure rendered cards in real Chrome with widget_shoot before finishing with task_check.
-A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key and a browser measurement are the user's to supply, never retry those yourself.
+A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key you do not have is the user's to fill in, and so is a measurement when widget_shoot found no Chrome.
 Never create a new app just to attach a widget; use widget_set on the existing app_id.
-Never handle API keys: the server injects them; the user fills them in Hearth Settings.
+API keys are write-only: pass a key the user already gave you through app_publish, app_add_link or app_set_meta (CLI --integration-key / --integration-key-env), never into a page, a URL or your reply; you can neither read nor clear a saved key.
 For personal tools with expiry, renewal, thresholds, or slow async jobs, proactively suggest Hearth notifications once with a concrete default schedule, and record notify_note. Never use browser localStorage for cross-device reminder state or create scheduled jobs on a remote client laptop.
 On error, do what fix_hint says; do not retry in a loop.`
 

@@ -280,7 +280,15 @@ func TestServerInstructions(t *testing.T) {
 	}
 	if !strings.Contains(serverInstructions, "task_open") ||
 		!strings.Contains(serverInstructions, "Never create a new app") ||
-		!strings.Contains(serverInstructions, "Never handle API keys") {
+		!strings.Contains(serverInstructions, "API keys are write-only") ||
+		!strings.Contains(serverInstructions, "widget_shoot found no Chrome") {
 		t.Errorf("instructions lack the ground rules: %.200s", serverInstructions)
+	}
+	// The old lines contradicted the tools: agents do write keys they already
+	// have, and they take the measurement themselves.
+	for _, stale := range []string{"Never handle API keys", "never retry those yourself"} {
+		if strings.Contains(serverInstructions, stale) {
+			t.Errorf("instructions still say %q", stale)
+		}
 	}
 }

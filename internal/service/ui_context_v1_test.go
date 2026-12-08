@@ -140,7 +140,7 @@ func TestPromptGolden(t *testing.T) {
 		"第 1 步（按优先级选通一种入口并打开任务）：\n" +
 		"- MCP 优先：若已挂载 Hearth MCP（mcp__hearth__*），直接调用 task_open(app_id=\"jjz\", task=\"adapt\")。\n" +
 		"- 本机 CLI：若在本机且可执行，直接运行 /usr/local/bin/hearth task open jjz --task adapt。\n" +
-		"- 跨机 SSH 自愈：若你在用户电脑上，先静默探测已有 ~/.ssh/config（优先 Host hearth）或 Tailscale SSH：ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true；已通则直接通过 SSH 挂载 MCP（claude mcp add hearth -- ssh hearth /usr/local/bin/hearth mcp）或执行 ssh hearth /usr/local/bin/hearth task open jjz --task adapt。若未通，严禁索要服务器密码或明文密码登录：只询问 <user>@<host>，检查/生成 ~/.ssh/id_ed25519，自动在 ~/.ssh/config 写入 Host hearth 块，然后只给用户一行命令在自己终端执行：ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>；用户确认后复测免密登录并继续。\n" +
+		"- 跨机 SSH 自愈：若你在用户电脑上，先静默探测已有 ~/.ssh/config（优先 Host hearth）或 Tailscale SSH：ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true；已通则把这次用过的别名或 user@host 当作 <target>，后面一律用它：直接通过 SSH 挂载 MCP（claude mcp add hearth -- ssh <target> /usr/local/bin/hearth mcp）或执行 ssh <target> /usr/local/bin/hearth task open jjz --task adapt。若未通，严禁索要服务器密码或明文密码登录：只询问 <user>@<host>，检查/生成 ~/.ssh/id_ed25519，自动在 ~/.ssh/config 写入 Host hearth 块（此后 <target> 就是 hearth），然后只给用户一行命令在自己终端执行：ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>；用户确认后复测免密登录并继续。\n" +
 		"\n" +
 		"第 2 步：严格按 task_open / task open 返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。\n" +
 		"不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。\n" +

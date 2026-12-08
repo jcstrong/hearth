@@ -24,17 +24,18 @@ Pick the lightest working channel in order:
 3. **Cross-machine SSH** (Agent is on user's laptop, Hearth is on a Linux server):
    - First probe silently using existing `~/.ssh/config` (try `Host hearth` first) or Tailscale SSH:
      `ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`
+   - The alias or `<user>@<host>` that answered this probe is `<target>` from here on. Use it in every later `ssh <target> …`; it is `hearth` only when that alias exists or you created it below.
    - If unreachable, **NEVER ask the user for their server password in chat**:
      1. Ask only for `<user>@<host>` if unknown.
      2. Check `~/.ssh/id_ed25519.pub`; if missing, generate it (`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`).
-     3. Append a `Host hearth` block (`HostName`, `User`, `IdentityFile ~/.ssh/id_ed25519`) to `~/.ssh/config`.
+     3. Append a `Host hearth` block (`HostName`, `User`, `IdentityFile ~/.ssh/id_ed25519`) to `~/.ssh/config`; `<target>` is then `hearth`.
      4. Give the user **one single command** to run in their own terminal:
         `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`
      5. Wait for confirmation, then re-verify with `ssh -o BatchMode=yes hearth true`.
-   - Once SSH works, check `ssh hearth 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`.
+   - Once SSH works, find the binary: `ssh <target> 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`.
      The path that answers is `<hearth-bin>` (usually `~/.local/bin/hearth`). Use that absolute path in every later command: it is usually not on PATH in the session that just installed it.
-     If Hearth is not installed yet, run **Installing Hearth** over `ssh hearth`.
-   - Prefer registering SSH MCP once for seamless future turns (`claude mcp add hearth -- ssh hearth <hearth-bin> mcp`), or run `ssh hearth <hearth-bin> ...` directly.
+     If Hearth is not installed yet, run **Installing Hearth** over `ssh <target>`.
+   - Prefer registering SSH MCP once for seamless future turns (`claude mcp add hearth -- ssh <target> <hearth-bin> mcp`), or run `ssh <target> <hearth-bin> ...` directly.
 
 ### Installing Hearth (on the target Linux host; normal user, never root/sudo)
 - Release install: `curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh`

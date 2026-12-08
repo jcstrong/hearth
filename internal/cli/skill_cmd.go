@@ -54,7 +54,7 @@ path, and MCP commands) so you can paste or pipe it to an AI coding agent.`,
 			}
 			b.WriteString("- Hearth 二进制路径：" + info.Exe + "\n")
 			b.WriteString("- 本机 MCP 注册：`" + info.MCPCommandLocal + "`\n")
-			b.WriteString("- 跨机 SSH MCP 注册：`" + info.MCPCommandSSH + "`\n")
+			b.WriteString("- 跨机 SSH MCP 注册（`~/.ssh/config` 里的别名是 `hearth` 时照用，别名不同就把它换成探测通的那个）：`" + info.MCPCommandSSH + "`\n")
 			_, err := fmt.Fprint(cmd.OutOrStdout(), b.String())
 			return err
 		},

@@ -335,10 +335,14 @@ last line says how many more there are.
 - external_resource a stylesheet, script or file loaded from another origin: @import, a link
                     href, a script src, url() in CSS. //host/… counts as another origin.
 - idle_animation    an animation with infinite, or animation-iteration-count: infinite.
+- card_interactive  a button, input, select, textarea or form inside a home-screen card,
+                    which takes no clicks (the card sits behind pointer-events: none). A
+                    preview page may have read-only controls; a write action is a link that
+                    opens the app.
 What fix_hint asks for: colours from the kit's tokens (the list is above), the width
 following the card, the height given to flex or content cut, no external-origin files (use
-the kit's font stack, inline styles/scripts, or relative paths to files in the package), and
-an animation played a finite number of times. For external_font and external_resource, local
+the kit's font stack, inline styles/scripts, or relative paths to files in the package),
+an animation played a finite number of times, and no interactive control on a card. For external_font and external_resource, local
 stylesheets, scripts, fonts and images in a multi-file directory or .zip package can be
 placed next to the entry page and referenced by relative paths (served from
 /w/{app_id}/{name}/<path> for the active version), or kept inline.
@@ -457,7 +461,12 @@ for exactly this task.
   machine's Chrome/Chromium, saves PNG screenshots, and stores the measurement,
   which turns the check's measurement line into PASS.
 A task is finished when task_check says PASS, or when only「等待密钥」「等待实测」
-are left. Never create a new app to host a widget, and never handle keys.
+are left: a key you do not have is the user's to fill in, and a measurement is yours to
+take with widget_shoot (the user's only when the machine has no Chrome). Never create a
+new app to host a widget. Keys are write-only: a key the user already gave you goes in
+through app_set_meta / app_add_link / app_publish (CLI --integration-key /
+--integration-key-env), never into a page, a URL or your reply; you can neither read nor
+clear a saved key.
 `,
 	},
 	{

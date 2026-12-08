@@ -97,16 +97,16 @@ func BuildAgentConnect(hostname, displayName, exe, lanURL, remoteURL string) Age
 
 	sshSelfHeal := strings.Join([]string{
 		"1. 优先确认是否已挂载 Hearth MCP（`mcp__hearth__*` 工具存在）或就在这台宿主机本机运行（可执行 `" + exe + "`）。",
-		"2. 若你在我的个人电脑（非宿主机）上，先静默探测已有 `~/.ssh/config`（优先 `Host hearth` 别名）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。已通则直接执行第 4 步，不要打扰我。",
+		"2. 若你在我的个人电脑（非宿主机）上，先静默探测已有 `~/.ssh/config`（优先 `Host hearth` 别名）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。已通则把这次用过的别名或 `user@host` 当作 `<target>`，直接执行第 4 步，不要打扰我。",
 		"3. 若 SSH 尚未免密打通，**严格红线：严禁在对话中索要服务器密码或执行明文密码登录**：",
 		"   - 若还不知道目标地址，只向我询问 `<user>@<host>`；",
 		"   - 检查 `~/.ssh/id_ed25519.pub`，没有就运行 `ssh-keygen -t ed25519 -N \"\" -f ~/.ssh/id_ed25519`；",
-		"   - 在 `~/.ssh/config` 自动追加 `Host hearth` 块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`）；",
+		"   - 在 `~/.ssh/config` 自动追加 `Host hearth` 块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`；此后 `<target>` 就是 `hearth`）；",
 		"   - 只给我唯一一行命令让我在自己终端敲一次：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；",
 		"   - 等我回复「好了」后，自动复测 `ssh -o BatchMode=yes hearth true`。",
 		"4. 连接打通后，优先把 Hearth 挂成 MCP 方便后续对话直接调用：",
 		"   - 本机：`" + mcpLocal + "`",
-		"   - 跨机 SSH：`" + mcpSSH + "`",
+		"   - 跨机 SSH：`claude mcp add hearth -- ssh <target> " + exe + " mcp`",
 		"   完成后调用一次 `app_list`（或 `" + exe + " app list`）确认接入成功并向我汇报。",
 	}, "\n")
 

@@ -442,8 +442,16 @@ test('contract: mock GET /api/agent/connect returns AgentConnectInfo', async () 
   assert.ok(info.connect_prompt.includes('BatchMode=yes'))
   assert.ok(info.connect_prompt.includes('Host hearth'))
   assert.ok(info.connect_prompt.includes(info.mcp_command_local))
+  // The prompts name the target that answered the probe, never a hard-coded alias;
+  // the ready-made command keeps `hearth`, for the alias the skill creates.
+  assert.ok(info.connect_prompt.includes('claude mcp add hearth -- ssh <target> '))
+  assert.ok(!info.connect_prompt.includes('-- ssh hearth '))
+  assert.ok(info.mcp_command_ssh.includes('-- ssh hearth '))
   assert.ok(info.publish_prompt.includes('local_url'))
   assert.ok(info.publish_prompt.includes('widget_set --as-preview'))
+  // The notification paragraph the server added (internal/service/agent_connect.go).
+  assert.ok(info.publish_prompt.includes('hearth notify send --app <id> --dedupe-key <key>'))
+  assert.ok(info.publish_prompt.includes('notify_note'))
 })
 
 test('mock region page HTML (batch plan §4.6)', () => {

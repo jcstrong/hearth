@@ -139,7 +139,7 @@ func registerTaskTools(srv *mcp.Server, get Provider) {
 		Name: "task_check",
 		Description: "Acceptance gate for one widget: call this after writing it. " +
 			"One PASS / FAIL / PENDING line each for the page's lint, the hosted page answering on the loopback, the integration key state and what browsers measured, ending with a summary line. " +
-			"The task is done when the summary is PASS, also when only「等待密钥」「等待实测」are left — a key and a browser measurement are the user's to supply, never retry those yourself.",
+			"The task is done when the summary is PASS, also when only「等待密钥」「等待实测」are left — a key you do not have is the user's to fill in, and so is a measurement when widget_shoot found no Chrome.",
 	}, taskCheckTool(get))
 
 	mcp.AddTool(srv, &mcp.Tool{
