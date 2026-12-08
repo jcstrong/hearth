@@ -2,6 +2,11 @@ module github.com/jcstrong/hearth
 
 go 1.27
 
+// The floor for every build of this module, CI and local ones alike: the Go
+// 1.27.2 on a development machine still carries GO-2026-6859 (a server crash
+// in net/http) and GO-2026-6809 (crypto/x509), both fixed in 1.27.4.
+toolchain go1.27.4
+
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
