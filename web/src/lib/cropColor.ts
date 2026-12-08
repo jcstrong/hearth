@@ -11,9 +11,9 @@ import type {
   WidgetCrop,
 } from './types'
 
-// Edge-colour sampling and margin-band layout for free-ratio crops (matches
-// docs/design/p6-sandbox.html). Pure DOM/CSS colour composition: works on any
-// same-origin or srcDoc iframe document without screenshots or external libraries.
+// Edge-colour sampling and margin-band layout for free-ratio crops.
+// Pure DOM/CSS colour composition: works on any same-origin or srcDoc iframe
+// document without screenshots or external libraries.
 
 export type EdgeSide = 'n' | 's' | 'w' | 'e'
 export type CornerKey = 'nw' | 'ne' | 'sw' | 'se'

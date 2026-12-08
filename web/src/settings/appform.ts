@@ -279,7 +279,7 @@ export const ROTATE_CONFIRM: readonly { lead: string; rest: string }[] = [
   { lead: '立即生效。', rest: '旧 key 从这一刻起失效，不用重启 Hearth。' },
   {
     lead: '还在用旧 key 的地方会开始收到 401',
-    rest: '：网页里的脚本、定时任务、agent，以及按 Bark 兼容路径填写的地方，直到换成新 key。',
+    rest: '：网页里的脚本、定时任务、Agent，以及按 Bark 兼容路径填写的地方，直到换成新 key。',
   },
   { lead: '完整的新 key 只显示这一次。', rest: '请马上复制并交给它们。' },
 ]

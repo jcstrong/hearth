@@ -16,7 +16,7 @@ export type NoticeKind = 'blocked' | 'unreachable' | 'mixed' | 'invalid' | 'no-a
 export const NOTICE_TEXT: Record<NoticeKind, { title: string; desc: string }> = {
   blocked: {
     title: '该页面不允许被嵌入',
-    desc: '目标服务设置了 X-Frame-Options 或 CSP，卡片和预览都显示不了。可以打开应用，或者让 agent 做一个原生组件。',
+    desc: '目标服务设置了 X-Frame-Options 或 CSP，卡片和预览都显示不了。可以打开应用，或者让 Agent 做一个原生组件。',
   },
   unreachable: { title: '暂时无法显示', desc: '连接超时，或者服务没有响应。' },
   mixed: {

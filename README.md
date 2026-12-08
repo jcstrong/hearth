@@ -6,9 +6,9 @@
 
 **把自建服务和 AI 写的小工具，收进同一块常亮主屏。**
 
-面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。
+面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。
 
-![License](https://img.shields.io/badge/License-Apache--2.0-211F1C) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%C2%B7%20%E5%8D%95%E4%BA%8C%E8%BF%9B%E5%88%B6-D9581A) ![网络](https://img.shields.io/badge/%E7%BD%91%E7%BB%9C-%E5%B1%80%E5%9F%9F%E7%BD%91%20%2F%20Tailscale-B7791F)
+![License](https://img.shields.io/badge/License-Apache--2.0-211F1C) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%C2%B7%20%E5%8D%95%E4%BA%8C%E8%BF%9B%E5%88%B6-D9581A) ![网络](https://img.shields.io/badge/%E7%BD%91%E7%BB%9C-%E5%B1%80%E5%9F%9F%E7%BD%91%20%2F%20Tailscale-B7791F) ![Agent](https://img.shields.io/badge/Agent-MCP%20%2F%20CLI-2B6CB0)
 
 <!-- 截图位 ①：主图，桌面主屏（亮色）。把图放到 docs/images/ 后，删掉下一行开头的注释符即可显示 -->
 <!-- <img src="docs/images/home-desktop.png" alt="Hearth 桌面主屏" /> -->
@@ -17,26 +17,29 @@
 
 ---
 
-家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 隔三差五写出来的小网页。它们的入口散落在书签、便签和聊天记录里，通知也各发各的。
+家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant……传统导航页要么只是一排静态图标，想看实时数据就得手搓几百行 YAML、把各家 API Key 明文贴进配置文件；与此同时，你让 Claude Code、Cursor 随手写出来的个人小网页、巡检看板和提醒脚本，跑完就散落在孤立的 `localhost` 临时端口里，手机打不开、重启就没了、通知也各发各的。
 
-**Hearth 把它们收到一块主屏上：** 整个项目编译成单个二进制文件，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。
+**Hearth 把「常亮主屏」和「微应用运行底座」收进同一个单二进制里**：纯 Go 编译，内嵌 SQLite 与前端界面，零外部运行时依赖。局域网打开即用；接上 Tailscale 后，整块主屏连同托管在上面的小应用自动获得远程 HTTPS 访问地址。
 
-## 核心体验
+## 核心特性
 
-- **🧱 一块主屏，收住所有服务**
-  自动只读扫描本机端口与 Docker 容器，发现的服务进「添加应用」面板，上不上屏由你决定。图标与 S / M / L / XL 多尺寸卡片混排在同一张网格上，拖拽编辑、自动排布，同一个应用也可以放多份。
-- **📱 桌面、iPad、iPhone 各有专属布局**
-  按「触屏 + 方向 + 屏幕短边」自动切换四份独立布局：iPad 横屏沿用桌面布局、竖屏排成 8 列；iPhone 竖屏 4 列、横屏 8 列横向滑动且不占顶栏。安装成 PWA 后，把旧 iPad 设成「自动锁定：永不」就能挂墙常亮。
-- **🤖 让你的 AI Agent 替你装修与挂组件**
-  通过 `hearth mcp`（stdio）把你手头的 Agent（如 Claude Code）接进来，说句话就能发布小网页、调整主题、排布卡片，或给已有服务挂小组件（支持框选网页区域——区域由你在界面里框选——结构化模板与自由组件页）。Hearth **不内置 LLM**，端口绑定、托管、地址回填、通知投递等确定性流程全部由代码包办。
-- **↩️ 改坏了，一键回去**
-  你和 Agent 对主屏的每一次装修类改动（布局、主题、配色、应用信息与组件、主屏设置）都会记入变更记录（最多保留 500 条），支持单步撤销；主屏停稳 10 分钟后自动保存快照（最多 10 份），还原前可先预览，不会把主屏改乱后无路可退。
-- **🔔 统一通知中心**
-  所有脚本与网页往同一个 `/api/notify` 发消息（也兼容 Bark 请求格式）。免打扰（支持多时段）、按应用静音与历史记录统一管理，再经 PWA Web Push 与 Bark 双出口送达。
-- **🌐 局域网即用，Tailscale 打通远程**
-  没有 Tailscale 就在局域网内使用；接上 Tailscale、开启 MagicDNS 与 HTTPS 证书、并把运行 Hearth 的用户设为 operator（`sudo tailscale set --operator=$USER`）后，Hearth 连同它上面托管的网页一起获得远程 HTTPS 访问地址，且只管理自己创建的条目，不擅动你原有的系统配置。
-- **📊 开箱内置应用与克制外观**
-  内置「机器状态」与「容器」官方应用。界面采用现代 Bento 网格，不做毛玻璃也不铺大面积色块，提供亮、暗与纯黑夜间三档模式，内置纸墨、青瓷、群青、暮紫四套配色，也支持按 OKLCH 微调并由服务端校验对比度。
+### 1. 开箱即克制，多端真常驻
+- **只读发现与内置监控**：开箱内置「机器状态」与「容器」两款官方应用；后台自动**只读**扫描本机 HTTP 端口与 Docker 容器（内置 130+ 自建服务指纹与 200+ 枚精选 SVG 图标），发现的服务静默收入候选池，上不上屏由你决定。
+- **四套设备专属网格**：按设备与方向自动切换四份独立布局——桌面 12 列分带/纵向流、**旧 iPad 挂墙常亮**竖屏 8 列、iPhone 竖屏 4 列，以及**专为桌面支架打造的 iPhone 横屏模式**（移除顶部导航栏，搜索与通知收进灵动岛同侧安全区侧栏 `EdgeRail`）。
+- **耐看的中性 Bento 画布**：不做毛玻璃、不铺高饱和色块、不跑空闲循环动画；提供亮色、暗色与 **OLED `#000000` 纯黑夜间**三档外观，内置纸墨、青瓷、群青、暮紫四套 OKLCH 配色（服务端统一校验对比度）。
+
+### 2. 带上你自己的 Agent（BYOA），长出实时卡片与空格快览
+- **不内置大模型**：不绑任何厂商 API Key，通过 `hearth mcp`（stdio，39 个结构化工具）或同源 CLI 直接接入 Claude Code、Cursor、Codex、OpenClaw 等你手头的工具。
+- **原生卡片与空格快览抽屉**：一句话让 Agent 为任意服务挂上 S / M / L / XL 实时数据卡片（支持零 HTML 的结构化模板与同源沙箱组件页），或制作**按空格键（触屏长按）即弹出的交互快览页**。外部集成密钥由服务端独立表代持、经同源只读代理（仅放行 `GET` / `HEAD`）拉取数据；内置 `widgetlint` 静态检查与无头 Chrome `widget shoot` 溢出实测。
+- **改坏了一键回退**：每张卡片包裹独立 `TileBoundary` 崩溃隔离；每次装修改动记入变更记录（保留最近 500 条，支持单步撤销），主屏停稳 10 分钟自动生成快照（保留 10 份，还原前支持全屏预览）。
+
+### 3. Vibe Coding 的「最后一公里」托管底座
+- **告别孤立临时端口**：Agent 写好的静态目录或仅绑定 `127.0.0.1` 的轻量守护服务，一条 `hearth app publish` 即可托管上屏——自动分配多版本静态托管（保留最近 3 版）或局域网反向代理端口（`8500–8599`，原生支持 WebSocket / SSE）。
+- **零侵入打通 Tailscale HTTPS**：未配 Tailscale 时纯粹在局域网运行；配置 Tailscale 后经 LocalAPI 自动对账分配 `https://` 远程地址，**仅管理 Hearth 自身创建的托管条目，绝不覆盖你手写的存量 `tailscale serve` 规则，并主动拒写公网 Funnel 端口**。
+
+### 4. 统一通知闭环，国内网络开箱自愈
+- **一处入站、统一管控**：所有脚本与微应用往同一个 `/api/notify` 发消息（兼容 Bark 请求格式），支持 `dedupe_key` 幂等防刷屏、多时段免打扰（默认 `00:30–07:30`）与结束汇总、按应用静音，以及自动适配局域网/Tailscale 的相对路径深链。
+- **双通道投递与代理自愈**：同时支持 **PWA Web Push + Bark** 双出口；针对国内网络环境直连 Google FCM 推送网关受阻的问题，内置本机代理端口自动探测与缓存自愈。
 
 <!-- 截图位 ②：多端一览。四张图放到 docs/images/ 后，从下一行「## 界面一览」起整段放开即可显示
 ## 界面一览
@@ -55,104 +58,120 @@
 
 ## 快速开始
 
-**支持平台**：目前仅 Linux（amd64 / arm64），以 systemd 用户服务运行，不需要 root；暂不提供 Docker 镜像与 macOS / Windows 版本。没有 systemd 用户会话的环境（容器、部分 NAS 固件）可以下载二进制后直接运行 `hearth serve`，但没有开机自启。
+> [!WARNING]
+> **安全边界：Hearth V0.1 没有内置登录与访问口令。**
+>
+> 任何能访问到监听端口的设备均拥有完整控制权。请**仅在可信局域网或 Tailscale 等私有网络中使用，严禁通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网**。详见 [`SECURITY.md`](SECURITY.md)。
 
-### 方式一：一行安装
+**运行环境**：V0.1 支持 **Linux（`amd64` / `arm64`）**，以非特权 `systemd --user` 用户服务运行，**无需 root**（访问口令、官方 Docker 镜像与 macOS 常驻支持见下方 [V0.2 路线图](#已知边界与-v02-路线图)）。
+
+### 方式一：一行命令安装
+
+以**普通用户**（不要加 `sudo`）在 Linux 主机执行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh
 ```
 
-需要 sh、tar、curl 或 wget，以及 sha256sum / shasum / openssl 之一。脚本下载 GitHub Release 里最新的正式版，核对 sha256 通过后才安装：把 `hearth` 放到 `~/.local/bin`，装成 systemd 用户服务并启动（默认监听 `0.0.0.0:7700`，数据保存在 `~/.local/share/hearth`）。再运行一次就是升级；只想放二进制不装服务加 `--no-service`，先看将要做的事加 `--dry-run`。预发布版本不会被「最新版」选中，要装它请写 `--version v0.1.0-rc.1` 这样的版本号。
+脚本会下载最新正式版压缩包并校验 `sha256`，将单个二进制安装到 `~/.local/bin/hearth`，注册并启动 `systemd --user` 服务（默认监听 `0.0.0.0:7700`，数据保存在 `~/.local/share/hearth`）。
+
+- **常用安装参数**：预览执行计划加 `| sh -s -- --dry-run`；仅下载二进制不装服务加 `--no-service`；指定版本加 `--version v0.1.0`。若国内主机直连 GitHub 较慢，可配置终端 `https_proxy` 或通过环境变量 `HEARTH_DOWNLOAD_BASE` 指定镜像前缀。
 
 > [!IMPORTANT]
-> **无桌面或只通过 SSH 管理的机器**：systemd 用户服务默认随最后一次登录结束而停止，开机也不会自启。安装后执行一次 `loginctl enable-linger $USER`（需要时加 sudo）让它常驻；`hearth service status` 与 `hearth doctor` 会给出提示。
+> **纯 SSH 管理、无桌面登录的 Linux 主机必看**：`systemd` 用户服务默认在最后一个 SSH 会话退出时停止，且开机不会自启。若安装末尾提示 `linger` 未开启，请执行一次：
+> ```bash
+> sudo loginctl enable-linger $USER
+> ```
 
-### 方式二：把 Skill 交给你的 AI Agent 自动安装并接入
+### 方式二：把 Skill 交给 AI Agent 自动安装并接入
 
-还没安装 Hearth？直接把本仓库的 [`skills/hearth/SKILL.md`](https://raw.githubusercontent.com/jcstrong/hearth/main/skills/hearth/SKILL.md) 交给 Claude Code、Cursor、Codex 等 AI Agent，说一句：
+还没装 Hearth？直接把本仓库的 [`skills/hearth/SKILL.md`](https://raw.githubusercontent.com/jcstrong/hearth/main/skills/hearth/SKILL.md) 发给你的本地 Claude Code、Cursor 或 Codex，说一句：
 
-> 「按这份 Skill 帮我把 Hearth 装到我的机器上并接入。」
+> 「按这份 Skill 帮我把 Hearth 装到我的 Linux 机器上并完成接入。」
 
-Agent 会自动检测本机或跨机环境；如果是跨机部署，会静默探测 SSH。未打通免密登录时，它不会在对话里索要服务器密码，而是在你的电脑上生成 `~/.ssh/id_ed25519`（没有时）、向 `~/.ssh/config` 追加 `Host hearth` 块，并给你一条 `ssh-copy-id` 命令在自己的终端执行（届时按提示输入服务器密码）；随后安装并启动 Hearth（默认对局域网开放、没有登录）并挂载 MCP。
+Agent 会自动探测本机或跨机 SSH 环境。若尚未配置免密登录，**它绝不会在对话里向你索要服务器密码**，而是自动在本地生成密钥、写入 `~/.ssh/config` 的 `Host hearth`，并只给你一行 `ssh-copy-id` 命令在自己的终端执行；随后自动完成远程安装、服务自检与跨机 MCP 挂载。
 
 ### 方式三：从源码构建
 
-需要 **Go 1.27+** 与 **Node.js 24+**（仅构建前端需要，运行时无需 Node）。
+需要 **Go 1.27+** 与 **Node.js 24+**（仅构建前端时需要，运行期无需 Node）：
 
 ```bash
 git clone https://github.com/jcstrong/hearth.git
 cd hearth
 
-make web     # 构建前端资源（将内嵌进 Go 二进制）
-make run     # 编译并以临时数据目录启动，浏览器打开 http://127.0.0.1:7700
+make web     # 构建前端静态产物（通过 embed.FS 打进二进制）
+make build   # 编译单二进制至 bin/hearth
+
+# 本机临时目录快速体验（仅监听 127.0.0.1:7700）
+make run
+
+# 或在 Linux 上正式安装为 systemd 用户服务
+mkdir -p ~/.local/bin && cp bin/hearth ~/.local/bin/hearth
+~/.local/bin/hearth service install
 ```
 
-`make run` 默认只监听本机并使用临时目录，适合先体验。正式在局域网中使用：
+### 自检、移动端 PWA 与升级卸载
 
-```bash
-make build
-./bin/hearth serve --listen 0.0.0.0:7700
-```
+- **全链路自检**：运行 `~/.local/bin/hearth doctor`，一键检查通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 `linger` 状态。
+- **iPhone / iPad 安装 PWA**：在 Safari 打开主屏地址，点击「分享 › 添加到主屏幕」。注意浏览器标准要求 **Web Push 必须在 HTTPS 下生效**（推荐配合 Tailscale HTTPS 使用；纯局域网 HTTP 下可直接使用 Bark 通道推送）。
+- **可选依赖**：Tailscale（远程 HTTPS）、Docker（容器卡片与发现）、Chrome/Chromium（供 Agent 执行 `hearth widget shoot` 无头实测卡片溢出；未装时自动退化为浏览器打开主屏时静默实测）均按需选配。
+- **升级与卸载**：
+  - **升级**：重新运行一次安装脚本，或替换 `~/.local/bin/hearth` 后执行 `hearth service install`（数据目录完整保留）。
+  - **卸载**：若开启过 Tailscale 远程暴露，先对已暴露应用执行 `hearth app unexpose <id>`，再运行 `hearth service uninstall` 停止并移除服务单元；数据目录 `~/.local/share/hearth`、二进制与主屏自身的 `tailscale serve` 条目默认保留不误删，可按需手动清理。
 
-在 Linux 上，你可以把它安装为 systemd 用户服务（默认监听 `0.0.0.0:7700`，数据保存在 `~/.local/share/hearth`）。单元会指向二进制所在的绝对路径，所以先把二进制挪到固定位置：
+## 连接并使用你的 AI Agent
 
-```bash
-mkdir -p ~/.local/bin && mv bin/hearth ~/.local/bin/
-hearth service install
-```
+安装启动后，你有三种方式把日常使用的 Coding Agent 接进来：
 
-运行 `hearth doctor` 可一键自检通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 linger。在 iPhone 或 iPad 上使用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。
+1. **界面一键复制（推荐）**：在浏览器打开 Hearth，进入 **设置 › 通用 ›「连接 AI Agent」**，点击「复制接入指令」粘贴给 Agent，自动完成跨机 SSH 免密与 MCP 挂载。
+2. **命令行导出完整技能**：在宿主机执行 `~/.local/bin/hearth skill`，输出带当前主机地址与二进制绝对路径的完整技能说明。
+3. **手动注册 stdio MCP**（以 Claude Code 为例）：
+   ```bash
+   # Agent 与 Hearth 在同一台 Linux 主机
+   claude mcp add hearth -- ~/.local/bin/hearth mcp
 
-**可选依赖**：Tailscale（远程访问）、Docker（容器发现）与 Chrome/Chromium 都不必装。装了 Chrome/Chromium，Agent 才能用 `hearth widget shoot` 自己实测卡片；没有时这一步显示「等待实测」，由你在浏览器里打开一次主屏完成测量。
+   # Agent 在你的个人电脑，Hearth 在远程 Linux 主机（SSH 别名 hearth）
+   claude mcp add hearth -- ssh hearth ~/.local/bin/hearth mcp
+   ```
 
-### 升级与卸载
+接通之后，直接在主屏右键任意卡片点击 **「让 Agent 做组件」**，或在「添加应用」面板点击 **「复制发布指令」**，也可以直接对话提需求：
 
-**升级**：再运行一次安装脚本，或替换二进制后执行 `hearth service install`；数据目录保持不变。单元文件每次都按模板重写，手工改过的内容会丢失。
-
-**卸载**：先对每个已暴露的应用执行 `hearth app unexpose <id>`（通过 Hearth 发布的应用也可以直接 `hearth app unpublish <id>`），再运行 `hearth service uninstall`。它只停止服务并删除单元文件；数据目录 `~/.local/share/hearth`、二进制，以及 `tailscale serve` 里 Hearth 自己写的条目（包括主屏那一条）都会保留，需要你手动清理：`tailscale serve --https=<端口> off`、`rm -rf ~/.local/share/hearth`、删除二进制。
-
-> [!WARNING]
-> **安全边界：Hearth V1 目前没有内置登录与访问口令。**
+> 「帮我写一个域名与 SSL 证书到期巡检小工具发布到 Hearth 上，挂一张 S 号倒计时卡片，到期前 7 天发通知提醒我。」
 >
-> 请仅在可信局域网或 Tailscale 等私有网络中使用，**切勿将端口直接暴露到公网**。详见 [`SECURITY.md`](SECURITY.md)。
-
-## 连接你的 AI Agent
-
-Hearth 从第一天起就围绕「让 Agent 顺手使用」而设计。安装启动后，可以在 **设置 › 通用 ›「连接 AI Agent」** 一键复制接入指令发给 Agent 自动配置，也可以运行 `hearth skill` 输出完整 [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md) 与当前宿主机信息，或直接手动挂载 MCP（以 Claude Code 为例；其他 Agent 用各自的 MCP 注册命令，传输是 stdio，命令行是 `hearth mcp`）：
-
-```bash
-claude mcp add hearth -- hearth mcp
-```
-
-之后直接在对话里提需求：
-
-> 「帮我做一个 SSL 证书到期提醒页面，发布到 Hearth 上。」
+> 「给 Immich 做一张 M 号相册统计卡片放到第一排，再配一个按空格弹出的最近上传快览页。」
 >
-> 「给 NAS 挂一张磁盘用量卡，放到 Jellyfin 前面。」
->
-> 「把主屏换成青瓷配色，圆角调大一点。」
+> 「把主屏换成青瓷配色，夜间切到纯黑模式。」
 
-Hearth 为 Agent 守住四条边界：
-- **规则一次说清**：`hearth agent-docs` 与 `hearth ui spec` 提供完整约定与尺寸范围，减少试错。
-- **只读优先**：端口、Docker 与系统指标只读探测，仅管理 Hearth 自己创建的托管条目。
-- **密钥隔离**：外部集成密钥由服务端单独保存，经 CLI、REST、MCP 与前端一律只写不读，不落日志、不进变更快照与提示词（只露掩码）。这是接口层的隔离：密钥以明文存于数据目录的 `hearth.db`，能以同一系统用户读取该文件的进程（包括同机 Agent 的 shell）不受此限。
-- **改动可回溯**：每次装修类写入生成一条变更记录，支持随时撤销或回滚快照。
+Hearth 在底层为 Agent 划定了四条工程护栏：
+- **确定性验收闭环**：提供 `hearth agent-docs`、`hearth ui spec` 与 `task open → widget scaffold → widget set → widget shoot → task check` 五步流水线，拒绝盲猜接口与手写残缺 HTML。
+- **只读与托管隔离**：宿主机指标、端口与容器全程只读探测；`tailscale serve` 仅管理 Hearth 自身创建的条目。
+- **接口层密钥只写隔离**：第三方集成 API 密钥在 CLI、REST、MCP 与前端界面一律**只写不读**（仅露 `key_hint` 掩码，不进日志、快照与提示词）。注：数据库文件 `~/.local/share/hearth/hearth.db` 本身为明文存储并由 `0700` 目录权限保护，同一系统用户下的本地进程不受接口层隔离限制。
+- **全量装修可回溯**：任何布局、主题、组件写入均可单步撤销或从 10 分钟自动快照一键还原。
 
-## 文档
+## 已知边界与 V0.2 路线图
 
-| 文档 | 内容 |
+为了保持 V0.1 单二进制底座的干净与克制，当前版本存在以下明确边界，并已规划进 **V0.2 路线图**（完整说明见 [`docs/roadmap.md`](docs/roadmap.md)）：
+
+- **访问口令与会话保护（V0.2 首要目标）**：V0.1 无登录鉴权，仅限可信局域网/Tailscale 私网使用；V0.2 将引入可选 PIN / 访问口令与常亮设备长效会话保护。
+- **官方 Docker / Compose 镜像（V0.2）**：V0.1 仅面向 Linux 裸机 `systemd --user`；V0.2 将提供官方容器镜像与编排模板，覆盖群晖 DSM、飞牛 fnOS、威联通、Unraid 等主流 NAS 系统。
+- **服务发现增强（V0.2）**：V0.1 自动发现仅只读探测 `http://` 根路径 `/`；V0.2 将补充自签名 `https://` 端口（如 Proxmox VE `8006`）回退与常见子路径识别。
+- **macOS 常驻与多语言（V0.2）**：补齐面向 24h Mac mini 家庭服务器的 `launchd` 服务与原生系统指标支持，并提供英文界面（English i18n）。
+
+## 文档索引
+
+| 文档 | 说明 |
 |---|---|
-| [`产品规格`](docs/产品规格.md) | 产品定位、已拍板的设计决策与 V1 边界 |
-| [`视觉与交互规范`](docs/视觉与交互规范.md) | 设计方向、主题配色与核心交互 |
-| [`Agent 开发与 MCP 规范`](docs/Agent%20开发与%20MCP%20规范.md) | Agent 的分工、写入权限与安全边界 |
-| [`架构与接口基线`](docs/架构与接口基线.md) | 系统架构与当前已落地的接口/代码现状 |
-| [`文案与提示词清单`](docs/文案与提示词清单.md) | 所有复制按钮、可复制 Toast 与 Agent 提示词模板 |
-| [`路线图与下一阶段计划`](docs/路线图与下一阶段计划.md) | 未拍板事项与待决策池（当前为空） |
+| [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md) | 可直接交给 AI Agent 的跨机安装、接入、发布与组件开发技能规范 |
+| [`docs/agent-and-widgets.md`](docs/agent-and-widgets.md) | BYOA 接入机制、三种组件来源、五步验收闭环与界面提示词模板总表 |
+| [`docs/architecture.md`](docs/architecture.md) | 模块分层、SQLite 存储模型、网络与通知管线及 REST / CLI 接口参考 |
+| [`docs/design-system.md`](docs/design-system.md) | Bento 视觉原则、OKLCH 令牌与纯黑夜间档、五档尺寸与四套多端独立布局 |
+| [`docs/roadmap.md`](docs/roadmap.md) | V0.1 真实能力边界、平台客观限制与 V0.2 演进路线图 |
+| [`SECURITY.md`](SECURITY.md) | 安全策略、部署边界、跨站防护范围、密钥落盘说明与漏洞私密报告方式 |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | 本地开发环境、前后端测试命令与 CI / Release 流程 |
 
 ## 参与贡献、致谢与许可证
 
-- 欢迎阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 了解本地测试与提交方式；发现问题或有功能建议请直接开 Issue。
-- 安全漏洞请勿公开提交 Issue，请按 [`SECURITY.md`](SECURITY.md) 的说明私下报告。
-- 应用图标源自 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0），内置了其中 200 多枚精选图标。
-- 本项目基于 [Apache-2.0](LICENSE) 协议开源。
+- 欢迎阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 了解本地构建与测试流程；遇到 Bug 或有新场景建议欢迎直接提交 Issue。
+- 如发现安全隐患，请勿公开提 Issue，请按 [`SECURITY.md`](SECURITY.md) 指引通过 GitHub Security Advisories 私下报告。
+- 内置精选应用图标源自 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）。
+- 本项目基于 [Apache-2.0](LICENSE) 许可证开源。

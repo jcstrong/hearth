@@ -240,7 +240,7 @@ func TestAgentDocsCoverNotifications(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"/api/notify", "HEARTH_NOTIFY_KEY", "/bark", "hearth notify send", "Never call Bark"} {
+	for _, want := range []string{"/api/notify", "HEARTH_NOTIFY_KEY", "/bark", "hearth notify send", "api.day.app"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs missing %q", want)
 		}
@@ -255,8 +255,8 @@ func TestAgentDocsFollowTheListenScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"lan_url", "Publishing does not depend on Tailscale", "Hearth is not on the tailnet", "access port",
-		"from the machine itself http://127.0.0.1:7700 works"} {
+	for _, want := range []string{"lan_url", "应用发布不依赖 Tailscale", "尚未接入 tailnet", "局域网访问端口",
+		"在宿主机本机内部也可直接请求 http://127.0.0.1:7700"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs missing %q", want)
 		}
@@ -285,7 +285,7 @@ func TestAgentDocsFollowTheListenScope(t *testing.T) {
 	if strings.Contains(out, "http://0.0.0.0") || strings.Contains(out, "<hearth") {
 		t.Errorf("the wildcard address or a placeholder was printed: %q", out)
 	}
-	if !strings.Contains(out, "Hearth's own remote address, over Tailscale: https://box.tailnet-name.ts.net/") {
+	if !strings.Contains(out, "当前 Hearth 的 Tailscale 远程 HTTPS 地址：https://box.tailnet-name.ts.net/") {
 		t.Errorf("the recorded tailnet address is missing: %q", out)
 	}
 	// The curl example names the address devices on the LAN use.
@@ -605,7 +605,7 @@ func TestAgentDocsFollowTheRunningServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := "http://" + listen
-	for _, want := range []string{"POST " + base + "/api/notify", "server to " + base + "/bark"} {
+	for _, want := range []string{"POST " + base + "/api/notify", "改为 " + base + "/bark"} {
 		if !strings.Contains(docs, want) {
 			t.Errorf("agent-docs lacks %q", want)
 		}
@@ -636,9 +636,9 @@ func TestAgentDocsAgentWording(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"--port <port> --agent <your-agent-name> --workdir <code dir>",
-		`MCP write tools take an "agent" argument and CLI write commands take --agent`,
-		"hearth app unpublish <slug> (add --dry-run to see what it would remove)",
+		"--port <port> --agent <agent名> --workdir <代码目录>",
+		"所有 MCP 写工具须传 agent 参数，所有 CLI 写命令须传 --agent 参数",
+		"hearth app unpublish <slug>（加 --dry-run",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)

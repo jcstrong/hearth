@@ -30,17 +30,19 @@ func TestAgentPromptGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantWidget := "【Hearth 任务】给应用 SS Node Manager（ss-node-manager）制作 M 尺寸组件。\n" +
-		"这是 Hearth（个人主屏与应用底座）交给你的任务。\n" +
+	wantWidget := "【Hearth 任务】为应用「SS Node Manager」（ss-node-manager）制作 M 尺寸主屏组件\n" +
 		"\n" +
-		"第 1 步（按优先级选通一种入口并打开任务）：\n" +
-		"- MCP 优先：若已挂载 Hearth MCP（mcp__hearth__*），直接调用 task_open(app_id=\"ss-node-manager\", task=\"widget\", size=\"m\")。\n" +
-		"- 本机 CLI：若在本机且可执行，直接运行 /usr/local/bin/hearth task open ss-node-manager --task widget --size m。\n" +
-		"- 跨机 SSH 自愈：若你在用户电脑上，先静默探测已有 ~/.ssh/config（优先 Host hearth）或 Tailscale SSH：ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true；已通则把这次用过的别名或 user@host 当作 <target>，后面一律用它：直接通过 SSH 挂载 MCP（claude mcp add hearth -- ssh <target> /usr/local/bin/hearth mcp）或执行 ssh <target> /usr/local/bin/hearth task open ss-node-manager --task widget --size m。若未通，严禁索要服务器密码或明文密码登录：只询问 <user>@<host>，检查/生成 ~/.ssh/id_ed25519，自动在 ~/.ssh/config 写入 Host hearth 块（此后 <target> 就是 hearth），然后只给用户一行命令在自己终端执行：ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>；用户确认后复测免密登录并继续。\n" +
+		"请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：\n" +
 		"\n" +
-		"第 2 步：严格按 task_open / task open 返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。\n" +
-		"不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。\n" +
-		"所有 Hearth 命令、能力限制和上游字段一律以 task_open / task open 实时输出和本次实测为准，不要沿用历史记忆或外部技能里的 Hearth 规则。\n" +
+		"1. 选通入口并打开任务单（按优先级三选一）：\n" +
+		"   - 已挂载 MCP（存在 `mcp__hearth__*` 工具）：直接调用 `task_open(app_id=\"ss-node-manager\", task=\"widget\", size=\"m\")`。\n" +
+		"   - 宿主机本机 CLI：直接运行 `/usr/local/bin/hearth task open ss-node-manager --task widget --size m`。\n" +
+		"   - 跨机 SSH：先静默探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，挂载跨机 MCP（`claude mcp add hearth -- ssh <target> /usr/local/bin/hearth mcp`）或执行 `ssh <target> /usr/local/bin/hearth task open ss-node-manager --task widget --size m`。若未免密接通，严禁在对话中索要服务器密码：仅询问 `<user>@<host>`，按需生成 `~/.ssh/id_ed25519` 并在 `~/.ssh/config` 追加 `Host hearth` 块（此后 `<target>` 即为 `hearth`），只给我一行 `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>` 在本地终端执行，确认后复测继续。\n" +
+		"\n" +
+		"2. 严格遵循任务单闭环交付：\n" +
+		"   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。\n" +
+		"   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。\n" +
+		"   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。\n" +
 		"\n" +
 		"我的需求："
 	if widget != wantWidget {
@@ -52,7 +54,7 @@ func TestAgentPromptGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPreview := strings.Replace(wantWidget,
-		"制作 M 尺寸组件。", "制作交互预览页。", 1)
+		"制作 M 尺寸主屏组件", "制作交互预览页", 1)
 	wantPreview = strings.ReplaceAll(wantPreview,
 		`task_open(app_id="ss-node-manager", task="widget", size="m")`, `task_open(app_id="ss-node-manager", task="preview")`)
 	wantPreview = strings.ReplaceAll(wantPreview,
@@ -66,7 +68,7 @@ func TestAgentPromptGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantAdapt := strings.Replace(wantWidget,
-		"制作 M 尺寸组件。", "继续制作或适配这个应用。", 1)
+		"制作 M 尺寸主屏组件", "评估或完善组件与预览", 1)
 	wantAdapt = strings.ReplaceAll(wantAdapt,
 		`task_open(app_id="ss-node-manager", task="widget", size="m")`, `task_open(app_id="ss-node-manager", task="adapt")`)
 	wantAdapt = strings.ReplaceAll(wantAdapt,

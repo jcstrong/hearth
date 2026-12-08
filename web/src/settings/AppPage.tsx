@@ -630,9 +630,9 @@ function AppPageBody({
           <div className="st-meta">{heroMeta(ctx, now)}</div>
         </div>
         <div className="st-hero-act">
-          <button type="button" className="btn sm pri" onClick={() => copy(ctx.prompt, '已复制给 agent 的提示词')}>
+          <button type="button" className="btn sm pri" onClick={() => copy(ctx.prompt, '已复制给 Agent 的提示词')}>
             <CopyIcon />
-            复制给 agent
+            复制给 Agent
           </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
             打开应用

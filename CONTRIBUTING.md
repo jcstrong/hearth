@@ -1,4 +1,4 @@
-# Contributing to Hearth
+# 参与贡献（Contributing to Hearth）
 
 感谢你对 Hearth 的关注！项目目前处于早期阶段，欢迎提交 Issue 讨论想法、反馈问题，或直接提交 Pull Request。
 
@@ -48,5 +48,5 @@ git push origin v0.1.0
 ## 提交规范建议
 
 - 提交 PR 前请确保 `make test`、`make check-web` 与 `node --test bin/tests/web.test.mjs` 全部通过。
-- 涉及接口、规格或交互变更时，请同步查看 `docs/` 下对应文档是否需要更新。
+- 涉及接口、视觉规范、Agent 提示词或路线图变更时，请同步更新 `docs/` 与 `skills/hearth/SKILL.md` 下对应文档。
 - 请勿在测试数据、文档或截图中包含真实内网 IP、域名、个人设备名或密钥信息。

@@ -6,7 +6,7 @@ import { openSettings, showToast } from '../state/store'
 function copyPublishPrompt(): void {
   void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
     .then(({ ok, text }) => {
-      if (ok) showToast('已复制给 agent 的提示词')
+      if (ok) showToast('已复制给 Agent 的提示词')
       else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
     })
     .catch(toastError)
@@ -28,7 +28,7 @@ export function EmptyState({ left, top, width, height }: { left: number; top: nu
         <p>复制提示词给你的 AI Agent 发布第一个应用，或先打开设置连接 Agent</p>
         <div className="acts">
           <button type="button" className="btn pri" onClick={copyPublishPrompt}>
-            复制给 agent 发布首个应用
+            复制给 Agent 发布首个应用
           </button>
           <button type="button" className="btn" onClick={() => openSettings({ page: 'general' })}>
             打开设置连接 Agent

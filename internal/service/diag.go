@@ -372,7 +372,7 @@ func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticC
 		Title:   "组件与预览",
 		Status:  "warn",
 		Detail:  fmt.Sprintf("%s 有组件问题（规范 %d 条、实测异常 %d 条）", strings.Join(firstUpTo(badApps, 3), "、"), lintCount, reportFailCount),
-		FixHint: "在对应应用页查看检查报告或复制上下文让 agent 修复",
+		FixHint: "在对应应用页查看检查报告或复制上下文让 Agent 修复",
 		Action:  &DiagAction{Kind: "app", AppID: firstBadID, Label: "查看问题应用"},
 	}, total
 }

@@ -279,9 +279,9 @@ func TestServerInstructions(t *testing.T) {
 		}
 	}
 	if !strings.Contains(serverInstructions, "task_open") ||
-		!strings.Contains(serverInstructions, "Never create a new app") ||
-		!strings.Contains(serverInstructions, "API keys are write-only") ||
-		!strings.Contains(serverInstructions, "widget_shoot found no Chrome") {
+		!strings.Contains(serverInstructions, "切勿为挂载组件") ||
+		!strings.Contains(serverInstructions, "API 密钥一律只写不读") ||
+		!strings.Contains(serverInstructions, "widget_shoot 未找到 Chrome") {
 		t.Errorf("instructions lack the ground rules: %.200s", serverInstructions)
 	}
 	// The old lines contradicted the tools: agents do write keys they already

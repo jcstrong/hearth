@@ -261,7 +261,7 @@ func TestAgentDocsHasDecoratingSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Decorating the home screen (Hearth)", "hearth ui spec", "change_id", "fix_hint"} {
+	for _, want := range []string{"主屏布局、外观与工具总览（Hearth）", "hearth ui spec", "change_id", "fix_hint"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)
 		}

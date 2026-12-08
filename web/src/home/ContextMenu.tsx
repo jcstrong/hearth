@@ -363,7 +363,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
         复制 App ID<span className="r">{app.id}</span>
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void copyPrompt()}>
-        复制给 agent 的提示词
+        复制给 Agent 的提示词
       </button>
       <hr />
       <div className="sz-label" id="menu-sizes">

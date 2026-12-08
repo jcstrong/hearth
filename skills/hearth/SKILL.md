@@ -1,69 +1,67 @@
 ---
 name: hearth
 description: >-
-  Connect to, install, and build on Hearth — the user's 24/7 home-screen runtime
-  for self-hosted web apps, live widgets, notifications, and remote HTTPS.
-  Use when the user asks to install/connect Hearth, build or host a personal
-  web tool/dashboard/service, or create/fix Hearth widgets and previews.
+  连接、安装并使用 Hearth —— 运行在 24 小时开机 Linux 主机上的个人主屏与微应用底座，
+  提供自建网页与应用托管、主屏实时数据组件、空格交互预览、统一通知中心与 Tailscale 远程 HTTPS。
+  当用户要求安装或连接 Hearth、开发或托管个人网页工具/看板/脚本服务，或为应用制作/修改主屏组件与预览页时调用。
 ---
 
-# Hearth Agent Skill
+# Hearth Agent 技能规范
 
-Hearth is the default home-screen runtime on the user's always-on Linux box.
-Whenever you build a personal web app, tool, or dashboard for the user, host it
-on Hearth instead of leaving an orphan localhost port.
+Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行底座。凡是为用户制作个人网页、巡检看板或小工具，均优先托管到 Hearth，不要留下孤立的 `localhost` 临时端口。
 
-## 0. Connect & Self-Heal (Run First)
+## 1. 接入与跨机自愈（首次必跑）
 
-Pick the lightest working channel in order:
-1. **MCP already attached** (`mcp__hearth__*` tools exist) → proceed directly.
-2. **Local Linux host** (Agent is already running on the target Linux host):
-   - Check `command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth`.
-   - If present, use `hearth` directly (or register local MCP via `claude mcp add hearth -- <hearth-bin> mcp`).
-   - If not installed yet, run **Installing Hearth** below on this host.
-3. **Cross-machine SSH** (Agent is on user's laptop, Hearth is on a Linux server):
-   - First probe silently using existing `~/.ssh/config` (try `Host hearth` first) or Tailscale SSH:
+按以下优先级选通最轻量的可用通道：
+
+1. **已挂载 MCP**（存在 `mcp__hearth__*` 工具）：直接调用 MCP 工具执行任务。
+2. **宿主机本机**（Agent 已运行在目标 Linux 主机上）：
+   - 定位二进制路径：`command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth`，记录输出的绝对路径为 `<hearth-bin>`。
+   - 若尚未安装，先在本机执行下方「安装 Hearth」。
+   - 优先挂载本机 MCP（`claude mcp add hearth -- <hearth-bin> mcp`），或直接执行 `<hearth-bin>` 命令。
+3. **跨机 SSH**（Agent 在用户个人电脑，Hearth 在远程 Linux 主机）：
+   - 先静默探测已有 `~/.ssh/config`（优先尝试 `Host hearth`）或 Tailscale SSH：
      `ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`
-   - The alias or `<user>@<host>` that answered this probe is `<target>` from here on. Use it in every later `ssh <target> …`; it is `hearth` only when that alias exists or you created it below.
-   - If unreachable, **NEVER ask the user for their server password in chat**:
-     1. Ask only for `<user>@<host>` if unknown.
-     2. Check `~/.ssh/id_ed25519.pub`; if missing, generate it (`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`).
-     3. Append a `Host hearth` block (`HostName`, `User`, `IdentityFile ~/.ssh/id_ed25519`) to `~/.ssh/config`; `<target>` is then `hearth`.
-     4. Give the user **one single command** to run in their own terminal:
-        `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`
-     5. Wait for confirmation, then re-verify with `ssh -o BatchMode=yes hearth true`.
-   - Once SSH works, find the binary: `ssh <target> 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`.
-     The path that answers is `<hearth-bin>` (usually `~/.local/bin/hearth`). Use that absolute path in every later command: it is usually not on PATH in the session that just installed it.
-     If Hearth is not installed yet, run **Installing Hearth** over `ssh <target>`.
-   - Prefer registering SSH MCP once for seamless future turns (`claude mcp add hearth -- ssh <target> <hearth-bin> mcp`), or run `ssh <target> <hearth-bin> ...` directly.
+   - 探测接通的别名或 `<user>@<host>` 即为后续所有命令的 `<target>`（仅当该别名真实存在或由下方新建时才使用 `hearth`）。
+   - 若尚未免密接通，**严禁在对话中索要服务器密码或执行明文密码登录**：
+     1. 若未知目标地址，仅向用户询问 `<user>@<host>`；
+     2. 检查 `~/.ssh/id_ed25519.pub`，缺失则生成：`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；
+     3. 向 `~/.ssh/config` 追加 `Host hearth` 配置块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`，此后 `<target>` 即为 `hearth`）；
+     4. 只给用户唯一一行命令，让其在本地终端自行执行：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；
+     5. 等待用户确认完成后，复测 `ssh -o BatchMode=yes hearth true`。
+   - SSH 接通后定位宿主机二进制：`ssh <target> 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`，记录为 `<hearth-bin>`（通常为 `~/.local/bin/hearth`，非交互 SSH 会话往往未加载该 `PATH`，后续一律使用绝对路径）；若未安装则通过 `ssh <target>` 执行下方「安装 Hearth」。
+   - 优先注册跨机 MCP 供后续对话直接调用：`claude mcp add hearth -- ssh <target> <hearth-bin> mcp`，或直接执行 `ssh <target> <hearth-bin> ...`。
 
-### Installing Hearth (on the target Linux host; normal user, never root/sudo)
-- Release install: `curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh`
-- Fallback from source (if no release binary yet; requires Go 1.27+ & Node 24+):
-  `git clone https://github.com/jcstrong/hearth.git && cd hearth && make web && make build && ./bin/hearth service install`
-- Verify with `<hearth-bin> service status && <hearth-bin> doctor` (the absolute path found above, not a bare `hearth`).
-- Linger: on a machine you reach over SSH or that nobody logs into at a desk, the systemd user service stops soon after that login ends, and does not start at boot, unless linger is on. `hearth service install` tries `loginctl enable-linger` once without a password: its last lines say `linger 这次安装已开启…` when that worked, or `linger 没有开启…` when it did not. If it is still off, tell the user to run `loginctl enable-linger $USER` themselves (it may ask for sudo) and confirm with `loginctl show-user $USER -p Linger`; never use sudo yourself.
+### 安装 Hearth（在目标 Linux 主机以普通用户执行，严禁使用 root / sudo）
 
-## 1. Building a New Self-Hosted Web App
+- **正式版一键安装**：`curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh`
+- **源码构建兜底**（仅当尚无可用发行包，且宿主机具备 Go 1.27+ 与 Node.js 24+ 时）：
+  `git clone https://github.com/jcstrong/hearth.git && cd hearth && make web && make build && mkdir -p ~/.local/bin && cp bin/hearth ~/.local/bin/hearth && ~/.local/bin/hearth service install`
+- **自检校验**：使用绝对路径执行 `<hearth-bin> service status && <hearth-bin> doctor`。
+- **常驻检查（`linger`）**：无桌面登录、仅通过 SSH 管理的 Linux 主机若未开启 `linger`，退出 SSH 会话后 systemd 用户服务即停止且开机不会自启。`hearth service install` 会尝试免密执行一次 `loginctl enable-linger` 并在末尾打印结果；若输出仍提示未开启，请告知用户自行执行 `loginctl enable-linger $USER`（可能需输入 sudo 密码）并用 `loginctl show-user $USER -p Linger` 核验，Agent 自身绝不调用 `sudo`。
 
-When creating a personal web tool, site, or service for the user:
-1. **Static site**: build a directory with `index.html`, then publish via `hearth app publish --static <dir> --name "<Name>"` (or MCP `app_publish`).
-2. **Backend service**: bind `127.0.0.1:<port>` (never `0.0.0.0`), register a `systemd` user/system service, then publish via `hearth app publish --port <port> --name "<Name>" --service-unit <unit>`.
-3. **Complete app profile on publish**: always supply `description`, `workdir`, `service_unit` (if any), `icon`, and `integrations` covering all data sources (`kind=api` for HTTP APIs, `kind=cli` with `target` for host CLI/scripts, `kind=local` with `target` for local DBs/files/timers) so Hearth preserves a complete blueprint.
-4. **Dual-network preview**: set `preview_url` via `hearth app meta <id> --preview-url http://127.0.0.1:<port>/` (or MCP `app_set_meta`) — use `local_url`, **never** hardcode `lan_url` or `remote_url` (Hearth rewrites `local_url` dynamically for both LAN HTTP and Tailscale HTTPS). If published with `--no-expose`, create a same-origin preview via `widget_set --as-preview` instead.
-5. **Companion home-screen widget**: expose a lightweight JSON endpoint (e.g. `/api/hearth/summary`) matching Hearth's `metric` / `list` / `status` schema and register a `source=template` widget immediately; only write custom HTML when the card needs custom layout/visuals.
-6. **Notifications & Stateful Reminders**:
-   - **Proactive intuition (ask once, stay silent on pure tools)**: If the app involves **expiry/renewal** (permits, SSL certs, subscriptions, consumables), **threshold/watchdog alerts** (backup failures, quota/price checks), or **slow async jobs**, proactively suggest Hearth notifications *once* with a concrete default schedule (e.g. *"Want me to wire Hearth alerts at 20:00 the day before expiry and 09:00 on expiry day if not renewed? You can mute it anytime in Hearth."*). Do **NOT** suggest notifications for one-off calculators, static reference tools, or normal dashboards without action thresholds.
-   - **Stateful + Reminder Micro-App Standard Paradigm**: Never store cross-device reminder state in browser `localStorage` (host scripts cannot read it). For any tool with reminders, build a lightweight single-file host service on `127.0.0.1` (e.g. Python stdlib `http.server` or Go) sharing a local JSON/SQLite file, exposing `/api/hearth/summary` for a `source=template` card, and running an in-process background ticker. Only for existing third-party services without a custom backend, create a host `systemd --user` unit named `hearth-watch-<app_id>.timer` / `.service` (and verify `linger` is enabled). **NEVER** schedule cron/timers on a remote client laptop.
-   - **Sending & closing the loop**: On the host, prefer `hearth notify send --app <id> --dedupe-key <key>` (auto-forwards to local `hearth serve`, zero key-juggling) or `POST /api/notify` with `notify_key` (`app_notify_key` issues a key for adopted/link apps). Pass a relative `url` (e.g. `/?renew=1`) so Hearth adapts to LAN/Tailscale, record a concise `notify_note` (<=120 chars) on publish/meta, trigger `POST /api/apps/<id>/widgets/refresh` (`hearth app widget refresh <id>`) after state changes, and run `doctor` / send a verification alert.
+## 2. 构建并发布自建网页应用
 
-## 2. Widgets, Previews & Card Customization
+为用户开发个人网页工具、静态单页或后台服务时，遵循以下规范：
 
-Always follow the closed loop — never hand-write widget HTML from scratch without opening the task:
-1. `task_open(app_id, task, size)` — read the returned live facts, design tokens, and size constraints. When adapting an existing app, also fill any missing profile fields (`description`, `workdir`, `service_unit`, `integrations`) via `app_set_meta`.
-2. Prefer `source=template` (`metric` / `list` / `status`) for standard KPI, list, or status cards.
-3. For custom HTML widgets or previews:
-   - Generate a starting skeleton with `widget_scaffold` (matching exact sizes/orientation).
-   - Keep home-screen cards **read-only** (no `<button>`, `<input>`, `<form>`, or scrollbars); put interactive controls inside `--as-preview` (`space` quick preview).
-   - Use Hearth kit CSS variables (`--t1`, `--t2`, `--t3`, `--accent`, `--ok`, `--warn`, `--bad`, `--card-2`, `--line-2`, `--track`), zero hardcoded hex colors, zero `http://` external image/font/CDN links.
-   - Install with `widget_set`, measure in real Chrome via `widget_shoot` (MCP or CLI), fix every lint/overflow finding, and finish with `task_check`.
+1. **静态站点**：在宿主机生成含 `index.html` 的目录，通过 `app_publish`（`static_path` 须为宿主机绝对路径）或 `<hearth-bin> app publish --static <宿主机目录> --name "<名称>" --agent <agent名>` 发布。
+2. **带后端服务**：仅绑定回环地址 `127.0.0.1:<port>`（严禁监听 `0.0.0.0`），配置宿主机 `systemd` 服务常驻后，通过 `app_publish` 或 `<hearth-bin> app publish --port <port> --name "<名称>" --service-unit <单元名> --agent <agent名>` 发布；局域网访问端口与 Tailscale HTTPS 由 Hearth 自动接管，切勿手动执行 `tailscale serve`。
+3. **完整建档**：发布或维护应用时，一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有）、`icon` 及 `integrations`（覆盖全部数据来源：`kind=api` 为 HTTP 接口，`kind=cli` 配 `target` 为宿主机命令/脚本，`kind=local` 配 `target` 为本地数据库/文件/定时器），便于跨会话维护。
+4. **双网自适应预览**：通过 `app_set_meta` 或 `<hearth-bin> app meta <id> --preview-url http://127.0.0.1:<port>/` 将 `preview_url` 设为本机 `local_url`，**严禁**写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP 与 Tailscale HTTPS 动态重写）；若发布时启用了 `--no-expose`，改用 `widget_set --as-preview` 制作同源托管预览页。
+5. **伴生主屏组件**：优先为新应用提供轻量只读 JSON 接口（如 `/api/hearth/summary`），按 `metric` / `list` / `status` 数据格式登记 `source=template` 模板组件；仅在需要定制排版时编写自由组件页（`source=page`）。
+6. **通知与有状态提醒**：
+   - **主动直觉（仅询问一次，纯工具免打扰）**：若应用涉及**到期续期**（证件、SSL 证书、订阅、耗材）、**阈值巡检告警**（备份失败、额度/价格监控）或**慢速异步任务**，主动给出一套具体默认提醒方案询问用户一次（例如：「需要接入 Hearth 通知，在到期前一天 20:00 和当天 09:00 提醒吗？后续可随时在 Hearth 静音」）；一次性计算器、静态参考页或无动作阈值的普通看板切勿主动打扰。
+   - **有状态提醒微应用标准范式**：严禁将跨设备提醒状态存在浏览器 `localStorage`（宿主机后台无法读取）。带提醒的小工具统一做成本机 `127.0.0.1` 轻量守护服务（如 Python 标准库 `http.server` 或 Go），共享宿主机本地 JSON/SQLite 状态文件、暴露 `/api/hearth/summary` 供模板卡片拉取，并在同进程内运行定时检查；仅对无自建后端的第三方存量服务，才在宿主机创建 `systemd --user` 定时单元 `hearth-watch-<app_id>.timer` / `.service`（并确认 `linger` 已开启）。**严禁**在远程客户端电脑上创建 cron 或定时任务。
+   - **发信与闭环刷新**：宿主机上优先调用 `<hearth-bin> notify send --app <id> --dedupe-key <key>`（自动转发给本机 `hearth serve`，无需手动管理密钥），或携带 `notify_key` 请求 `POST /api/notify`（存量链接应用可通过 `app_notify_key` 签发密钥）。`url` 传入相对路径（如 `/?renew=1`）以自动适配局域网与 Tailscale，在发布或元信息中登记简明 `notify_note`（≤120 字），状态变更后调用 `hearth app widget refresh <id>`（或 `POST /api/apps/<id>/widgets/refresh`）即时刷新主屏卡片。
+
+## 3. 组件、交互预览与主屏装修闭环
+
+为任何应用制作或修改组件与预览页时，**必须走完整验收闭环**，严禁跳过任务单手写 HTML，也严禁为挂载组件重复新建应用：
+
+1. **打开任务单**：调用 `task_open(app_id, task, size)`（或 `<hearth-bin> task open <app_id> --task widget|preview|adapt [--size s|m|l|xl]`），读取实时应用事实、只读代理规则与可执行步骤；适配存量应用时，顺手通过 `app_set_meta` 补齐缺失的档案字段（`description`、`workdir`、`service_unit`、`integrations`）。
+2. **模板优先**：常规指标、列表与状态展示优先采用 `source=template`（`metric` / `list` / `status`），零 HTML、零溢出。
+3. **自由页面开发（`source=page`）**：
+   - 使用 `widget_scaffold` 生成对应尺寸或预览方向的 0 告警起步骨架；
+   - 主屏卡片保持**纯只读展示**（严禁放入 `<button>`、`<input>`、`<form>` 或出现滚动条），交互控件放入 `--as-preview`（空格/长按快览页，写操作仅做打开原应用的外链）；
+   - 颜色严格使用 Hearth 样式套件语义变量（`--t1`、`--t2`、`--t3`、`--accent`、`--ok`、`--warn`、`--bad`、`--card-2`、`--line-2`、`--track`），零硬编码色值（`#hex` / `rgb()` / `hsl()`），零外部 CDN/字体与 `http://` 资源引用；
+   - 先用 `widget_set`（`dry_run=true`）试写并清零静态告警后正式写入，再调用 `widget_shoot`（MCP 或 CLI）在无头 Chrome 中完成真实渲染与溢出测量，最后调用 `task_check` 验收（输出 `PASS`，或仅剩需用户配合的「等待密钥」「等待实测」即为完成）。

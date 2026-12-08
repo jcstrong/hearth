@@ -700,7 +700,7 @@ function CandidateEntries({ c }: { c: Candidate }) {
           void adoptAndCopyForAgent(c)
         }}
       >
-        采纳并复制给 agent
+        采纳并复制给 Agent
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void openCandidateSettings(c)}>
         应用设置…

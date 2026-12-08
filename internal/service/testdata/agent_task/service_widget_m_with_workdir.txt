@@ -1,52 +1,52 @@
-# Hearth 任务 · 给 nas-files 制作 M 尺寸组件（逻辑画布 436×212）
-Hearth 命令：/usr/local/bin/hearth。你走的是 CLI 路径：本会话没有 Hearth 的 MCP 工具，不要去找。
-agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、claude-code），每次写入的 --agent 都用它同一个。不要再读 `hearth agent-docs` 全文：本任务要的规则下面全有，确实缺再查 `hearth agent-docs --topic <主题>`（合法主题：publish, notify, layout, widgets, checks, preview, official, tasks, integrations）。
+# Hearth 任务 · 为 nas-files 制作 M 尺寸组件（逻辑画布 436×212）
+当前通道：你走的是 CLI（命令路径：/usr/local/bin/hearth），本会话未挂载 Hearth MCP，请直接执行下方命令。
+Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、openclaw），后续所有写命令的 --agent 参数保持一致；本文已包含本任务全部规则，无需通读 `hearth agent-docs` 全文（确需查阅特定章节时运行 `/usr/local/bin/hearth agent-docs --topic <主题>`，可选：publish, notify, layout, widgets, checks, preview, official, tasks, integrations）。
 
 ## 1. 应用事实（实时）
-- app_id: nas-files ｜ 类型: 本机服务 ｜ 健康: 运行中
-- 应用自身地址: 本机 http://127.0.0.1:8080/ ｜ 打开地址: http://192.168.1.10:8080/ ｜ 预览地址: 应用自身页面
-- 外链基地址: 主屏可能经 HTTPS（如 Tailscale）访问，页面内跳转外链优先使用外网 HTTPS 地址（无外网地址时再用打开地址）。
-- 代码目录: /home/user/apps/nas-files
-- 已有组件: 无
-- 目标尺寸: m 尺寸空闲
-- 建议组件名: status-m
-- 数据来源与集成: 无
-- 待补全档案: 说明、守护服务、数据来源（探查过程中顺手通过 app_set_meta / hearth app meta 补齐）
-- 预览状态: 未设置（空格预览放大应用卡片），方向 auto
-- 能力边界: 只读 GET/HEAD ｜ 卡片不可点击 ｜ 滚动=禁止
-- 应用自身提供什么接口 Hearth 不知道，要你自己探：curl 它的页面，找 fetch，先分清 GET 还是 POST
+- app_id: nas-files ｜ 类型：本机服务 ｜ 健康：运行中
+- 应用地址：本机 http://127.0.0.1:8080/ ｜ 打开地址：http://192.168.1.10:8080/ ｜ 预览地址：应用自身页面
+- 外链基地址：主屏可能经 HTTPS（如 Tailscale）访问，页面内跳转外链优先使用远程 HTTPS 地址（无远程地址时使用打开地址）。
+- 代码目录：/home/user/apps/nas-files
+- 已有组件：无
+- 目标尺寸：m 尺寸空闲
+- 建议组件名：status-m
+- 数据来源与集成：无
+- 待补全档案：说明、守护服务、数据来源（探查过程中顺手通过 `app_set_meta` / `hearth app meta` 补齐）
+- 预览状态：未设置（空格预览放大应用卡片），方向 auto
+- 能力边界：只读 GET/HEAD ｜ 卡片不可点击 ｜ 禁止滚动条
+- 上游接口探查：Hearth 不预置第三方应用接口定义，请先通过 `curl` 或应用页面请求确认上游接口是 GET 还是 POST。
 
-## 2. 数据通道（每个任务一样，先读）
-- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。
-- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/nas-files/integrations/<name>/proxy/<path>')（相对路径，仅限 kind=api 的 HTTP API，密钥由服务端注入）。只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST；kind=cli/local 仅作应用档案登记与跨会话上下文，不走代理。
-- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。
-- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知 API 密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 数据来源与集成」填写。
-- 传了 `--integration`（或 app_set_meta 传了 integrations）时是整份替换；若遗漏已有密钥的集成或去掉其鉴权方式，服务端会以 param_not_agent_writable 拦截（Agent 禁止清除已有密钥），请保留已有集成条目（留空 key 即可保留原密钥）。只改其他字段（如 `--preview-orientation`）不传 `--integration` 不会动已有集成和密钥。
-- 图片/海报优先走上游缩图或转码端点，避免原图过大拖慢渲染或超 8 MiB 上限。
-- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。
+## 2. 数据通道与安全边界
+- 沙箱隔离：组件页运行在沙箱 iframe 内（独立不透明源，无 Cookie 与 localStorage），无法直接跨域请求应用自身接口。
+- 唯一数据通道：页面内通过相对路径 `fetch('/api/apps/nas-files/integrations/<name>/proxy/<path>')` 请求 Hearth 只读代理（仅限 `kind=api` 的 HTTP 接口，密钥由服务端注入）。代理仅放行 GET/HEAD（OPTIONS 仅作预检），10 秒超时、8 MiB 上限；纯 POST 接口无法接入只读代理，请勿在页面内发起 POST；`kind=cli/local` 仅作应用档案登记与跨会话上下文，不走代理。
+- 交互边界：主屏卡片为纯只读展示（外层 `pointer-events: none`，卡内按钮无法接收点击），请勿放置交互控件；筛选、滚动与详情展示放入预览页（同样仅限 GET），写操作统一做成「打开应用」跳转链接。
+- 密钥红线：严禁在 HTML、URL 或回复中写入或打印明文密钥。若已知 API 密钥，可通过 `app_add_link` / `app_set_meta`（或 CLI `--integration-key-env` / `--integration-key`）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥时实现「待配置」占位态，提示用户前往「设置 › 应用详情 › 数据来源与集成」填写。
+- 集成更新保护：传入 `--integration`（或 `app_set_meta` 传入 `integrations`）为整份替换；若遗漏已有密钥的集成或清空其鉴权方式，服务端会以 `param_not_agent_writable` 拦截（Agent 禁止清除已存密钥），请保留原有条目（留空 `key` 即沿用原密钥）。仅修改其他字段时不传 `integrations` 不会改动已有集成与密钥。
+- 媒体优化：图片与海报优先请求上游缩略图或转码端点，避免加载原图拖慢渲染或超出 8 MiB 上限。
+- 模板拉取：`source=template` 的 `data_url` 由服务端抓取（支持 `127.0.0.1`，仅 GET、不带密钥、≤ 256 KiB、不跟随重定向）。
 
-## 3. 执行步骤（按顺序，命令可直接执行）
-0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片能表达，优先用 `--source template --template-kind metric|list|status --data-url ...`（零 HTML、零溢出）；需要自定义布局/视觉时再按下面 `source=page` 流程。
-1. 起步骨架（已通过 lint，在它之上改结构和字段）：
+## 3. 执行步骤（按顺序执行）
+0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片即可表达，优先使用 `--source template --template-kind metric|list|status --data-url ...`（零 HTML、零溢出）；需定制排版时再按下方 `source=page` 流程执行。
+1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：
    /usr/local/bin/hearth widget scaffold --size m --app nas-files > ./status-m.html
-   kit 变量/类名见第 4 节；要完整样式表：curl -s http://127.0.0.1:7700/w/_kit/kit.css（颜色变量的真实值在里面）
-2. 先探应用的接口与依赖；是 GET 就登记成集成（`/usr/local/bin/hearth app meta nas-files --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，并顺手补全 `--description` / `--workdir` / `--service-unit`），再 curl 代理路径确认字段形状。
-3. 试写：/usr/local/bin/hearth app widget set nas-files status-m --source page --sizes m --refresh 60 --file ./status-m.html --place-size m --agent <agent名> --dry-run --json
-   warnings 里只看 lint 行；有就按 fix_hint 改到清零，再去掉 --dry-run 正式写入（widget set 是整体替换，改已有组件时 source/sizes/refresh 要一起重发）。
-4. 真实渲染（推荐）：/usr/local/bin/hearth widget shoot nas-files status-m --size m（截图存在 ./hearth-shots/，溢出数字会存成实测报告；写之前也可用 --file ./status-m.html 本地预拍，不落库）。不要自己搭 Playwright/Chrome。
+   样式套件变量与类名见第 4 节；如需查看完整样式表：`curl -s http://127.0.0.1:7700/w/_kit/kit.css`
+2. 探查并登记数据来源：确认为 GET 接口后登记集成（`/usr/local/bin/hearth app meta nas-files --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对字段结构。
+3. 试写与正式安装：/usr/local/bin/hearth app widget set nas-files status-m --source page --sizes m --refresh 60 --file ./status-m.html --place-size m --agent <agent名> --dry-run --json
+   检查返回 `warnings` 中的 `lint` 项，按 `fix_hint` 修正至清零后，去掉 `--dry-run` 正式写入（`widget set` 为整份声明替换，更新时需一并传入 `source`/`sizes`/`refresh`）。
+4. 真实渲染（推荐）：/usr/local/bin/hearth widget shoot nas-files status-m --size m（截图保存在 `./hearth-shots/`，测量结果自动回写为实测报告；写入前也可用 `--file ./status-m.html` 本地预检）。请勿自行搭建 Playwright 或外部浏览器环境。
 5. 校验收口：/usr/local/bin/hearth task check nas-files status-m
-6. 汇报：change_id、组件名、预览地址、check 结果、需要用户做的事。
+6. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。
 
-## 4. 本任务必须遵守（M）
-- 画布 436×212；页面按 width:100%/flex 填满，不要写固定 px 宽高；html,body 已 overflow:hidden；flex 里的 nowrap 文本要加 min-width:0。
-- 颜色只用 kit 变量：--t1 --t2 --t3（文字）、--accent、--ok --warn --bad（状态）、--card-2 --line-2 --track（面和线）。禁止 #hex/rgb()/hsl()；半透明用 color-mix(in oklch, var(--accent) 18%, transparent)。
-- 可用类：.w .wh .meta .hero .lead .capn .bar .list .row .m .foot .chip .stats .dot .kpis .kpi .panel .split .skel；变量 --font --pad --hero。
-- 不外链 CDN/字体/样式/脚本；`<img src>` 仅允许同源代理、托管相对路径或公共 `https://` 媒体图（禁止 `http://` 与本机/私网 IP）；不要 overflow:auto/scroll；不要无限循环动画。
-- 排版铁律 1（Bento 分区与尺寸构图）：拒绝裸文字单列堆砌，善用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）分区——S 为「主焦点 + 底部 2 列微指标/进度条」（禁中段大片死白）；M 严禁通栏单列竖排纯文本，必须横向展开（`.split` 左主焦点+右 2×2 `.kpis`，或 2×2 / 4 列 Bento 矩阵）；L/XL 为多模块驾驶舱（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。
-- 排版铁律 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字/比值/百分比（如 `45/58`、`23%`、`68ms`），英文 ID/节点名等文本主状态改用 `.lead`（`18–22px`）或放入副标题/胶囊（`.chip`）；`--bad`/`--warn` 仅点缀具体异常项（圆点、胶囊或单个异常 `.kpi`），严禁整行混合文本全刷红，顶栏状态点须与文案语义一致。
-- 排版铁律 3（防裁切与等宽数字）：单行文本与 flex/grid 子项配 `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`，纵向弹性区 `flex:1; min-height:0`，数字/时间用 `font-variant-numeric: tabular-nums`。
-- 排版铁律 4（兜底态与只读边界）：加载/空态/401 缺密钥皆有简洁占位态，主屏卡片严禁放 `<button>/<input>/<form>` 等交互控件。
-- 组件名 [a-z0-9][a-z0-9-]{0,31}。
+## 4. 尺寸与排版规范（M）
+- 画布与弹性尺寸：基准画布 436×212，页面用 `width: 100%` 与 flex 填满容器，不写超出画布的固定像素宽高；`html, body` 默认 `overflow: hidden`；flex 单行文本容器须加 `min-width: 0`。
+- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent`（强调）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line-2` `--track`（底面与线条）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
+- 预置类名与变量：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与字体变量 `--font` `--pad` `--hero`。
+- 资源与动效限制：禁止外链 CDN、外部字体、外部样式或脚本；`<img src>` 仅限同源代理路径、托管包相对路径或公开 `https://` 媒体图（禁止 `http://` 与内网 IP）；卡片禁止 `overflow: auto/scroll`；禁止无限循环动画。
+- 排版规范 1（Bento 分区与尺寸构图）：避免裸文字单列堆叠，利用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）划分层次——S 为「主焦点 + 底部双列微指标或进度条」；M 严禁通栏单列竖排纯文本，须横向展开（`.split` 左主焦点 + 右 2×2 `.kpis`，或横向矩阵）；L/XL 采用多模块组合（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。
+- 排版规范 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字、比值或百分比（如 `45/58`、`23%`、`68ms`），节点名或英文状态词改用 `.lead`（`18–22px`）或胶囊标签（`.chip`）；`--bad` / `--warn` 仅点缀具体异常项（状态圆点、胶囊或单项异常值），避免整行文字刷红，顶栏状态点须与正文状态一致。
+- 排版规范 3（防裁切与等宽数字）：单行文本与 flex/grid 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，纵向弹性区设 `flex: 1; min-height: 0`，数字与时间加 `font-variant-numeric: tabular-nums`。
+- 排版规范 4（兜底态与只读边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态，主屏卡片严禁放 `<button>` / `<input>` / `<form>` 等交互控件。
+- 组件命名规范：`[a-z0-9][a-z0-9-]{0,31}`。
 
 ## 5. 完成标准
-`task check` 输出 PASS，或只剩「等待实测」「等待密钥」两类时即可结束；同一错误出现两次就停下来问用户。
+`task check`（或 `task_check`）输出 `PASS`，或仅剩「等待实测」「等待密钥」两类等待项时即可交付；同一错误重复出现两次请停下询问用户。

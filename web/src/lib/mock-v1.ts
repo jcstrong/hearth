@@ -771,30 +771,32 @@ export function agentPromptText(appId: string, name: string, task: AgentPromptTa
   let mcpCall: string
   if (task === 'widget') {
     const sz = size === undefined || size === '' ? 'm' : size
-    title = `【Hearth 任务】给应用 ${name}（${appId}）制作 ${sz.toUpperCase()} 尺寸组件。`
+    title = `【Hearth 任务】为应用「${name}」（${appId}）制作 ${sz.toUpperCase()} 尺寸主屏组件`
     open = `task open ${appId} --task widget --size ${sz}`
     mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="widget", size=${JSON.stringify(sz)})`
   } else if (task === 'preview') {
-    title = `【Hearth 任务】给应用 ${name}（${appId}）制作交互预览页。`
+    title = `【Hearth 任务】为应用「${name}」（${appId}）制作交互预览页`
     open = `task open ${appId} --task preview`
     mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="preview")`
   } else {
-    title = `【Hearth 任务】给应用 ${name}（${appId}）继续制作或适配这个应用。`
+    title = `【Hearth 任务】为应用「${name}」（${appId}）评估或完善组件与预览`
     open = `task open ${appId} --task adapt`
     mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="adapt")`
   }
   return [
     title,
-    '这是 Hearth（个人主屏与应用底座）交给你的任务。',
     '',
-    '第 1 步（按优先级选通一种入口并打开任务）：',
-    `- MCP 优先：若已挂载 Hearth MCP（mcp__hearth__*），直接调用 ${mcpCall}。`,
-    `- 本机 CLI：若在本机且可执行，直接运行 ${MOCK_AGENT_EXE} ${open}。`,
-    `- 跨机 SSH 自愈：若你在用户电脑上，先静默探测已有 ~/.ssh/config（优先 Host hearth）或 Tailscale SSH：ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true；已通则把这次用过的别名或 user@host 当作 <target>，后面一律用它：直接通过 SSH 挂载 MCP（claude mcp add hearth -- ssh <target> ${MOCK_AGENT_EXE} mcp）或执行 ssh <target> ${MOCK_AGENT_EXE} ${open}。若未通，严禁索要服务器密码或明文密码登录：只询问 <user>@<host>，检查/生成 ~/.ssh/id_ed25519，自动在 ~/.ssh/config 写入 Host hearth 块（此后 <target> 就是 hearth），然后只给用户一行命令在自己终端执行：ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>；用户确认后复测免密登录并继续。`,
+    '请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：',
     '',
-    '第 2 步：严格按 task_open / task open 返回的步骤执行，不要跳步、不要另起方案；出错按 fix_hint 修正，同一错误出现两次就停下来问我。',
-    '不要联网搜索 Hearth、不要读 Hearth 源码、不要自己搭浏览器测试环境。',
-    '所有 Hearth 命令、能力限制和上游字段一律以 task_open / task open 实时输出和本次实测为准，不要沿用历史记忆或外部技能里的 Hearth 规则。',
+    '1. 选通入口并打开任务单（按优先级三选一）：',
+    `   - 已挂载 MCP（存在 \`mcp__hearth__*\` 工具）：直接调用 \`${mcpCall}\`。`,
+    `   - 宿主机本机 CLI：直接运行 \`${MOCK_AGENT_EXE} ${open}\`。`,
+    `   - 跨机 SSH：先静默探测已有 \`~/.ssh/config\`（优先 \`Host hearth\`）或 Tailscale SSH：\`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true\`。接通后将该别名或 \`user@host\` 作为 \`<target>\`，挂载跨机 MCP（\`claude mcp add hearth -- ssh <target> ${MOCK_AGENT_EXE} mcp\`）或执行 \`ssh <target> ${MOCK_AGENT_EXE} ${open}\`。若未免密接通，严禁在对话中索要服务器密码：仅询问 \`<user>@<host>\`，按需生成 \`~/.ssh/id_ed25519\` 并在 \`~/.ssh/config\` 追加 \`Host hearth\` 块（此后 \`<target>\` 即为 \`hearth\`），只给我一行 \`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>\` 在本地终端执行，确认后复测继续。`,
+    '',
+    '2. 严格遵循任务单闭环交付：',
+    '   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。',
+    '   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。',
+    '   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。',
     '',
     '我的需求：',
   ].join('\n')
@@ -817,18 +819,18 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
     `- Hearth 二进制路径：${exe}`,
   ].join('\n')
   const sshSelfHeal = [
-    `1. 优先确认是否已挂载 Hearth MCP（\`mcp__hearth__*\` 工具存在）或就在这台宿主机本机运行（可执行 \`${exe}\`）。`,
-    '2. 若你在我的个人电脑（非宿主机）上，先静默探测已有 `~/.ssh/config`（优先 `Host hearth` 别名）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。已通则把这次用过的别名或 `user@host` 当作 `<target>`，直接执行第 4 步，不要打扰我。',
-    '3. 若 SSH 尚未免密打通，**严格红线：严禁在对话中索要服务器密码或执行明文密码登录**：',
-    '   - 若还不知道目标地址，只向我询问 `<user>@<host>`；',
-    '   - 检查 `~/.ssh/id_ed25519.pub`，没有就运行 `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；',
-    '   - 在 `~/.ssh/config` 自动追加 `Host hearth` 块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`；此后 `<target>` 就是 `hearth`）；',
-    '   - 只给我唯一一行命令让我在自己终端敲一次：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；',
-    '   - 等我回复「好了」后，自动复测 `ssh -o BatchMode=yes hearth true`。',
-    '4. 连接打通后，优先把 Hearth 挂成 MCP 方便后续对话直接调用：',
-    `   - 本机：\`${mcpLocal}\``,
+    `1. 确认本机或已挂载通道：若已存在 \`mcp__hearth__*\` 工具，或你就在这台宿主机本机运行（可执行 \`${exe}\`），直接跳至第 4 步。`,
+    '2. 跨机静默探测：若你在我的个人电脑上，先探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，直接执行第 4 步。',
+    '3. 免密自愈（**严禁在对话中索要服务器密码或明文密码登录**）：',
+    '   - 若未知目标地址，仅向我询问 `<user>@<host>`；',
+    '   - 检查 `~/.ssh/id_ed25519.pub`，缺失则执行 `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；',
+    '   - 在 `~/.ssh/config` 追加 `Host hearth` 配置块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`，此后 `<target>` 即为 `hearth`）；',
+    '   - 只给我唯一一行命令在本地终端执行：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；',
+    '   - 等我确认后，复测 `ssh -o BatchMode=yes hearth true`。',
+    '4. 挂载 MCP 并自检：',
+    `   - 宿主机本机：\`${mcpLocal}\``,
     `   - 跨机 SSH：\`claude mcp add hearth -- ssh <target> ${exe} mcp\``,
-    `   完成后调用一次 \`app_list\`（或 \`${exe} app list\`）确认接入成功并向我汇报。`,
+    `   完成后调用一次 \`app_list\`（或 \`${exe} app list\`）确认接入就绪并向我汇报。`,
   ].join('\n')
 
   return {
@@ -841,27 +843,31 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
     mcp_command_ssh: mcpSSH,
     skill_command: skillCmd,
     connect_prompt: [
-      '请帮我把你连接到我的 Hearth（个人主屏与应用底座），以后我让你做个人网页、小工具或仪表盘时，都直接托管到这台 Hearth 上。',
+      '【Hearth 接入】连接我的个人主屏与应用运行底座',
       '',
+      '请连接到我的 Hearth，后续我让你开发个人网页、巡检看板或小工具时，均默认托管到这台主机上。',
+      '',
+      '宿主机信息：',
       hostBlock,
       '',
-      '请按以下顺序自动完成接入与自检：',
+      '接入与自检步骤：',
       sshSelfHeal,
     ].join('\n'),
     publish_prompt: [
-      '【Hearth 任务】在我的 Hearth 上构建并发布一个自建应用（支持把零散 API、本机 CLI/脚本或想法做成网页应用与主屏卡片）。',
+      '【Hearth 任务】构建并发布一个自建网页应用',
       '',
+      '宿主机信息：',
       hostBlock,
       '',
-      '接入方式（先选通一种）：',
+      '一、选通接入通道',
       sshSelfHeal,
       '',
-      '构建与发布规范：',
-      `- 静态站点用 \`app_publish\`（\`static_path\`）或 \`${exe} app publish --static <dir> --name "<Name>"\`；带后端的服务只监听 \`127.0.0.1:<port>\` 并用 \`app_publish\` / \`hearth app publish --port <port>\` 发布。`,
-      '- 完整建档：发布或完善应用时，一并填齐 `description`、`workdir`、`service_unit`（若有 systemd 单元）、`icon` 及全部 `integrations`（支持 `api` / `cli` / `local` 三类数据来源，便于后续在 Hearth 中直接查看成分并跨会话维护）。',
-      '- 预览地址 `preview_url` 统一填 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP / Tailscale HTTPS 自动重写）；若使用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。',
-      '- 顺手给新应用配一个伴生主屏组件（优先 `source=template` 的 `metric`/`list`/`status`，需要自定义视觉时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check`）。',
-      '- 通知直觉与有状态提醒范式：若应用带**有效期/续期、阈值巡检或慢任务**，主动用具体默认方案提议一次是否接入 Hearth 通知（纯计算/静态工具勿打扰）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本宿主机 `127.0.0.1` 轻量单文件服务（共享本地状态文件 + `/api/hearth/summary` + 同进程 Ticker），严禁在客户端电脑建定时任务；发信优先走宿主机 `hearth notify send --app <id> --dedupe-key <key>`，传相对 `url`（如 `/?renew=1`），并在 `notify_note` 写清触发规则。',
+      '二、构建与发布规范',
+      `- 托管方式：静态站点在宿主机生成目录后调用 \`app_publish\`（\`static_path\` 须为宿主机绝对路径）或 \`${exe} app publish --static <宿主机目录> --name "<名称>" --agent <agent名>\`；带后端服务仅监听 \`127.0.0.1:<port>\`，配置宿主机 systemd 常驻后调用 \`app_publish\` 或 \`${exe} app publish --port <port> --name "<名称>" --agent <agent名>\` 发布。`,
+      '- 完整建档：发布时一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有 systemd 单元）、`icon` 及 `integrations`（支持 `api` / `cli` / `local` 三类数据来源）。',
+      '- 预览地址：`preview_url` 统一填本机 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP 与 Tailscale HTTPS 自动重写）；若启用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。',
+      '- 伴生卡片：顺手为新应用配一张主屏组件（优先用 `source=template` 的 `metric` / `list` / `status`；需定制排版时严格走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check` 闭环）。',
+      '- 通知与有状态提醒：若应用涉及**到期续期、阈值告警或慢任务**，主动用具体默认方案询问一次是否接入 Hearth 通知（纯计算/静态工具免问）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本机 `127.0.0.1` 轻量守护服务（共享本地状态文件 + `/api/hearth/summary` + 同进程定时检查），严禁在客户端电脑建定时任务；发信优先用宿主机 `hearth notify send --app <id> --dedupe-key <key>`，传入相对 `url`（如 `/?renew=1`），并在 `notify_note` 写明触发规则。',
       '',
       '我想做的应用：',
     ].join('\n'),

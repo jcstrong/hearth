@@ -960,7 +960,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       : ''
   const fitNote =
     level === 'tiny'
-      ? '文字会明显偏小。建议让 agent 为这个尺寸制作组件。'
+      ? '文字会明显偏小。建议让 Agent 为这个尺寸制作组件。'
       : level === 'large'
         ? '放大得比较多，页面会发虚；把选框拉大一些会更清楚。'
         : mode === 'free'

@@ -90,7 +90,7 @@ function HowTo() {
     <section className="st-sec">
       <SectionHead title="接入方式" />
       <div className="st-card">
-        <Lead icon={<CodeIcon />} title="接入方式" desc="网页、脚本与 agent 都走 Hearth 的统一通知入口" onClick={() => setOpen((v) => !v)} open={open} />
+        <Lead icon={<CodeIcon />} title="接入方式" desc="网页、脚本与 Agent 都走 Hearth 的统一通知入口" onClick={() => setOpen((v) => !v)} open={open} />
         {open && (
           <div className="st-sub nv-how">
             <div className="st-ds">每个应用有自己的「通知 key」，发布时只显示一次：</div>

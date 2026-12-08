@@ -184,8 +184,8 @@ function EmptyDetail({
           <span>{reason ?? '打开预览并框选；适合低频或按天刷新的信息'}</span>
         </button>
         <button type="button" className="st-source-option" onClick={() => copyAgentPrompt(appId, 'widget', size, '已复制组件需求')}>
-          <b>让 agent 制作组件</b>
-          <span>复制需求；由 agent 决定结构化模板或自由组件页</span>
+          <b>让 Agent 制作组件</b>
+          <span>复制需求；由 Agent 决定结构化模板或自由组件页</span>
         </button>
       </div>
       <p className="st-note ap-note">添加后只登记组件，不改变主屏已有位置；在卡片右键「显示为」切换尺寸。</p>
@@ -274,7 +274,7 @@ function WidgetDetail({
         <div className="st-detail-line">
           <span className="st-lb">模板</span>
           <span className="st-val">
-            {templateText(decl.template?.kind)} · 由 agent 按需求配置
+            {templateText(decl.template?.kind)} · 由 Agent 按需求配置
           </span>
           <StatusPill badge={templateMeasuredBadge(check, row.size)} />
         </div>
@@ -287,7 +287,7 @@ function WidgetDetail({
         {actions(
           <>
             <button type="button" className="btn sm" onClick={copyRequest}>
-              复制给 agent 的修改要求
+              复制给 Agent 的修改要求
             </button>
             <button type="button" className="btn sm" onClick={refresh}>
               <RefreshIcon />
@@ -318,7 +318,7 @@ function WidgetDetail({
       {actions(
         <>
           <button type="button" className="btn sm" onClick={copyRequest}>
-            复制给 agent 的修改要求
+            复制给 Agent 的修改要求
           </button>
           <button type="button" className="btn sm" disabled={!canPreview} title={canPreview ? undefined : '当前布局的主屏上没有这个应用的块'} onClick={onPreview}>
             查看组件
@@ -356,7 +356,7 @@ function PreviewPageDetail({
   const decl = row.decl
   const check = useWidgetCheck(app.id, decl)
   const findings = check?.lint?.findings ?? []
-  const copyRequest = (): void => copyAgentPrompt(app.id, 'preview', undefined, '已复制给 agent 的提示词')
+  const copyRequest = (): void => copyAgentPrompt(app.id, 'preview', undefined, '已复制给 Agent 的提示词')
   const whyNot = !row.used ? '预览地址没有指向这个页面，空格预览不会显示它' : canPreview ? null : '当前布局的主屏上没有这个应用的块'
   return (
     <div className="st-widget-detail">
@@ -371,7 +371,7 @@ function PreviewPageDetail({
       {actions(
         <>
           <button type="button" className="btn sm" onClick={copyRequest}>
-            复制给 agent 的修改要求
+            复制给 Agent 的修改要求
           </button>
           <button type="button" className="btn sm" disabled={whyNot !== null} title={whyNot ?? undefined} onClick={onPreview}>
             查看组件
@@ -465,9 +465,9 @@ function EmbedCheckLine({ appId, name, app }: { appId: string; name: string; app
           <button
             type="button"
             className="btn sm pri"
-            onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 agent 的提示词')}
+            onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 Agent 的提示词')}
           >
-            改让 agent 制作同源预览
+            改让 Agent 制作同源预览
           </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
             打开应用

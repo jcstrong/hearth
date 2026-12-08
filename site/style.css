@@ -1,6 +1,6 @@
 /* Hearth landing page.
  * Tokens are lifted from the product's default theme (ink · auto · tonal),
- * see docs/design/uikit-spec.md §3.7 and docs/视觉与交互规范.md. */
+ * see docs/design/uikit-spec.md §3.7 and docs/design-system.md. */
 
 :root {
   --r: 12px;

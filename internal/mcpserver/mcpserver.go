@@ -32,16 +32,14 @@ func New(get Provider) *mcp.Server { return newServer(get, nil) }
 // serverInstructions is the initialize-response instructions: what Hearth
 // is and the order of work, so an agent that has never seen Hearth starts
 // with task_open instead of reading the whole agent-docs.
-const serverInstructions = `Hearth is the home screen for the user's machine: the apps on it, and the widgets and previews on their cards.
-Before making or changing a widget or preview page, call task_open with the app_id, the task (widget | preview | adapt) and the size (s|m|l|xl): it returns the app's live facts, the data-channel rules and the steps as ready-to-run commands. Follow them.
-Start every page from widget_scaffold - it passes every lint check of the size.
-Measure rendered cards in real Chrome with widget_shoot before finishing with task_check.
-A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key you do not have is the user's to fill in, and so is a measurement when widget_shoot found no Chrome.
-Never create a new app just to attach a widget; use widget_set on the existing app_id.
-API keys are write-only: pass a key the user already gave you through app_publish, app_add_link or app_set_meta (CLI --integration-key / --integration-key-env), never into a page, a URL or your reply; you can neither read nor clear a saved key.
-When publishing or adapting an app, record full metadata (description, workdir, service_unit if any, and api/cli/local integrations) so Hearth keeps a complete app profile.
-For personal tools with expiry, renewal, thresholds, or slow async jobs, proactively suggest Hearth notifications once with a concrete default schedule, and record notify_note. Never use browser localStorage for cross-device reminder state or create scheduled jobs on a remote client laptop.
-On error, do what fix_hint says; do not retry in a loop.`
+const serverInstructions = `Hearth 是用户 24 小时开机主机上的个人主屏与微应用运行底座，统一承载自建网页托管、多尺寸实时组件、空格交互预览与通知中心。
+1. 组件与预览闭环：为任何应用制作或修改主屏组件与交互预览前，必须先调用 task_open(app_id, task, size)（task 取 widget | preview | adapt，size 取 s|m|l|xl），严格遵循其返回的实时应用事实、只读代理规则与可执行步骤。
+2. 骨架与实测验收：自定义 HTML 页面一律从 widget_scaffold 起步（0 静态告警）；写入后必须调用 widget_shoot 在无头 Chrome 中真实渲染测量，最后调用 task_check 验收。仅当 task_check 返回 PASS，或仅剩「等待密钥」「等待实测」（未知密钥需用户填写，widget_shoot 未找到 Chrome 时实测交由用户打开主屏完成）时任务才算完成。
+3. 严禁重复建应用：切勿为挂载组件而通过 app_publish 或 app_add_link 新建应用，直接在已有 app_id 上调用 widget_set。
+4. 密钥只写红线：API 密钥一律只写不读。用户已提供的密钥通过 app_publish、app_add_link 或 app_set_meta（CLI --integration-key / --integration-key-env）只写式存入服务端，严禁写入 HTML、URL 或对话回复；已存密钥无法读回明文，也禁止由 Agent 清除。
+5. 完整应用建档：发布或适配应用时，一并填齐 description、workdir（宿主机绝对路径）、service_unit（若有）及 api/cli/local 数据来源（integrations）。
+6. 通知与有状态提醒：涉及到期续期、阈值告警或慢任务的个人工具，主动给出一套默认方案询问用户一次是否接入 Hearth 通知并记录 notify_note；严禁用浏览器 localStorage 存跨端提醒状态，也严禁在远程客户端电脑上创建定时任务。
+7. 错误处理：遇到报错按返回的 fix_hint 修正参数，不要盲目循环重试。`
 
 // newServer builds the server. A gate makes its calls run one at a time, in
 // wire order; the transport has to be wrapped with the same gate.
@@ -73,7 +71,7 @@ func newServer(get Provider, gate *callGate) *mcp.Server {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_unpublish",
 		Description: "Remove an app published through Hearth and the tailscale serve entry Hearth created for it. " +
-			"Entries Hearth did not create are never touched. The app then sits under「添加应用 › 已删除」until the user restores it, " +
+			"Entries Hearth did not create are never touched. The app then sits under「添加应用 › 发现 · 未采纳」until the user restores it, " +
 			"and a discovery candidate of its service stays with it rather than being found again. " +
 			"Set keep_serve=true to only delete the record, " +
 			"or dry_run=true to report what would be removed without changing anything. Takes agent like every write tool.",

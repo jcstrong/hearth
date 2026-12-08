@@ -181,13 +181,14 @@ func TestAgentDocsTopics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	headings := map[string]string{
+		"publish": "## 在本机发布网页应用", "notify": "## 发送通知与有状态提醒",
+		"layout": "## 主屏布局、外观与工具总览", "widgets": "## 主屏多尺寸组件规范",
+		"checks": "## 托管页静态检查与浏览器实测", "preview": "## 交互预览页规范",
+		"official": "## 内置官方应用", "tasks": "## Agent 任务闭环工具", "integrations": "## 数据来源与只读代理集成",
+	}
 	for _, topic := range agentDocTopicNames {
-		heading := map[string]string{
-			"publish": "## Publishing web apps", "notify": "## Sending notifications",
-			"layout": "## Decorating the home screen", "widgets": "## Size pages on the home screen",
-			"checks": "## Checks on a page Hearth hosts", "preview": "## The interactive preview",
-			"official": "## Official apps", "tasks": "## Agent tasks", "integrations": "## Integrations",
-		}[topic]
+		heading := headings[topic]
 		if !strings.Contains(full, heading) {
 			t.Errorf("full docs lack the %s heading", topic)
 		}
@@ -202,12 +203,7 @@ func TestAgentDocsTopics(t *testing.T) {
 			if other == topic {
 				continue
 			}
-			otherHeading := map[string]string{
-				"publish": "## Publishing web apps", "notify": "## Sending notifications",
-				"layout": "## Decorating the home screen", "widgets": "## Size pages on the home screen",
-				"checks": "## Checks on a page Hearth hosts", "preview": "## The interactive preview",
-				"official": "## Official apps", "tasks": "## Agent tasks", "integrations": "## Integrations",
-			}[other]
+			otherHeading := headings[other]
 			if strings.Contains(out, otherHeading) {
 				t.Errorf("--topic %s leaks %q", topic, otherHeading)
 			}

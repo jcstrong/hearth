@@ -677,28 +677,23 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"--static <path>", "the last 3 are kept",
-		"Migration only:", "http://127.0.0.1:7700/bark",
+		"--static <宿主机路径>", "保留最近 3 个版本",
+		"存量 Bark 脚本兼容迁移：", "http://127.0.0.1:7700/bark",
 		"app_set_meta", "app_add_link", "hearth app widget clear-crop <id> <name> --size s|m|l|xl",
-		"## Size pages on the home screen (Hearth)",
-		"## Integrations (Hearth)",
+		"## 主屏多尺寸组件规范（Hearth）",
+		"## 数据来源与只读代理集成（Hearth）",
 		"/w/_kit/kit.css",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)
 		}
 	}
-	if strings.Contains(out, "Existing code that talks to a Bark server") {
-		t.Error("the old migration bullet must be replaced")
-	}
-	// Nothing is promised ahead of the build: the old text spoke of a
-	// cropping screen and a clickable preview that did not exist, of a draft
-	// data shape, of a ctx=preview parameter no page sends, and of the canvas
-	// as if a page were drawn to it as it is.
 	for _, gone := range []string{
+		"Existing code that talks to a Bark server",
 		"The user can crop a", "preview supports clicking and scrolling", "still being built",
 		"a first draft, to be confirmed by the user", "low-frequency / daily refresh",
 		"[&ctx=preview]", "no scrollbars or idle animations",
+		"cannot be deleted", "cannot be replaced or\n  removed",
 	} {
 		if strings.Contains(out, gone) {
 			t.Errorf("agent-docs still says %q", gone)
@@ -707,8 +702,8 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	// Widgets come from widget_set alone, on any app, and a call replaces the
 	// whole declaration.
 	for _, want := range []string{
-		"Widgets are no longer declared through", "neither takes them any more",
-		"A call replaces the whole declaration", "at most 8 widgets", "60–86400",
+		"已不再接受组件声明", "传入 widgets 会直接报错",
+		"完整替换该组件声明", "最多声明 8 个组件", "60–86400",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)
@@ -717,12 +712,12 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	// A page region: the agent registers the address, the user frames the
 	// region, and the agent may only take one away.
 	for _, want := range []string{
-		"You register the address (url) and the", "The region is not yours to set", "region-<size>",
-		"A size without one shows the", "the 16px strip", "X-Frame-Options or frame-ancestors",
-		"15 seconds after it was asked for", "Never pass or guess a region",
-		"widget_clear_crop (hearth app widget clear-crop <app_id>", "「嵌入地址变了，已有的框选不再保留」",
+		"登记目标地址（url）与尺寸（sizes）", "裁剪坐标不由 Agent 设定", "region-<size>",
+		"未框选尺寸回退为放大图标", "16px 更新时间条", "X-Frame-Options 或 frame-ancestors",
+		"超过 15 秒未加载完成", "严禁猜测或传入裁剪坐标",
+		"widget_clear_crop（hearth app widget clear-crop <app_id>", "「嵌入地址变了，已有的框选不再保留」",
 		"preview_only: true", "embed_self_forbidden", "已框选 s、m",
-		"embed.remote_url (HTTPS)", "mixed-content blocking",
+		"embed.remote_url", "混合内容拦截",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)
@@ -731,10 +726,10 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	// A template: fetched by Hearth, what the card shows without data, and
 	// the shape as fixed.
 	for _, want := range []string{
-		"hearth serve fetches data_url when it starts", "carry no key or token", "redirects are not followed",
-		"tried again after 15 seconds", "reloads after 12 seconds", "reloads after 60 seconds",
-		"更新失败 · <time>", "widescreen xl layout", "two columns for metric", "two columns for list", "left bar and right column for status",
-		"only on phone is xl drawn", "Data shape. Fields may be added, never renamed or removed.",
+		"启动时立即拉取一次 data_url", "URL 不得携带密钥", "不跟随 3xx 重定向",
+		"15 秒起指数退避", "12 秒后自动重载", "60 秒后自动重载",
+		"更新失败 · <time>", "宽屏双栏版式", "metric 双栏", "list 双栏", "status 左主条右列表",
+		"仅手机端 xl 按 l 版式渲染", "JSON 数据格式契约（字段只增不删改",
 		`metric {"label":"…","value":"12","unit":"天","caption":"…","progress":0.8}`,
 		`list   {"items":[{"title":"…","meta":"…","image":"https://…"}]}`,
 		`status {"title":"…","states":[{"label":"…","state":"ok|warn|bad"}]}`,
@@ -747,9 +742,9 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	// A page: both ways of hosting, multi-file static serving, the kit,
 	// and the logical canvas scaling.
 	for _, want := range []string{
-		"hosting=hearth", "hosting=app", "/hearth/widget/<name>", "last 3 versions are kept",
+		"hosting=hearth", "hosting=app", "/hearth/widget/<name>", "保留最近 3 个版本",
 		`sandbox="allow-scripts"`, "GET /w/{app_id}/{name}/{path...}", `<base href="/w/{app_id}/{name}/">`,
-		"relative paths (served from /w/{app_id}/{name}/<path>",
+		"相对路径引用（对应 /w/{app_id}/{name}/<path>",
 		"--t1, --t2", "--scrim / --plate", "--font, --pad and --hero",
 		".w .wh .mini .meta .hero .capn .foot .bar .stats .spark .list .row .x .m",
 		"m 436x212, l 436x436, xl 884x436", "436x436", "width: 100% or flex",
@@ -762,12 +757,12 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	// The interactive preview: read in app_context.preview, looked at with
 	// app_preview_check, set through app_set_meta.
 	for _, want := range []string{
-		"## The interactive preview (Hearth)", "app_context.preview", "preview.source",
-		"default   no address", "external  an http(s) address outside Hearth", "hosted    a page Hearth hosts for the app",
-		"app_preview_check (hearth app", "preview-check <id> [--from <origin>] [--json]) asks the page", "unreachable is no verdict",
-		"app_set_meta preview_url and preview_orientation", "--preview-url <url> --preview-orientation auto|portrait|landscape",
-		"preview_not_embeddable", "hearth app preview-check <id> [--from <origin>] [--json]   whether the page",
-		"pass the origin the home screen is", "hearth app meta --preview-from <origin>, repeatable",
+		"## 交互预览页规范（Hearth）", "app_context.preview", "preview.source",
+		"default   未设置预览地址", "external  外部 http(s) 地址", "hosted    Hearth 为该应用托管的同源预览页",
+		"app_preview_check（hearth app preview-check <id> [--from <origin>] [--json]）", "unreachable 不代表禁止嵌入",
+		"app_set_meta 的 preview_url 与 preview_orientation", "--preview-url <url> --preview-orientation auto|portrait|landscape",
+		"preview_not_embeddable", "hearth app preview-check <id> [--from <origin>] [--json]",
+		"--preview-from <origin>",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)
@@ -775,18 +770,18 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 	}
 	// The checks on a hosted page, and what browsers measure.
 	for _, want := range []string{
-		"Checks on a page Hearth hosts", "on a dry run too",
-		"lint <code> @ <file>:<line>：<message>。怎么改：<fix_hint>", "at most 50 lines",
+		"托管页静态检查（Static Lint）", "含 dry_run 试写",
+		"lint <code> @ <file>:<line>：<message>。怎么改：<fix_hint>", "最多返回 50 行",
 		"hardcoded_color", "oversize_width", "oversize_height", "scrollbar",
 		"external_font", "external_resource", "idle_animation",
-		"are not checked", "it does not check again",
-		"What browsers measure", "/w/_kit/kit.js", "embed page regions are neither injected",
+		"不跑静态检查", "不重复检查",
+		"浏览器与无头渲染实测（Browser Measurement）", "/w/_kit/kit.js", "embed 页面区域不注入也不测量",
 		"scrollWidth - clientWidth (overflow_x)", "scrollHeight - clientHeight (overflow_y)",
 		`postMessage (type: "hearth:widget-report")`, "POST /api/apps/{id}/widgets/{name}/reports",
-		"desktop / tablet / phone", "throttled to at most once per minute per widget",
-		"widget_reports (the latest report per size and", "task_check's measurement lines", "marked stale",
+		"desktop / tablet / phone", "每组件每分钟最多节流上报一次",
+		"widget_reports", "task_check 的实测行", "标记为 stale",
 		"pointer-events: none", "Kit class quick reference", "Access-Control-Allow-Origin: null",
-		"Completion checklist", "auth_kind",
+		"Completion Checklist", "auth_kind",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("agent-docs lacks %q", want)

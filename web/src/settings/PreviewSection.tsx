@@ -126,7 +126,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
   const copyForAgent = (): void => {
     void copyAsyncText(() => api.agentPrompt(app.id, 'preview'))
       .then(({ ok, text }) => {
-        if (ok) showToast('已复制给 agent 的提示词')
+        if (ok) showToast('已复制给 Agent 的提示词')
         else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
       })
       .catch(toastError)
@@ -143,7 +143,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
         right={
           <button type="button" className="btn sm" onClick={copyForAgent}>
             <CopyIcon />
-            复制给 agent
+            复制给 Agent
           </button>
         }
       />
@@ -206,11 +206,11 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
                   </div>
                 ) : mixed === 'blocked' ? (
                   <div className="st-fe">
-                    {PREVIEW_MIXED_TEXT}，或点右上角「复制给 agent」生成同源托管预览页
+                    {PREVIEW_MIXED_TEXT}，或点右上角「复制给 Agent」生成同源托管预览页
                   </div>
                 ) : hosted ? (
                   <div className="st-subhint">
-                    <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 agent 用集成 API 生成交互预览
+                    <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 Agent 用集成 API 生成交互预览
                   </div>
                 ) : (
                   <div className="st-subhint">未设置时，空格预览显示应用卡片或组件</div>
