@@ -218,7 +218,12 @@ func (s *Store) GetAppByNotifyKey(ctx context.Context, key string) (App, error) 
 }
 
 // FindRecentDedupe returns the newest notification for appID with dedupeKey
-// created at or after since (unix seconds), or false if none exists.
+// created at or after since (unix seconds) that stands in the way of a resend:
+// one with a delivery that succeeded or is still waiting for its turn. A
+// notification that reached nobody does not hold the key — every delivery
+// failed, it was muted, or it was only recorded because no outlet was
+// configured — so the next send with the same key is tried again. ok is false
+// when there is none.
 func (s *Store) FindRecentDedupe(ctx context.Context, appID, dedupeKey string, since int64) (Notification, bool, error) {
 	if appID == "" || dedupeKey == "" {
 		return Notification{}, false, nil
@@ -227,10 +232,12 @@ func (s *Store) FindRecentDedupe(ctx context.Context, appID, dedupeKey string, s
 	var app, url, group, dk sql.NullString
 	var dnd, muted int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, app_id, title, body, url, group_name, requested_level, level, dnd_applied, muted, ingress, created_at, dedupe_key
-		 FROM notifications
-		 WHERE app_id = ? AND dedupe_key = ? AND created_at >= ?
-		 ORDER BY id DESC LIMIT 1`,
+		`SELECT n.id, n.app_id, n.title, n.body, n.url, n.group_name, n.requested_level, n.level, n.dnd_applied, n.muted, n.ingress, n.created_at, n.dedupe_key
+		 FROM notifications n
+		 WHERE n.app_id = ? AND n.dedupe_key = ? AND n.created_at >= ?
+		   AND EXISTS (SELECT 1 FROM deliveries d
+		               WHERE d.notification_id = n.id AND d.status IN ('ok', 'pending'))
+		 ORDER BY n.id DESC LIMIT 1`,
 		appID, dedupeKey, since).
 		Scan(&n.ID, &app, &n.Title, &n.Body, &url, &group, &n.RequestedLevel, &n.Level, &dnd, &muted, &n.Ingress, &n.CreatedAt, &dk)
 	if err == sql.ErrNoRows {

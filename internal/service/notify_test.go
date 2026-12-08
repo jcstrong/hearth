@@ -46,6 +46,13 @@ func (f *fakeOutlet) Send(_ context.Context, d outlet.Device, m outlet.Message) 
 
 func (f *fakeOutlet) last() sentMsg { return f.sent[len(f.sent)-1] }
 
+// tries is how many times the outlet was asked to send to device.
+func (f *fakeOutlet) tries(device string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls[device]
+}
+
 // env is a service set with a controllable clock, a fake outlet and one
 // published app ("demo") whose notify key is "testkey".
 type env struct {

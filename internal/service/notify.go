@@ -87,8 +87,11 @@ type NotifyResult struct {
 	// NoOutlet is true when no Web Push or Bark outlet is configured: the
 	// notification was recorded in the bell center without pushing.
 	NoOutlet bool `json:"no_outlet,omitempty"`
-	// Deduplicated is true when an identical app_id + dedupe_key was already
-	// recorded within the dedupe window.
+	// Deduplicated is true when a notification with the same app_id and
+	// dedupe_key was already delivered, or is still waiting to be, within the
+	// dedupe window. One that reached nobody (every delivery failed, muted,
+	// or recorded for lack of an outlet) does not count, so a retry goes
+	// through.
 	Deduplicated bool   `json:"deduplicated,omitempty"`
 	Warning      string `json:"warning,omitempty"`
 }
@@ -512,6 +515,9 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 		return nil, err
 	}
 	now := s.d.Now()
+	// Only a notification that was delivered, or is still waiting to be,
+	// holds the key; a resend after a failed, muted or outlet-less one is a
+	// new notification and is tried again.
 	if !bypass && dedupeKey != "" {
 		win := req.DedupeWindow
 		if win == 0 {

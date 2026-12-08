@@ -91,7 +91,9 @@ From any HTTP client or container using the app's notify_key:
 - level: passive, active (default), timeSensitive, critical. Do not implement
   your own quiet hours; Hearth lowers everything to passive at night.
 - dedupe_key: optional idempotency key (<=128 chars) + dedupe_window (seconds,
-  default 86400). Use it so periodic pollers never spam the user.
+  default 86400). Use it so periodic pollers never spam the user. Only a delivered
+  notification holds the key: one that reached nobody (every delivery failed, or no
+  outlet was configured yet) does not, so the same key can be sent again.
 - url: prefer relative paths (e.g. "/?renew=1") so Hearth merges them with
   LAN or Tailscale origin dynamically; never hardcode 127.0.0.1.
 - notify_note: record a <=120-char summary via --notify-note on publish/meta so
