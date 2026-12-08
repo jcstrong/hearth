@@ -46,7 +46,7 @@ func TestPublishStaticTxAndVersions(t *testing.T) {
 	// a second version without touching declarations
 	v2 := v1
 	v2.Version, v2.Entry, v2.Files, v2.Bytes, v2.CreatedAt = 2, "sub/b.html", 5, 200, 1763000001000
-	if err := st.AddStaticVersion(ctx, "daily", v2, nil, nil, nil, 7); err != nil {
+	if err := st.AddStaticVersion(ctx, "daily", v2, nil, nil, nil, nil, 7); err != nil {
 		t.Fatal(err)
 	}
 	got, err = st.GetApp(ctx, "daily")
@@ -62,7 +62,7 @@ func TestPublishStaticTxAndVersions(t *testing.T) {
 	v3.Version, v3.CreatedAt = 3, 1763000002000
 	ws := `[{"name":"today","sizes":["m"],"refresh":0}]`
 	is := `[{"name":"API"}]`
-	if err := st.AddStaticVersion(ctx, "daily", v3, &ws, &is, nil, 8); err != nil {
+	if err := st.AddStaticVersion(ctx, "daily", v3, &ws, &is, nil, nil, 8); err != nil {
 		t.Fatal(err)
 	}
 	got, err = st.GetApp(ctx, "daily")
@@ -78,7 +78,7 @@ func TestPublishStaticTxAndVersions(t *testing.T) {
 	v4 := v1
 	v4.Version, v4.CreatedAt = 4, 1763000003000
 	dir := "/home/user/apps/daily"
-	if err := st.AddStaticVersion(ctx, "daily", v4, nil, nil, &dir, 9); err != nil {
+	if err := st.AddStaticVersion(ctx, "daily", v4, nil, nil, &dir, nil, 9); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = st.GetApp(ctx, "daily"); err != nil || got.Workdir != dir || got.Widgets != ws {
@@ -86,7 +86,7 @@ func TestPublishStaticTxAndVersions(t *testing.T) {
 	}
 	v5 := v1
 	v5.Version, v5.CreatedAt = 5, 1763000004000
-	if err := st.AddStaticVersion(ctx, "daily", v5, nil, nil, nil, 10); err != nil {
+	if err := st.AddStaticVersion(ctx, "daily", v5, nil, nil, nil, nil, 10); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = st.GetApp(ctx, "daily"); err != nil || got.Workdir != dir {
@@ -149,7 +149,7 @@ func TestPublishStaticTxClearsTombstone(t *testing.T) {
 func TestAddStaticVersionNotFound(t *testing.T) {
 	st := openTest(t)
 	v := StaticVersionRow{AppID: "ghost", Version: 1, Entry: "index.html", Files: 1, Bytes: 1, CreatedAt: 1}
-	if err := st.AddStaticVersion(context.Background(), "ghost", v, nil, nil, nil, 1); err != ErrNotFound {
+	if err := st.AddStaticVersion(context.Background(), "ghost", v, nil, nil, nil, nil, 1); err != ErrNotFound {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 	// a deleted app is not writable either
@@ -160,7 +160,7 @@ func TestAddStaticVersionNotFound(t *testing.T) {
 	if err := st.SoftDeleteApp(context.Background(), "y", 9); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddStaticVersion(context.Background(), "y", v, nil, nil, nil, 1); err != ErrNotFound {
+	if err := st.AddStaticVersion(context.Background(), "y", v, nil, nil, nil, nil, 1); err != ErrNotFound {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
@@ -173,7 +173,7 @@ func TestAddStaticVersionEmptyJSONNormalizes(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty := ""
-	if err := st.AddStaticVersion(ctx, "z", StaticVersionRow{AppID: "z", Version: 2, Entry: "i.html"}, &empty, &empty, nil, 2); err != nil {
+	if err := st.AddStaticVersion(ctx, "z", StaticVersionRow{AppID: "z", Version: 2, Entry: "i.html"}, &empty, &empty, nil, nil, 2); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := st.GetApp(ctx, "z")

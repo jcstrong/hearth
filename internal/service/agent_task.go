@@ -244,11 +244,20 @@ func renderTaskOpen(in taskOpenInput) string {
 	if in.app.Workdir != "" {
 		b.WriteString("- 代码目录: " + in.app.Workdir + "\n")
 	}
+	if in.app.ServiceUnit != "" {
+		b.WriteString("- 守护服务: " + in.app.ServiceUnit + "\n")
+	}
+	if carrier := taskCarrierLine(*in.app); carrier != "" {
+		b.WriteString("- 运行载体: " + carrier + "\n")
+	}
 	if in.app.NotifyNote != "" {
 		b.WriteString("- 通知说明: " + in.app.NotifyNote + "\n")
 	}
 	b.WriteString(taskWidgetLines(in))
 	b.WriteString(taskIntegrationLines(in.integrations))
+	if missing := missingProfileFields(*in.app, in.integrations); len(missing) > 0 {
+		b.WriteString("- 待补全档案: " + strings.Join(missing, "、") + "（探查过程中顺手通过 app_set_meta / hearth app meta 补齐）\n")
+	}
 	b.WriteString("- 预览状态: " + taskPreviewLine(in.preview, in.appID) + "\n")
 	switch in.task {
 	case TaskPreview:
@@ -412,23 +421,91 @@ func taskPageAddress(in taskOpenInput, w WidgetDecl) string {
 	return in.base + "/w/" + url.PathEscape(in.appID) + "/" + w.Name
 }
 
-// taskIntegrationLines lists the registered APIs and, for each, how a page
-// authenticates against it. Never a key: the hint is a fingerprint.
+// taskCarrierLine summarizes container / image / process facts when present.
+func taskCarrierLine(app App) string {
+	switch {
+	case app.Container != "" && app.Image != "":
+		return fmt.Sprintf("容器 %s（%s）", app.Container, app.Image)
+	case app.Container != "":
+		return "容器 " + app.Container
+	case app.Image != "":
+		return "镜像 " + app.Image
+	case app.Process != "":
+		return "宿主机进程 " + app.Process
+	}
+	return ""
+}
+
+// missingProfileFields lists non-secret app profile fields still unset on a
+// non-builtin app so agents can fill them opportunistically.
+func missingProfileFields(app App, integrations []Integration) []string {
+	kind := appKind(app)
+	if kind == "builtin" {
+		return nil
+	}
+	var missing []string
+	if strings.TrimSpace(app.Description) == "" {
+		missing = append(missing, "说明")
+	}
+	if strings.TrimSpace(app.Workdir) == "" {
+		missing = append(missing, "代码/Compose 目录")
+	}
+	if kind == "service" && strings.TrimSpace(app.ServiceUnit) == "" {
+		missing = append(missing, "守护服务")
+	}
+	if len(integrations) == 0 {
+		missing = append(missing, "数据来源")
+	}
+	return missing
+}
+
+// firstAPIIntegration returns the first HTTP API integration with a URL, if any.
+func firstAPIIntegration(xs []Integration) (Integration, bool) {
+	for _, x := range xs {
+		if x.EffectiveKind() == IntegrationKindAPI && strings.TrimSpace(x.URL) != "" {
+			return x, true
+		}
+	}
+	return Integration{}, false
+}
+
+// taskIntegrationLines lists the registered data sources & APIs and, for APIs,
+// how a page authenticates against them. Never a key: the hint is a fingerprint.
 func taskIntegrationLines(xs []Integration) string {
 	if len(xs) == 0 {
-		return "- 集成的 API: 无\n"
+		return "- 数据来源与集成: 无\n"
 	}
 	var b strings.Builder
-	b.WriteString("- 集成的 API:\n")
+	b.WriteString("- 数据来源与集成:\n")
 	for _, x := range xs {
-		line := "  - " + x.Name
-		if x.URL != "" {
-			line += " → " + x.URL
+		var line string
+		switch x.EffectiveKind() {
+		case IntegrationKindCLI:
+			line = "  - [CLI] " + x.Name
+			if x.Target != "" {
+				line += " → " + x.Target
+			}
+			if x.Note != "" {
+				line += " — " + x.Note
+			}
+		case IntegrationKindLocal:
+			line = "  - [本地数据] " + x.Name
+			if x.Target != "" {
+				line += " → " + x.Target
+			}
+			if x.Note != "" {
+				line += " — " + x.Note
+			}
+		default:
+			line = "  - [API] " + x.Name
+			if x.URL != "" {
+				line += " → " + x.URL
+			}
+			if x.Note != "" {
+				line += " — " + x.Note
+			}
+			line += "；" + taskAuthLabel(x)
 		}
-		if x.Note != "" {
-			line += " — " + x.Note
-		}
-		line += "；" + taskAuthLabel(x)
 		b.WriteString(line + "\n")
 	}
 	return b.String()
@@ -482,10 +559,10 @@ func previewShowsLabel(st PreviewState) string {
 func taskChannelRules(appID string) string {
 	var b strings.Builder
 	b.WriteString("- 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。\n")
-	b.WriteString(fmt.Sprintf("- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/%s/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。"+
-		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。\n", url.PathEscape(appID)))
+	b.WriteString(fmt.Sprintf("- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/%s/integrations/<name>/proxy/<path>')（相对路径，仅限 kind=api 的 HTTP API，密钥由服务端注入）。"+
+		"只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST；kind=cli/local 仅作应用档案登记与跨会话上下文，不走代理。\n", url.PathEscape(appID)))
 	b.WriteString("- 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。\n")
-	b.WriteString("- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 集成的 API」填写。\n")
+	b.WriteString("- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知 API 密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 数据来源与集成」填写。\n")
 	b.WriteString("- 传了 `--integration`（或 app_set_meta 传了 integrations）时是整份替换；若遗漏已有密钥的集成或去掉其鉴权方式，服务端会以 param_not_agent_writable 拦截（Agent 禁止清除已有密钥），请保留已有集成条目（留空 key 即可保留原密钥）。只改其他字段（如 `--preview-orientation`）不传 `--integration` 不会动已有集成和密钥。\n")
 	b.WriteString("- 图片/海报优先走上游缩图或转码端点，避免原图过大拖慢渲染或超 8 MiB 上限。\n")
 	b.WriteString("- 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。\n")
@@ -527,11 +604,11 @@ func taskSteps(in taskOpenInput) string {
 			b.WriteString(fmt.Sprintf("1. 起步骨架（已通过 lint，在它之上改结构和字段）：调用 `widget_scaffold(size=%q, app_id=%q)`。\n", string(in.size), in.appID))
 		}
 		b.WriteString("   kit 变量/类名见第 4 节。\n")
-		if len(in.integrations) > 0 {
+		if apiInt, ok := firstAPIIntegration(in.integrations); ok {
 			b.WriteString(fmt.Sprintf("2. 先确认字段形状：调用 `app_api_get(app_id=%q, name=%q, path=\"\")`（401 = 等用户填密钥，按占位态处理）。\n",
-				in.appID, in.integrations[0].Name))
+				in.appID, apiInt.Name))
 		} else {
-			b.WriteString(fmt.Sprintf("2. 先探应用的接口；是 GET 就调用 `app_set_meta(app_id=%q, agent=%q, integrations=[...])` 登记成集成，再用 `app_api_get` 确认字段形状。\n",
+			b.WriteString(fmt.Sprintf("2. 先探应用的接口与依赖；是 GET 就调用 `app_set_meta(app_id=%q, agent=%q, integrations=[...])` 登记为 `api`/`cli`/`local` 数据来源（并顺手补全缺失的 description / workdir / service_unit），再用 `app_api_get` 确认字段形状。\n",
 				in.appID, agentRef))
 		}
 		if asPreview {
@@ -570,14 +647,14 @@ func taskSteps(in taskOpenInput) string {
 			exe, in.size, in.appID, name))
 	}
 	b.WriteString("   kit 变量/类名见第 4 节；要完整样式表：curl -s " + in.base + "/w/_kit/kit.css（颜色变量的真实值在里面）\n")
-	if len(in.integrations) > 0 {
+	if apiInt, ok := firstAPIIntegration(in.integrations); ok {
 		// The URL goes out quoted and percent-encoded: integration names
 		// carry spaces and Chinese as happily as not, and the line has to
 		// survive a paste into a shell.
 		b.WriteString(fmt.Sprintf("2. 先确认字段形状：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>'（401 = 等用户填密钥，按占位态处理）\n",
-			in.base, url.PathEscape(in.appID), url.PathEscape(in.integrations[0].Name)))
+			in.base, url.PathEscape(in.appID), url.PathEscape(apiInt.Name)))
 	} else {
-		b.WriteString(fmt.Sprintf("2. 先探应用的接口；是 GET 就登记成集成（`%s app meta %s --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent %s`，auth_kind 可选 none|bearer|header|query），再 curl 代理路径确认字段形状。\n",
+		b.WriteString(fmt.Sprintf("2. 先探应用的接口与依赖；是 GET 就登记成集成（`%s app meta %s --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent %s`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，并顺手补全 `--description` / `--workdir` / `--service-unit`），再 curl 代理路径确认字段形状。\n",
 			exe, in.appID, agentRef))
 	}
 	if asPreview {
@@ -743,10 +820,11 @@ func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (Tas
 		}
 	}
 
-	// Integration keys: a declared auth without a stored key is the user's
-	// to fill; it is a wait, not a failure.
-	for _, x := range s.integrationsWithHints(ctx, appID, app.Integrations) {
-		if x.AuthKind == "" || x.AuthKind == "none" {
+	// Integration keys: a declared HTTP API auth without a stored key is the
+	// user's to fill; it is a wait, not a failure. cli/local sources have no keys.
+	integrations := s.integrationsWithHints(ctx, appID, app.Integrations)
+	for _, x := range integrations {
+		if x.EffectiveKind() != IntegrationKindAPI || x.AuthKind == "" || x.AuthKind == "none" {
 			continue
 		}
 		if x.KeyHint != "" {
@@ -755,8 +833,12 @@ func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (Tas
 		} else {
 			wait("key")
 			res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePending,
-				Text: "集成 " + x.Name + "：等待密钥——用户要在「设置 › 应用详情 › 集成的 API」里填写"})
+				Text: "集成 " + x.Name + "：等待密钥——用户要在「设置 › 应用详情 › 数据来源与集成」里填写"})
 		}
+	}
+	if missing := missingProfileFields(app, integrations); len(missing) > 0 {
+		res.Lines = append(res.Lines, TaskCheckLine{State: CheckStatePass,
+			Text: "档案提醒：尚有未登记项（" + strings.Join(missing, "、") + "）；如已探明建议用 app_set_meta 顺手补全"})
 	}
 
 	// Measurements: one line per declared size; a preview-only page has no

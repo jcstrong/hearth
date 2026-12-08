@@ -70,7 +70,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_add_link",
 		Description: "Add a brand-new link app (any http(s) address) to Hearth; it appears on the home screen as an icon. " +
-			"Supply at least one of url, local_url or remote_url; optionally configure preview_url, preview_orientation and integrations (with write-only API key if already known). " +
+			"Supply at least one of url, local_url or remote_url; optionally configure service_unit, preview_url, preview_orientation and integrations (api/cli/local data sources, with write-only API key if already known for api). " +
 			"DO NOT call this to attach a widget to an existing or discovered app (duplicate URLs/ports are rejected): use widget_set on the existing app_id instead. Applies immediately.",
 	}, writeV1(get, func(in addLinkIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in addLinkIn) (any, error) {
@@ -83,6 +83,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 				Icon:               in.Icon,
 				PreviewURL:         in.PreviewURL,
 				PreviewOrientation: in.PreviewOrientation,
+				ServiceUnit:        in.ServiceUnit,
 			}
 			if in.Integrations != nil {
 				req.Integrations = integrationDecls(*in.Integrations)
@@ -96,7 +97,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "app_set_meta",
-		Description: "Change an app's name, description, url (links only), local_url / remote_url (links or discovered apps), workdir, icon, the APIs it integrates (including write-only API key when already known; never clearing existing saved keys) and its interactive preview (preview_url, preview_orientation). " +
+		Description: "Change an app's name, description, url (links only), local_url / remote_url (links or discovered apps), workdir, service_unit, icon, the data sources & APIs it integrates (api/cli/local; including write-only API key when already known for api; never clearing existing saved keys) and its interactive preview (preview_url, preview_orientation). " +
 			"workdir is where what the app is made of lives on this machine, as an absolute path (~ allowed); \"\" clears it. " +
 			"By kind: service — the app's code directory; static — the directory the page's source was published from, not Hearth's copy; " +
 			"link and discovered — the directory the service runs from on this machine (a process's working directory, a container's compose project directory, never a path inside the container), " +
@@ -107,7 +108,7 @@ func registerV1Tools(srv *mcp.Server, get Provider) {
 	}, writeV1(get, func(in setMetaIn) string { return in.Agent },
 		func(ctx context.Context, svc *service.Services, a service.Actor, in setMetaIn) (any, error) {
 			p := service.AppMetaPatch{Name: in.Name, Description: in.Description, URL: in.URL, LocalURL: in.LocalURL, RemoteURL: in.RemoteURL, Workdir: in.Workdir,
-				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation, NotifyNote: in.NotifyNote}
+				PreviewURL: in.PreviewURL, PreviewOrientation: in.PreviewOrientation, NotifyNote: in.NotifyNote, ServiceUnit: in.ServiceUnit}
 			if in.Icon != nil {
 				p.Icon = &service.IconPatch{Src: in.Icon.Src, Dark: in.Icon.Dark, Mono: in.Icon.Mono, Glyph: in.Icon.Glyph}
 			}
@@ -348,12 +349,14 @@ type widgetIn struct {
 }
 
 type integrationIn struct {
-	Name     string `json:"name" jsonschema:"what the app reads, e.g. 高德地图 API"`
-	URL      string `json:"url,omitempty" jsonschema:"API base URL; no keys or tokens in the URL"`
+	Kind     string `json:"kind,omitempty" jsonschema:"data source kind: api (default, HTTP API), cli (host CLI/script), or local (local file/socket/timer)"`
+	Name     string `json:"name" jsonschema:"what the app reads, e.g. 高德地图 API or yt-dlp"`
+	URL      string `json:"url,omitempty" jsonschema:"HTTP API base URL (kind=api only; no keys or tokens in the URL)"`
+	Target   string `json:"target,omitempty" jsonschema:"command/script or local path (kind=cli or local only)"`
 	Note     string `json:"note,omitempty" jsonschema:"what it is used for"`
-	AuthKind string `json:"auth_kind,omitempty" jsonschema:"optional auth mode: none, bearer, header or query"`
+	AuthKind string `json:"auth_kind,omitempty" jsonschema:"optional auth mode (kind=api only): none, bearer, header or query"`
 	AuthName string `json:"auth_name,omitempty" jsonschema:"header or query parameter name when auth_kind is header or query"`
-	Key      string `json:"key,omitempty" jsonschema:"optional write-only API secret when already known; stored server-side only (masked as key_hint), never readable in plaintext and cannot be cleared by agents"`
+	Key      string `json:"key,omitempty" jsonschema:"optional write-only API secret when already known (kind=api only); stored server-side only (masked as key_hint), never readable in plaintext and cannot be cleared by agents"`
 }
 
 type appAPIGetIn struct {
@@ -387,7 +390,7 @@ func integrationDecls(xs []integrationIn) []service.Integration {
 	}
 	out := make([]service.Integration, 0, len(xs))
 	for _, x := range xs {
-		out = append(out, service.Integration{Name: x.Name, URL: x.URL, Note: x.Note, AuthKind: x.AuthKind, AuthName: x.AuthName, Key: x.Key})
+		out = append(out, service.Integration{Kind: x.Kind, Name: x.Name, URL: x.URL, Target: x.Target, Note: x.Note, AuthKind: x.AuthKind, AuthName: x.AuthName, Key: x.Key})
 	}
 	return out
 }
@@ -403,7 +406,8 @@ type addLinkIn struct {
 	PreviewURL         string           `json:"preview_url,omitempty" jsonschema:"page the interactive preview loads: a full http(s) address (for Hearth-managed local services/static apps use local_url http://127.0.0.1:<port>/, never hardcode lan_url or remote_url); a page seen refusing to be framed is rejected (preview_not_embeddable)"`
 	PreviewOrientation string           `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
 	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700"`
-	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"optional integrated APIs (including write-only key if already known)"`
+	ServiceUnit        string           `json:"service_unit,omitempty" jsonschema:"optional systemd unit name on this host (e.g. video-dl.service)"`
+	Integrations       *[]integrationIn `json:"integrations,omitempty" jsonschema:"optional data sources & integrated APIs (api/cli/local; including write-only key if already known)"`
 }
 
 type setMetaIn struct {
@@ -421,6 +425,7 @@ type setMetaIn struct {
 	PreviewOrientation *string          `json:"preview_orientation,omitempty" jsonschema:"how the preview frames its page: auto (default), portrait or landscape"`
 	PreviewFrom        []string         `json:"preview_from,omitempty" jsonschema:"with preview_url: origins the home screen is opened at, e.g. http://192.168.1.20:7700, for a page whose frame-ancestors names hosts (as app_preview_check takes from)"`
 	NotifyNote         *string          `json:"notify_note,omitempty" jsonschema:"human-readable summary of when this app sends notifications (<=120 chars; empty clears)"`
+	ServiceUnit        *string          `json:"service_unit,omitempty" jsonschema:"systemd unit name on this host (e.g. video-dl.service); empty clears"`
 	DryRun             bool             `json:"dry_run,omitempty" jsonschema:"validate and return the plan without writing: plan holds the change it would record (kind, target, summary, and the target before and after — every field it would store, integrations included)"`
 }
 

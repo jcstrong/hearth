@@ -178,11 +178,14 @@ export interface WidgetDecl {
   template?: WidgetTemplate
   page?: WidgetPage
 }
+export type IntegrationKind = 'api' | 'cli' | 'local'
 export type IntegrationAuthKind = 'none' | 'bearer' | 'header' | 'query'
-/** agent 声明与 Hearth 代持的集成。密钥只在后端保管，只返回 key_hint。 */
+/** agent 声明与 Hearth 代持的数据来源与集成。api 密钥只在后端保管，只返回 key_hint；cli/local 仅作元信息登记。 */
 export interface Integration {
+  kind?: IntegrationKind | ''
   name: string
   url?: string
+  target?: string
   note?: string
   auth_kind?: IntegrationAuthKind | ''
   auth_name?: string
@@ -227,6 +230,8 @@ export interface HomeApp {
   icon_slug?: string
   /** 通知触发说明（纯展示文本） */
   notify_note?: string
+  /** 宿主机 systemd 服务单元名（如 video-dl.service） */
+  service_unit?: string
 }
 /** 「添加应用 › 发现 · 未采纳」里的一条已删除应用：应用在家屏上的样子（没有访问端口），加上删除的时间。 */
 export interface DeletedApp extends HomeApp {
@@ -324,6 +329,8 @@ export interface AppMetaPatch {
   preview_orientation?: PreviewOrientation
   /** 通知触发说明（≤120 字；"" 清除） */
   notify_note?: string
+  /** 宿主机 systemd 服务单元名（"" 清除） */
+  service_unit?: string
 }
 /** PUT /api/apps/{id}/widgets/{name} 的请求体；名字取自路径。 */
 export interface WidgetUpsertRequest {
@@ -417,6 +424,7 @@ export interface NewLinkApp {
   preview_url?: string
   preview_orientation?: PreviewOrientation
   integrations?: Integration[]
+  service_unit?: string
 }
 
 /** An app as the registry stores it: what GET /api/apps and the publish / unpublish outputs carry. */

@@ -10,17 +10,18 @@ agent 名：自选一个固定短名（[a-z0-9._-]{1,32}，例如 openclaw、cla
   - status: page（hosting hearth） ｜ m ｜ 源码/页面地址: http://127.0.0.1:7700/w/plex/status
 - 目标尺寸: l 尺寸空闲
 - 建议组件名: status-l
-- 集成的 API:
-  - 媒体服务器 → http://192.168.1.10:32400；鉴权 header，密钥已由 Hearth 代持
+- 数据来源与集成:
+  - [API] 媒体服务器 → http://192.168.1.10:32400；鉴权 header，密钥已由 Hearth 代持
+- 待补全档案: 说明、代码/Compose 目录（探查过程中顺手通过 app_set_meta / hearth app meta 补齐）
 - 预览状态: 未设置（空格预览放大应用卡片），方向 auto
 - 能力边界: 只读 GET/HEAD ｜ 卡片不可点击 ｜ 滚动=禁止
 - 应用自身提供什么接口 Hearth 不知道，要你自己探：curl 它的页面，找 fetch，先分清 GET 还是 POST
 
 ## 2. 数据通道（每个任务一样，先读）
 - 组件页运行在沙箱 iframe 里：不同源、没有 cookie/localStorage，不能直接 fetch 应用自己的接口（CORS 会拦）。
-- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/plex/integrations/<name>/proxy/<path>')（相对路径，密钥由服务端注入）。只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST。
+- 唯一数据通道是 Hearth 只读代理：页面里 fetch('/api/apps/plex/integrations/<name>/proxy/<path>')（相对路径，仅限 kind=api 的 HTTP API，密钥由服务端注入）。只放行 GET/HEAD（OPTIONS 只做预检），10 秒超时、8 MiB 上限：POST-only 的接口接不进来，别在页面里试 POST；kind=cli/local 仅作应用档案登记与跨会话上下文，不走代理。
 - 主屏卡片只展示、不可点击（外层 pointer-events:none，按钮永远收不到点击）：不要放按钮。交互放预览页，预览页同样只能 GET、不能改上游；写操作做成「打开应用」的链接。
-- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 集成的 API」填写。
+- 密钥红线：不要把密钥写进页面 HTML/URL 或在汇报中打印明文；若已知 API 密钥，可通过 app_add_link / app_set_meta（或 CLI --integration-key-env / --integration-key）只写式存入 Hearth（服务端隔离保存、仅露掩码）；拿不到密钥就做「待配置」占位态，告知用户去「设置 › 应用详情 › 数据来源与集成」填写。
 - 传了 `--integration`（或 app_set_meta 传了 integrations）时是整份替换；若遗漏已有密钥的集成或去掉其鉴权方式，服务端会以 param_not_agent_writable 拦截（Agent 禁止清除已有密钥），请保留已有集成条目（留空 key 即可保留原密钥）。只改其他字段（如 `--preview-orientation`）不传 `--integration` 不会动已有集成和密钥。
 - 图片/海报优先走上游缩图或转码端点，避免原图过大拖慢渲染或超 8 MiB 上限。
 - 模板（source=template）的 data_url 由服务端抓取：只 GET、不能带密钥、≤256 KiB、不跟重定向；127.0.0.1 可以。

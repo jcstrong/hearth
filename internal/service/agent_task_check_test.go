@@ -205,3 +205,37 @@ func TestAgentTaskCheckUnknownWidget(t *testing.T) {
 
 func ptrInt(v int) *int    { return &v }
 func ptrBool(v bool) *bool { return &v }
+
+func TestAgentTaskCheckCLIIntegrationAndProfileReminder(t *testing.T) {
+	ctx := context.Background()
+	srv := newTaskCheckServer(t, http.StatusOK)
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ui, _ := newTaskTestSvc(t, "127.0.0.1:"+port, func(ctx context.Context, st *store.Store) {
+		seedTaskApp(t, st, store.App{
+			ID: "dl", HostID: "local", Name: "DL", Kind: "service", Source: "cli",
+			Owner: "user", Status: "active", URL: "http://127.0.0.1:5000/",
+			Integrations: `[{"kind":"cli","name":"yt-dlp","target":"yt-dlp"}]`,
+			CreatedAt:    1, UpdatedAt: 1,
+		}, "")
+	})
+	upsertTaskWidget(t, ui, "dl", "preview", cleanPage)
+	res, err := ui.AgentTaskCheck(ctx, "dl", "preview")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Fail || res.Summary != CheckStatePass || len(res.Waiting) != 0 {
+		t.Fatalf("expected PASS without waiting on cli key, got %+v", res)
+	}
+	hasReminder := false
+	for _, line := range res.Lines {
+		if line.State == CheckStatePass && strings.Contains(line.Text, "档案提醒") && strings.Contains(line.Text, "守护服务") {
+			hasReminder = true
+		}
+	}
+	if !hasReminder {
+		t.Fatalf("expected non-blocking profile reminder in %+v", res.Lines)
+	}
+}

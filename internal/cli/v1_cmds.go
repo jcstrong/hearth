@@ -78,22 +78,39 @@ func parseWidgetFlags(flags []string) ([]service.WidgetDecl, error) {
 
 // integrationFlagUsage is the syntax of --integration, for the flag help and
 // the parse error alike.
-const integrationFlagUsage = "<name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"
+const integrationFlagUsage = "<name>|<url|cli:<cmd>|local:<path>>|<note>[|<auth_kind>[|<auth_name>]]"
 
 // integrationFlagHelp is the one-line help of --integration on the commands
 // that take it.
-const integrationFlagHelp = "integrated API '" + integrationFlagUsage + "', repeatable; url and note may be empty, " +
-	"auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (use --integration-key / --integration-key-env or Hearth Settings for the secret)"
+const integrationFlagHelp = "data source or integrated API '" + integrationFlagUsage + "', repeatable; url/note may be empty; prefix cli: or local: for host CLI/local data (no auth/key); " +
+	"for API: auth_kind is none|bearer|header|query and auth_name the header or parameter name for header|query (use --integration-key / --integration-key-env or Hearth Settings for the secret)"
 
-// parseIntegrationFlag parses <name>|<url>|<note>[|<auth_kind>[|<auth_name>]];
+// parseIntegrationFlag parses <name>|<url|cli:<cmd>|local:<path>>|<note>[|<auth_kind>[|<auth_name>]];
 // url and note may be empty ("名称||说明"). With only two segments the second
-// is the note, so "名称|说明" works without the empty url field. The fourth and
-// fifth segments preset the auth mode (none, bearer, header or query) and, for
-// header and query, the header or parameter name; pass --integration-key or
-// --integration-key-env for a write-only secret (or enter it in Hearth Settings). Deeper validation
-// (auth_kind values, the auth_name pattern) lives in the service layer.
+// is the note, so "名称|说明" works without the empty url field. Prefixing the
+// second segment with cli: or local: registers a host CLI/script or local
+// file/socket data source (which cannot carry auth_kind or auth_name).
 func parseIntegrationFlag(s string) (service.Integration, error) {
 	parts := strings.Split(s, "|")
+	if len(parts) >= 2 {
+		second := strings.TrimSpace(parts[1])
+		for _, pfx := range []string{"cli:", "local:"} {
+			if strings.HasPrefix(strings.ToLower(second), pfx) {
+				kind := strings.TrimSuffix(pfx, ":")
+				target := strings.TrimSpace(second[len(pfx):])
+				if len(parts) > 3 {
+					return service.Integration{}, herr.New("invalid_integration",
+						fmt.Sprintf("%s integration cannot take auth_kind or auth_name", kind),
+						"use '<name>|"+kind+":<target>[|<note>]'")
+				}
+				x := service.Integration{Kind: kind, Name: parts[0], Target: target}
+				if len(parts) == 3 {
+					x.Note = parts[2]
+				}
+				return x, nil
+			}
+		}
+	}
 	switch len(parts) {
 	case 2:
 		return service.Integration{Name: parts[0], Note: parts[1]}, nil
@@ -107,7 +124,7 @@ func parseIntegrationFlag(s string) (service.Integration, error) {
 		return x, nil
 	}
 	return service.Integration{}, herr.New("invalid_argument", "--integration must be "+integrationFlagUsage,
-		`examples: --integration '高德地图 API|https://restapi.amap.com/v3|查路线', --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token'`)
+		`examples: --integration '高德地图 API|https://restapi.amap.com/v3|查路线', --integration 'Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token', --integration '下载器|cli:yt-dlp|视频下载'`)
 }
 
 // integrationAuthNote is how `app publish` shows an integration's auth mode:
@@ -152,6 +169,11 @@ func applyIntegrationKeyFlags(xs []service.Integration, keyFlags, keyEnvFlags []
 		target := strings.TrimSpace(name)
 		for i := range xs {
 			if strings.EqualFold(strings.TrimSpace(xs[i].Name), target) {
+				if xs[i].EffectiveKind() != service.IntegrationKindAPI {
+					return herr.New("invalid_integration",
+						fmt.Sprintf("integration %q (%s) cannot carry API keys", xs[i].Name, xs[i].EffectiveKind()),
+						"cli and local data sources do not store keys; use an HTTP API integration for --integration-key")
+				}
 				xs[i].Key = secret
 				return nil
 			}
@@ -561,6 +583,7 @@ func newAppAddCmd(cfg *config.Config) *cobra.Command {
 	fl.StringVar(&req.RemoteURL, "remote-url", "", "remote http(s) address")
 	fl.StringVar(&req.Icon, "icon", "", "icon reference: URL, data:image/, emoji or lib:<slug>")
 	fl.StringVar(&req.Description, "description", "", "one-line description")
+	fl.StringVar(&req.ServiceUnit, "service-unit", "", "systemd unit name on this host (e.g. video-dl.service)")
 	fl.StringVar(&req.PreviewURL, "preview-url", "", "page the interactive preview loads: an http(s) address")
 	fl.StringVar(&req.PreviewOrientation, "preview-orientation", "", "how the preview frames its page: auto, portrait or landscape")
 	fl.StringArrayVar(&previewFrom, "preview-from", nil, "with --preview-url: origin the home screen is opened at, e.g. http://192.168.1.20:7700 (repeatable)")
@@ -592,7 +615,7 @@ func homeAppJSON(cmd *cobra.Command, svc *service.Services, id string) error {
 
 func newAppMetaCmd(cfg *config.Config) *cobra.Command {
 	var f uiFlags
-	var name, description, url, localURL, remoteURL, icon, workdir, previewURL, previewOrientation, notifyNote string
+	var name, description, url, localURL, remoteURL, icon, workdir, serviceUnit, previewURL, previewOrientation, notifyNote string
 	var previewFrom []string
 	var integrationFlags []string
 	var keyFlags, keyEnvFlags []string
@@ -677,6 +700,9 @@ at, so a page that names hosts in frame-ancestors is kept only with
 			if fl.Changed("notify-note") {
 				p.NotifyNote = &notifyNote
 			}
+			if fl.Changed("service-unit") {
+				p.ServiceUnit = &serviceUnit
+			}
 			if len(integrationFlags) > 0 || clearIntegrations || len(keyFlags) > 0 || len(keyEnvFlags) > 0 {
 				xs, err := parseIntegrationFlags(integrationFlags)
 				if err != nil {
@@ -710,6 +736,7 @@ at, so a page that names hosts in frame-ancestors is kept only with
 	fl.StringVar(&name, "name", "", "display name (1–40 characters)")
 	fl.StringVar(&description, "description", "", "one-line description")
 	fl.StringVar(&notifyNote, "notify-note", "", "human-readable summary of when this app sends notifications (<=120 chars)")
+	fl.StringVar(&serviceUnit, "service-unit", "", "systemd unit name on this host (e.g. video-dl.service); \"\" clears")
 	fl.StringVar(&url, "url", "", "open address (link apps only)")
 	fl.StringVar(&localURL, "local-url", "", "LAN address (link or discovered apps)")
 	fl.StringVar(&remoteURL, "remote-url", "", "remote address (link or discovered apps)")

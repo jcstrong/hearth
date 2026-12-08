@@ -356,6 +356,12 @@ func (s *UIService) restoreSnapshot(ctx context.Context, tx *store.Tx, a Actor, 
 		if f.PreviewOrientation != nil {
 			next.PreviewOrientation = *f.PreviewOrientation
 		}
+		if f.NotifyNote != nil {
+			next.NotifyNote = *f.NotifyNote
+		}
+		if f.ServiceUnit != nil {
+			next.ServiceUnit = *f.ServiceUnit
+		}
 		if f.Icon != nil {
 			next.IconDef = iconDefRaw(*f.Icon)
 		}

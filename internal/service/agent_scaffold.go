@@ -85,7 +85,7 @@ function load(){
     setText('row1', '—'); setText('row2', '—'); setText('row3', '—'); setText('row4', '—');
     setText('meta', clock(new Date())); setDot('ok');
   }).catch(function(e){
-    setText('capn', e.status === 401 ? '待配置密钥：设置 › 应用详情 › 集成的 API' : ('取数失败：HTTP ' + (e.status || '?')));
+    setText('capn', e.status === 401 ? '待配置密钥：设置 › 应用详情 › 数据来源与集成' : ('取数失败：HTTP ' + (e.status || '?')));
     setDot('warn');
   });
 }
@@ -209,7 +209,7 @@ func WidgetScaffold(size uikit.Size, appID, integration string) string {
 	w, h := uikit.Dims(size, false)
 	note := "// 路径已按这个应用和它的集成填好；换集成时只改 <name> 一段。"
 	if appID == "" || integration == "" {
-		note = "// 占位符 <app_id>、<integration> 要换成真实值：app_id 见 `hearth app list`，集成名见 `hearth app context <app_id> --json` 的「集成的 API」；" +
+		note = "// 占位符 <app_id>、<integration> 要换成真实值：app_id 见 `hearth app list`，集成名见 `hearth app context <app_id> --json` 的「数据来源与集成」；" +
 			"还没有集成时先 `hearth app meta <app_id> --integration '<name>|<url>|<说明>' --agent <agent名>` 登记。"
 	}
 	r := strings.NewReplacer(
@@ -334,7 +334,7 @@ function load(){
     $('state').textContent = '已连接（待填充字段）';
     setDot('ok');
   }).catch(function(e){
-    $('state').textContent = e.status === 401 ? '待配置密钥：设置 › 应用详情 › 集成的 API' : ('取数失败：HTTP ' + (e.status || '?'));
+    $('state').textContent = e.status === 401 ? '待配置密钥：设置 › 应用详情 › 数据来源与集成' : ('取数失败：HTTP ' + (e.status || '?'));
     setDot('warn');
   });
 }
@@ -354,7 +354,7 @@ func PreviewScaffold(orientation, appID, integration string) string {
 	}
 	note := "// 路径已按这个应用和它的集成填好；换集成时只改 <name> 一段。"
 	if appID == "" || integration == "" {
-		note = "// 占位符 <app_id>、<integration> 要换成真实值：app_id 见 `hearth app list`，集成名见 `hearth app context <app_id> --json` 的「集成的 API」；" +
+		note = "// 占位符 <app_id>、<integration> 要换成真实值：app_id 见 `hearth app list`，集成名见 `hearth app context <app_id> --json` 的「数据来源与集成」；" +
 			"还没有集成时先 `hearth app meta <app_id> --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>` 登记。"
 	}
 	r := strings.NewReplacer(

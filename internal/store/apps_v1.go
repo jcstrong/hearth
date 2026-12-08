@@ -23,6 +23,7 @@ type AppMeta struct {
 	PreviewURL         string
 	PreviewOrientation string
 	NotifyNote         string
+	ServiceUnit        string
 }
 
 // AppIDTaken reports whether any app row uses the id, soft-deleted ones
@@ -43,8 +44,8 @@ func (r Reads) AppMeta(ctx context.Context, id string) (AppMeta, error) {
 	var m AppMeta
 	var desc, u, lu, ru, workdir, iconDef, widgets, integrations sql.NullString
 	err := r.q.QueryRowContext(ctx,
-		`SELECT name, description, url, local_url, remote_url, workdir, icon_def, widgets, integrations, preview_url, preview_orientation, notify_note FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
-		Scan(&m.Name, &desc, &u, &lu, &ru, &workdir, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation, &m.NotifyNote)
+		`SELECT name, description, url, local_url, remote_url, workdir, icon_def, widgets, integrations, preview_url, preview_orientation, notify_note, service_unit FROM apps WHERE id = ? AND deleted_at IS NULL`, id).
+		Scan(&m.Name, &desc, &u, &lu, &ru, &workdir, &iconDef, &widgets, &integrations, &m.PreviewURL, &m.PreviewOrientation, &m.NotifyNote, &m.ServiceUnit)
 	if isNoRows(err) {
 		return AppMeta{}, ErrNotFound
 	}
@@ -70,10 +71,10 @@ func (t *Tx) PutAppMeta(ctx context.Context, id string, m AppMeta, now int64) er
 		integrations = "[]"
 	}
 	res, err := t.q.ExecContext(ctx,
-		`UPDATE apps SET name = ?, description = ?, url = ?, local_url = ?, remote_url = ?, workdir = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, notify_note = ?, updated_at = ?
+		`UPDATE apps SET name = ?, description = ?, url = ?, local_url = ?, remote_url = ?, workdir = ?, icon_def = ?, widgets = ?, integrations = ?, preview_url = ?, preview_orientation = ?, notify_note = ?, service_unit = ?, updated_at = ?
 		 WHERE id = ? AND deleted_at IS NULL`,
 		m.Name, nullString(m.Description), nullString(m.URL), nullString(m.LocalURL), nullString(m.RemoteURL), nullString(m.Workdir), nullString(m.IconDef), widgets, integrations,
-		m.PreviewURL, m.PreviewOrientation, m.NotifyNote, now, id)
+		m.PreviewURL, m.PreviewOrientation, m.NotifyNote, m.ServiceUnit, now, id)
 	if err != nil {
 		return fmt.Errorf("put app meta %q: %w", id, err)
 	}

@@ -449,9 +449,23 @@ test('contract: mock GET /api/agent/connect returns AgentConnectInfo', async () 
   assert.ok(info.mcp_command_ssh.includes('-- ssh hearth '))
   assert.ok(info.publish_prompt.includes('local_url'))
   assert.ok(info.publish_prompt.includes('widget_set --as-preview'))
-  // The notification paragraph the server added (internal/service/agent_connect.go).
+  assert.ok(info.publish_prompt.includes('service_unit'))
   assert.ok(info.publish_prompt.includes('hearth notify send --app <id> --dedupe-key <key>'))
   assert.ok(info.publish_prompt.includes('notify_note'))
+})
+
+test('contract: mock integrations support cli/local and block proxy for non-api', async () => {
+  const meta = await mockRequest('PUT', '/api/apps/jjz/meta', {
+    service_unit: 'jjz-watch.service',
+    integrations: [
+      { kind: 'cli', name: 'yt-dlp', target: 'yt-dlp --version', note: '视频下载' },
+      { kind: 'local', name: 'state-db', target: '/var/lib/jjz/state.db', note: '本地状态' },
+    ],
+  })
+  assert.equal(meta.status, 200)
+  const proxied = await mockRequest('GET', '/api/apps/jjz/integrations/yt-dlp/proxy/')
+  assert.equal(proxied.status, 400)
+  assert.equal((proxied.body as { code?: string }).code, 'invalid_integration')
 })
 
 test('mock region page HTML (batch plan §4.6)', () => {

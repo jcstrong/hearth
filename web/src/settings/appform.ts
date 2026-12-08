@@ -1,7 +1,21 @@
 import { dims } from '../grid/sizes'
 import { lanAddress } from '../lib/open'
 import { appSource } from '../lib/source'
-import type { AppContext, AppKind, AppSource, HomeApp, Integration, NewLinkApp, PreviewOrientation, WidgetDecl, WidgetSize } from '../lib/types'
+import type {
+  AppContext,
+  AppKind,
+  AppPosition,
+  AppSource,
+  HomeApp,
+  Integration,
+  IntegrationKind,
+  LayoutId,
+  NewLinkApp,
+  PreviewOrientation,
+  Size,
+  WidgetDecl,
+  WidgetSize,
+} from '../lib/types'
 import { isPreviewPage, widgetFor } from '../lib/widget'
 import { formatTime } from '../panels/format'
 
@@ -204,7 +218,34 @@ export interface InfoRow {
   text: string
 }
 
-/** The 应用信息 rows after the App ID: kind, source, owner, and so on. The version is there for a static page that has one. */
+const LAYOUT_LABEL: Record<LayoutId, string> = {
+  'desktop-horizontal': '桌面横屏',
+  'desktop-vertical': '桌面竖屏',
+  'phone-vertical': '手机竖屏',
+  'phone-horizontal': '手机横屏',
+}
+
+const POSITION_SIZE_LABEL: Record<Size, string> = {
+  icon: '图标',
+  s: 'S',
+  m: 'M',
+  l: 'L',
+  xl: 'XL',
+}
+
+/** Human-readable summary of where this app is placed across layouts, or '' if hidden everywhere. */
+export function layoutSummary(layouts: readonly AppPosition[]): string {
+  const parts: string[] = []
+  for (const pos of layouts) {
+    if (pos.hidden) continue
+    const screen = LAYOUT_LABEL[pos.layout_id] ?? pos.layout_id
+    const sz = pos.size ? POSITION_SIZE_LABEL[pos.size] ?? pos.size.toUpperCase() : ''
+    parts.push(sz ? `${screen} (${sz})` : screen)
+  }
+  return parts.join(' · ')
+}
+
+/** The 应用信息 rows after the App ID: kind, source, owner, and so on. Optional runtime fields appear when present. */
 export function infoRows(ctx: AppContext, now: number): InfoRow[] {
   const { app } = ctx
   const rows: InfoRow[] = [
@@ -212,8 +253,14 @@ export function infoRows(ctx: AppContext, now: number): InfoRow[] {
     { label: '来源', text: sourceLabel(app.source) },
     { label: '归属', text: ctx.owner },
     { label: '代码目录', text: ctx.workdir || '未登记' },
-    { label: '创建时间', text: ctx.created_at ? dateTimeText(ctx.created_at) : '' },
   ]
+  if (app.service_unit) rows.push({ label: '守护服务', text: app.service_unit })
+  if (app.container) rows.push({ label: '容器', text: app.container })
+  if (app.image) rows.push({ label: '镜像', text: app.image })
+  if (app.process) rows.push({ label: '进程', text: app.process })
+  const placed = layoutSummary(ctx.layouts)
+  if (placed !== '') rows.push({ label: '主屏位置', text: placed })
+  rows.push({ label: '创建时间', text: ctx.created_at ? dateTimeText(ctx.created_at) : '' })
   if (app.kind === 'static' && ctx.static_version !== undefined) rows.push({ label: '版本', text: `v${ctx.static_version}` })
   rows.push({ label: '健康', text: healthText(ctx, now) })
   return rows
@@ -272,8 +319,27 @@ function hasUserInfo(url: string): boolean {
 
 const AUTH_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/
 
+const INTEGRATION_KIND_LABEL: Record<IntegrationKind, string> = {
+  api: 'HTTP API',
+  cli: '本机 CLI',
+  local: '本地数据',
+}
+
+/** Effective kind of an integration entry; empty/absent defaults to 'api'. */
+export function integrationKindOf(i: Pick<Integration, 'kind'>): IntegrationKind {
+  const raw = i.kind?.trim().toLowerCase()
+  if (raw === 'cli' || raw === 'local') return raw
+  return 'api'
+}
+
+/** Human-readable badge label for an integration kind. */
+export function integrationKindLabel(kind: IntegrationKind): string {
+  return INTEGRATION_KIND_LABEL[kind]
+}
+
 /** Human-readable auth badge label for an Integration row. */
-export function integrationAuthLabel(i: Pick<Integration, 'auth_kind' | 'auth_name' | 'key_hint'>): string {
+export function integrationAuthLabel(i: Pick<Integration, 'kind' | 'auth_kind' | 'auth_name' | 'key_hint'>): string {
+  if (integrationKindOf(i) !== 'api') return ''
   const kind = i.auth_kind && i.auth_kind !== 'none' ? i.auth_kind : ''
   const hint = i.key_hint ? ` · ${i.key_hint}` : ''
   switch (kind) {
@@ -297,17 +363,33 @@ export function validIntegration(i: Integration): string | null {
   const name = [...trimmedName]
   if (name.length < 1 || name.length > 40) return '名称需要 1–40 个字'
   if (/[/?#\\]/.test(trimmedName)) return '名称里不能包含 / ? # \\'
+  if (i.note !== undefined && [...i.note].length > 200) return '说明最多 200 个字'
+  const rawKind = i.kind?.trim().toLowerCase() ?? ''
+  if (rawKind !== '' && rawKind !== 'api' && rawKind !== 'cli' && rawKind !== 'local') {
+    return '类型需要是 api、cli 或 local'
+  }
+  const kind = integrationKindOf(i)
+  if (kind !== 'api') {
+    if (i.url !== undefined && i.url.trim() !== '') return 'CLI 或本地数据来源不需要填写 HTTP 地址，请填到命令/路径栏'
+    const ak = i.auth_kind ?? 'none'
+    if ((ak !== 'none' && ak !== '') || (i.auth_name ?? '').trim() !== '' || (i.key ?? '').trim() !== '' || i.clear_key) {
+      return 'CLI 或本地数据来源不保存 API 鉴权或密钥'
+    }
+    const t = (i.target ?? '').trim()
+    if ([...t].length > 500 || /[\r\n\0]/.test(t)) return '命令或路径需为单行且最多 500 个字'
+    return null
+  }
+  if (i.target !== undefined && i.target.trim() !== '') return 'HTTP API 类型请使用地址栏，不要填写命令/路径'
   if (i.url !== undefined && i.url !== '') {
     const t = i.url.trim()
     if (t.includes('?') || hasUserInfo(t)) return '地址里不要放 key 或 token，请填到下方密钥栏'
     if (!validLinkUrl(t)) return '地址需要是 http(s) 地址'
   }
-  const kind = i.auth_kind && i.auth_kind !== 'none' ? i.auth_kind : ''
-  if ((kind === 'header' || kind === 'query') && !AUTH_NAME_RE.test((i.auth_name ?? '').trim())) {
-    return kind === 'header' ? '请填写请求头字段名（字母、数字、- 或 _）' : '请填写 URL 参数名（字母、数字、- 或 _）'
+  const authKind = i.auth_kind && i.auth_kind !== 'none' ? i.auth_kind : ''
+  if ((authKind === 'header' || authKind === 'query') && !AUTH_NAME_RE.test((i.auth_name ?? '').trim())) {
+    return authKind === 'header' ? '请填写请求头字段名（字母、数字、- 或 _）' : '请填写 URL 参数名（字母、数字、- 或 _）'
   }
   if (i.key !== undefined && i.key.length > 2048) return '密钥过长（最多 2048 字节）'
-  if (i.note !== undefined && [...i.note].length > 200) return '说明最多 200 个字'
   return null
 }
 

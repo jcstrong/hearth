@@ -79,6 +79,11 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		return nil, err
 	}
 	req.NotifyNote = note
+	unit, err := validateServiceUnit(req.ServiceUnit)
+	if err != nil {
+		return nil, err
+	}
+	req.ServiceUnit = unit
 	if err := validateWidgets("static", req.Widgets); err != nil {
 		return nil, err
 	}
@@ -135,7 +140,7 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 		Kind: "static", LocalURL: target + "/", Port: port, StaticVersion: 1, Workdir: req.Workdir,
 		Owner: req.Owner, Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(),
 		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
-		NotifyNote: req.NotifyNote, CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
+		NotifyNote: req.NotifyNote, ServiceUnit: req.ServiceUnit, CreatedAt: now.Unix(), UpdatedAt: now.Unix(),
 	}
 	res := &PublishResult{DryRun: req.DryRun}
 	if w := workdirWarning(app.Workdir); w != "" {
@@ -255,13 +260,20 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	v := cur + 1
 	// A code directory given with the new version replaces the stored one,
 	// like widgets and integrations; left out, the app keeps it.
-	var workdir *string
+	var workdir, serviceUnit *string
 	if req.Workdir != "" {
 		w, err := normalizeWorkdir(req.Workdir)
 		if err != nil {
 			return nil, err
 		}
 		workdir = &w
+	}
+	if req.ServiceUnit != "" {
+		u, err := validateServiceUnit(req.ServiceUnit)
+		if err != nil {
+			return nil, err
+		}
+		serviceUnit = &u
 	}
 	res := &PublishResult{DryRun: req.DryRun, App: a}
 	res.App.NotifyKey = ""
@@ -270,6 +282,9 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 		if w := workdirWarning(*workdir); w != "" {
 			res.Notes = append(res.Notes, w)
 		}
+	}
+	if serviceUnit != nil {
+		res.App.ServiceUnit = *serviceUnit
 	}
 	if req.DryRun {
 		res.App.StaticVersion = v
@@ -306,7 +321,7 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 	vrow := store.StaticVersionRow{
 		AppID: a.ID, Version: v, Entry: ins.Entry, Files: ins.Files, Bytes: ins.Bytes, CreatedAt: now.UnixMilli(),
 	}
-	if err := s.d.Store.AddStaticVersion(ctx, a.ID, vrow, widgets, integrations, workdir, now.Unix()); err != nil {
+	if err := s.d.Store.AddStaticVersion(ctx, a.ID, vrow, widgets, integrations, workdir, serviceUnit, now.Unix()); err != nil {
 		_ = os.RemoveAll(vdir)
 		return nil, storeErr(err, "failed to save the static version")
 	}

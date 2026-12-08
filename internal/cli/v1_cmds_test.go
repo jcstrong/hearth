@@ -266,12 +266,28 @@ func TestCLIIntegrationAuthParts(t *testing.T) {
 		{"Plex API|http://192.168.1.10:32400|电影库|header", "requires auth_name"},
 		{"Plex API|http://192.168.1.10:32400|电影库|query", "requires auth_name"},
 		{"Plex API|http://192.168.1.10:32400|电影库|Bearer", "unknown auth_kind"},
-		{"Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token|extra", "--integration must be <name>|<url>|<note>[|<auth_kind>[|<auth_name>]]"},
+		{"Plex API|http://192.168.1.10:32400|电影库|header|X-Plex-Token|extra", "--integration must be <name>|<url|cli:<cmd>|local:<path>>|<note>[|<auth_kind>[|<auth_name>]]"},
+		{"下载器|cli:yt-dlp|视频下载|bearer", "cli integration cannot take auth_kind or auth_name"},
 	} {
 		_, err := run(t, "app", "meta", "plex", "--integration", tc.in, "--data-dir", dir)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("meta --integration %q: err = %v, want it to mention %q", tc.in, err, tc.want)
 		}
+	}
+
+	// cli:/local: data sources and --service-unit are accepted; --integration-key is rejected for non-api.
+	if out, err = run(t, "app", "meta", "plex",
+		"--service-unit", "plex-watch.timer",
+		"--integration", "下载器|cli:yt-dlp|视频下载",
+		"--integration", "状态库|local:/var/lib/plex/state.db|本地记录",
+		"--data-dir", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got = integrationsOf("plex"); len(got) != 2 || got[0].Kind != "cli" || got[0].Target != "yt-dlp" || got[1].Kind != "local" || got[1].Target != "/var/lib/plex/state.db" {
+		t.Errorf("cli/local stored = %+v", got)
+	}
+	if _, err := run(t, "app", "meta", "plex", "--integration", "下载器|cli:yt-dlp|视频下载", "--integration-key", "下载器=sec", "--data-dir", dir); err == nil || !strings.Contains(err.Error(), "cannot carry API keys") {
+		t.Errorf("integration-key on cli err = %v, want cannot carry API keys", err)
 	}
 
 	// `app publish` takes the same parts and shows the mode in its output.

@@ -15,9 +15,13 @@ import {
   healthLabel,
   heroMeta,
   infoRows,
+  integrationAuthLabel,
+  integrationKindLabel,
+  integrationKindOf,
   keyHintText,
   kindLabel,
   lanRow,
+  layoutSummary,
   muteChoice,
   muteStatus,
   muteText,
@@ -192,8 +196,26 @@ test('validIntegration', () => {
     { name: 'name blank after trim', i: integ('  '), want: '名称需要 1–40 个字' },
     { name: 'note too long', i: integ('x', undefined, '字'.repeat(201)), want: '说明最多 200 个字' },
     { name: 'note at the limit', i: integ('x', undefined, '字'.repeat(200)), want: null },
+    { name: 'api rejects target', i: { kind: 'api', name: 'x', target: 'yt-dlp' }, want: 'HTTP API 类型请使用地址栏，不要填写命令/路径' },
+    { name: 'cli valid', i: { kind: 'cli', name: '下载器', target: 'yt-dlp -f best', note: '视频下载' }, want: null },
+    { name: 'local valid', i: { kind: 'local', name: '状态库', target: '/var/lib/app/state.db' }, want: null },
+    { name: 'cli rejects url', i: { kind: 'cli', name: 'x', url: 'https://example.com' }, want: 'CLI 或本地数据来源不需要填写 HTTP 地址，请填到命令/路径栏' },
+    { name: 'local rejects auth', i: { kind: 'local', name: 'x', target: '/tmp/a', auth_kind: 'bearer' }, want: 'CLI 或本地数据来源不保存 API 鉴权或密钥' },
+    { name: 'cli rejects key', i: { kind: 'cli', name: 'x', target: 'ls', key: 'sec' }, want: 'CLI 或本地数据来源不保存 API 鉴权或密钥' },
+    { name: 'cli rejects multiline target', i: { kind: 'cli', name: 'x', target: 'ls\nrm' }, want: '命令或路径需为单行且最多 500 个字' },
   ]
   for (const t of table) assert.equal(validIntegration(t.i), t.want, t.name)
+})
+
+test('integrationKindOf / integrationKindLabel / integrationAuthLabel', () => {
+  assert.equal(integrationKindOf({}), 'api')
+  assert.equal(integrationKindOf({ kind: 'api' }), 'api')
+  assert.equal(integrationKindOf({ kind: 'cli' }), 'cli')
+  assert.equal(integrationKindOf({ kind: 'local' }), 'local')
+  assert.equal(integrationKindLabel('api'), 'HTTP API')
+  assert.equal(integrationKindLabel('cli'), '本机 CLI')
+  assert.equal(integrationKindLabel('local'), '本地数据')
+  assert.equal(integrationAuthLabel({ kind: 'cli', auth_kind: 'bearer', key_hint: 'ab…' }), '')
 })
 
 test('replaceIntegration (batch plan §3.5 item 5)', () => {
@@ -365,6 +387,41 @@ test('infoRows', () => {
   assert.equal(infoRows(ctx({ workdir: undefined }), NOW)[3]?.text, '未登记')
   assert.equal(infoRows(ctx({ workdir: '' }), NOW)[3]?.text, '未登记')
   assert.equal(infoRows(ctx({ created_at: 0 }), NOW)[4]?.text, '')
+
+  const rich = ctx({
+    owner: 'openclaw',
+    workdir: '/opt/video-dl',
+    created_at: created,
+    layouts: [
+      { layout_id: 'desktop-horizontal', hidden: false, index: 0, size: 'm' },
+      { layout_id: 'phone-vertical', hidden: false, index: 1, size: 'icon' },
+      { layout_id: 'phone-horizontal', hidden: true, index: -1 },
+    ],
+    app: app({
+      kind: 'service',
+      service_unit: 'video-dl.service',
+      container: 'video_dl',
+      image: 'ghcr.io/demo/video-dl:latest',
+      process: 'python3',
+    }),
+  })
+  assert.deepEqual(
+    infoRows(rich, NOW).map((r) => [r.label, r.text]),
+    [
+      ['类型', '本机服务'],
+      ['来源', '发布'],
+      ['归属', 'openclaw'],
+      ['代码目录', '/opt/video-dl'],
+      ['守护服务', 'video-dl.service'],
+      ['容器', 'video_dl'],
+      ['镜像', 'ghcr.io/demo/video-dl:latest'],
+      ['进程', 'python3'],
+      ['主屏位置', '桌面横屏 (M) · 手机竖屏 (图标)'],
+      ['创建时间', '2026-11-12 20:18'],
+      ['健康', '未知'],
+    ],
+  )
+  assert.equal(layoutSummary([]), '')
 })
 
 test('infoRows: the health row and when it was checked', () => {

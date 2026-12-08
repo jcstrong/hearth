@@ -41,6 +41,7 @@ type PublishRequest struct {
 	Widgets      []WidgetDecl  `json:"widgets,omitempty"`
 	Integrations []Integration `json:"integrations,omitempty"`
 	NotifyNote   string        `json:"notify_note,omitempty"`
+	ServiceUnit  string        `json:"service_unit,omitempty"`
 	// DryRun validates and plans but writes nothing.
 	DryRun bool `json:"dry_run,omitempty"`
 }
@@ -122,6 +123,21 @@ func validateNotifyNote(raw string) (string, error) {
 	return note, nil
 }
 
+var serviceUnitRe = regexp.MustCompile(`^[A-Za-z0-9_.@:/-]{1,120}$`)
+
+func validateServiceUnit(raw string) (string, error) {
+	unit := strings.TrimSpace(raw)
+	if unit == "" {
+		return "", nil
+	}
+	if !serviceUnitRe.MatchString(unit) {
+		return "", herr.New("invalid_argument",
+			fmt.Sprintf("service_unit %q is not a valid systemd unit name", unit),
+			"pass a systemd unit name like video-dl.service or hearth-watch-app.timer")
+	}
+	return unit, nil
+}
+
 func (s *AppService) validate(req *PublishRequest) error {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" {
@@ -165,6 +181,11 @@ func (s *AppService) validate(req *PublishRequest) error {
 		return err
 	}
 	req.NotifyNote = note
+	unit, err := validateServiceUnit(req.ServiceUnit)
+	if err != nil {
+		return err
+	}
+	req.ServiceUnit = unit
 	return nil
 }
 
@@ -506,7 +527,7 @@ func (s *AppService) Publish(ctx context.Context, req PublishRequest) (*PublishR
 		Kind: "service", LocalURL: target, Port: req.Port, Workdir: req.Workdir, Owner: req.Owner,
 		Source: req.Source, Status: "active", Managed: true, NotifyKey: s.d.NewKey(), NoExpose: req.NoExpose,
 		Widgets: marshalDecls(req.Widgets), Integrations: marshalDecls(sanitizedIntegrations),
-		NotifyNote: req.NotifyNote, CreatedAt: now, UpdatedAt: now,
+		NotifyNote: req.NotifyNote, ServiceUnit: req.ServiceUnit, CreatedAt: now, UpdatedAt: now,
 	}
 	res := &PublishResult{DryRun: req.DryRun}
 	if w := workdirWarning(app.Workdir); w != "" {

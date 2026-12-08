@@ -3,7 +3,7 @@ import { markAdopted } from '../edit/add'
 import { addFromLibrary } from '../edit/session'
 import { replaceSpacerWithApp } from '../grid/order'
 import { api, ApiError } from '../lib/api'
-import type { Integration, IntegrationAuthKind, PreviewOrientation } from '../lib/types'
+import type { Integration, IntegrationAuthKind, IntegrationKind, PreviewOrientation } from '../lib/types'
 import { pageSecure, previewMixed } from '../lib/widget'
 import { toastError } from '../panels/revert'
 import { closeSettings, getState, refreshApps, setUI, showToast, updateDraft, useStore } from '../state/store'
@@ -12,6 +12,8 @@ import { IconPicker } from './IconPicker'
 import {
   buildNewLinkRequest,
   integrationAuthLabel,
+  integrationKindLabel,
+  integrationKindOf,
   removeIntegration,
   replaceIntegration,
   validIntegration,
@@ -28,8 +30,10 @@ import { EyeIcon } from './widgeticons'
 
 interface IntForm {
   index: number
+  kind: IntegrationKind
   name: string
   url: string
+  target: string
   note: string
   authKind: IntegrationAuthKind
   authName: string
@@ -77,8 +81,10 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
     setFormErr(null)
     setForm({
       index: integrations.length,
+      kind: 'api',
       name: '',
       url: '',
+      target: '',
       note: '',
       authKind: 'none',
       authName: '',
@@ -90,31 +96,42 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
     const it = integrations[i]
     if (it === undefined) return
     setFormErr(null)
+    const kind = integrationKindOf(it)
     setForm({
       index: i,
+      kind,
       name: it.name,
       url: it.url ?? '',
+      target: it.target ?? '',
       note: it.note ?? '',
-      authKind: it.auth_kind || 'none',
-      authName: it.auth_name ?? '',
-      key: it.key ?? '',
+      authKind: kind === 'api' ? (it.auth_kind || 'none') : 'none',
+      authName: kind === 'api' ? (it.auth_name ?? '') : '',
+      key: kind === 'api' ? (it.key ?? '') : '',
     })
   }
 
   const saveIntForm = (): void => {
     if (form === null) return
-    const item: Integration = { name: form.name.trim(), auth_kind: form.authKind }
-    const u = form.url.trim()
     const note = form.note.trim()
-    const authName = form.authName.trim()
-    const key = form.key.trim()
-    if (u !== '') item.url = u
-    if (note !== '') item.note = note
-    if ((form.authKind === 'header' || form.authKind === 'query') && authName !== '') {
-      item.auth_name = authName
-    }
-    if (form.authKind !== 'none' && key !== '') {
-      item.key = key
+    let item: Integration
+    if (form.kind !== 'api') {
+      item = { kind: form.kind, name: form.name.trim() }
+      const target = form.target.trim()
+      if (target !== '') item.target = target
+      if (note !== '') item.note = note
+    } else {
+      item = { name: form.name.trim(), auth_kind: form.authKind }
+      const u = form.url.trim()
+      const authName = form.authName.trim()
+      const key = form.key.trim()
+      if (u !== '') item.url = u
+      if (note !== '') item.note = note
+      if ((form.authKind === 'header' || form.authKind === 'query') && authName !== '') {
+        item.auth_name = authName
+      }
+      if (form.authKind !== 'none' && key !== '') {
+        item.key = key
+      }
     }
     const err = validIntegration(item)
     if (err !== null) {
@@ -353,7 +370,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
 
       <section>
         <SectionHead
-          title="集成的 API"
+          title="数据来源与集成"
           right={
             <button
               type="button"
@@ -361,7 +378,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
               aria-expanded={form !== null}
               onClick={form === null ? openAdd : () => setForm(null)}
             >
-              {form !== null ? '收起' : '添加 API'}
+              {form !== null ? '收起' : '添加来源'}
             </button>
           }
         />
@@ -370,25 +387,30 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
             <Lead
               icon={<ApiIcon />}
               title="还没有登记"
-              desc="把上游 API 地址和密钥托管在这里，agent 开发组件和预览时不用硬编码密钥"
+              desc="登记上游 HTTP API、本机 CLI 命令或本地数据文件；API 密钥由服务端代持，不写进组件代码"
             />
           )}
           {integrations.map((it, i) => {
+            const kind = integrationKindOf(it)
+            const kindText = integrationKindLabel(kind)
             const authText = integrationAuthLabel({
+              kind: it.kind,
               auth_kind: it.auth_kind,
               auth_name: it.auth_name,
               key_hint: it.key ? '已填密钥' : undefined,
             })
+            const primaryValue = kind === 'api' ? (it.url ?? '') : (it.target ?? '')
             return (
               <div key={`${i}:${it.name}`} className="st-rowb">
                 <div className="st-tx">
                   <div className="st-tt">
                     <span className="st-nm">{it.name}</span>
+                    <span className={`ap-int-kind ${kind}`}>{kindText}</span>
                     {authText !== '' && <span className="ap-int-badge">{authText}</span>}
                   </div>
                   <div className="st-ds st-int-name">
-                    {(it.url ?? '') !== '' && <code>{it.url}</code>}
-                    {(it.url ?? '') !== '' && (it.note ?? '') !== '' && <span aria-hidden="true">·</span>}
+                    {primaryValue !== '' && <code>{primaryValue}</code>}
+                    {primaryValue !== '' && (it.note ?? '') !== '' && <span aria-hidden="true">·</span>}
                     {(it.note ?? '') !== '' && <span>{it.note}</span>}
                   </div>
                 </div>
@@ -405,6 +427,27 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           })}
           {form !== null && (
             <div className="st-sub ap-form">
+              <label className="st-detail-line" htmlFor="sp-int-kind">
+                <span className="st-lb">类型</span>
+                <select
+                  id="sp-int-kind"
+                  className="st-inp"
+                  value={form.kind}
+                  onChange={(e) => {
+                    const nextKind = e.target.value as IntegrationKind
+                    setFormErr(null)
+                    if (nextKind === 'api') {
+                      setForm({ ...form, kind: nextKind })
+                    } else {
+                      setForm({ ...form, kind: nextKind, url: '', authKind: 'none', authName: '', key: '' })
+                    }
+                  }}
+                >
+                  <option value="api">HTTP API（支持代理与密钥代持）</option>
+                  <option value="cli">本机 CLI / 脚本（仅档案登记）</option>
+                  <option value="local">本地数据 / 文件（仅档案登记）</option>
+                </select>
+              </label>
               <label className="st-detail-line" htmlFor="sp-int-name">
                 <span className="st-lb">名称</span>
                 <input
@@ -412,56 +455,71 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                   className="st-inp"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="例如 plex 或 immich"
+                  placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 备份脚本' : form.kind === 'local' ? '例如 本地数据库 或 定时巡检' : '例如 plex 或 immich'}
                 />
               </label>
-              <label className="st-detail-line" htmlFor="sp-int-url">
-                <span className="st-lb">地址</span>
-                <input
-                  id="sp-int-url"
-                  className="st-inp"
-                  value={form.url}
-                  onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  placeholder="https://或http:// 根地址（不含 ?）"
-                />
-              </label>
-              <label className="st-detail-line" htmlFor="sp-int-auth-kind">
-                <span className="st-lb">鉴权方式</span>
-                <select
-                  id="sp-int-auth-kind"
-                  className="st-inp"
-                  value={form.authKind}
-                  onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
-                >
-                  <option value="none">无密钥</option>
-                  <option value="bearer">Bearer Token</option>
-                  <option value="header">自定义请求头</option>
-                  <option value="query">URL 查询参数</option>
-                </select>
-              </label>
-              {(form.authKind === 'header' || form.authKind === 'query') && (
-                <label className="st-detail-line" htmlFor="sp-int-auth-name">
-                  <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+              {form.kind === 'api' ? (
+                <>
+                  <label className="st-detail-line" htmlFor="sp-int-url">
+                    <span className="st-lb">地址</span>
+                    <input
+                      id="sp-int-url"
+                      className="st-inp"
+                      value={form.url}
+                      onChange={(e) => setForm({ ...form, url: e.target.value })}
+                      placeholder="https://或http:// 根地址（不含 ?）"
+                    />
+                  </label>
+                  <label className="st-detail-line" htmlFor="sp-int-auth-kind">
+                    <span className="st-lb">鉴权方式</span>
+                    <select
+                      id="sp-int-auth-kind"
+                      className="st-inp"
+                      value={form.authKind}
+                      onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
+                    >
+                      <option value="none">无密钥</option>
+                      <option value="bearer">Bearer Token</option>
+                      <option value="header">自定义请求头</option>
+                      <option value="query">URL 查询参数</option>
+                    </select>
+                  </label>
+                  {(form.authKind === 'header' || form.authKind === 'query') && (
+                    <label className="st-detail-line" htmlFor="sp-int-auth-name">
+                      <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+                      <input
+                        id="sp-int-auth-name"
+                        className="st-inp"
+                        value={form.authName}
+                        onChange={(e) => setForm({ ...form, authName: e.target.value })}
+                        placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
+                      />
+                    </label>
+                  )}
+                  {form.authKind !== 'none' && (
+                    <label className="st-detail-line" htmlFor="sp-int-key">
+                      <span className="st-lb">API 密钥</span>
+                      <input
+                        id="sp-int-key"
+                        type="password"
+                        autoComplete="new-password"
+                        className="st-inp"
+                        value={form.key}
+                        onChange={(e) => setForm({ ...form, key: e.target.value })}
+                        placeholder="仅服务端保存，创建后只显示掩码"
+                      />
+                    </label>
+                  )}
+                </>
+              ) : (
+                <label className="st-detail-line" htmlFor="sp-int-target">
+                  <span className="st-lb">{form.kind === 'cli' ? '命令 / 脚本' : '路径 / 单元'}</span>
                   <input
-                    id="sp-int-auth-name"
+                    id="sp-int-target"
                     className="st-inp"
-                    value={form.authName}
-                    onChange={(e) => setForm({ ...form, authName: e.target.value })}
-                    placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
-                  />
-                </label>
-              )}
-              {form.authKind !== 'none' && (
-                <label className="st-detail-line" htmlFor="sp-int-key">
-                  <span className="st-lb">API 密钥</span>
-                  <input
-                    id="sp-int-key"
-                    type="password"
-                    autoComplete="new-password"
-                    className="st-inp"
-                    value={form.key}
-                    onChange={(e) => setForm({ ...form, key: e.target.value })}
-                    placeholder="仅服务端保存，创建后只显示掩码"
+                    value={form.target}
+                    onChange={(e) => setForm({ ...form, target: e.target.value })}
+                    placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 ~/scripts/backup.sh' : '例如 /var/lib/app/state.db 或 docker.sock'}
                   />
                 </label>
               )}
@@ -490,7 +548,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
             </div>
           )}
         </div>
-        <Footnote>密钥只保存在服务端，不会写入提示词、变更快照或前端代码；agent 可通过 agent 接口调试，托管组件通过同源只读代理访问。</Footnote>
+        <Footnote>HTTP API 密钥只保存在服务端，不写入提示词、变更快照或前端代码，托管组件经同源只读代理访问；本机 CLI 与本地数据仅作应用档案登记与跨会话上下文，不经代理执行。</Footnote>
       </section>
 
       <div className="st-actions">

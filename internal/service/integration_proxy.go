@@ -174,6 +174,11 @@ func (s *UIService) ProxyIntegration(ctx context.Context, appID, name, subPath, 
 	if found == nil {
 		return nil, herr.New("not_found", fmt.Sprintf("integration %q not found on app %s", name, appID), "declare the integration in app settings or app_set_meta")
 	}
+	if found.EffectiveKind() != IntegrationKindAPI {
+		return nil, herr.New("invalid_integration",
+			fmt.Sprintf("integration %q has kind %q and cannot be proxied", found.Name, found.EffectiveKind()),
+			"only HTTP API integrations (kind=api) can be accessed through the read-only proxy")
+	}
 	if strings.TrimSpace(found.URL) == "" {
 		return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has no upstream URL", found.Name), "configure the integration's upstream URL in app settings")
 	}

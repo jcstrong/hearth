@@ -422,6 +422,7 @@ Hearth itself: pass --static <path> instead of --port.`,
 	f.StringVar(&req.Icon, "icon", "", "emoji or image URL")
 	f.StringVar(&req.Description, "description", "", "one-line description")
 	f.StringVar(&req.NotifyNote, "notify-note", "", "human-readable summary of when this app sends notifications (<=120 chars)")
+	f.StringVar(&req.ServiceUnit, "service-unit", "", "systemd unit name on this host (e.g. video-dl.service)")
 	f.StringVar(&req.Workdir, "workdir", "", "directory holding the app's code on this machine (a relative path is taken from the current directory)")
 	f.StringVar(&agent, "agent", "", "who created it: your agent name [a-z0-9._-], recorded as the owner")
 	f.StringVar(&req.Owner, "owner", "", "same as --agent, any text; kept for older scripts")

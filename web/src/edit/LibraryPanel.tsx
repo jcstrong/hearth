@@ -175,6 +175,16 @@ export function LibraryPanel() {
   return <Library />
 }
 
+/** Copies the server's publish_prompt for creating a new app via an AI agent. */
+function copyAgentCreatePrompt(): void {
+  void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
+    .then(({ ok, text }) => {
+      if (ok) showToast('已复制创建应用提示词')
+      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+    })
+    .catch(toastError)
+}
+
 /** A cell of the grid: the icon, the name, and a line for the tag and the detail. */
 function Cell({
   id,
@@ -421,6 +431,20 @@ function Library() {
               </span>
               <span className="nm">手动添加</span>
               <span className="mt" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="add-it"
+              data-add-agent-create=""
+              onClick={copyAgentCreatePrompt}
+            >
+              <span className="add-ic">
+                <i className="add-sp" aria-hidden="true">
+                  ✦
+                </i>
+              </span>
+              <span className="nm">让 Agent 创建</span>
+              <span className="mt">API · CLI · 网页</span>
             </button>
             {sections.mine.map(({ app, source }) => (
               <Cell

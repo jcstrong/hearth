@@ -16,7 +16,7 @@ import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
 import { openApp } from '../lib/open'
-import type { AppContext, AppMetaPatch, HomeApp, Integration, IntegrationAuthKind, WidgetDecl, WidgetSize } from '../lib/types'
+import type { AppContext, AppMetaPatch, HomeApp, Integration, IntegrationAuthKind, IntegrationKind, WidgetDecl, WidgetSize } from '../lib/types'
 import { servesSize, widgetFor } from '../lib/widget'
 import { errorLine, revertAndRefresh, toastError } from '../panels/revert'
 import { onServerEvent, openSettings, refreshApps, showToast, useStore } from '../state/store'
@@ -30,6 +30,8 @@ import {
   heroMeta,
   infoRows,
   integrationAuthLabel,
+  integrationKindLabel,
+  integrationKindOf,
   keyHintText,
   kindLabel,
   muteChoice,
@@ -302,8 +304,10 @@ interface BodyProps {
 
 interface IntForm {
   index: number
+  kind: IntegrationKind
   name: string
   url: string
+  target: string
   note: string
   authKind: IntegrationAuthKind
   authName: string
@@ -343,7 +347,7 @@ function AppPageBody({
   const now = Date.now()
   const heroRef = useRef<HTMLDivElement>(null)
   const [iconOpen, setIconOpen] = useState(false)
-  const [infoOpen, setInfoOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(true)
 
   useEffect(() => {
     onSt(heroRef.current?.closest('.st') ?? null)
@@ -424,7 +428,7 @@ function AppPageBody({
     }
   }
 
-  // ---- 集成的 API
+  // ---- 数据来源与集成
 
   const [form, setForm] = useState<IntForm | null>(null)
   const [formErr, setFormErr] = useState<string | null>(null)
@@ -432,8 +436,10 @@ function AppPageBody({
     setFormErr(null)
     setForm({
       index: integrations.length,
+      kind: 'api',
       name: '',
       url: '',
+      target: '',
       note: '',
       authKind: 'none',
       authName: '',
@@ -446,35 +452,47 @@ function AppPageBody({
     const it = integrations[i]
     if (it === undefined) return
     setFormErr(null)
+    const kind = integrationKindOf(it)
     setForm({
       index: i,
+      kind,
       name: it.name,
       url: it.url ?? '',
+      target: it.target ?? '',
       note: it.note ?? '',
-      authKind: it.auth_kind ? it.auth_kind : it.key_hint ? 'bearer' : 'none',
-      authName: it.auth_name ?? '',
+      authKind: kind === 'api' ? (it.auth_kind ? it.auth_kind : it.key_hint ? 'bearer' : 'none') : 'none',
+      authName: kind === 'api' ? (it.auth_name ?? '') : '',
       key: '',
       clearKey: false,
-      keyHint: it.key_hint ?? '',
+      keyHint: kind === 'api' ? (it.key_hint ?? '') : '',
     })
   }
   const saveForm = (): void => {
     if (form === null) return
-    const item: Integration = { name: form.name.trim(), auth_kind: form.authKind }
-    const u = form.url.trim()
     const note = form.note.trim()
-    const authName = form.authName.trim()
-    const key = form.key.trim()
-    if (u !== '') item.url = u
-    if (note !== '') item.note = note
-    if ((form.authKind === 'header' || form.authKind === 'query') && authName !== '') {
-      item.auth_name = authName
-    }
-    if (form.authKind !== 'none') {
-      if (key !== '') item.key = key
-      else if (form.clearKey && form.keyHint !== '') item.clear_key = true
-    } else if (form.keyHint !== '') {
-      item.clear_key = true
+    let item: Integration
+    if (form.kind !== 'api') {
+      item = { kind: form.kind, name: form.name.trim() }
+      const target = form.target.trim()
+      if (target !== '') item.target = target
+      if (note !== '') item.note = note
+      if (form.keyHint !== '') item.clear_key = true
+    } else {
+      item = { name: form.name.trim(), auth_kind: form.authKind }
+      const u = form.url.trim()
+      const authName = form.authName.trim()
+      const key = form.key.trim()
+      if (u !== '') item.url = u
+      if (note !== '') item.note = note
+      if ((form.authKind === 'header' || form.authKind === 'query') && authName !== '') {
+        item.auth_name = authName
+      }
+      if (form.authKind !== 'none') {
+        if (key !== '') item.key = key
+        else if (form.clearKey && form.keyHint !== '') item.clear_key = true
+      } else if (form.keyHint !== '') {
+        item.clear_key = true
+      }
     }
     const err = validIntegration(item)
     if (err !== null) {
@@ -807,32 +825,36 @@ function AppPageBody({
 
       <section>
         <SectionHead
-          title="集成的 API"
+          title="数据来源与集成"
           right={
             <button type="button" className="btn sm" aria-expanded={form !== null} onClick={form === null ? openAdd : () => setForm(null)}>
-              {form !== null ? '收起' : '添加 API'}
+              {form !== null ? '收起' : '添加来源'}
             </button>
           }
         />
         <div className="st-card">
           {integrations.length === 0 && (
-            <Lead icon={<ApiIcon />} title="还没有登记" desc="把上游 API 地址和密钥托管在这里，agent 开发组件和预览时不用硬编码密钥" />
+            <Lead icon={<ApiIcon />} title="还没有登记" desc="登记上游 HTTP API、本机 CLI 命令或本地数据文件；API 密钥由服务端代持，不写进组件代码" />
           )}
           {integrations.map((it, i) => {
+            const kind = integrationKindOf(it)
+            const kindText = integrationKindLabel(kind)
             const authText = integrationAuthLabel(it)
-            const proxyPath = `/api/apps/${app.id}/integrations/${encodeURIComponent(it.name)}/proxy/`
+            const proxyPath = kind === 'api' && (it.url ?? '') !== '' ? `/api/apps/${app.id}/integrations/${encodeURIComponent(it.name)}/proxy/` : ''
+            const primaryValue = kind === 'api' ? (it.url ?? '') : (it.target ?? '')
             return (
               <div key={`${i}:${it.name}`} className="st-rowb">
                 <div className="st-tx">
                   <div className="st-tt">
                     <span className="st-nm">{it.name}</span>
+                    <span className={`ap-int-kind ${kind}`}>{kindText}</span>
                     {authText !== '' && <span className="ap-int-badge">{authText}</span>}
                   </div>
                   <div className="st-ds st-int-name">
-                    {(it.url ?? '') !== '' && <code>{it.url}</code>}
-                    {(it.url ?? '') !== '' && (it.note ?? '') !== '' && <span aria-hidden="true">·</span>}
+                    {primaryValue !== '' && <code>{primaryValue}</code>}
+                    {primaryValue !== '' && (it.note ?? '') !== '' && <span aria-hidden="true">·</span>}
                     {(it.note ?? '') !== '' && <span>{it.note}</span>}
-                    {(it.url ?? '') !== '' && <code>{proxyPath}</code>}
+                    {proxyPath !== '' && <code>{proxyPath}</code>}
                   </div>
                 </div>
                 <div className="st-vv">
@@ -848,67 +870,109 @@ function AppPageBody({
           })}
           {form !== null && (
             <div className="st-sub ap-form">
-              <label className="st-detail-line" htmlFor="ap-int-name">
-                <span className="st-lb">名称</span>
-                <input id="ap-int-name" className="st-inp" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如 plex 或 immich" />
-              </label>
-              <label className="st-detail-line" htmlFor="ap-int-url">
-                <span className="st-lb">地址</span>
-                <input id="ap-int-url" className="st-inp" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://或http:// 根地址（不含 ?）" />
-              </label>
-              <label className="st-detail-line" htmlFor="ap-int-auth-kind">
-                <span className="st-lb">鉴权方式</span>
+              <label className="st-detail-line" htmlFor="ap-int-kind">
+                <span className="st-lb">类型</span>
                 <select
-                  id="ap-int-auth-kind"
+                  id="ap-int-kind"
                   className="st-inp"
-                  value={form.authKind}
-                  onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
+                  value={form.kind}
+                  onChange={(e) => {
+                    const nextKind = e.target.value as IntegrationKind
+                    setFormErr(null)
+                    if (nextKind === 'api') {
+                      setForm({ ...form, kind: nextKind })
+                    } else {
+                      setForm({ ...form, kind: nextKind, url: '', authKind: 'none', authName: '', key: '', clearKey: false })
+                    }
+                  }}
                 >
-                  <option value="none">无密钥</option>
-                  <option value="bearer">Bearer Token</option>
-                  <option value="header">自定义请求头</option>
-                  <option value="query">URL 查询参数</option>
+                  <option value="api">HTTP API（支持代理与密钥代持）</option>
+                  <option value="cli">本机 CLI / 脚本（仅档案登记）</option>
+                  <option value="local">本地数据 / 文件（仅档案登记）</option>
                 </select>
               </label>
-              {(form.authKind === 'header' || form.authKind === 'query') && (
-                <label className="st-detail-line" htmlFor="ap-int-auth-name">
-                  <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+              <label className="st-detail-line" htmlFor="ap-int-name">
+                <span className="st-lb">名称</span>
+                <input
+                  id="ap-int-name"
+                  className="st-inp"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 备份脚本' : form.kind === 'local' ? '例如 本地数据库 或 定时巡检' : '例如 plex 或 immich'}
+                />
+              </label>
+              {form.kind === 'api' ? (
+                <>
+                  <label className="st-detail-line" htmlFor="ap-int-url">
+                    <span className="st-lb">地址</span>
+                    <input id="ap-int-url" className="st-inp" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://或http:// 根地址（不含 ?）" />
+                  </label>
+                  <label className="st-detail-line" htmlFor="ap-int-auth-kind">
+                    <span className="st-lb">鉴权方式</span>
+                    <select
+                      id="ap-int-auth-kind"
+                      className="st-inp"
+                      value={form.authKind}
+                      onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
+                    >
+                      <option value="none">无密钥</option>
+                      <option value="bearer">Bearer Token</option>
+                      <option value="header">自定义请求头</option>
+                      <option value="query">URL 查询参数</option>
+                    </select>
+                  </label>
+                  {(form.authKind === 'header' || form.authKind === 'query') && (
+                    <label className="st-detail-line" htmlFor="ap-int-auth-name">
+                      <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+                      <input
+                        id="ap-int-auth-name"
+                        className="st-inp"
+                        value={form.authName}
+                        onChange={(e) => setForm({ ...form, authName: e.target.value })}
+                        placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
+                      />
+                    </label>
+                  )}
+                  {form.authKind !== 'none' && (
+                    <label className="st-detail-line" htmlFor="ap-int-key">
+                      <span className="st-lb">API 密钥</span>
+                      <input
+                        id="ap-int-key"
+                        type="password"
+                        autoComplete="new-password"
+                        className="st-inp"
+                        value={form.key}
+                        disabled={form.clearKey}
+                        onChange={(e) => setForm({ ...form, key: e.target.value })}
+                        placeholder={form.keyHint !== '' ? `已保存 ${form.keyHint}；留空保持不变` : '仅服务端保存，保存后只显示掩码'}
+                      />
+                    </label>
+                  )}
+                  {form.keyHint !== '' && form.authKind !== 'none' && (
+                    <label className="st-detail-line ap-int-clear" htmlFor="ap-int-clear-key">
+                      <span className="st-lb">密钥操作</span>
+                      <span className="ap-int-clear-row">
+                        <input
+                          id="ap-int-clear-key"
+                          type="checkbox"
+                          checked={form.clearKey}
+                          onChange={(e) => setForm({ ...form, clearKey: e.target.checked, key: e.target.checked ? '' : form.key })}
+                        />
+                        <span>清除已保存密钥（{form.keyHint}）</span>
+                      </span>
+                    </label>
+                  )}
+                </>
+              ) : (
+                <label className="st-detail-line" htmlFor="ap-int-target">
+                  <span className="st-lb">{form.kind === 'cli' ? '命令 / 脚本' : '路径 / 单元'}</span>
                   <input
-                    id="ap-int-auth-name"
+                    id="ap-int-target"
                     className="st-inp"
-                    value={form.authName}
-                    onChange={(e) => setForm({ ...form, authName: e.target.value })}
-                    placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
+                    value={form.target}
+                    onChange={(e) => setForm({ ...form, target: e.target.value })}
+                    placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 ~/scripts/backup.sh' : '例如 /var/lib/app/state.db 或 docker.sock'}
                   />
-                </label>
-              )}
-              {form.authKind !== 'none' && (
-                <label className="st-detail-line" htmlFor="ap-int-key">
-                  <span className="st-lb">API 密钥</span>
-                  <input
-                    id="ap-int-key"
-                    type="password"
-                    autoComplete="new-password"
-                    className="st-inp"
-                    value={form.key}
-                    disabled={form.clearKey}
-                    onChange={(e) => setForm({ ...form, key: e.target.value })}
-                    placeholder={form.keyHint !== '' ? `已保存 ${form.keyHint}；留空保持不变` : '仅服务端保存，保存后只显示掩码'}
-                  />
-                </label>
-              )}
-              {form.keyHint !== '' && form.authKind !== 'none' && (
-                <label className="st-detail-line ap-int-clear" htmlFor="ap-int-clear-key">
-                  <span className="st-lb">密钥操作</span>
-                  <span className="ap-int-clear-row">
-                    <input
-                      id="ap-int-clear-key"
-                      type="checkbox"
-                      checked={form.clearKey}
-                      onChange={(e) => setForm({ ...form, clearKey: e.target.checked, key: e.target.checked ? '' : form.key })}
-                    />
-                    <span>清除已保存密钥（{form.keyHint}）</span>
-                  </span>
                 </label>
               )}
               <label className="st-detail-line" htmlFor="ap-int-note">
@@ -931,12 +995,12 @@ function AppPageBody({
             </div>
           )}
         </div>
-        <Footnote>密钥只保存在服务端，不会写入提示词、变更快照或前端代码；agent 可通过 agent 接口调试，托管组件通过同源只读代理访问。</Footnote>
+        <Footnote>HTTP API 密钥只保存在服务端，不写入提示词、变更快照或前端代码，托管组件经同源只读代理访问；本机 CLI 与本地数据仅作应用档案登记与跨会话上下文，不经代理执行。</Footnote>
       </section>
 
       <section>
         <div className="st-card">
-          <Lead icon={<InfoIcon />} title="应用信息" desc="App ID、来源、代码目录、版本与健康" onClick={() => setInfoOpen(!infoOpen)} open={infoOpen} />
+          <Lead icon={<InfoIcon />} title="应用信息" desc="App ID、代码目录、守护服务、运行载体与健康" onClick={() => setInfoOpen(!infoOpen)} open={infoOpen} />
           {infoOpen && (
             <div className="st-info-grid">
               <dl className="st-kv">

@@ -39,6 +39,7 @@ Measure rendered cards in real Chrome with widget_shoot before finishing with ta
 A task is finished only when task_check reports PASS, or only「等待密钥」「等待实测」are left: a key you do not have is the user's to fill in, and so is a measurement when widget_shoot found no Chrome.
 Never create a new app just to attach a widget; use widget_set on the existing app_id.
 API keys are write-only: pass a key the user already gave you through app_publish, app_add_link or app_set_meta (CLI --integration-key / --integration-key-env), never into a page, a URL or your reply; you can neither read nor clear a saved key.
+When publishing or adapting an app, record full metadata (description, workdir, service_unit if any, and api/cli/local integrations) so Hearth keeps a complete app profile.
 For personal tools with expiry, renewal, thresholds, or slow async jobs, proactively suggest Hearth notifications once with a concrete default schedule, and record notify_note. Never use browser localStorage for cross-device reminder state or create scheduled jobs on a remote client laptop.
 On error, do what fix_hint says; do not retry in a loop.`
 
@@ -140,8 +141,9 @@ type publishIn struct {
 	StaticPath   string          `json:"static_path,omitempty" jsonschema:"absolute path of a page without a server (directory, .html file or .zip) that Hearth hosts itself; replaces port"`
 	Entry        string          `json:"entry,omitempty" jsonschema:"static page entry file; default index.html"`
 	Widgets      []widgetIn      `json:"widgets,omitempty" jsonschema:"size pages the app serves at /hearth/widget/<name>"`
-	Integrations []integrationIn `json:"integrations,omitempty" jsonschema:"APIs the app reads data from (supports optional write-only key when already known)"`
+	Integrations []integrationIn `json:"integrations,omitempty" jsonschema:"data sources & APIs the app reads/depends on (api/cli/local; supports optional write-only key when already known for api)"`
 	NotifyNote   string          `json:"notify_note,omitempty" jsonschema:"short human-readable summary of when this app sends notifications (<=120 chars)"`
+	ServiceUnit  string          `json:"service_unit,omitempty" jsonschema:"systemd unit name on this host (e.g. video-dl.service)"`
 	DryRun       bool            `json:"dry_run,omitempty" jsonschema:"validate and return the plan without changing anything"`
 }
 
@@ -185,6 +187,7 @@ func publishTool(get Provider) func(context.Context, *mcp.CallToolRequest, publi
 			Widgets:      widgetDecls(in.Widgets),
 			Integrations: integrationDecls(in.Integrations),
 			NotifyNote:   in.NotifyNote,
+			ServiceUnit:  in.ServiceUnit,
 		})
 		if err != nil {
 			return toolError(err), nil, nil

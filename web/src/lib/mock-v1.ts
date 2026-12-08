@@ -506,18 +506,35 @@ export function integrationsError(list: unknown): string | null {
   for (const it of list as Partial<Integration>[]) {
     if (!it || typeof it !== 'object') return 'an integration is an object'
     if (!validAppName(it.name)) return 'integration name must be 1–40 characters'
+    const kindRaw = typeof it.kind === 'string' ? it.kind.trim().toLowerCase() : ''
+    const kind = kindRaw === '' || kindRaw === 'api' ? 'api' : kindRaw
+    if (kind !== 'api' && kind !== 'cli' && kind !== 'local') {
+      return `integration "${it.name}" has unknown kind "${String(it.kind)}"`
+    }
+    if (it.note !== undefined && (typeof it.note !== 'string' || chars(it.note) > 200)) return 'integration note must be at most 200 characters'
+    if (kind === 'cli' || kind === 'local') {
+      if (it.url !== undefined && it.url !== '') return `integration "${it.name}" (${kind}) cannot set url`
+      const ak = it.auth_kind ?? 'none'
+      if ((ak !== 'none' && ak !== '') || (it.auth_name && it.auth_name.trim() !== '') || (it.key && it.key.trim() !== '') || it.clear_key) {
+        return `integration "${it.name}" (${kind}) cannot carry API auth or secrets`
+      }
+      if (it.target !== undefined && (typeof it.target !== 'string' || chars(it.target.trim()) > 500 || /[\r\n\0]/.test(it.target))) {
+        return `integration "${it.name}" has an invalid target`
+      }
+      continue
+    }
+    if (it.target !== undefined && it.target.trim() !== '') return `integration "${it.name}" (api) cannot set target`
     if (it.url !== undefined && it.url !== '') {
       if (!validLinkUrl(it.url) || it.url.includes('?')) return `integration url ${String(it.url)} is not allowed`
     }
-    if (it.note !== undefined && (typeof it.note !== 'string' || chars(it.note) > 200)) return 'integration note must be at most 200 characters'
-    const kind = it.auth_kind ?? 'none'
-    if (kind !== 'none' && kind !== 'bearer' && kind !== 'header' && kind !== 'query') {
-      return `integration "${it.name}" has unknown auth_kind "${String(kind)}"`
+    const authKind = it.auth_kind ?? 'none'
+    if (authKind !== 'none' && authKind !== '' && authKind !== 'bearer' && authKind !== 'header' && authKind !== 'query') {
+      return `integration "${it.name}" has unknown auth_kind "${String(authKind)}"`
     }
-    if (kind === 'header' && (typeof it.auth_name !== 'string' || !headerRe.test(it.auth_name.trim()))) {
+    if (authKind === 'header' && (typeof it.auth_name !== 'string' || !headerRe.test(it.auth_name.trim()))) {
       return `integration "${it.name}" needs a valid auth_name for auth_kind header`
     }
-    if (kind === 'query' && (typeof it.auth_name !== 'string' || !queryRe.test(it.auth_name.trim()))) {
+    if (authKind === 'query' && (typeof it.auth_name !== 'string' || !queryRe.test(it.auth_name.trim()))) {
       return `integration "${it.name}" needs a valid auth_name for auth_kind query`
     }
   }
@@ -832,7 +849,7 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
       sshSelfHeal,
     ].join('\n'),
     publish_prompt: [
-      '【Hearth 任务】在我的 Hearth 上构建并发布第一个自建应用。',
+      '【Hearth 任务】在我的 Hearth 上构建并发布一个自建应用（支持把零散 API、本机 CLI/脚本或想法做成网页应用与主屏卡片）。',
       '',
       hostBlock,
       '',
@@ -841,11 +858,12 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
       '',
       '构建与发布规范：',
       `- 静态站点用 \`app_publish\`（\`static_path\`）或 \`${exe} app publish --static <dir> --name "<Name>"\`；带后端的服务只监听 \`127.0.0.1:<port>\` 并用 \`app_publish\` / \`hearth app publish --port <port>\` 发布。`,
+      '- 完整建档：发布或完善应用时，一并填齐 `description`、`workdir`、`service_unit`（若有 systemd 单元）、`icon` 及全部 `integrations`（支持 `api` / `cli` / `local` 三类数据来源，便于后续在 Hearth 中直接查看成分并跨会话维护）。',
       '- 预览地址 `preview_url` 统一填 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP / Tailscale HTTPS 自动重写）；若使用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。',
       '- 顺手给新应用配一个伴生主屏组件（优先 `source=template` 的 `metric`/`list`/`status`，需要自定义视觉时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check`）。',
       '- 通知直觉与有状态提醒范式：若应用带**有效期/续期、阈值巡检或慢任务**，主动用具体默认方案提议一次是否接入 Hearth 通知（纯计算/静态工具勿打扰）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本宿主机 `127.0.0.1` 轻量单文件服务（共享本地状态文件 + `/api/hearth/summary` + 同进程 Ticker），严禁在客户端电脑建定时任务；发信优先走宿主机 `hearth notify send --app <id> --dedupe-key <key>`，传相对 `url`（如 `/?renew=1`），并在 `notify_note` 写清触发规则。',
       '',
-      '我想做的第一个应用：',
+      '我想做的应用：',
     ].join('\n'),
   }
 }

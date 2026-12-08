@@ -473,13 +473,18 @@ clear a saved key.
 		topic: "integrations",
 		title: "## Integrations (Hearth)",
 		body: `
-When an app reads data from another service (Plex, Immich, etc.), declare it via
-app_set_meta / app_add_link (auth_kind: none|bearer|header|query, auth_name for header|query,
-e.g. X-Api-Key or t) or hearth app meta <id> / hearth app add --integration
-'<name>|<url>|<what it reads>|<auth_kind>|<auth_name>' (the last two parts are optional,
-e.g. '...|header|X-Plex-Token' or '...|bearer'; hearth app publish takes the same flag),
-or let the user configure the URL, auth mode and API key in Hearth Settings › 应用详情 › 集成的 API.
-- Write-only API keys: if you already know the API key (e.g. from the user or a local config),
+When an app reads data from another service, host CLI/script, or local file, declare it via
+app_set_meta / app_add_link / app_publish:
+- kind="api" (default when omitted): HTTP API with optional auth_kind (none|bearer|header|query)
+  and auth_name for header|query (e.g. X-Api-Key or t).
+- kind="cli": host CLI tool or script (set target="yt-dlp" or "~/scripts/backup.sh"; no url/auth/key).
+- kind="local": local file, SQLite DB, socket, or timer path (set target="/var/lib/app/state.db"; no url/auth/key).
+CLI syntax: hearth app meta <id> / hearth app add / hearth app publish --integration
+'<name>|<url>|<what it reads>|<auth_kind>|<auth_name>' (last two optional) or
+'<name>|cli:<command>[|<note>]' or '<name>|local:<path>[|<note>]',
+or let the user configure entries in Hearth Settings › 应用详情 › 数据来源与集成.
+Register the systemd unit name (if any) via service_unit (--service-unit).
+- Write-only API keys (kind="api" only): if you already know the API key (e.g. from the user or a local config),
   you may pass it directly via integration.key in MCP (app_add_link / app_set_meta) or
   --integration-key / --integration-key-env in CLI. Secrets are stored server-side only (masked
   as key_hint), never logged, never stored in snapshots/prompts, and never readable in plaintext.
@@ -487,9 +492,9 @@ or let the user configure the URL, auth mode and API key in Hearth Settings › 
 - Never embed API keys into HTML or URLs.
 - To inspect response schemas while building a widget or interactive preview, call MCP tool
   app_api_get (or hearth app api <app_id> <name> <path>).
-- Proxy routes & sandbox CORS: GET /api/apps/<app_id>/integrations/<name>/proxy and
+- Proxy routes & sandbox CORS (kind="api" only): GET /api/apps/<app_id>/integrations/<name>/proxy and
   GET /api/apps/<app_id>/integrations/<name>/proxy/<path> (read-only GET/HEAD/OPTIONS, query
-  params forwarded; URL-encode <name> if needed). The proxy allows both same-origin and
+  params forwarded; URL-encode <name> if needed; cli and local sources cannot be proxied). The proxy allows both same-origin and
   sandboxed iframe Origin: null (returning Access-Control-Allow-Origin: null), so inside any
   Hearth-hosted widget or preview HTML page (/w/<app_id>/<name>), call
   GET /api/apps/<app_id>/integrations/<name>/proxy/<path> directly via fetch() with no

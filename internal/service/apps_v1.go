@@ -201,13 +201,25 @@ func (w WidgetDecl) EffectiveHosting() string {
 	return WidgetHostingApp
 }
 
-// Integration is an API an app reads data from. Hearth stores non-secret
-// metadata in apps.integrations and holds any user-configured API secret in
-// app_integration_secrets so widgets and previews can read through Hearth's
-// same-origin proxy without exposing the secret to HTML or agent prompts.
+// Integration kinds. Empty kind is treated as "api" for legacy records.
+const (
+	IntegrationKindAPI   = "api"
+	IntegrationKindCLI   = "cli"
+	IntegrationKindLocal = "local"
+)
+
+// Integration is a data source an app reads or depends on. For kind="api" (or
+// empty), Hearth stores non-secret metadata in apps.integrations and holds any
+// user-configured API secret in app_integration_secrets so widgets and previews
+// can read through Hearth's same-origin proxy without exposing the secret to
+// HTML or agent prompts. For kind="cli" or "local", Target records the host
+// command/script or local file/socket path; auth and secrets are disallowed and
+// ProxyIntegration rejects them.
 type Integration struct {
+	Kind     string `json:"kind,omitempty"` // "" / "api" | "cli" | "local"
 	Name     string `json:"name"`
 	URL      string `json:"url,omitempty"`
+	Target   string `json:"target,omitempty"` // command/script for cli, path/unit for local
 	Note     string `json:"note,omitempty"`
 	AuthKind string `json:"auth_kind,omitempty"` // "" / "none" | "bearer" | "header" | "query"
 	AuthName string `json:"auth_name,omitempty"` // header or query param name when auth_kind is header | query
@@ -215,6 +227,14 @@ type Integration struct {
 	// Write-only inputs on SetMeta: never stored in apps.integrations or change snapshots.
 	Key      string `json:"key,omitempty"`
 	ClearKey bool   `json:"clear_key,omitempty"`
+}
+
+// EffectiveKind resolves legacy empty kind to "api".
+func (x Integration) EffectiveKind() string {
+	if x.Kind == "" {
+		return IntegrationKindAPI
+	}
+	return x.Kind
 }
 
 // NewLinkApp creates a link app.
@@ -228,6 +248,7 @@ type NewLinkApp struct {
 	PreviewURL         string        `json:"preview_url,omitempty"`
 	PreviewOrientation string        `json:"preview_orientation,omitempty"`
 	Integrations       []Integration `json:"integrations,omitempty"`
+	ServiceUnit        string        `json:"service_unit,omitempty"`
 }
 
 // AppMetaPatch changes an app's metadata. nil keeps a field.
@@ -249,6 +270,7 @@ type AppMetaPatch struct {
 	PreviewURL         *string `json:"preview_url,omitempty"`
 	PreviewOrientation *string `json:"preview_orientation,omitempty"`
 	NotifyNote         *string `json:"notify_note,omitempty"`
+	ServiceUnit        *string `json:"service_unit,omitempty"`
 }
 
 const previewOrientations = "auto | portrait | landscape"
@@ -647,8 +669,13 @@ func normalizeIntegrations(xs []Integration) ([]Integration, error) {
 	seen := make(map[string]bool, len(xs))
 	out := make([]Integration, 0, len(xs))
 	for _, x := range xs {
+		x.Kind = strings.ToLower(strings.TrimSpace(x.Kind))
+		if x.Kind == IntegrationKindAPI {
+			x.Kind = ""
+		}
 		x.Name = strings.TrimSpace(x.Name)
 		x.URL = strings.TrimSpace(x.URL)
+		x.Target = strings.TrimSpace(x.Target)
 		x.Note = strings.TrimSpace(x.Note)
 		x.AuthKind = strings.TrimSpace(x.AuthKind)
 		x.AuthName = strings.TrimSpace(x.AuthName)
@@ -663,34 +690,61 @@ func normalizeIntegrations(xs []Integration) ([]Integration, error) {
 			return nil, herr.New("invalid_integration", fmt.Sprintf("duplicate integration name %q", x.Name), integrationHint)
 		}
 		seen[lk] = true
-		if x.URL != "" {
-			u, err := url.Parse(x.URL)
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery {
-				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has an invalid URL", x.Name), integrationHint)
-			}
-		}
 		if utf8.RuneCountInString(x.Note) > 200 {
 			return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q note is over 200 characters", x.Name), integrationHint)
 		}
-		if x.AuthKind == "none" {
-			x.AuthKind = ""
-		}
-		switch x.AuthKind {
+		switch x.Kind {
 		case "":
-			x.AuthName = ""
-		case "bearer":
-			x.AuthName = ""
-		case "header", "query":
-			if !authNameRe.MatchString(x.AuthName) {
-				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q requires auth_name matching [A-Za-z0-9_-]{1,64}", x.Name),
-					"set auth_name to the header or query parameter name, e.g. X-Plex-Token or x-api-key")
+			if x.Target != "" {
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q (api) cannot set target", x.Name),
+					"use url for HTTP API integrations; target is only for cli or local data sources")
 			}
+			if x.URL != "" {
+				u, err := url.Parse(x.URL)
+				if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery {
+					return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has an invalid URL", x.Name), integrationHint)
+				}
+			}
+			if x.AuthKind == "none" {
+				x.AuthKind = ""
+			}
+			switch x.AuthKind {
+			case "":
+				x.AuthName = ""
+			case "bearer":
+				x.AuthName = ""
+			case "header", "query":
+				if !authNameRe.MatchString(x.AuthName) {
+					return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q requires auth_name matching [A-Za-z0-9_-]{1,64}", x.Name),
+						"set auth_name to the header or query parameter name, e.g. X-Plex-Token or x-api-key")
+				}
+			default:
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has unknown auth_kind %q", x.Name, x.AuthKind),
+					"use none, bearer, header or query")
+			}
+			if len(x.Key) > 2048 {
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q key is over 2048 bytes", x.Name), integrationHint)
+			}
+		case IntegrationKindCLI, IntegrationKindLocal:
+			if x.URL != "" {
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q (%s) cannot set url", x.Name, x.Kind),
+					"put the command or local path in target; use kind=api for HTTP URLs")
+			}
+			if (x.AuthKind != "" && x.AuthKind != "none") || x.AuthName != "" || strings.TrimSpace(x.Key) != "" || x.ClearKey {
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q (%s) cannot carry API auth or secrets", x.Name, x.Kind),
+					"cli and local data sources are metadata-only and do not store auth_kind or keys")
+			}
+			if utf8.RuneCountInString(x.Target) > 500 || strings.ContainsAny(x.Target, "\r\n\x00") {
+				return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has an invalid target", x.Name),
+					"keep target on one line and at most 500 characters")
+			}
+			x.AuthKind = ""
+			x.AuthName = ""
+			x.Key = ""
+			x.ClearKey = false
 		default:
-			return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has unknown auth_kind %q", x.Name, x.AuthKind),
-				"use none, bearer, header or query")
-		}
-		if len(x.Key) > 2048 {
-			return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q key is over 2048 bytes", x.Name), integrationHint)
+			return nil, herr.New("invalid_integration", fmt.Sprintf("integration %q has unknown kind %q", x.Name, x.Kind),
+				"use api, cli or local")
 		}
 		x.KeyHint = ""
 		out = append(out, x)
@@ -897,14 +951,19 @@ func (s *AppService) AddLinkAskedFrom(ctx context.Context, a Actor, req NewLinkA
 		b, _ := json.Marshal(sanitized)
 		integrationsJSON = string(b)
 	}
+	serviceUnit, err := validateServiceUnit(req.ServiceUnit)
+	if err != nil {
+		return App{}, err
+	}
 	now := s.d.Now().Unix()
 	app := App{
 		HostID: "local", Name: req.Name, Description: req.Description, Kind: "link",
 		URL: openURL, LocalURL: localURL, RemoteURL: remoteURL,
 		Owner: string(a), Source: "manual", Status: "active", CreatedAt: now, UpdatedAt: now,
 		Integrations: integrationsJSON, PreviewURL: previewURL, PreviewOrientation: previewOrientation,
+		ServiceUnit: serviceUnit,
 	}
-	err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
+	err = s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		id, err := newAppID(ctx, tx.Reads, req.Name, "")
 		if err != nil {
 			return err
@@ -950,6 +1009,7 @@ type appSnap struct {
 	PreviewURL         string `json:"preview_url"`
 	PreviewOrientation string `json:"preview_orientation"`
 	NotifyNote         string `json:"notify_note,omitempty"`
+	ServiceUnit        string `json:"service_unit,omitempty"`
 }
 
 func appSnapOf(m store.AppMeta) appSnap {
@@ -958,6 +1018,7 @@ func appSnapOf(m store.AppMeta) appSnap {
 		LocalURL: m.LocalURL, RemoteURL: m.RemoteURL, Workdir: m.Workdir,
 		Widgets: parseWidgets(m.Widgets), Integrations: parseIntegrations(m.Integrations),
 		PreviewURL: m.PreviewURL, PreviewOrientation: m.PreviewOrientation, NotifyNote: m.NotifyNote,
+		ServiceUnit: m.ServiceUnit,
 	}
 }
 
@@ -967,7 +1028,7 @@ func (a appSnap) sameExcept(b appSnap) bool {
 	return a.Icon == b.Icon && a.Description == b.Description && a.URL == b.URL &&
 		a.LocalURL == b.LocalURL && a.RemoteURL == b.RemoteURL &&
 		a.PreviewURL == b.PreviewURL && a.PreviewOrientation == b.PreviewOrientation &&
-		a.NotifyNote == b.NotifyNote &&
+		a.NotifyNote == b.NotifyNote && a.ServiceUnit == b.ServiceUnit &&
 		reflect.DeepEqual(a.Widgets, b.Widgets) && reflect.DeepEqual(a.Integrations, b.Integrations)
 }
 
@@ -987,6 +1048,7 @@ type appSnapFields struct {
 	PreviewURL         *string `json:"preview_url"`
 	PreviewOrientation *string `json:"preview_orientation"`
 	NotifyNote         *string `json:"notify_note"`
+	ServiceUnit        *string `json:"service_unit"`
 }
 
 // settingsSnap is the snapshot of the change target "settings".
@@ -1048,8 +1110,8 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		return zero, err
 	}
 	if p.Name == nil && p.Description == nil && p.URL == nil && p.LocalURL == nil && p.RemoteURL == nil && p.Workdir == nil && p.Icon == nil && p.Widgets == nil && p.Integrations == nil &&
-		p.PreviewURL == nil && p.PreviewOrientation == nil && p.NotifyNote == nil {
-		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, workdir, icon, widgets, integrations, preview_url, preview_orientation and/or notify_note")
+		p.PreviewURL == nil && p.PreviewOrientation == nil && p.NotifyNote == nil && p.ServiceUnit == nil {
+		return zero, herr.New("empty_patch", "nothing to change", "pass name, description, url, local_url, remote_url, workdir, icon, widgets, integrations, preview_url, preview_orientation, notify_note and/or service_unit")
 	}
 	var name *string
 	if p.Name != nil {
@@ -1110,6 +1172,14 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return zero, err
 		}
 		notifyNote = &v
+	}
+	var serviceUnit *string
+	if p.ServiceUnit != nil {
+		v, err := validateServiceUnit(*p.ServiceUnit)
+		if err != nil {
+			return zero, err
+		}
+		serviceUnit = &v
 	}
 	var normIntegrations []Integration
 	if p.Integrations != nil {
@@ -1278,6 +1348,12 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 		if notifyNote != nil {
 			next.NotifyNote = *notifyNote
 		}
+		if serviceUnit != nil {
+			if kind == "builtin" && *serviceUnit != "" {
+				return herr.New("app_kind_mismatch", "service_unit does not apply to official apps", "official apps are built into Hearth")
+			}
+			next.ServiceUnit = *serviceUnit
+		}
 		next.IconDef = iconDefRaw(nextDef)
 		if p.Widgets != nil {
 			// A declaration sent without its crops keeps the ones it had, as
@@ -1409,6 +1485,7 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	app.PreviewURL, app.PreviewOrientation = next.PreviewURL, next.PreviewOrientation
 	app.Widgets, app.Integrations = next.Widgets, next.Integrations
 	app.NotifyNote = next.NotifyNote
+	app.ServiceUnit = next.ServiceUnit
 	h, err := s.homeApp(ctx, app, nextDef)
 	if err != nil {
 		return zero, err

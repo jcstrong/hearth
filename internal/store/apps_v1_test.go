@@ -180,7 +180,7 @@ func TestMigration0011(t *testing.T) {
 	}
 	defer st.Close()
 	versions, err := st.AppliedMigrations(ctx)
-	if err != nil || len(versions) != 16 || versions[10] != "0011" {
+	if err != nil || len(versions) != 17 || versions[10] != "0011" {
 		t.Fatalf("applied = %v, err = %v, want 0001 … 0011 and the rest", versions, err)
 	}
 	a, err := st.GetApp(ctx, "old")
@@ -207,7 +207,7 @@ func TestAppMetaPut(t *testing.T) {
 		return tx.PutAppMeta(ctx, "a", AppMeta{
 			Name: "A2", Description: "d", URL: "http://h/", Workdir: "/home/user/apps/a", IconDef: `{"src":"lib:immich"}`,
 			Widgets: `[{"name":"today","sizes":["m"],"refresh":0}]`, Integrations: `[{"name":"api"}]`,
-			PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait",
+			PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait", ServiceUnit: "a.service",
 		}, 9)
 	})
 	if err != nil {
@@ -219,7 +219,7 @@ func TestAppMetaPut(t *testing.T) {
 	}
 	want := AppMeta{Name: "A2", Description: "d", URL: "http://h/", Workdir: "/home/user/apps/a", IconDef: `{"src":"lib:immich"}`,
 		Widgets: `[{"name":"today","sizes":["m"],"refresh":0}]`, Integrations: `[{"name":"api"}]`,
-		PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait"}
+		PreviewURL: "http://h/mobile/", PreviewOrientation: "portrait", ServiceUnit: "a.service"}
 	if m != want {
 		t.Fatalf("got %+v, want %+v", m, want)
 	}

@@ -237,3 +237,72 @@ func TestSetMetaWarnsWhenDroppingStoredSecret(t *testing.T) {
 		t.Fatalf("expected key-drop warning, got %v", dry.Warnings)
 	}
 }
+
+func TestIntegrationKindsAndServiceUnitRevert(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	svc := New(Deps{Store: st, Tailnet: newFakeTailnet("{}"), DataDir: t.TempDir()})
+	if _, err := svc.Apps.AddLink(ctx, ActorUser, NewLinkApp{
+		Name:        "VideoDL",
+		URL:         "http://127.0.0.1:5199",
+		ServiceUnit: "video-dl.service",
+		Integrations: []Integration{
+			{Name: "api-src", URL: "http://127.0.0.1:5199/api", AuthKind: "bearer", Key: "secret-123456"},
+			{Kind: IntegrationKindCLI, Name: "yt-dlp", Target: "yt-dlp --version", Note: "视频下载"},
+			{Kind: IntegrationKindLocal, Name: "state-db", Target: "/var/lib/video-dl/state.db"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// ProxyIntegration strictly rejects cli and local kinds.
+	for _, name := range []string{"yt-dlp", "state-db"} {
+		_, err := svc.UI.ProxyIntegration(ctx, "videodl", name, "", http.MethodGet, url.Values{}, http.Header{})
+		var he *herr.Error
+		if !errors.As(err, &he) || he.Code != "invalid_integration" {
+			t.Fatalf("ProxyIntegration(%s) err = %v, want invalid_integration", name, err)
+		}
+	}
+
+	// cli/local reject url, auth_kind, and key.
+	for _, bad := range []Integration{
+		{Kind: IntegrationKindCLI, Name: "x", URL: "http://127.0.0.1:1234"},
+		{Kind: IntegrationKindLocal, Name: "x", Target: "/tmp/a", AuthKind: "bearer"},
+		{Kind: IntegrationKindCLI, Name: "x", Target: "ls", Key: "sec"},
+	} {
+		_, err := svc.UI.SetMeta(ctx, ActorUser, "videodl", AppMetaPatch{Integrations: &[]Integration{bad}}, false)
+		var he *herr.Error
+		if !errors.As(err, &he) || he.Code != "invalid_integration" {
+			t.Fatalf("SetMeta(%+v) err = %v, want invalid_integration", bad, err)
+		}
+	}
+
+	// Agent cannot turn a keyed api integration into cli (would drop the saved key).
+	_, err = svc.UI.SetMeta(ctx, AgentActor("openclaw"), "videodl", AppMetaPatch{
+		Integrations: &[]Integration{
+			{Kind: IntegrationKindCLI, Name: "api-src", Target: "echo hi"},
+		},
+	}, false)
+	var he *herr.Error
+	if !errors.As(err, &he) || he.Code != "param_not_agent_writable" {
+		t.Fatalf("agent converting keyed api to cli err = %v, want param_not_agent_writable", err)
+	}
+
+	// service_unit updates and reverts cleanly through change_revert.
+	nextUnit := "video-dl-v2.service"
+	res, err := svc.UI.SetMeta(ctx, AgentActor("openclaw"), "videodl", AppMetaPatch{ServiceUnit: &nextUnit}, false)
+	if err != nil || res.Result.ServiceUnit != nextUnit {
+		t.Fatalf("SetMeta service_unit = %+v, err = %v", res.Result.ServiceUnit, err)
+	}
+	if _, err := svc.UI.Revert(ctx, ActorUser, res.ChangeID, false); err != nil {
+		t.Fatalf("Revert service_unit: %v", err)
+	}
+	reverted, err := svc.UI.HomeApp(ctx, "videodl")
+	if err != nil || reverted.ServiceUnit != "video-dl.service" {
+		t.Fatalf("reverted ServiceUnit = %q, err = %v", reverted.ServiceUnit, err)
+	}
+}

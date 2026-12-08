@@ -1160,7 +1160,15 @@ function hintOfSecret(raw: string): string {
 /** Integrations as stored: empty url / note / none auth / secrets dropped. */
 function cleanIntegrations(list: Integration[]): Integration[] {
   return list.map((i) => {
+    const rawKind = i.kind?.trim().toLowerCase() ?? ''
+    const kind = rawKind === '' || rawKind === 'api' ? '' : rawKind
     const out: Integration = { name: i.name.trim() }
+    if (kind === 'cli' || kind === 'local') {
+      out.kind = kind
+      if (i.target?.trim()) out.target = i.target.trim()
+      if (i.note) out.note = i.note
+      return out
+    }
     if (i.url) out.url = i.url
     if (i.note) out.note = i.note
     if (i.auth_kind && i.auth_kind !== 'none') {
@@ -1178,7 +1186,7 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
   const { dry_run, ...patch } = body
   return transact(dry_run === true, () => {
     const base = requireMockApp(id)
-    const keys = (['name', 'description', 'url', 'local_url', 'remote_url', 'icon', 'widgets', 'integrations', 'preview_url', 'preview_orientation'] as const).filter(
+    const keys = (['name', 'description', 'url', 'local_url', 'remote_url', 'icon', 'widgets', 'integrations', 'preview_url', 'preview_orientation', 'service_unit'] as const).filter(
       (k) => patch[k] !== undefined,
     )
     if (keys.length === 0) fail(400, 'empty_patch', '没有要修改的内容', '至少给出一个字段')
@@ -1224,6 +1232,7 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
     if (patch.local_url !== undefined) base.local_url = patch.local_url.trim() || undefined
     if (patch.remote_url !== undefined) base.remote_url = patch.remote_url.trim() || undefined
     if (patch.widgets !== undefined) base.widgets = structuredClone(patch.widgets)
+    if (patch.service_unit !== undefined) base.service_unit = patch.service_unit.trim() || undefined
     let secretsChanged = false
     if (patch.integrations !== undefined) {
       const cleaned = cleanIntegrations(patch.integrations)
@@ -1293,6 +1302,7 @@ function addLink(owner: string, req: Partial<NewLinkApp>): HomeApp {
       source: 'manual',
       widgets: [],
       integrations: [],
+      service_unit: req.service_unit?.trim() || undefined,
       owner,
       created_at: Date.now(),
     })
@@ -2049,6 +2059,7 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
       const name = decodeURIComponent(m[2])
       const found = app.integrations.find((it) => it.name === name || it.name.toLowerCase() === name.toLowerCase())
       if (!found) fail(404, 'not_found', `integration "${name}" not found on app ${app.id}`, 'declare the integration first')
+      if (found.kind === 'cli' || found.kind === 'local') fail(400, 'invalid_integration', `integration "${found.name}" has kind "${found.kind}" and cannot be proxied`, 'only HTTP API integrations (kind=api) can be accessed through the read-only proxy')
       if (!found.url) fail(400, 'invalid_integration', `integration "${found.name}" has no upstream URL`, 'set URL first')
       const hasSecret = integrationSecrets.has(secretKey(app.id, found.name))
       return {

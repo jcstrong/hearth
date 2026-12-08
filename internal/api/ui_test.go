@@ -117,7 +117,7 @@ func TestSystemInfoAndSpec(t *testing.T) {
 	if !strings.Contains(conn.ConnectPrompt, "严禁在对话中索要服务器密码") || !strings.Contains(conn.ConnectPrompt, "ssh-copy-id") {
 		t.Fatalf("connect_prompt missing SSH zero-password self-heal: %s", conn.ConnectPrompt)
 	}
-	if !strings.Contains(conn.PublishPrompt, "preview_url") || !strings.Contains(conn.PublishPrompt, "我想做的第一个应用：") {
+	if !strings.Contains(conn.PublishPrompt, "preview_url") || !strings.Contains(conn.PublishPrompt, "service_unit") || !strings.Contains(conn.PublishPrompt, "我想做的应用：") {
 		t.Fatalf("publish_prompt unexpected: %s", conn.PublishPrompt)
 	}
 	code, _ = do(t, http.MethodPost, e.url("/api/agent/connect"), "")
