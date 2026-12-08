@@ -36,7 +36,8 @@ const ServiceListen = "0.0.0.0:7700"
 const NoLoginWarning = "Hearth 没有登录，请只在局域网或 Tailscale 里使用，不要暴露到公网。"
 
 // LingerCommand turns linger on for the current user. It can ask for an
-// administrator's password, so Hearth prints it and never runs it.
+// administrator's password — over ssh it as a rule does — so an install tries
+// it once without one (Sysd.EnableLinger) and otherwise prints this.
 const LingerCommand = "loginctl enable-linger $USER"
 
 // JournalCommand shows the unit's log.
@@ -319,6 +320,10 @@ type Sysd interface {
 	// Linger reports whether this user's services keep running, and start at
 	// boot, while nobody is logged in.
 	Linger(ctx context.Context) (on bool, err error)
+	// EnableLinger turns linger on for the current user as far as the system
+	// allows without an administrator's password. Where it asks for one (an
+	// ssh session, as a rule) the call fails and nothing changes.
+	EnableLinger(ctx context.Context) error
 	// Get fetches a URL from this machine, proxy settings ignored, and
 	// returns the status and the body.
 	Get(ctx context.Context, rawURL string) (status int, body []byte, err error)
@@ -488,10 +493,17 @@ type InstallReport struct {
 	Self      ServerVersion  `json:"binary"`
 	Addresses Addresses      `json:"addresses"`
 	// Linger is nil when systemd could not say.
-	Linger    *bool    `json:"linger,omitempty"`
-	LingerErr string   `json:"linger_error,omitempty"`
-	Warnings  []string `json:"warnings,omitempty"`
+	Linger    *bool  `json:"linger,omitempty"`
+	LingerErr string `json:"linger_error,omitempty"`
+	// LingerTurnedOn is true when this install turned linger on: it was off,
+	// and the system let Hearth turn it on without a password.
+	LingerTurnedOn bool     `json:"linger_turned_on,omitempty"`
+	Warnings       []string `json:"warnings,omitempty"`
 }
+
+// lingerTryTimeout bounds the attempt to turn linger on: a command that waits
+// for a password nobody will type must not hold the install.
+const lingerTryTimeout = 10 * time.Second
 
 // Install makes hearth serve a systemd user service, or brings an installed
 // one up to date: see PlanInstall for which. A dry run stops at the plan.
@@ -532,6 +544,7 @@ func Install(ctx context.Context, sysd Sysd, in InstallInput) (InstallReport, er
 		rep.Warnings = append(rep.Warnings, "正在运行的是 "+running.String()+"，本次安装的二进制是 "+in.Self.String())
 	}
 	rep.Linger, rep.LingerErr = lingerOf(ctx, sysd)
+	rep.LingerTurnedOn = turnLingerOn(ctx, sysd, &rep)
 	return rep, nil
 }
 
@@ -620,7 +633,7 @@ func LingerNote(on bool, queryErr string) string {
 	case on:
 		return "linger 已开启：没有登录时服务照常运行，开机也会启动。"
 	}
-	return "linger 没有开启。退出登录或重启之后，服务可能不随开机启动。开启：" + LingerCommand + "（需要时在前面加 sudo）"
+	return "linger 没有开启。退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动。开启：" + LingerCommand + "（需要时在前面加 sudo）"
 }
 
 // lingerOf asks about linger; not being able to is not worth failing over.
@@ -630,6 +643,30 @@ func lingerOf(ctx context.Context, sysd Sysd) (*bool, string) {
 		return nil, err.Error()
 	}
 	return &on, ""
+}
+
+// turnLingerOn turns linger on for the user when it is off, and reports
+// whether it is on now because of that. Without linger the user manager, and
+// hearth with it, ends with the last login — the whole session of an install
+// made over ssh. The system may ask for an administrator's password, which
+// this command cannot give: a refusal is not a failure of the install, the
+// note at its end then says what to run. rep is brought up to date.
+func turnLingerOn(ctx context.Context, sysd Sysd, rep *InstallReport) bool {
+	if rep.Linger == nil || *rep.Linger {
+		return false
+	}
+	try, cancel := context.WithTimeout(ctx, lingerTryTimeout)
+	defer cancel()
+	if err := sysd.EnableLinger(try); err != nil {
+		return false
+	}
+	on, queryErr := lingerOf(ctx, sysd)
+	rep.LingerErr = queryErr
+	if queryErr != "" {
+		return false
+	}
+	rep.Linger = on
+	return on != nil && *on
 }
 
 // UninstallReport is the outcome of an uninstall.

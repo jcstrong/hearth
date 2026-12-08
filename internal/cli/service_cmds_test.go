@@ -196,6 +196,26 @@ func TestSysdUnitAndLinger(t *testing.T) {
 	}
 }
 
+// Turning linger on asks loginctl for this user and for no password: over ssh
+// polkit wants one, and the command has to fail at once rather than wait.
+func TestSysdEnableLinger(t *testing.T) {
+	kEnableLinger := "loginctl --no-ask-password enable-linger you"
+	r := &fakeRunner{}
+	b := &sysdBackend{run: r, goos: "linux", configDir: "/home/you/.config", user: "you"}
+	if err := b.EnableLinger(context.Background()); err != nil || len(r.calls) != 1 || r.calls[0] != kEnableLinger {
+		t.Fatalf("err = %v, commands = %v", err, r.calls)
+	}
+	r = &fakeRunner{errs: map[string]error{kEnableLinger: errors.New("exit status 1: Interactive authentication required")}}
+	b = &sysdBackend{run: r, goos: "linux", configDir: "/home/you/.config", user: "you"}
+	err := b.EnableLinger(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "loginctl enable-linger you") || !strings.Contains(err.Error(), "Interactive authentication required") {
+		t.Errorf("err = %v", err)
+	}
+	if len(r.calls) != 1 {
+		t.Errorf("commands = %v", r.calls)
+	}
+}
+
 func TestSysdStepCommand(t *testing.T) {
 	for _, tc := range []struct {
 		step service.SysdStep
@@ -342,11 +362,15 @@ type fakeSysd struct {
 	state      service.UnitState
 	linger     bool
 	lingerErr  error
-	version    service.ServerVersion // the build of the server under the unit
-	serving    bool
-	available  error
-	steps      []service.SysdStep
-	gets       int
+	// lingerAllowed makes EnableLinger turn linger on, as on a desktop
+	// session; without it the attempt is counted and refused, as over ssh.
+	lingerAllowed bool
+	lingerTries   int
+	version       service.ServerVersion // the build of the server under the unit
+	serving       bool
+	available     error
+	steps         []service.SysdStep
+	gets          int
 }
 
 func (f *fakeSysd) Available(context.Context) error { return f.available }
@@ -381,6 +405,15 @@ func (f *fakeSysd) Apply(_ context.Context, step service.SysdStep) error {
 func (f *fakeSysd) Unit(context.Context) (service.UnitState, error) { return f.state, nil }
 
 func (f *fakeSysd) Linger(context.Context) (bool, error) { return f.linger, f.lingerErr }
+
+func (f *fakeSysd) EnableLinger(context.Context) error {
+	f.lingerTries++
+	if !f.lingerAllowed {
+		return errors.New("loginctl enable-linger you: Interactive authentication required")
+	}
+	f.linger = true
+	return nil
+}
 
 func (f *fakeSysd) Get(_ context.Context, rawURL string) (int, []byte, error) {
 	f.gets++
@@ -576,6 +609,65 @@ func mustRender(t *testing.T, spec service.UnitSpec) string {
 		t.Fatal(err)
 	}
 	return unit
+}
+
+func TestServiceInstallTurnsLingerOn(t *testing.T) {
+	// The system lets it happen: the report says so, and the note about a
+	// command to run is not printed.
+	f := &fakeSysd{unitPath: sampleUnitPath, version: sampleSelf, lingerAllowed: true}
+	out, err := runService(t, f, sampleEnv(), "install", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep service.InstallReport
+	if err := json.Unmarshal([]byte(out), &rep); err != nil || rep.Linger == nil || !*rep.Linger || !rep.LingerTurnedOn || rep.LingerErr != "" {
+		t.Fatalf("json = %s (%v)", out, err)
+	}
+	if f.lingerTries != 1 {
+		t.Errorf("EnableLinger asked %d times, want 1", f.lingerTries)
+	}
+	f = &fakeSysd{unitPath: sampleUnitPath, version: sampleSelf, lingerAllowed: true}
+	out, err = runService(t, f, sampleEnv(), "install")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"linger 这次安装已开启：没有登录时服务照常运行，开机也会启动。\n", "注意：" + service.NoLoginWarning + "\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("install lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "没有开启") {
+		t.Errorf("linger is on now: nothing about turning it on:\n%s", out)
+	}
+
+	// Refused (ssh, no password given): the install still ends well, and the
+	// note says what to run.
+	f = &fakeSysd{unitPath: sampleUnitPath, version: sampleSelf}
+	out, err = runService(t, f, sampleEnv(), "install")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.lingerTries != 1 || !strings.Contains(out, "注意："+service.LingerNote(false, "")+"\n") || strings.Contains(out, "这次安装已开启") {
+		t.Errorf("refused: tries = %d, out =\n%s", f.lingerTries, out)
+	}
+
+	// Already on, or only a dry run: nothing is tried.
+	f = installedSysd(t)
+	f.linger = true
+	f.version = service.ServerVersion{Version: "v0.0.1", Commit: "0000001"}
+	if _, err := runService(t, f, sampleEnv(), "install"); err != nil {
+		t.Fatal(err)
+	}
+	if f.lingerTries != 0 {
+		t.Errorf("linger is on, EnableLinger asked %d times", f.lingerTries)
+	}
+	f = &fakeSysd{unitPath: sampleUnitPath, version: sampleSelf}
+	if _, err := runService(t, f, sampleEnv(), "install", "--dry-run"); err != nil {
+		t.Fatal(err)
+	}
+	if f.lingerTries != 0 {
+		t.Errorf("a dry run tried to turn linger on (%d times)", f.lingerTries)
+	}
 }
 
 func TestServiceInstallRuns(t *testing.T) {

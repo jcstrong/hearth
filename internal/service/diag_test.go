@@ -495,7 +495,7 @@ func TestDiagServiceChecks(t *testing.T) {
 			setUp: func(t *testing.T, f *fakeSysd) { installed(t, f); f.linger = false },
 			want: []DiagnosticCheck{
 				ok("systemd", "systemd 用户服务", "运行中（PID 4242）"),
-				{ID: "linger", Title: "Linger", Status: "warn", Detail: "没有开启：退出登录或重启之后，服务可能不随开机启动", FixHint: LingerCommand},
+				{ID: "linger", Title: "Linger", Status: "warn", Detail: "没有开启：退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动", FixHint: LingerCommand},
 			},
 			summary: "warn",
 		},
@@ -512,7 +512,7 @@ func TestDiagServiceChecks(t *testing.T) {
 			name: "not installed",
 			want: []DiagnosticCheck{
 				{ID: "systemd", Title: "systemd 用户服务", Status: "warn", Detail: "没有安装为 systemd 用户服务", FixHint: "hearth service install"},
-				{ID: "linger", Title: "Linger", Status: "warn", Detail: "没有开启：退出登录或重启之后，服务可能不随开机启动", FixHint: LingerCommand},
+				{ID: "linger", Title: "Linger", Status: "warn", Detail: "没有开启：退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动", FixHint: LingerCommand},
 			},
 			summary: "warn",
 		},

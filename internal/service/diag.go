@@ -515,7 +515,7 @@ func (s *DiagService) serviceChecks(ctx context.Context) []DiagnosticCheck {
 	case on:
 		linger = ok("linger", titleLinger, "已开启：没有登录时服务照常运行，开机也会启动")
 	default:
-		linger.Detail, linger.FixHint = "没有开启：退出登录或重启之后，服务可能不随开机启动", LingerCommand
+		linger.Detail, linger.FixHint = "没有开启：退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动", LingerCommand
 	}
 	return []DiagnosticCheck{service, linger}
 }

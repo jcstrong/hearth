@@ -239,6 +239,34 @@ func (b *sysdBackend) Unit(ctx context.Context) (service.UnitState, error) {
 }
 
 func (b *sysdBackend) Linger(ctx context.Context) (bool, error) {
+	name := b.userName()
+	if name == "" {
+		return false, errors.New("cannot tell which user this is: $USER is not set")
+	}
+	out, err := b.run.Run(ctx, "loginctl", "show-user", name, "-p", "Linger")
+	if err != nil {
+		return false, fmt.Errorf("loginctl show-user %s: %w", name, err)
+	}
+	return service.ParseProperties(out)["Linger"] == "yes", nil
+}
+
+// EnableLinger turns linger on for this user without stopping for a password:
+// where polkit wants one (an ssh session, as a rule) --no-ask-password makes
+// loginctl fail at once instead of waiting for an agent that is not there.
+func (b *sysdBackend) EnableLinger(ctx context.Context) error {
+	name := b.userName()
+	if name == "" {
+		return errors.New("cannot tell which user this is: $USER is not set")
+	}
+	if _, err := b.run.Run(ctx, "loginctl", "--no-ask-password", "enable-linger", name); err != nil {
+		return fmt.Errorf("loginctl enable-linger %s: %w", name, err)
+	}
+	return nil
+}
+
+// userName is who loginctl is asked about: the user this backend was told to
+// name, else $USER, else the current user; "" when it cannot tell.
+func (b *sysdBackend) userName() string {
 	name := b.user
 	if name == "" {
 		name = os.Getenv("USER")
@@ -248,14 +276,7 @@ func (b *sysdBackend) Linger(ctx context.Context) (bool, error) {
 			name = u.Username
 		}
 	}
-	if name == "" {
-		return false, errors.New("cannot tell which user this is: $USER is not set")
-	}
-	out, err := b.run.Run(ctx, "loginctl", "show-user", name, "-p", "Linger")
-	if err != nil {
-		return false, fmt.Errorf("loginctl show-user %s: %w", name, err)
-	}
-	return service.ParseProperties(out)["Linger"] == "yes", nil
+	return name
 }
 
 func (b *sysdBackend) Get(ctx context.Context, rawURL string) (int, []byte, error) {
@@ -598,6 +619,11 @@ func printServiceInstall(w io.Writer, rep service.InstallReport, dryRun bool) er
 	}
 	for _, warn := range rep.Warnings {
 		if _, err := fmt.Fprintln(w, "注意："+warn); err != nil {
+			return err
+		}
+	}
+	if rep.LingerTurnedOn {
+		if _, err := fmt.Fprintln(w, "linger 这次安装已开启：没有登录时服务照常运行，开机也会启动。"); err != nil {
 			return err
 		}
 	}

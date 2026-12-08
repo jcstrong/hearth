@@ -32,6 +32,7 @@ Pick the lightest working channel in order:
         `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`
      5. Wait for confirmation, then re-verify with `ssh -o BatchMode=yes hearth true`.
    - Once SSH works, check `ssh hearth 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`.
+     The path that answers is `<hearth-bin>` (usually `~/.local/bin/hearth`). Use that absolute path in every later command: it is usually not on PATH in the session that just installed it.
      If Hearth is not installed yet, run **Installing Hearth** over `ssh hearth`.
    - Prefer registering SSH MCP once for seamless future turns (`claude mcp add hearth -- ssh hearth <hearth-bin> mcp`), or run `ssh hearth <hearth-bin> ...` directly.
 
@@ -39,7 +40,8 @@ Pick the lightest working channel in order:
 - Release install: `curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh`
 - Fallback from source (if no release binary yet; requires Go 1.27+ & Node 24+):
   `git clone https://github.com/jcstrong/hearth.git && cd hearth && make web && make build && ./bin/hearth service install`
-- Verify with `hearth service status && hearth doctor`.
+- Verify with `<hearth-bin> service status && <hearth-bin> doctor` (the absolute path found above, not a bare `hearth`).
+- Linger: on a machine you reach over SSH or that nobody logs into at a desk, the systemd user service stops soon after that login ends, and does not start at boot, unless linger is on. `hearth service install` tries `loginctl enable-linger` once without a password: its last lines say `linger 这次安装已开启…` when that worked, or `linger 没有开启…` when it did not. If it is still off, tell the user to run `loginctl enable-linger $USER` themselves (it may ask for sudo) and confirm with `loginctl show-user $USER -p Linger`; never use sudo yourself.
 
 ## 1. Building a New Self-Hosted Web App
 

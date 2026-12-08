@@ -36,6 +36,10 @@ type fakeSysd struct {
 	unitErr   error
 	linger    bool
 	lingerErr error
+	// lingerAllowed makes EnableLinger turn linger on, as on a desktop
+	// session; without it the attempt is counted and refused, as over ssh.
+	lingerAllowed bool
+	lingerTries   int
 	// routes answers HTTP by path with a body; a path not in it gets no answer.
 	routes map[string]string
 	// silent is how many requests go unanswered first: the server starting up.
@@ -105,6 +109,15 @@ func (f *fakeSysd) Unit(context.Context) (UnitState, error) {
 }
 
 func (f *fakeSysd) Linger(context.Context) (bool, error) { return f.linger, f.lingerErr }
+
+func (f *fakeSysd) EnableLinger(context.Context) error {
+	f.lingerTries++
+	if !f.lingerAllowed {
+		return errors.New("loginctl enable-linger you: Interactive authentication required")
+	}
+	f.linger = true
+	return nil
+}
 
 func (f *fakeSysd) Get(_ context.Context, rawURL string) (int, []byte, error) {
 	f.gets++
@@ -374,7 +387,7 @@ func TestLingerNote(t *testing.T) {
 		lacks []string
 	}{
 		{on: true, has: []string{"已开启"}, lacks: []string{LingerCommand}},
-		{has: []string{"没有开启", "退出登录或重启之后，服务可能不随开机启动", LingerCommand}},
+		{has: []string{"没有开启", "退出登录后（包括 SSH 会话结束）服务很快就会停止", "开机也不会自动启动", LingerCommand}},
 		{err: "loginctl: boom", has: []string{"查不到", "loginctl: boom", LingerCommand}},
 	} {
 		note := LingerNote(tc.on, tc.err)
@@ -563,6 +576,11 @@ func TestInstallFirstRun(t *testing.T) {
 	if rep.Linger == nil || *rep.Linger || rep.LingerErr != "" {
 		t.Errorf("linger = %v %q", rep.Linger, rep.LingerErr)
 	}
+	// Linger was off, so the install tried to turn it on; the system refused,
+	// which is not the install's failure.
+	if f.lingerTries != 1 || rep.LingerTurnedOn {
+		t.Errorf("linger tries = %d, turned on = %v", f.lingerTries, rep.LingerTurnedOn)
+	}
 	// The LAN address comes first, this machine's own last.
 	if a := rep.Addresses; !a.LanReachable || len(a.LanAddresses) != 2 || a.LanAddresses[0] != "http://192.0.2.10:7700/" || a.Host != "127.0.0.1:7700" {
 		t.Errorf("addresses = %+v", a)
@@ -570,6 +588,97 @@ func TestInstallFirstRun(t *testing.T) {
 	if len(rep.Warnings) != 0 {
 		t.Errorf("warnings = %v", rep.Warnings)
 	}
+}
+
+// An install on a machine where linger is off tries to turn it on once, so
+// that the service does not end with the login it was installed from. Where
+// the system asks for a password the install still ends well and its note
+// says what to run; where linger is on, or nothing is installed, nothing is
+// tried.
+func TestInstallTurnsLingerOn(t *testing.T) {
+	firstInstall := func(t *testing.T) *fakeSysd {
+		t.Helper()
+		f := newFakeSysd()
+		f.serving(testSelf)
+		f.stateAfter = map[SysdOp]UnitState{SysdEnableNow: UnitStateOf(ParseProperties(showRunning))}
+		return f
+	}
+	t.Run("the system lets it", func(t *testing.T) {
+		f := firstInstall(t)
+		f.lingerAllowed = true
+		rep, err := Install(bg, f, installIn())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.lingerTries != 1 || rep.Linger == nil || !*rep.Linger || rep.LingerErr != "" || !rep.LingerTurnedOn {
+			t.Fatalf("tries = %d, linger = %v %q, turned on = %v", f.lingerTries, rep.Linger, rep.LingerErr, rep.LingerTurnedOn)
+		}
+	})
+	t.Run("the system asks for a password", func(t *testing.T) {
+		f := firstInstall(t)
+		rep, err := Install(bg, f, installIn())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.lingerTries != 1 || rep.Linger == nil || *rep.Linger || rep.LingerErr != "" || rep.LingerTurnedOn {
+			t.Fatalf("tries = %d, linger = %v %q, turned on = %v", f.lingerTries, rep.Linger, rep.LingerErr, rep.LingerTurnedOn)
+		}
+	})
+	t.Run("already on", func(t *testing.T) {
+		f := firstInstall(t)
+		f.linger = true
+		rep, err := Install(bg, f, installIn())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.lingerTries != 0 || rep.Linger == nil || !*rep.Linger || rep.LingerTurnedOn {
+			t.Fatalf("tries = %d, linger = %v, turned on = %v", f.lingerTries, rep.Linger, rep.LingerTurnedOn)
+		}
+	})
+	t.Run("systemd could not say", func(t *testing.T) {
+		f := firstInstall(t)
+		f.lingerErr = errors.New("loginctl: boom")
+		rep, err := Install(bg, f, installIn())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.lingerTries != 0 || rep.Linger != nil || rep.LingerErr != "loginctl: boom" || rep.LingerTurnedOn {
+			t.Fatalf("tries = %d, linger = %v %q, turned on = %v", f.lingerTries, rep.Linger, rep.LingerErr, rep.LingerTurnedOn)
+		}
+	})
+	t.Run("a dry run", func(t *testing.T) {
+		f := firstInstall(t)
+		in := installIn()
+		in.DryRun = true
+		if _, err := Install(bg, f, in); err != nil {
+			t.Fatal(err)
+		}
+		if f.lingerTries != 0 {
+			t.Fatalf("a dry run tried %d times", f.lingerTries)
+		}
+	})
+	t.Run("the install does not get through", func(t *testing.T) {
+		f := firstInstall(t)
+		f.failOn, f.fail = SysdEnableNow, errors.New("systemctl --user enable --now hearth.service: exit status 1: masked")
+		if _, err := Install(bg, f, installIn()); err == nil {
+			t.Fatal("the failing step did not fail the install")
+		}
+		if f.lingerTries != 0 {
+			t.Fatalf("tried %d times after a failed install", f.lingerTries)
+		}
+	})
+	t.Run("nothing to install", func(t *testing.T) {
+		f := newFakeSysd()
+		f.installed(t, defaultSpec())
+		f.serving(testSelf)
+		rep, err := Install(bg, f, installIn())
+		if err != nil || rep.Plan.Kind != InstallCurrent {
+			t.Fatalf("kind = %s, %v", rep.Plan.Kind, err)
+		}
+		if f.lingerTries != 0 || rep.LingerTurnedOn {
+			t.Fatalf("tries = %d, turned on = %v", f.lingerTries, rep.LingerTurnedOn)
+		}
+	})
 }
 
 func TestInstallReportsWhatIsOff(t *testing.T) {
