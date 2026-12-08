@@ -214,9 +214,9 @@ test('howToNotify: the command names where the page is open, and the key stays a
     server: 'http://127.0.0.1:7700/bark',
     after: '，设备 key 换成应用的通知 key。',
   })
-  const far = howToNotify(' https://home-server.tail8e2c.ts.net/ ')
-  assert.ok(far.command.startsWith('curl -X POST https://home-server.tail8e2c.ts.net/api/notify \\\n  -H "Authorization'), 'no slash doubled')
-  assert.equal(far.barkNote.server, 'https://home-server.tail8e2c.ts.net/bark')
+  const far = howToNotify(' https://home-server.tailnet-name.ts.net/ ')
+  assert.ok(far.command.startsWith('curl -X POST https://home-server.tailnet-name.ts.net/api/notify \\\n  -H "Authorization'), 'no slash doubled')
+  assert.equal(far.barkNote.server, 'https://home-server.tailnet-name.ts.net/bark')
   assert.equal(t.command.split('\n').length, 4, 'four lines, as the card shows it')
   assert.equal(t.command.split('\n').filter((l) => l.endsWith(' \\')).length, 3, 'every line but the last continues')
 })

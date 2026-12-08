@@ -11,8 +11,8 @@ import (
 const sample = `{
   "TCP": {"5111": {"HTTPS": true}, "7575": {"HTTPS": true}},
   "Web": {
-    "ubuntu.tailb07d66.ts.net:5111": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:5111"}}},
-    "ubuntu.tailb07d66.ts.net:7575": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:7575"}}}
+    "ubuntu.tailnet-name.ts.net:5111": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:5111"}}},
+    "ubuntu.tailnet-name.ts.net:7575": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:7575"}}}
   },
   "Foreground": {"61bc": {"TCP": {"443": {"HTTPS": true}}}}
 }`
@@ -25,7 +25,7 @@ func TestParseAndRoundTripKeepsUnknownSections(t *testing.T) {
 	if got := sc.UsedPorts(); len(got) != 2 || got[0] != 5111 || got[1] != 7575 {
 		t.Fatalf("used ports = %v", got)
 	}
-	if sc.ProxyTarget("ubuntu.tailb07d66.ts.net.", 5111) != "http://127.0.0.1:5111" {
+	if sc.ProxyTarget("ubuntu.tailnet-name.ts.net.", 5111) != "http://127.0.0.1:5111" {
 		t.Fatal("proxy target lookup failed (trailing dot should be tolerated)")
 	}
 	out, err := sc.Marshal()
@@ -43,19 +43,19 @@ func TestParseAndRoundTripKeepsUnknownSections(t *testing.T) {
 
 func TestAddAndRemove(t *testing.T) {
 	sc, _ := ParseServeConfig([]byte(sample))
-	if err := sc.AddHTTPSProxy("ubuntu.tailb07d66.ts.net.", 5199, "http://127.0.0.1:5199"); err != nil {
+	if err := sc.AddHTTPSProxy("ubuntu.tailnet-name.ts.net.", 5199, "http://127.0.0.1:5199"); err != nil {
 		t.Fatal(err)
 	}
-	if err := sc.AddHTTPSProxy("ubuntu.tailb07d66.ts.net.", 5111, "http://127.0.0.1:1"); err == nil {
+	if err := sc.AddHTTPSProxy("ubuntu.tailnet-name.ts.net.", 5111, "http://127.0.0.1:1"); err == nil {
 		t.Fatal("must refuse to overwrite an existing port")
 	}
-	if !sc.HasPort(5199) || sc.ProxyTarget("ubuntu.tailb07d66.ts.net", 5199) != "http://127.0.0.1:5199" {
+	if !sc.HasPort(5199) || sc.ProxyTarget("ubuntu.tailnet-name.ts.net", 5199) != "http://127.0.0.1:5199" {
 		t.Fatal("entry not added")
 	}
-	if !sc.RemovePort("ubuntu.tailb07d66.ts.net", 5199) {
+	if !sc.RemovePort("ubuntu.tailnet-name.ts.net", 5199) {
 		t.Fatal("remove should report true")
 	}
-	if sc.RemovePort("ubuntu.tailb07d66.ts.net", 5199) {
+	if sc.RemovePort("ubuntu.tailnet-name.ts.net", 5199) {
 		t.Fatal("second remove should report false")
 	}
 	// the pre-existing entries are untouched
@@ -94,9 +94,9 @@ func TestURL(t *testing.T) {
 // of another name, and the sections spelled the other way round in one place.
 const funnelSample = `{
   "tcp": {"5111": {"HTTPS": true}},
-  "Web": {"ubuntu.tailb07d66.ts.net:5111": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:5111"}}}},
-  "AllowFunnel": {"ubuntu.tailb07d66.ts.net:8443": {"AllowFunnel": true}, "ubuntu.tailb07d66.ts.net:443": {"AllowFunnel": false}, "other.ts.net:9443": true, "bad": true},
-  "Foreground": {"61bc": {"TCP": {"443": {"HTTPS": true}}, "Web": {"ubuntu.tailb07d66.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:7700"}}}}}, "broken": "nope"},
+  "Web": {"ubuntu.tailnet-name.ts.net:5111": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:5111"}}}},
+  "AllowFunnel": {"ubuntu.tailnet-name.ts.net:8443": {"AllowFunnel": true}, "ubuntu.tailnet-name.ts.net:443": {"AllowFunnel": false}, "other.ts.net:9443": true, "bad": true},
+  "Foreground": {"61bc": {"TCP": {"443": {"HTTPS": true}}, "Web": {"ubuntu.tailnet-name.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:7700"}}}}}, "broken": "nope"},
   "Future": {"keep": 1}
 }`
 
@@ -134,13 +134,13 @@ func TestFunnelAndForegroundAreReadOnly(t *testing.T) {
 	}
 
 	// Nothing is written on a foreground port, Funnel or not.
-	if err := sc.AddHTTPSProxy("ubuntu.tailb07d66.ts.net", 443, "http://127.0.0.1:7700"); err == nil {
+	if err := sc.AddHTTPSProxy("ubuntu.tailnet-name.ts.net", 443, "http://127.0.0.1:7700"); err == nil {
 		t.Fatal("must refuse the port a foreground serve holds")
 	}
 
 	// Funnel and Foreground survive a write unchanged, and the section that
 	// came in lowercase goes back that way.
-	if err := sc.AddHTTPSProxy("ubuntu.tailb07d66.ts.net", 8444, "http://127.0.0.1:8444"); err != nil {
+	if err := sc.AddHTTPSProxy("ubuntu.tailnet-name.ts.net", 8444, "http://127.0.0.1:8444"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := sc.Marshal()
@@ -157,10 +157,10 @@ func TestFunnelAndForegroundAreReadOnly(t *testing.T) {
 	if _, ok := top["TCP"]; ok {
 		t.Fatalf("a second TCP section appeared: %s", out)
 	}
-	if string(top["AllowFunnel"]) != `{"ubuntu.tailb07d66.ts.net:8443":{"AllowFunnel":true},"ubuntu.tailb07d66.ts.net:443":{"AllowFunnel":false},"other.ts.net:9443":true,"bad":true}` {
+	if string(top["AllowFunnel"]) != `{"ubuntu.tailnet-name.ts.net:8443":{"AllowFunnel":true},"ubuntu.tailnet-name.ts.net:443":{"AllowFunnel":false},"other.ts.net:9443":true,"bad":true}` {
 		t.Errorf("AllowFunnel changed: %s", top["AllowFunnel"])
 	}
-	if string(top["Foreground"]) != `{"61bc":{"TCP":{"443":{"HTTPS":true}},"Web":{"ubuntu.tailb07d66.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7700"}}}}},"broken":"nope"}` {
+	if string(top["Foreground"]) != `{"61bc":{"TCP":{"443":{"HTTPS":true}},"Web":{"ubuntu.tailnet-name.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7700"}}}}},"broken":"nope"}` {
 		t.Errorf("Foreground changed: %s", top["Foreground"])
 	}
 	if string(top["Future"]) != `{"keep":1}` {
@@ -177,8 +177,8 @@ func TestProxiesListsBackgroundAndForeground(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"ubuntu.tailb07d66.ts.net:443":  "http://127.0.0.1:7700",
-		"ubuntu.tailb07d66.ts.net:5111": "http://127.0.0.1:5111",
+		"ubuntu.tailnet-name.ts.net:443":  "http://127.0.0.1:7700",
+		"ubuntu.tailnet-name.ts.net:5111": "http://127.0.0.1:5111",
 	}
 	if got := sc.Proxies(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Proxies() = %v, want %v", got, want)

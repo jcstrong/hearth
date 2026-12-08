@@ -1303,11 +1303,11 @@ func TestPortSignature(t *testing.T) {
 func TestBuildCandidatesDirectIPs(t *testing.T) {
 	in := scanFixture(t)
 	in.remote = map[int]string{}
-	in.lanIPv4 = "192.168.31.162"
-	in.tailscaleIP = "100.90.80.9"
+	in.lanIPv4 = "192.168.1.162"
+	in.tailscaleIP = "100.64.0.2"
 	rows := buildCandidates(in)
 	im := findByID(rows, "docker:immich_server:2283")
-	if im.LocalURL != "http://192.168.31.162:2283/" || im.RemoteURL != "http://100.90.80.9:2283/" || im.URL != "http://192.168.31.162:2283/" {
+	if im.LocalURL != "http://192.168.1.162:2283/" || im.RemoteURL != "http://100.64.0.2:2283/" || im.URL != "http://192.168.1.162:2283/" {
 		t.Fatalf("immich = %+v, want direct LAN & Tailscale IP URLs", im)
 	}
 	oc := findByID(rows, "port:18789")
@@ -1315,7 +1315,7 @@ func TestBuildCandidatesDirectIPs(t *testing.T) {
 		t.Fatalf("loopback port:18789 = %+v, want loopback local_url only", oc)
 	}
 	// matchApp matches adopted app with non-loopback local_url
-	in.apps = []App{{ID: "immich", Name: "Immich", Kind: "link", Source: "discovered", LocalURL: "http://192.168.31.162:2283/"}}
+	in.apps = []App{{ID: "immich", Name: "Immich", Kind: "link", Source: "discovered", LocalURL: "http://192.168.1.162:2283/"}}
 	rows = buildCandidates(in)
 	if im = findByID(rows, "docker:immich_server:2283"); im.AppID != "immich" {
 		t.Fatalf("matchApp did not match non-loopback local_url: AppID = %q", im.AppID)
@@ -1332,7 +1332,7 @@ func TestBuildCandidatesCockpitAndCustomImmichTitle(t *testing.T) {
 			9095: {HTML: true, Status: 200, Title: "Loading...", Hint: "cockpit"},
 			9201: {HTML: true, Status: 200, Title: "迁移进度 · immich"},
 		},
-		lanIPv4: "192.168.31.162",
+		lanIPv4: "192.168.1.162",
 		scanAt:  1000,
 	}
 	rows := buildCandidates(in)

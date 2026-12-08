@@ -26,7 +26,7 @@ func TestShouldBypassProxy(t *testing.T) {
 		{"http://10.0.0.5:8080/", true},
 		{"http://172.16.12.3:8080/", true},
 		{"http://192.168.1.20:8500/", true},
-		{"http://100.90.80.9:8080/", true},
+		{"http://100.64.0.2:8080/", true},
 		{"https://box.tail1.ts.net:8443/", true},
 		{"https://example.com/poster.jpg", false},
 		{"https://8.8.8.8/", false},

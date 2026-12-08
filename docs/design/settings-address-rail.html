@@ -1037,11 +1037,11 @@ const APPS = [
 ];
 const SIDE_APPS = ['Jellyfin','Uptime Kuma','进京证管家','记账本','机器状态','Immich','qBittorrent','家庭日报']
   .slice().sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
-const APP={name:'进京证管家',desc:'进京证办理状态、到期提醒与办理入口',preview:'https://ubuntu.tailb07d66.ts.net:5111/',orientation:'portrait'};
+const APP={name:'进京证管家',desc:'进京证办理状态、到期提醒与办理入口',preview:'https://ubuntu.tailnet-name.ts.net:5111/',orientation:'portrait'};
 const APP_ADDRESSES=[
-  {id:'lan',label:'局域网',url:'http://192.168.31.162:5111/',editable:true,hint:'局域网内可直接打开的地址'},
-  {id:'remote',label:'远程',url:'https://ubuntu.tailb07d66.ts.net:5111/',editable:true,hint:'Tailnet 或公网远程访问地址'},
-  {id:'hearth',label:'Hearth 访问端口',url:'http://192.168.31.162:8506/',editable:false,hint:'由 Hearth 分配的局域网访问端口，转发到本机应用'},
+  {id:'lan',label:'局域网',url:'http://192.168.1.162:5111/',editable:true,hint:'局域网内可直接打开的地址'},
+  {id:'remote',label:'远程',url:'https://ubuntu.tailnet-name.ts.net:5111/',editable:true,hint:'Tailnet 或公网远程访问地址'},
+  {id:'hearth',label:'Hearth 访问端口',url:'http://192.168.1.162:8506/',editable:false,hint:'由 Hearth 分配的局域网访问端口，转发到本机应用'},
   {id:'other',label:'其他',url:'http://127.0.0.1:5111/',editable:false,unusable:true,hint:'仅本机可用或不可直接访问的地址（扫描/发布时自动填入）'},
 ];
 const WIDGETS=[
@@ -1323,7 +1323,7 @@ const TS_TEXT = { unconfigured:'未配置', connected:'已连接', denied:'无�
 const TS_FIX = 'sudo tailscale set --operator=$USER';
 const LAN_FIX = `hearth serve --listen 0.0.0.0:7700`;
 const NET = {
-  host:'home-server', port:7700, dns:'home-server.tailb07d66.ts.net',
+  host:'home-server', port:7700, dns:'home-server.tailnet-name.ts.net',
   https:true, remote:'ok', listen:'lan',
   // exp: exposed 已暴露 | missing 条目被手动移除 | none 还没暴露（可显式暴露）| na 官方，随 Hearth | public 外部链接 | noexp 发布时指定不暴露
   apps:[

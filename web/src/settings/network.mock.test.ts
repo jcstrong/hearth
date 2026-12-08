@@ -11,7 +11,7 @@ import type { AppNetwork, AppRemoteState, HearthRemoteState, HomeApp, NetworkSta
 import { compareShape, type ShapeRules } from '../lib/shape'
 
 const RULES = rulesFile as Record<string, ShapeRules>
-const SELF = 'https://home-server.tail8e2c.ts.net/'
+const SELF = 'https://home-server.tailnet-name.ts.net/'
 
 beforeEach(() => {
   reset()
@@ -54,7 +54,7 @@ test('mock network: the default scenario is on the tailnet, with Hearth on 443',
   const ns = await network()
   assert.equal(ns.tailscale.state, 'connected')
   assert.equal(ns.tailscale.https, true)
-  assert.equal(ns.tailscale.dns_name, 'home-server.tail8e2c.ts.net')
+  assert.equal(ns.tailscale.dns_name, 'home-server.tailnet-name.ts.net')
   assert.deepEqual(ns.hearth, {
     listen: '0.0.0.0:7700',
     lan_reachable: true,
@@ -91,7 +91,7 @@ test('mock network: every state Tailscale can be in, in the server wording', asy
   }
   // Connected without a certificate: the node is known, there is just no https address to serve.
   const noHttps = await stage({ ts: 'no_https' })
-  assert.equal(noHttps.tailscale.dns_name, 'home-server.tail8e2c.ts.net')
+  assert.equal(noHttps.tailscale.dns_name, 'home-server.tailnet-name.ts.net')
   assert.equal(noHttps.serve, null)
 })
 
@@ -282,7 +282,7 @@ test('networkView: the rule for one row, without the routes', () => {
   const glyph = { char: 'A', light: { bg: '', fg: '' }, dark: { bg: '', fg: '' } }
   const base: HomeApp = {
     id: 'a', name: 'A', icon: { type: 'glyph', glyph }, kind: 'service', source: 'cli', widgets: [],
-    local_url: 'http://127.0.0.1:5199/', remote_url: 'https://home-server.tail8e2c.ts.net:5199/',
+    local_url: 'http://127.0.0.1:5199/', remote_url: 'https://home-server.tailnet-name.ts.net:5199/',
   }
   const sc: NetworkScenario = { ts: 'connected', remote: 'ok', listen: 'lan', removed: {}, funnel: [], broken: [] }
   const link = { ...base, kind: 'link' as const, source: 'manual' as const }
@@ -294,14 +294,14 @@ test('networkView: the rule for one row, without the routes', () => {
   assert.equal(appRemote({ ...base, remote_url: undefined }, sc).state, 'auto_pending')
   assert.equal(appRemote(base, { ...sc, broken: ['a'] }).state, 'broken')
   assert.equal(appRemote(base, { ...sc, funnel: ['a'] }).state, 'funnel')
-  const was = { a: { port: 5199, url: 'https://home-server.tail8e2c.ts.net:5199/' } }
+  const was = { a: { port: 5199, url: 'https://home-server.tailnet-name.ts.net:5199/' } }
   assert.equal(appRemote({ ...base, remote_url: undefined }, { ...sc, removed: was }).state, 'removed')
   // With the address back on the app, the entry is back too.
   assert.equal(appRemote(base, { ...sc, removed: was }).state, 'exposed')
   // An HTTP directTailnet address is manual (unmanaged); a link exposed by Hearth stays kind=link with managed=true.
   assert.deepEqual(
-    appRemote({ ...link, remote_url: 'http://100.90.80.9:5199/' }, sc),
-    { state: 'manual', managed: false, port: 5199, url: 'http://100.90.80.9:5199/' },
+    appRemote({ ...link, remote_url: 'http://100.64.0.2:5199/' }, sc),
+    { state: 'manual', managed: false, port: 5199, url: 'http://100.64.0.2:5199/' },
   )
   assert.deepEqual(
     appRemote({ ...link, managedExpose: true }, sc),
@@ -314,7 +314,7 @@ test('mock network: exposing a link preserves kind=link and upgrades http:// dir
   assert.equal(created.status, 201)
   const app = created.body as HomeApp
   // Set an HTTP directTailnet remote_url and verify can_expose stays true.
-  const patched = await mockRequest('PUT', `/api/apps/${app.id}/meta`, { remote_url: 'http://100.90.80.9:8333/' })
+  const patched = await mockRequest('PUT', `/api/apps/${app.id}/meta`, { remote_url: 'http://100.64.0.2:8333/' })
   assert.equal(patched.status, 200)
   assert.equal(((await mockRequest('GET', `/api/apps/${app.id}/context`)).body as { can_expose: boolean }).can_expose, true)
 

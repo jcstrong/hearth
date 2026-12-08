@@ -167,7 +167,7 @@ test('validLinkName', () => {
 test('validLinkUrl', () => {
   const table: { name: string; s: string; want: boolean }[] = [
     { name: 'http with host and port', s: 'http://192.168.1.10:8096/', want: true },
-    { name: 'https', s: 'https://immich.tail8e2c.ts.net/', want: true },
+    { name: 'https', s: 'https://immich.tailnet-name.ts.net/', want: true },
     { name: 'trimmed', s: '  http://a/  ', want: true },
     { name: 'user info', s: 'http://user:pass@192.168.1.10/', want: false },
     { name: 'no scheme', s: '192.168.1.10:8096/', want: false },

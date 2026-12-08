@@ -163,24 +163,24 @@ test('isAppOwnHttpUrl and upgradePreviewUrl: identify own HTTP URLs and preserve
     source: 'discovered',
     url: 'http://192.168.1.10:8333/',
     local_url: 'http://127.0.0.1:8333/',
-    remote_url: 'http://100.90.80.9:8333/',
+    remote_url: 'http://100.64.0.2:8333/',
     lan_port: 8505,
   }
   assert.equal(isAppOwnHttpUrl(discovered, 'http://127.0.0.1:8333/nodes?tab=1#top', TAILNET), true, 'matches local_url')
-  assert.equal(isAppOwnHttpUrl(discovered, 'http://100.90.80.9:8333/nodes', TAILNET), true, 'matches HTTP remote_url')
+  assert.equal(isAppOwnHttpUrl(discovered, 'http://100.64.0.2:8333/nodes', TAILNET), true, 'matches HTTP remote_url')
   assert.equal(isAppOwnHttpUrl(discovered, 'http://192.168.1.10:8333/status', TAILNET), true, 'matches url')
   assert.equal(isAppOwnHttpUrl(discovered, `http://${TAILNET}:8505/dash`, TAILNET), true, 'matches lanAddress')
   assert.equal(isAppOwnHttpUrl(discovered, 'http://example.com:8333/', TAILNET), false, 'external HTTP does not match')
-  assert.equal(isAppOwnHttpUrl(discovered, 'https://100.90.80.9:8333/', TAILNET), false, 'HTTPS is not HTTP')
+  assert.equal(isAppOwnHttpUrl(discovered, 'https://100.64.0.2:8333/', TAILNET), false, 'HTTPS is not HTTP')
   assert.equal(isAppOwnHttpUrl(discovered, 'not-a-url', TAILNET), false)
 
   assert.equal(
-    upgradePreviewUrl('http://100.90.80.9:8333/nodes?tab=1#top', 'https://ubuntu.tailb07d66.ts.net:8443/'),
-    'https://ubuntu.tailb07d66.ts.net:8443/nodes?tab=1#top',
+    upgradePreviewUrl('http://100.64.0.2:8333/nodes?tab=1#top', 'https://ubuntu.tailnet-name.ts.net:8443/'),
+    'https://ubuntu.tailnet-name.ts.net:8443/nodes?tab=1#top',
   )
   assert.equal(
-    upgradePreviewUrl('http://192.168.1.10:8333', 'https://ubuntu.tailb07d66.ts.net:8443/'),
-    'https://ubuntu.tailb07d66.ts.net:8443/',
+    upgradePreviewUrl('http://192.168.1.10:8333', 'https://ubuntu.tailnet-name.ts.net:8443/'),
+    'https://ubuntu.tailnet-name.ts.net:8443/',
   )
-  assert.equal(upgradePreviewUrl('http://100.90.80.9:8333/', 'http://100.90.80.9:8333/'), null, 'must be https')
+  assert.equal(upgradePreviewUrl('http://100.64.0.2:8333/', 'http://100.64.0.2:8333/'), null, 'must be https')
 })

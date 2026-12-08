@@ -32,7 +32,7 @@ import {
 } from './network'
 
 const LAN = '192.168.1.20'
-const DNS = 'home-server.tailb07d66.ts.net'
+const DNS = 'home-server.tailnet-name.ts.net'
 
 const onLan: PageOrigin = { hostname: LAN, host: `${LAN}:7700`, secure: false }
 const onLocal: PageOrigin = { hostname: 'localhost', host: 'localhost:7700', secure: false }
@@ -213,7 +213,7 @@ test('remoteCell: every state of an app, and a blank column while Tailscale is n
       kind: 'link',
       local_url: 'http://192.168.1.10:8333/',
       lan_port: undefined,
-      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.90.80.9:8333/' },
+      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.64.0.2:8333/' },
     }),
     true,
   )
@@ -224,7 +224,7 @@ test('remoteCell: every state of an app, and a blank column while Tailscale is n
       kind: 'link',
       local_url: undefined,
       lan_port: undefined,
-      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.90.80.9:8333/' },
+      remote: { state: 'manual', managed: false, port: 8333, url: 'http://100.64.0.2:8333/' },
     }),
     true,
   )

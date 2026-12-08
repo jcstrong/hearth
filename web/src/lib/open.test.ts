@@ -20,9 +20,9 @@ const localLink: Input = { kind: 'link', source: 'manual', url: LINK, local_url:
 const discoveredDirect: Input = {
   kind: 'link',
   source: 'discovered',
-  url: 'http://192.168.31.162:8123/',
-  local_url: 'http://192.168.31.162:8123/',
-  remote_url: 'http://100.90.80.9:8123/',
+  url: 'http://192.168.1.162:8123/',
+  local_url: 'http://192.168.1.162:8123/',
+  remote_url: 'http://100.64.0.2:8123/',
 }
 // A loopback-only discovered link still uses lan_port.
 const discoveredLoopback: Input = { kind: 'link', source: 'discovered', url: LOCAL, local_url: LOCAL, lan_port: 8504 }
@@ -66,10 +66,10 @@ test('resolveOpenTarget: the rule table of the network design', () => {
   assert.deepEqual(https(external, TAILNET), url('https://github.com/'))
 
   // Direct-port discovered apps pick local_url on LAN/localhost and remote_url on Tailscale IP or *.ts.net.
-  assert.deepEqual(http(discoveredDirect, '192.168.31.162'), url('http://192.168.31.162:8123/'))
-  assert.deepEqual(http(discoveredDirect, 'localhost'), url('http://192.168.31.162:8123/'))
-  assert.deepEqual(http(discoveredDirect, '100.90.80.9'), url('http://100.90.80.9:8123/'))
-  assert.deepEqual(https(discoveredDirect, TAILNET), url('http://100.90.80.9:8123/'))
+  assert.deepEqual(http(discoveredDirect, '192.168.1.162'), url('http://192.168.1.162:8123/'))
+  assert.deepEqual(http(discoveredDirect, 'localhost'), url('http://192.168.1.162:8123/'))
+  assert.deepEqual(http(discoveredDirect, '100.64.0.2'), url('http://100.64.0.2:8123/'))
+  assert.deepEqual(https(discoveredDirect, TAILNET), url('http://100.64.0.2:8123/'))
   assert.deepEqual(http(discoveredLoopback, LAN), url(LOCAL), 'a loopback discovered link keeps opening its own address')
   // A discovered link with lan_port that has been upgraded to HTTPS tailnet opens its HTTPS remote_url remotely (keeping path).
   const discoveredUpgraded: Input = {

@@ -310,8 +310,8 @@ func TestScanSkipsTailscaleServeFrontendPort(t *testing.T) {
 	src := &fakeSource{
 		listeners: []discover.Listen{
 			{Port: 5244, Bind: discover.BindAll, Inodes: []uint64{1}},
-			{Port: 8096, Bind: discover.BindIP, IP: "100.90.80.9", Inodes: []uint64{2}, Loopback: true},
-			{Port: 10443, Bind: discover.BindIP, IP: "100.90.80.9", Inodes: []uint64{3}},
+			{Port: 8096, Bind: discover.BindIP, IP: "100.64.0.2", Inodes: []uint64{2}, Loopback: true},
+			{Port: 10443, Bind: discover.BindIP, IP: "100.64.0.2", Inodes: []uint64{3}},
 		},
 		containers: []discover.Container{
 			{Name: "alist", Image: "xhofe/alist:latest", Ports: []discover.ContainerPort{{Public: 5244, Bind: discover.BindAll}}},
@@ -328,20 +328,20 @@ func TestScanSkipsTailscaleServeFrontendPort(t *testing.T) {
 			return discover.Probe{HTML: true, Status: 200, Title: "AList"}, nil
 		case "http://127.0.0.1:8096/":
 			return discover.Probe{HTML: true, Status: 200, Title: "Jellyfin"}, nil
-		case "https://ubuntu.tailb07d66.ts.net:10443/", "https://ubuntu.tailb07d66.ts.net:8096/":
+		case "https://ubuntu.tailnet-name.ts.net:10443/", "https://ubuntu.tailnet-name.ts.net:8096/":
 			return discover.Probe{HTML: true, Status: 200}, nil
-		case "http://100.90.80.9:10443/", "http://100.90.80.9:8096/":
+		case "http://100.64.0.2:10443/", "http://100.64.0.2:8096/":
 			t.Fatalf("must not probe tailscale serve frontend %s", rawURL)
 		}
 		return discover.Probe{}, errors.New("unexpected probe " + rawURL)
 	})
 	tn := newFakeTailnet(`{"TCP":{"10443":{"HTTPS":true},"8096":{"HTTPS":true}},
 	  "Web":{
-	    "ubuntu.tailb07d66.ts.net:10443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5244"}}},
-	    "ubuntu.tailb07d66.ts.net:8096":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8096"}}}
+	    "ubuntu.tailnet-name.ts.net:10443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5244"}}},
+	    "ubuntu.tailnet-name.ts.net:8096":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8096"}}}
 	  }}`)
-	tn.dns = "ubuntu.tailb07d66.ts.net."
-	tn.ips = []string{"100.90.80.9"}
+	tn.dns = "ubuntu.tailnet-name.ts.net."
+	tn.ips = []string{"100.64.0.2"}
 	svc, _ := newDiscSvc(t, src, tn, nil, &now)
 	res, err := svc.Discovery.Scan(bg)
 	if err != nil {
@@ -354,14 +354,14 @@ func TestScanSkipsTailscaleServeFrontendPort(t *testing.T) {
 	for _, c := range res.Candidates {
 		byID[c.ID] = c
 	}
-	if c, ok := byID["docker:alist:5244"]; !ok || c.Other || c.RemoteURL != "https://ubuntu.tailb07d66.ts.net:10443/" {
+	if c, ok := byID["docker:alist:5244"]; !ok || c.Other || c.RemoteURL != "https://ubuntu.tailnet-name.ts.net:10443/" {
 		t.Fatalf("alist = %+v", c)
 	}
-	if c, ok := byID["port:8096"]; !ok || c.Other || c.Bind != "loopback" || c.RemoteURL != "https://ubuntu.tailb07d66.ts.net:8096/" {
+	if c, ok := byID["port:8096"]; !ok || c.Other || c.Bind != "loopback" || c.RemoteURL != "https://ubuntu.tailnet-name.ts.net:8096/" {
 		t.Fatalf("jellyfin = %+v", c)
 	}
 	for _, u := range asked() {
-		if u == "http://100.90.80.9:10443/" || u == "http://100.90.80.9:8096/" {
+		if u == "http://100.64.0.2:10443/" || u == "http://100.64.0.2:8096/" {
 			t.Fatalf("probed serve frontend %s", u)
 		}
 	}

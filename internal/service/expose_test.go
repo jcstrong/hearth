@@ -214,7 +214,7 @@ func TestExposeTailscaleDown(t *testing.T) {
 
 func TestExposeUpgradesHTTPDirectTailnetToHTTPS(t *testing.T) {
 	e := newRemoteEnv(t, emptyServe)
-	e.tn.ips = []string{"100.90.80.9"}
+	e.tn.ips = []string{"100.64.0.2"}
 	e.svc.Apps.d.Prober = fakeProber{8333: netprobe.AllInterfaces}
 	e.src.listeners = []discover.Listen{{Port: 8333, Bind: discover.BindAll}}
 	e.src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {
@@ -225,7 +225,7 @@ func TestExposeUpgradesHTTPDirectTailnetToHTTPS(t *testing.T) {
 	e.seed(t, store.App{
 		ID: "ssnm", Name: "SS Node Manager", Kind: "link", Source: "discovered",
 		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/",
-		RemoteURL: "http://100.90.80.9:8333/", Port: 8333,
+		RemoteURL: "http://100.64.0.2:8333/", Port: 8333,
 	})
 
 	// Before upgrade: can_expose is true for plain HTTP directTailnet.
@@ -257,12 +257,12 @@ func TestExposeUpgradesHTTPDirectTailnetToHTTPS(t *testing.T) {
 
 func TestExposeProxyRejectedRollsBackAndKeepsHTTPDirect(t *testing.T) {
 	e := newRemoteEnv(t, emptyServe)
-	e.tn.ips = []string{"100.90.80.9"}
+	e.tn.ips = []string{"100.64.0.2"}
 	e.svc.Apps.d.Prober = fakeProber{8123: netprobe.AllInterfaces}
 	e.src.listeners = []discover.Listen{{Port: 8123, Bind: discover.BindAll}}
 	e.dial["127.0.0.1:8123"] = true
 
-	const direct = "http://100.90.80.9:8123/"
+	const direct = "http://100.64.0.2:8123/"
 	e.seed(t, store.App{
 		ID: "ha", Name: "Home Assistant", Kind: "link", Source: "discovered",
 		URL: "http://192.168.1.10:8123/", LocalURL: "http://127.0.0.1:8123/",

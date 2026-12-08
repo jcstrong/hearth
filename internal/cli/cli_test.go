@@ -273,7 +273,7 @@ func TestAgentDocsFollowTheListenScope(t *testing.T) {
 	if err := st.SetSetting(context.Background(), service.SettingServerListen, "0.0.0.0:7700"); err != nil {
 		t.Fatal(err)
 	}
-	self := `{"port":443,"target":"http://127.0.0.1:7700","url":"https://box.tailb07d66.ts.net/","created_at":1}`
+	self := `{"port":443,"target":"http://127.0.0.1:7700","url":"https://box.tailnet-name.ts.net/","created_at":1}`
 	if err := st.SetSetting(context.Background(), "remote.self", self); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestAgentDocsFollowTheListenScope(t *testing.T) {
 	if strings.Contains(out, "http://0.0.0.0") || strings.Contains(out, "<hearth") {
 		t.Errorf("the wildcard address or a placeholder was printed: %q", out)
 	}
-	if !strings.Contains(out, "Hearth's own remote address, over Tailscale: https://box.tailb07d66.ts.net/") {
+	if !strings.Contains(out, "Hearth's own remote address, over Tailscale: https://box.tailnet-name.ts.net/") {
 		t.Errorf("the recorded tailnet address is missing: %q", out)
 	}
 	// The curl example names the address devices on the LAN use.

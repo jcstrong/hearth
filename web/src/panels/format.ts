@@ -65,7 +65,7 @@ export function parseIntInRange(text: string, min: number, max: number): number 
   return n >= min && n <= max ? n : null
 }
 
-/** "https://immich.tail8e2c.ts.net/" -> "immich.tail8e2c.ts.net" */
+/** "https://immich.tailnet-name.ts.net/" -> "immich.tailnet-name.ts.net" */
 export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }

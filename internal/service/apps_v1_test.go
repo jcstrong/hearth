@@ -257,8 +257,8 @@ func TestSetMeta(t *testing.T) {
 	if _, err := svc.UI.SetMeta(ctx, ActorUser, "demo", AppMetaPatch{LocalURL: strp("http://192.168.1.10:5199/")}, false); errCode(err) != "app_kind_mismatch" {
 		t.Fatalf("⑥ service local_url code = %s", errCode(err))
 	}
-	lu := "http://192.168.31.162:8123/"
-	ru := "http://100.90.80.9:8123/"
+	lu := "http://192.168.1.162:8123/"
+	ru := "http://100.64.0.2:8123/"
 	res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{LocalURL: &lu, RemoteURL: &ru}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestSetMeta(t *testing.T) {
 	if _, err := svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{URL: &lu}, false); err != nil {
 		t.Fatal(err)
 	}
-	lu2 := "http://192.168.31.200:8123/"
+	lu2 := "http://192.168.1.200:8123/"
 	res, err = svc.UI.SetMeta(ctx, ActorUser, "a", AppMetaPatch{LocalURL: &lu2}, false)
 	if err != nil || res.Result.URL != lu2 || res.Result.LocalURL != lu2 {
 		t.Fatalf("⑥ sync url on local_url edit: %+v err=%v", res.Result, err)

@@ -27,7 +27,7 @@ import type {
 export const MOCK_HOSTNAME = 'home-server'
 export const MOCK_LAN_IP = '192.168.1.20'
 export const MOCK_PORT = 7700
-const DNS = `${MOCK_HOSTNAME}.tail8e2c.ts.net`
+const DNS = `${MOCK_HOSTNAME}.tailnet-name.ts.net`
 const SELF_URL = `https://${DNS}/`
 const OPERATOR_FIX = 'sudo tailscale set --operator=$USER'
 

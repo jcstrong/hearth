@@ -67,14 +67,14 @@ func TestEntryJudgeTarget(t *testing.T) {
 		{Port: 8123, Bind: discover.BindAll},
 		{Port: 18789, Bind: discover.BindLoopback},
 		{Port: 2283, Bind: discover.BindIP, IP: "192.168.1.162"},
-		{Port: 9443, Bind: discover.BindIP, IP: "100.90.80.9"},
-	}, "100.90.80.9")
+		{Port: 9443, Bind: discover.BindIP, IP: "100.64.0.2"},
+	}, "100.64.0.2")
 	if tg, ok := j.target(8123, entry, false, own); !ok || tg.port != 8123 || tg.url != entry ||
-		tg.direct != "http://100.90.80.9:8123/" || tg.own.Status != 200 {
+		tg.direct != "http://100.64.0.2:8123/" || tg.own.Status != 200 {
 		t.Fatalf("a service on every interface: %+v ok = %v", tg, ok)
 	}
 	// Bound to the Tailscale address itself: that address is the direct one.
-	if tg, ok := j.target(9443, entry, false, own); !ok || tg.direct != "http://100.90.80.9:9443/" {
+	if tg, ok := j.target(9443, entry, false, own); !ok || tg.direct != "http://100.64.0.2:9443/" {
 		t.Fatalf("a service on the Tailscale address: %+v ok = %v", tg, ok)
 	}
 	for _, tc := range []struct {
@@ -100,22 +100,22 @@ func TestEntryJudgeTarget(t *testing.T) {
 	}
 	// The entry on the service's own port number: from this machine the probe
 	// would not go through the entry.
-	j = newEntryJudge([]discover.Listen{{Port: 32400, Bind: discover.BindAll}}, "100.90.80.9")
+	j = newEntryJudge([]discover.Listen{{Port: 32400, Bind: discover.BindAll}}, "100.64.0.2")
 	if _, ok := j.target(32400, "https://box.tail1.ts.net:32400/", false, own); ok {
 		t.Error("the service's own port number: judged, want left alone")
 	}
 	// The entry's port held on every interface by some other service.
-	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindAll}, {Port: 8443, Bind: discover.BindAll}}, "100.90.80.9")
+	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindAll}, {Port: 8443, Bind: discover.BindAll}}, "100.64.0.2")
 	if _, ok := j.target(8123, entry, false, own); ok {
 		t.Error("the entry's port held by another service: judged, want left alone")
 	}
 	// 443 is written without a port.
-	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindAll}}, "100.90.80.9")
+	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindAll}}, "100.64.0.2")
 	if tg, ok := j.target(8123, "https://box.tail1.ts.net/", false, own); !ok || tg.url != "https://box.tail1.ts.net/" {
 		t.Fatalf("443: %+v ok = %v", tg, ok)
 	}
 	// As buildCandidates reads the listeners, the last one for a port decides.
-	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindLoopback}, {Port: 8123, Bind: discover.BindAll}}, "100.90.80.9")
+	j = newEntryJudge([]discover.Listen{{Port: 8123, Bind: discover.BindLoopback}, {Port: 8123, Bind: discover.BindAll}}, "100.64.0.2")
 	if _, ok := j.target(8123, entry, false, own); !ok {
 		t.Error("the last listener decides: not judged")
 	}
@@ -141,12 +141,12 @@ func TestEntryFallback(t *testing.T) {
 	}
 	page := discover.Probe{HTML: true, Status: 200}
 	got := entryFallback(bg, src, []entryTarget{
-		{port: 8123, url: "https://box.tail1.ts.net:8443/", direct: "http://100.90.80.9:8123/", own: page},
-		{port: 5244, url: "https://box.tail1.ts.net:10443/", direct: "http://100.90.80.9:5244/", own: page},
-		{port: 9095, url: "https://box.tail1.ts.net:9443/", direct: "http://100.90.80.9:9095/", own: page},
-		{port: 2283, url: "https://box.tail1.ts.net:8444/", direct: "http://100.90.80.9:2283/", own: page},
+		{port: 8123, url: "https://box.tail1.ts.net:8443/", direct: "http://100.64.0.2:8123/", own: page},
+		{port: 5244, url: "https://box.tail1.ts.net:10443/", direct: "http://100.64.0.2:5244/", own: page},
+		{port: 9095, url: "https://box.tail1.ts.net:9443/", direct: "http://100.64.0.2:9095/", own: page},
+		{port: 2283, url: "https://box.tail1.ts.net:8444/", direct: "http://100.64.0.2:2283/", own: page},
 	})
-	want := map[int]string{8123: "http://100.90.80.9:8123/", 5244: "http://100.90.80.9:5244/"}
+	want := map[int]string{8123: "http://100.64.0.2:8123/", 5244: "http://100.64.0.2:5244/"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("entryFallback = %v, want %v", got, want)
 	}
@@ -194,7 +194,7 @@ func TestScanFallsBackFromAnEntryThatDoesNotAnswer(t *testing.T) {
 	tn := newFakeTailnet(`{"TCP":{"8443":{"HTTPS":true},"32400":{"HTTPS":true}},
 	  "Web":{"box.tail1.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8123"}}},
 	         "box.tail1.ts.net:32400":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:32400"}}}}}`)
-	tn.ips = []string{"100.90.80.9"}
+	tn.ips = []string{"100.64.0.2"}
 	svc, st := newDiscSvc(t, src, tn, nil, &now)
 
 	// Both apps were adopted while both entries were taken at their word.
@@ -235,7 +235,7 @@ func TestScanFallsBackFromAnEntryThatDoesNotAnswer(t *testing.T) {
 		return c
 	}
 
-	const direct = "http://100.90.80.9:8123/"
+	const direct = "http://100.64.0.2:8123/"
 	scan()
 	local := "http://" + ip + ":8123/"
 	if c := candidate("port:8123"); c.RemoteURL != direct || c.LocalURL != local || c.URL != local {
@@ -318,7 +318,7 @@ func TestExposeJudgesTheUsersEntryLikeAScan(t *testing.T) {
 	// without writing a second entry.
 	const entry = `{"TCP":{"8443":{"HTTPS":true}},"Web":{"box.tailnet-name.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8123"}}}}}`
 	e := newRemoteEnv(t, entry)
-	e.tn.ips = []string{"100.90.80.9"}
+	e.tn.ips = []string{"100.64.0.2"}
 	e.src.listeners = []discover.Listen{{Port: 8123, Bind: discover.BindAll}}
 	haAnswers := 400
 	e.src.probeFn = func(_ context.Context, rawURL string) (discover.Probe, error) {

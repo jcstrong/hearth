@@ -277,7 +277,7 @@ func TestAppContextWithRemoteURLAndWorkdir(t *testing.T) {
 	svc, st := newUITest(t)
 	err := st.InsertApp(bg, store.App{
 		ID: "jjz", HostID: "local", Name: "进京证管家", Description: "证件到期提醒", Kind: "app", Owner: "openclaw", Source: "mcp", Status: "active",
-		LocalURL: "http://127.0.0.1:8137", RemoteURL: "https://box.tail8e2c.ts.net:8443/", Workdir: "/home/jun/apps/jjz", CreatedAt: 1, UpdatedAt: 1,
+		LocalURL: "http://127.0.0.1:8137", RemoteURL: "https://box.tailnet-name.ts.net:8443/", Workdir: "/home/jun/apps/jjz", CreatedAt: 1, UpdatedAt: 1,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -286,7 +286,7 @@ func TestAppContextWithRemoteURLAndWorkdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ctx.App.Description != "证件到期提醒" || ctx.App.RemoteURL != "https://box.tail8e2c.ts.net:8443/" || ctx.Owner != "openclaw" {
+	if ctx.App.Description != "证件到期提醒" || ctx.App.RemoteURL != "https://box.tailnet-name.ts.net:8443/" || ctx.Owner != "openclaw" {
 		t.Fatalf("context = %+v", ctx.App)
 	}
 	if ctx.Workdir != "/home/jun/apps/jjz" {

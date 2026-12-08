@@ -66,7 +66,7 @@ test('parseIntInRange', () => {
 })
 
 test('shortUrl', () => {
-  assert.equal(shortUrl('https://immich.tail8e2c.ts.net/'), 'immich.tail8e2c.ts.net')
+  assert.equal(shortUrl('https://immich.tailnet-name.ts.net/'), 'immich.tailnet-name.ts.net')
   assert.equal(shortUrl('http://nas.local:8096'), 'nas.local:8096')
   assert.equal(shortUrl('https://a.b/c/'), 'a.b/c')
 })

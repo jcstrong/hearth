@@ -163,7 +163,7 @@ func TestUnexposeRefusesWhatIsNotHearthsToTake(t *testing.T) {
 
 func TestUnexposeFallsBackToHTTPDirectTailnet(t *testing.T) {
 	e := newRemoteEnv(t, emptyServe)
-	e.tn.ips = []string{"100.90.80.9"}
+	e.tn.ips = []string{"100.64.0.2"}
 	e.svc.Apps.d.Prober = fakeProber{8333: netprobe.AllInterfaces, 8334: netprobe.Loopback}
 	e.src.listeners = []discover.Listen{
 		{Port: 8333, Bind: discover.BindAll},
@@ -175,7 +175,7 @@ func TestUnexposeFallsBackToHTTPDirectTailnet(t *testing.T) {
 	e.seed(t, store.App{
 		ID: "allif", Name: "All Interfaces", Kind: "link", Source: "discovered",
 		URL: "http://192.168.1.10:8333/", LocalURL: "http://127.0.0.1:8333/",
-		RemoteURL: "http://100.90.80.9:8333/", Port: 8333,
+		RemoteURL: "http://100.64.0.2:8333/", Port: 8333,
 	})
 	e.seed(t, store.App{
 		ID: "loop", Name: "Loopback Only", Kind: "link", Source: "discovered",
@@ -194,8 +194,8 @@ func TestUnexposeFallsBackToHTTPDirectTailnet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Unexpose allif: %v", err)
 	}
-	if appAll.RemoteURL != "http://100.90.80.9:8333/" || appAll.NoExpose {
-		t.Fatalf("allif after Unexpose = %+v, want http://100.90.80.9:8333/ and no_expose=false", appAll)
+	if appAll.RemoteURL != "http://100.64.0.2:8333/" || appAll.NoExpose {
+		t.Fatalf("allif after Unexpose = %+v, want http://100.64.0.2:8333/ and no_expose=false", appAll)
 	}
 	if c, err := e.svc.UI.AppContext(bg, "allif"); err != nil || !c.CanExpose {
 		t.Fatalf("allif can_expose after Unexpose = %v (err %v), want true", c.CanExpose, err)

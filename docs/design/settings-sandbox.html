@@ -999,7 +999,7 @@ const APPS = [
 ];
 const SIDE_APPS = ['Jellyfin','Uptime Kuma','进京证管家','记账本','机器状态','Immich','qBittorrent','家庭日报']
   .slice().sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
-const APP={name:'进京证管家',desc:'进京证办理状态、到期提醒与办理入口',preview:'https://ubuntu.tailb07d66.ts.net:5111/',orientation:'portrait'};
+const APP={name:'进京证管家',desc:'进京证办理状态、到期提醒与办理入口',preview:'https://ubuntu.tailnet-name.ts.net:5111/',orientation:'portrait'};
 const WIDGETS=[
   {size:'s',grid:'2 × 2',kind:'template',source:'结构化模板',name:'数值卡 · 进京证状态',meta:'/api/state · 每 6 小时刷新',endpoint:'/api/state',refresh:'6h'},
   {size:'m',grid:'4 × 2',kind:'crop',source:'页面区域',name:'进京证首页 · 办理状态区',meta:'每 6 小时刷新 · 1 天前更新',refresh:'6h'},
@@ -1278,7 +1278,7 @@ const TS_TEXT = { unconfigured:'未配置', connected:'已连接', denied:'无�
 const TS_FIX = 'sudo tailscale set --operator=$USER';
 const LAN_FIX = `hearth serve --listen 0.0.0.0:7700`;
 const NET = {
-  host:'home-server', port:7700, dns:'home-server.tailb07d66.ts.net',
+  host:'home-server', port:7700, dns:'home-server.tailnet-name.ts.net',
   https:true, remote:'ok', listen:'lan',
   // exp: exposed 已暴露 | missing 条目被手动移除 | none 还没暴露（可显式暴露）| na 官方，随 Hearth | public 外部链接 | noexp 发布时指定不暴露
   apps:[
@@ -1611,7 +1611,7 @@ function widgetsSection(){
 function addressSection(){
   return `<section><div class="sec-hd"><h3>地址</h3><span class="m">静态页面 · 由 Hearth 托管</span></div><div class="card"><div class="info-grid"><dl class="kv">
     <dt>局域网地址</dt><dd><div class="vv"><span class="code">http://home-server:8501/</span></div></dd>
-    <dt>远程地址</dt><dd><div class="vv"><span class="code">https://home-server.tailb07d66.ts.net:8443/</span></div></dd>
+    <dt>远程地址</dt><dd><div class="vv"><span class="code">https://home-server.tailnet-name.ts.net:8443/</span></div></dd>
   </dl></div></div>${fn('预览地址只用于交互预览与区域框选，不会改写这里的打开地址。每个应用的访问端口与暴露状态在「网络与远程访问」里统一管理。')}</section>`;
 }
 function notifySection(){

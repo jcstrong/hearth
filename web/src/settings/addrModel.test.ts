@@ -17,17 +17,17 @@ test('address classifiers distinguish unusable, LAN, Tailscale and public URLs',
   assert.equal(isUnusableAddress('http://169.254.1.2:8080/'), true)
   assert.equal(isUnusableAddress('http://192.168.1.10:8080/'), false)
 
-  assert.equal(isLanAddress('http://192.168.31.162:2283/'), true)
+  assert.equal(isLanAddress('http://192.168.1.162:2283/'), true)
   assert.equal(isLanAddress('http://10.0.0.5:8096/'), true)
   assert.equal(isLanAddress('http://172.16.0.10:8096/'), true)
   assert.equal(isLanAddress('http://nas.local:8096/'), true)
   assert.equal(isLanAddress('http://ubuntu:8096/'), true)
   assert.equal(isLanAddress('http://127.0.0.1:8096/'), false)
-  assert.equal(isLanAddress('http://100.90.80.9:8096/'), false)
+  assert.equal(isLanAddress('http://100.64.0.2:8096/'), false)
   assert.equal(isLanAddress('https://github.com/'), false)
 
-  assert.equal(isTailscaleAddress('https://box.tailb07d66.ts.net:5111/'), true)
-  assert.equal(isTailscaleAddress('http://100.90.80.9:2283/'), true)
+  assert.equal(isTailscaleAddress('https://box.tailnet-name.ts.net:5111/'), true)
+  assert.equal(isTailscaleAddress('http://100.64.0.2:2283/'), true)
   assert.equal(isTailscaleAddress('http://192.168.1.10:2283/'), false)
 })
 
@@ -85,17 +85,17 @@ test('buildAddressItems: service app places loopback in other and hearth port as
       remote_url: 'https://box.ts.net:5111/',
       lan_port: 8506,
     },
-    '192.168.31.162',
+    '192.168.1.162',
   )
   assert.deepEqual(
     items.map((it) => ({ id: it.id, url: it.url, editable: it.editable, unusable: Boolean(it.unusable) })),
     [
       { id: 'remote', url: 'https://box.ts.net:5111/', editable: false, unusable: false },
-      { id: 'hearth', url: 'http://192.168.31.162:8506/', editable: false, unusable: false },
+      { id: 'hearth', url: 'http://192.168.1.162:8506/', editable: false, unusable: false },
       { id: 'other', url: 'http://127.0.0.1:5111/', editable: false, unusable: true },
     ],
   )
-  assert.equal(defaultActiveAddress(items, '192.168.31.162', false), 'hearth')
+  assert.equal(defaultActiveAddress(items, '192.168.1.162', false), 'hearth')
   assert.equal(defaultActiveAddress(items, 'box.ts.net', true), 'remote')
 })
 
@@ -109,18 +109,18 @@ test('buildAddressItems: discovered loopback app keeps editable lan/remote, read
       url: 'https://box.ts.net:18789/',
       lan_port: 8501,
     },
-    '192.168.31.162',
+    '192.168.1.162',
   )
   assert.deepEqual(
     items.map((it) => ({ id: it.id, url: it.url, editable: it.editable, unusable: Boolean(it.unusable) })),
     [
       { id: 'lan', url: '', editable: true, unusable: false },
       { id: 'remote', url: 'https://box.ts.net:18789/', editable: true, unusable: false },
-      { id: 'hearth', url: 'http://192.168.31.162:8501/', editable: false, unusable: false },
+      { id: 'hearth', url: 'http://192.168.1.162:8501/', editable: false, unusable: false },
       { id: 'other', url: 'http://127.0.0.1:18789/', editable: false, unusable: true },
     ],
   )
-  assert.equal(defaultActiveAddress(items, '192.168.31.162', false), 'hearth')
+  assert.equal(defaultActiveAddress(items, '192.168.1.162', false), 'hearth')
   assert.equal(defaultActiveAddress(items, 'box.ts.net', true), 'remote')
 })
 
@@ -129,20 +129,20 @@ test('buildAddressItems: discovered direct LAN app shows lan and remote without 
     {
       kind: 'link',
       source: 'discovered',
-      local_url: 'http://192.168.31.162:2283/',
-      remote_url: 'http://100.90.80.9:2283/',
-      url: 'http://192.168.31.162:2283/',
+      local_url: 'http://192.168.1.162:2283/',
+      remote_url: 'http://100.64.0.2:2283/',
+      url: 'http://192.168.1.162:2283/',
     },
-    '192.168.31.162',
+    '192.168.1.162',
   )
   assert.deepEqual(
     items.map((it) => ({ id: it.id, url: it.url, editable: it.editable })),
     [
-      { id: 'lan', url: 'http://192.168.31.162:2283/', editable: true },
-      { id: 'remote', url: 'http://100.90.80.9:2283/', editable: true },
+      { id: 'lan', url: 'http://192.168.1.162:2283/', editable: true },
+      { id: 'remote', url: 'http://100.64.0.2:2283/', editable: true },
     ],
   )
-  assert.equal(defaultActiveAddress(items, '192.168.31.162', false), 'lan')
+  assert.equal(defaultActiveAddress(items, '192.168.1.162', false), 'lan')
   assert.equal(defaultActiveAddress(items, 'box.ts.net', true), 'remote')
 })
 

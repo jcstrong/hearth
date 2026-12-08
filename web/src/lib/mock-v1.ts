@@ -31,7 +31,7 @@ import type {
 } from './types'
 
 export const HOSTNAME = 'home-server'
-export const REMOTE_HOST = 'tail8e2c.ts.net'
+export const REMOTE_HOST = 'tailnet-name.ts.net'
 /** muted_until timestamp representing 「直到取消」 (9999-12-31). */
 export const MUTED_FOREVER = 253402300799000
 
