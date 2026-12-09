@@ -1,5 +1,6 @@
-import type { Device, DeviceClass, Flow, LayoutId, Orientation, Placement } from '../lib/types'
+import type { Device, DeviceClass, Flow, LayoutId, LayoutItem, Orientation, Placement } from '../lib/types'
 import { TABLET_COLS, tierFor } from './device'
+import { dims } from './sizes'
 
 // Sizes, gaps and margins of the home screen, numbers taken from the sandbox
 // and the settings sample. Pure functions; the board component feeds them the
@@ -22,21 +23,35 @@ export const LANDSCAPE_ROWS = 4
 export const BAND_ROWS = 6
 export const BAND_ROWS_MIN = 4
 export const BAND_ROWS_MAX = 8
-export const ADAPTIVE_EVEN_ROWS = [8, 6, 4] as const
+export const ADAPTIVE_EVEN_ROWS = [6, 4] as const
+const ADAPTIVE_EVEN_ROWS_EXTENDED = [8, 6, 4] as const
 export const CELL_TARGET_ADAPTIVE = 82
 /** Smallest cell each tier is normally drawn at. */
 export const CELL_MIN_DESKTOP = 76
 export const CELL_MIN_PHONE = 60
-export const CELL_MAX = 100
+export const CELL_MAX = 112
 /** Below its usual floor a cell keeps shrinking so the board fits the screen; never past this. */
 const CELL_HARD_MIN = 40
 
-/** Resolves desktop horizontal row count: 4–8 when fixed, adaptive even rows (8/6/4) by height when 0, or BAND_ROWS (6) when omitted. */
-export function resolveBandRows(configured: number | undefined, availH: number, gap: number): number {
+/** Furthest bottom row (1-based) among items with valid pinned coordinates, or 0 if none. */
+export function maxPinnedRow(items: readonly LayoutItem[] | undefined, phone: boolean): number {
+  if (!items) return 0
+  let max = 0
+  for (const it of items) {
+    if (it.x === undefined || it.y === undefined || it.x < 0 || it.y < 0) continue
+    const [, h] = dims(it.size, phone)
+    max = Math.max(max, it.y + h)
+  }
+  return max
+}
+
+/** Resolves desktop horizontal row count: 4–8 when fixed, adaptive even rows (6/4, or 8/6/4 when minRows > 6) by height when 0, or BAND_ROWS (6) when omitted. */
+export function resolveBandRows(configured: number | undefined, availH: number, gap: number, minRows = 0): number {
   if (configured === undefined) return BAND_ROWS
   if (configured >= BAND_ROWS_MIN && configured <= BAND_ROWS_MAX) return configured
   const innerH = availH - MARGIN.top - MARGIN.bottom
-  for (const r of ADAPTIVE_EVEN_ROWS) {
+  const candidates = minRows > BAND_ROWS ? ADAPTIVE_EVEN_ROWS_EXTENDED : ADAPTIVE_EVEN_ROWS
+  for (const r of candidates) {
     if (r * CELL_TARGET_ADAPTIVE + (r - 1) * gap <= innerH) return r
   }
   return BAND_ROWS_MIN
@@ -129,6 +144,8 @@ export interface BoardMetrics {
   padLeft: number
   padRight: number
   padBottom: number
+  /** Extra vertical offset above .scroll-wrap on tall desktop-horizontal screens (0 otherwise). */
+  boardLead: number
 }
 
 export interface MetricsInput {
@@ -139,27 +156,29 @@ export interface MetricsInput {
   vp: Viewport
   /** The gap setting. */
   gap: number
-  /** Horizontal row count preference: 0 = adaptive (4–8), 4–8 = fixed, undefined = default 6. */
+  /** Horizontal row count preference: 0 = adaptive (6/4, or 8/6/4 when minBandRows > 6), 4–8 = fixed, undefined = default 6. */
   bandRows?: number
+  /** Minimum row count needed to keep existing pinned items in bounds (used when bandRows is adaptive). */
+  minBandRows?: number
   frame?: BoardFrame
 }
 
 /**
  * Cell size and margins for a layout on a screen.
- *  - desktop-horizontal: (height - 60 - 20 - 40 - 5 gap) / 6, 76–100. The
+ *  - desktop-horizontal: (height - 60 - 20 - 40 - 5 gap) / 6, 76–112. The
  *    cell is fixed by the height; a narrow window scrolls the board sideways.
- *  - desktop-vertical: (width - 64 - 11 gap) / 12, 76–100; at the cap the board
+ *  - desktop-vertical: (width - 64 - 11 gap) / 12, 76–112; at the cap the board
  *    is centred. On a tablet held upright: 8 columns, the same margins.
- *  - phone-vertical: (width - 32 - 3 g) / 4 with g = 0.75 gap, 60–100; at the
+ *  - phone-vertical: (width - 32 - 3 g) / 4 with g = 0.75 gap, 60–112; at the
  *    cap the board is centred.
  *  - phone-horizontal: the smaller of what the height allows for 4 rows
  *    (14 above and below) and what the width allows for 8 columns (16 each
- *    side), 60–100; the first band is centred in the width and the board
+ *    side), 60–112; the first band is centred in the width and the board
  *    scrolls sideways.
  * A panel docked beside the home screen does not change any of this: the board
  * keeps its size and the narrower area scrolls it.
  */
-export function boardMetrics({ cls, id, vp, gap: setting, bandRows: configuredRows, frame = NO_FRAME }: MetricsInput): BoardMetrics {
+export function boardMetrics({ cls, id, vp, gap: setting, bandRows: configuredRows, minBandRows = 0, frame = NO_FRAME }: MetricsInput): BoardMetrics {
   const device = tierFor(cls)
   const gap = effectiveGap(cls, setting)
   const width = Math.max(0, vp.width)
@@ -170,15 +189,20 @@ export function boardMetrics({ cls, id, vp, gap: setting, bandRows: configuredRo
   let padTop: number
   let padBottom: number
   let side: number
+  let boardLead = 0
   switch (id) {
-    case 'desktop-horizontal':
+    case 'desktop-horizontal': {
       cols = DESKTOP_COLS
-      bandRows = resolveBandRows(configuredRows, height, gap)
+      bandRows = resolveBandRows(configuredRows, height, gap, minBandRows)
       padTop = MARGIN.top
       padBottom = MARGIN.bottom
       side = MARGIN.side
       cell = clamp((height - padTop - padBottom - (bandRows - 1) * gap) / bandRows, CELL_MIN_DESKTOP, CELL_MAX)
+      const innerH = height - padTop - padBottom
+      const boardHeight = bandRows * cell + (bandRows - 1) * gap
+      boardLead = Math.round(Math.max(0, innerH - boardHeight) * 0.4)
       break
+    }
     case 'desktop-vertical':
       cols = cls === 'tablet' ? TABLET_COLS : DESKTOP_COLS
       padTop = MARGIN.top
@@ -219,7 +243,7 @@ export function boardMetrics({ cls, id, vp, gap: setting, bandRows: configuredRo
   // phone board included (its first band sits in the middle of the width).
   const inset = id === 'desktop-horizontal' ? side : Math.max(side, (width - bandWidth) / 2)
   const flow: Flow = bandRows > 0 ? 'horizontal' : 'vertical'
-  return { id, cls, device, flow, cols, bandRows, cell, gap, bandWidth, padTop, padLeft: inset, padRight: inset, padBottom }
+  return { id, cls, device, flow, cols, bandRows, cell, gap, bandWidth, padTop, padLeft: inset, padRight: inset, padBottom, boardLead }
 }
 
 export interface Rect {

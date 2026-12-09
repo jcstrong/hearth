@@ -14,6 +14,7 @@ import {
   effectiveGap,
   gridExtent,
   horizontalMinHeight,
+  maxPinnedRow,
   placementRect,
   resolveBandRows,
 } from './metrics'
@@ -32,12 +33,13 @@ test('the home box is what is left of the viewport after the safe areas; the fra
 })
 
 test('boardMetrics: desktop horizontal fixes the cell by the height', () => {
-  const table: { w: number; h: number; gap: number; cell: number }[] = [
-    { w: 1440, h: 900, gap: 12, cell: 100 }, // (900-60-20-40-60)/6 = 120, capped at 100
-    { w: 1280, h: 720, gap: 12, cell: 90 }, // (720-60-20-40-60)/6
-    { w: 1920, h: 1080, gap: 12, cell: 100 }, // capped
-    { w: 1280, h: 720, gap: 24, cell: 80 }, // (720-60-20-40-120)/6
-    { w: 1280, h: 600, gap: 24, cell: 76 }, // floored
+  const table: { w: number; h: number; gap: number; cell: number; lead: number }[] = [
+    { w: 1440, h: 900, gap: 12, cell: 112, lead: 19 }, // (900-60-20-40-60)/6 = 120, capped at 112
+    { w: 1280, h: 720, gap: 12, cell: 90, lead: 0 }, // (720-60-20-40-60)/6
+    { w: 1920, h: 1080, gap: 12, cell: 112, lead: 91 }, // capped, optically centred
+    { w: 2560, h: 1300, gap: 12, cell: 112, lead: 179 }, // capped, optically centred
+    { w: 1280, h: 720, gap: 24, cell: 80, lead: 0 }, // (720-60-20-40-120)/6
+    { w: 1280, h: 600, gap: 24, cell: 76, lead: 0 }, // floored
   ]
   for (const t of table) {
     const m = metrics('desktop', 'desktop-horizontal', t.w, t.h, t.gap)
@@ -48,9 +50,10 @@ test('boardMetrics: desktop horizontal fixes the cell by the height', () => {
     assert.equal(m.padLeft, 32, 'starts at the left margin')
     assert.equal(m.padTop, 20)
     assert.equal(m.padBottom, 40)
+    assert.equal(m.boardLead, t.lead, `boardLead at ${t.w}x${t.h}`)
   }
   // A narrow window does not shrink the cell: the board scrolls sideways.
-  assert.equal(metrics('desktop', 'desktop-horizontal', 700, 900).cell, 100)
+  assert.equal(metrics('desktop', 'desktop-horizontal', 700, 900).cell, 112)
 })
 
 test('horizontalMinHeight: six rows of the smallest cell under the top bar', () => {
@@ -87,9 +90,10 @@ test('boardMetrics: desktop vertical sizes the cell by the width and centres at 
   assert.equal(m.bandRows, 0)
   close(m.padLeft, 32, 'no centring below the cap')
   const wide = metrics('desktop', 'desktop-vertical', 2560, 1300)
-  assert.equal(wide.cell, 100)
-  close(wide.padLeft, (2560 - (12 * 100 + 11 * 12)) / 2, 'centred at the cap')
+  assert.equal(wide.cell, 112)
+  close(wide.padLeft, (2560 - (12 * 112 + 11 * 12)) / 2, 'centred at the cap')
   assert.equal(wide.padLeft, wide.padRight)
+  assert.equal(wide.boardLead, 0)
 })
 
 test('boardMetrics: a vertical board is never wider than the screen', () => {
@@ -118,7 +122,7 @@ test('boardMetrics: a tablet held upright shows desktop-vertical on 8 columns', 
   const side = metrics('tablet', 'desktop-horizontal', 1180, 820)
   assert.equal(side.cols, 12)
   assert.equal(side.bandRows, 6)
-  assert.equal(side.cell, 100, 'capped at CELL_MAX on a tablet on its side')
+  close(side.cell, (820 - 60 - 20 - 40 - 60) / 6, 'cell on a tablet on its side')
 })
 
 test('boardMetrics: phone vertical', () => {
@@ -130,8 +134,9 @@ test('boardMetrics: phone vertical', () => {
   assert.equal(m.padTop, 14)
   assert.equal(m.padLeft, 16)
   const wide = metrics('phone', 'phone-vertical', 820, 1180, 12, 0)
-  assert.equal(wide.cell, 100)
-  close(wide.padLeft, (820 - (4 * 100 + 3 * 9)) / 2, 'centred at the cap')
+  assert.equal(wide.cell, 112)
+  assert.equal(wide.boardLead, 0)
+  close(wide.padLeft, (820 - (4 * 112 + 3 * 9)) / 2, 'centred at the cap')
   // Narrower than four cells of the usual floor: the cells shrink to fit.
   const tiny = metrics('phone', 'phone-vertical', 280, 600, 12, 0)
   close(tiny.cell, (280 - 32 - 27) / 4, 'cell at 280')
@@ -162,6 +167,7 @@ test('boardMetrics: phone horizontal takes the smaller of what the height and th
   // Wider than eight cells of the cap: capped and centred.
   const big = metrics('phone', 'phone-horizontal', 930, 369, 12, 0)
   assert.equal(big.cell, Math.min(CELL_MAX, (369 - 55) / 4))
+  assert.equal(big.boardLead, 0)
   close(big.padLeft, (930 - big.bandWidth) / 2, 'centred')
   // Too narrow for the floor: the cell stays at the floor and the board scrolls.
   assert.equal(metrics('phone', 'phone-horizontal', 400, 369, 12, 0).cell, 60)
@@ -203,12 +209,35 @@ test('resolveBandRows and configurable horizontal row counts (4-8 & adaptive)', 
   assert.equal(resolveBandRows(5, 1200, 12), 5)
   assert.equal(resolveBandRows(7, 700, 12), 7)
   assert.equal(resolveBandRows(8, 700, 12), 8)
-  // Adaptive (0) picks even rows (8/6/4) based on available height
+  // Adaptive (0) defaults to even rows (6/4) based on available height
   assert.equal(resolveBandRows(0, 480, 12), 4)
   assert.equal(resolveBandRows(0, 720 - TOPBAR_BLOCK, 12), 6)
   assert.equal(resolveBandRows(0, 731 - TOPBAR_BLOCK, 12), 6)
   assert.equal(resolveBandRows(0, 820 - TOPBAR_BLOCK, 12), 6)
-  assert.equal(resolveBandRows(0, 860 - TOPBAR_BLOCK, 12), 8)
-  assert.equal(resolveBandRows(0, 1100, 12), 8)
-  assert.equal(boardMetrics({ cls: 'desktop', id: 'desktop-horizontal', vp: { width: 1280, height: 1080 }, gap: 12, bandRows: 0, frame: { top: TOPBAR_BLOCK, bottom: 0 } }).bandRows, 8)
+  assert.equal(resolveBandRows(0, 860 - TOPBAR_BLOCK, 12), 6)
+  assert.equal(resolveBandRows(0, 1100, 12), 6)
+  // Adaptive (0) expands to 8 rows when existing pinned items reach rows 7-8 and height permits
+  assert.equal(resolveBandRows(0, 860 - TOPBAR_BLOCK, 12, 7), 8)
+  assert.equal(resolveBandRows(0, 1100, 12, 8), 8)
+  assert.equal(resolveBandRows(0, 720 - TOPBAR_BLOCK, 12, 8), 6)
+  assert.equal(boardMetrics({ cls: 'desktop', id: 'desktop-horizontal', vp: { width: 1280, height: 1080 }, gap: 12, bandRows: 0, frame: { top: TOPBAR_BLOCK, bottom: 0 } }).bandRows, 6)
+  assert.equal(boardMetrics({ cls: 'desktop', id: 'desktop-horizontal', vp: { width: 1280, height: 1080 }, gap: 12, bandRows: 0, minBandRows: 7, frame: { top: TOPBAR_BLOCK, bottom: 0 } }).bandRows, 8)
+})
+
+test('maxPinnedRow', () => {
+  assert.equal(maxPinnedRow(undefined, false), 0)
+  assert.equal(maxPinnedRow([], false), 0)
+  assert.equal(maxPinnedRow([{ key: 'a', kind: 'app', size: 'l' }], false), 0)
+  assert.equal(
+    maxPinnedRow(
+      [
+        { key: 'a', kind: 'app', size: 'icon', x: 0, y: 5 },
+        { key: 'b', kind: 'app', size: 'm', x: 2, y: 4 },
+      ],
+      false,
+    ),
+    6,
+  )
+  assert.equal(maxPinnedRow([{ key: 'c', kind: 'app', size: 'l', x: 0, y: 4 }], false), 8)
+  assert.equal(maxPinnedRow([{ key: 'd', kind: 'app', size: 'xl', x: 0, y: 2 }], true), 6)
 })

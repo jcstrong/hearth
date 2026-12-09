@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { TOPBAR_BLOCK, TOOLBAR_BLOCK, boardMetrics, chooseLayout, horizontalMinHeight } from '../grid/metrics'
+import { TOPBAR_BLOCK, TOOLBAR_BLOCK, boardMetrics, chooseLayout, horizontalMinHeight, maxPinnedRow } from '../grid/metrics'
 import { switchLayoutWhileEditing } from '../edit/session'
 import { loadLayout, showToast, useStore } from '../state/store'
 import { Board } from './Board'
@@ -75,9 +75,19 @@ export function HomeScreen() {
   // the board's; while editing a thin strip with the edit buttons sits above it.
   const sideways = cls === 'phone' && shownId === 'phone-horizontal'
   const above = sideways ? (editing ? TOOLBAR_BLOCK : 0) : TOPBAR_BLOCK
+  const pinnedMaxRow = useMemo(() => maxPinnedRow(layout?.items, cls === 'phone'), [layout?.items, cls])
   const metrics = useMemo(
-    () => boardMetrics({ cls, id: shownId, vp: box, gap: gapSetting, bandRows: bandRowsSetting, frame: { top: above, bottom: 0 } }),
-    [cls, shownId, box, gapSetting, bandRowsSetting, above],
+    () =>
+      boardMetrics({
+        cls,
+        id: shownId,
+        vp: box,
+        gap: gapSetting,
+        bandRows: bandRowsSetting,
+        minBandRows: pinnedMaxRow,
+        frame: { top: above, bottom: 0 },
+      }),
+    [cls, shownId, box, gapSetting, bandRowsSetting, pinnedMaxRow, above],
   )
 
   const style = { '--bleed': `${TOP_BLEED}px` } as CSSProperties
@@ -97,7 +107,7 @@ export function HomeScreen() {
           </button>
         </div>
       ) : (
-        <Board metrics={metrics} lead={sideways && !editing ? metrics.padTop : 0} />
+        <Board metrics={metrics} lead={sideways && !editing ? metrics.padTop : metrics.boardLead} />
       )}
     </main>
   )
