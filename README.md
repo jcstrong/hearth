@@ -17,44 +17,25 @@
 
 ---
 
-家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant……传统导航页要么只是一排静态图标，想看实时数据就得手搓几百行 YAML、把各家 API Key 明文贴进配置文件；与此同时，你让 Claude Code、Cursor 随手写出来的个人小网页、巡检看板和提醒脚本，跑完就散落在孤立的 `localhost` 临时端口里，手机打不开、重启就没了、通知也各发各的。
 
-**Hearth 把「常亮主屏」和「微应用运行底座」收进同一个单二进制里**：纯 Go 编译，内嵌 SQLite 与前端界面，零外部运行时依赖。局域网打开即用；接上 Tailscale 后，整块主屏连同托管在上面的小应用自动获得远程 HTTPS 访问地址。
+### 1. 你的 Vibe Coding 作品集——把散落的 AI 网站集中托管，打开即用。
 
-## 核心特性
+Vibe Coding 让写一个小工具变得很简单，麻烦的是写完之后怎么管：花了大把 Token 写出来的网站，想用的时候早忘了端口；回头想改点东西，还得去翻当时的聊天记录。Hearth 把所有 Agent 开发的项目统统收编到一起：
 
-### 1. 开箱即克制，多端真常驻
-- **只读发现与内置监控**：开箱内置「机器状态」与「容器」两款官方应用；后台自动**只读**扫描本机 HTTP 端口与 Docker 容器（内置 130+ 自建服务指纹与 200+ 枚精选 SVG 图标），发现的服务静默收入候选池，上不上屏由你决定。
-- **四套设备专属网格**：按设备与方向自动切换四份独立布局——桌面 12 列分带/纵向流、**旧 iPad 挂墙常亮**竖屏 8 列、iPhone 竖屏 4 列，以及**专为桌面支架打造的 iPhone 横屏模式**（移除顶部导航栏，搜索与通知收进灵动岛同侧安全区侧栏 `EdgeRail`）。
-- **耐看的中性 Bento 画布**：不做毛玻璃、不铺高饱和色块、不跑空闲循环动画；提供亮色、暗色与 **OLED `#000000` 纯黑夜间**三档外观，内置纸墨、青瓷、群青、暮紫四套 OKLCH 配色（服务端统一校验对比度）。
+- **数据来源归档**：自动记录每个网站用到的 CLI、API 等数据来源，方便日后让 Agent 接着改，不用重翻旧对话找上下文。
+- **服务与端口托管**：统计本机已有服务，统一托管静态页面和本地应用，每个项目用过哪些端口在设置页记得清清楚楚，告别零散端口。
+- **清爽的多端主屏**：把零散的小工具整理到同一块克制耐看的主屏上，电脑、平板和手机随时打开即用。
+### 2. 接入你手头的 AI Agent，一句话让Hearth统一管理
 
-### 2. 带上你自己的 Agent（BYOA），长出实时卡片与空格快览
-- **不内置大模型**：不绑任何厂商 API Key，通过 `hearth mcp`（stdio，39 个结构化工具）或同源 CLI 直接接入 Claude Code、Cursor、Codex、OpenClaw 等你手头的工具。
-- **原生卡片与空格快览抽屉**：一句话让 Agent 为任意服务挂上 S / M / L / XL 实时数据卡片（支持零 HTML 的结构化模板与同源沙箱组件页），或制作**按空格键（触屏长按）即弹出的交互快览页**。外部集成密钥由服务端独立表代持、经同源只读代理（仅放行 `GET` / `HEAD`）拉取数据；内置 `widgetlint` 静态检查与无头 Chrome `widget shoot` 溢出实测。
-- **改坏了一键回退**：每张卡片包裹独立 `TileBoundary` 崩溃隔离；每次装修改动记入变更记录（保留最近 500 条，支持单步撤销），主屏停稳 10 分钟自动生成快照（保留 10 份，还原前支持全屏预览）。
+- Hearth 不内置大模型，也不用填任何模型 API Key，通过 MCP / CLI 让你的agent直接调用hearth能力，自动管理vibecoding出的网页，一句话长出主屏小组件、预览页。
+	- `/hearth 使用openlist cli为我制作一个网页`
+	- `/hearth 为docker plex做一个快速预览页，复用当前L号组件，区别是预览可上下滑动、每个条目可点击后继续播放。`
+- **从静态图标长出实时卡片和空格预览**：右键任意服务点「复制给 Agent」，就能挂上 S / M / L / XL 实时数据卡片，或者做一个按空格键（触屏长按）就能弹出的快速预览页。
+* **不怕 AI 写花或改坏**：内置样式规范、静态检查和自动渲染检查，保证所有 AI 生成的卡片风格统一、不撑破排版；每次改动都支持单步撤销，并自动保留历史快照，改坏一键回退。
+### 3. 接上手机提醒与远程访问，让自建网站真正有用
 
-### 3. Vibe Coding 的「最后一公里」托管底座
-- **告别孤立临时端口**：Agent 写好的静态目录或仅绑定 `127.0.0.1` 的轻量守护服务，一条 `hearth app publish` 即可托管上屏——自动分配多版本静态托管（保留最近 3 版）或局域网反向代理端口（`8500–8599`，原生支持 WebSocket / SSE）。
-- **零侵入打通 Tailscale HTTPS**：未配 Tailscale 时纯粹在局域网运行；配置 Tailscale 后经 LocalAPI 自动对账分配 `https://` 远程地址，**仅管理 Hearth 自身创建的托管条目，绝不覆盖你手写的存量 `tailscale serve` 规则，并主动拒写公网 Funnel 端口**。
-
-### 4. 统一通知闭环，国内网络开箱自愈
-- **一处入站、统一管控**：所有脚本与微应用往同一个 `/api/notify` 发消息（兼容 Bark 请求格式），支持 `dedupe_key` 幂等防刷屏、多时段免打扰（默认 `00:30–07:30`）与结束汇总、按应用静音，以及自动适配局域网/Tailscale 的相对路径深链。
-- **双通道投递与代理自愈**：同时支持 **PWA Web Push + Bark** 双出口；针对国内网络环境直连 Google FCM 推送网关受阻的问题，内置本机代理端口自动探测与缓存自愈。
-
-<!-- 截图位 ②：多端一览。四张图放到 docs/images/ 后，从下一行「## 界面一览」起整段放开即可显示
-## 界面一览
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/ipad-landscape.png" alt="iPad 横屏" /></td>
-    <td width="50%"><img src="docs/images/iphone-landscape.png" alt="iPhone 横屏" /></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/iphone-portrait.png" alt="iPhone 竖屏" /></td>
-    <td width="50%"><img src="docs/images/home-night.png" alt="桌面夜间" /></td>
-  </tr>
-</table>
--->
+* **统一的手机提醒**：使用hearth的通知API，支持网页 Web Push 和 Bark推送，让自建网站的消息通知能直达手机，- 内置可视化通知中心，可直接在页面上快捷免打扰、关闭通知或设置免打扰时段。
+- **无痛接入 Tailscale 远程 HTTPS**：平时纯局域网运行；接上 Tailscale 后，整块主屏和托管在上面的网站都会自动获得 `https://` 远程地址。每个应用用过哪些端口也会在设置页里记得清清楚楚，且严格只管理 Hearth 自身创建的条目，绝不碰你手写的存量规则。
 
 ## 快速开始
 
@@ -64,6 +45,11 @@
 > 任何能访问到监听端口的设备均拥有完整控制权。请**仅在可信局域网或 Tailscale 等私有网络中使用，严禁通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网**。详见 [`SECURITY.md`](SECURITY.md)。
 
 **运行环境**：V0.1 支持 **Linux（`amd64` / `arm64`）**，以非特权 `systemd --user` 用户服务运行，**无需 root**（访问口令、官方 Docker 镜像与 macOS 常驻支持见下方 [V0.2 路线图](#已知边界与-v02-路线图)）。
+
+和你的agent直接说：
+
+> 「按这份 Skill [HearthInstallSkill](https://) 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。」
+
 
 ### 方式一：一行命令安装
 
@@ -159,15 +145,15 @@ Hearth 在底层为 Agent 划定了四条工程护栏：
 
 ## 文档索引
 
-| 文档 | 说明 |
-|---|---|
-| [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md) | 可直接交给 AI Agent 的跨机安装、接入、发布与组件开发技能规范 |
-| [`docs/agent-and-widgets.md`](docs/agent-and-widgets.md) | BYOA 接入机制、三种组件来源、五步验收闭环与界面提示词模板总表 |
-| [`docs/architecture.md`](docs/architecture.md) | 模块分层、SQLite 存储模型、网络与通知管线及 REST / CLI 接口参考 |
-| [`docs/design-system.md`](docs/design-system.md) | Bento 视觉原则、OKLCH 令牌与纯黑夜间档、五档尺寸与四套多端独立布局 |
-| [`docs/roadmap.md`](docs/roadmap.md) | V0.1 真实能力边界、平台客观限制与 V0.2 演进路线图 |
-| [`SECURITY.md`](SECURITY.md) | 安全策略、部署边界、跨站防护范围、密钥落盘说明与漏洞私密报告方式 |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | 本地开发环境、前后端测试命令与 CI / Release 流程 |
+| 文档                                                       | 说明                                        |
+| -------------------------------------------------------- | ----------------------------------------- |
+| [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md)       | 可直接交给 AI Agent 的跨机安装、接入、发布与组件开发技能规范       |
+| [`docs/agent-and-widgets.md`](docs/agent-and-widgets.md) | BYOA 接入机制、三种组件来源、五步验收闭环与界面提示词模板总表         |
+| [`docs/architecture.md`](docs/architecture.md)           | 模块分层、SQLite 存储模型、网络与通知管线及 REST / CLI 接口参考 |
+| [`docs/design-system.md`](docs/design-system.md)         | Bento 视觉原则、OKLCH 令牌与纯黑夜间档、五档尺寸与四套多端独立布局   |
+| [`docs/roadmap.md`](docs/roadmap.md)                     | V0.1 真实能力边界、平台客观限制与 V0.2 演进路线图            |
+| [`SECURITY.md`](SECURITY.md)                             | 安全策略、部署边界、跨站防护范围、密钥落盘说明与漏洞私密报告方式          |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)                     | 本地开发环境、前后端测试命令与 CI / Release 流程           |
 
 ## 参与贡献、致谢与许可证
 
