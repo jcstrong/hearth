@@ -101,6 +101,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -126,6 +127,25 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out
+
+      # deploy-pages looks the artifact up by name the moment it starts. Right
+      # after the upload that list does not always have it yet, and the
+      # deployment then fails with "No artifacts named github-pages were
+      # found". So it is asked for here, through the same API, until it shows.
+      - name: Wait for the artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          i=0
+          while [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count 2>/dev/null || echo 0)" -lt 1 ]; do
+            i=$((i + 1))
+            if [ "$i" -ge 24 ]; then
+              echo "::error::上传 2 分钟后，artifact 列表里仍然没有 github-pages。这是 GitHub 那边的延迟，重新运行这一个 job 即可。"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "github-pages 已在 artifact 列表里（等了 $((i * 5)) 秒）"
 
       - name: Publish
         id: deployment
