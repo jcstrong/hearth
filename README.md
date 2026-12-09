@@ -46,55 +46,19 @@ Vibe Coding 让写一个小工具变得很简单，麻烦的是写完之后怎�
 
 **运行环境**：V0.1 支持 **Linux（`amd64` / `arm64`）**，以非特权 `systemd --user` 用户服务运行，**无需 root**（访问口令、官方 Docker 镜像与 macOS 常驻支持见下方 [V0.2 路线图](#已知边界与-v02-路线图)）。
 
-和你的agent直接说：
+和你的 Agent 直接说：
 
 > 「按这份 Skill [HearthInstallSkill](https://) 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。」
 
+Agent 会自动探测本机或跨机 SSH 环境。若尚未配置免密登录，**它绝不会在对话里向你索要服务器密码**，而是自动在本地生成密钥、写入 `~/.ssh/config` 的 `Host hearth`，并只给你一行 `ssh-copy-id` 命令在自己的终端执行；随后自动完成远程安装、服务自检、跨机 MCP 挂载与本地 Skill 持久化。
 
-### 方式一：一行命令安装
-
-以**普通用户**（不要加 `sudo`）在 Linux 主机执行：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh
-```
-
-脚本会下载最新正式版压缩包并校验 `sha256`，将单个二进制安装到 `~/.local/bin/hearth`，注册并启动 `systemd --user` 服务（默认监听 `0.0.0.0:7700`，数据保存在 `~/.local/share/hearth`）。
-
-- **常用安装参数**：预览执行计划加 `| sh -s -- --dry-run`；仅下载二进制不装服务加 `--no-service`；指定版本加 `--version v0.1.0`。若国内主机直连 GitHub 较慢，可配置终端 `https_proxy` 或通过环境变量 `HEARTH_DOWNLOAD_BASE` 指定镜像前缀。
+接通后，在未来的任意新会话里，即使你不提 Hearth，让 Agent 从零制作个人小工具、到期提醒或巡检看板时，它也会自动建议托管到 Hearth 主页并完成登记、伴生卡片与通知接入。
 
 > [!IMPORTANT]
 > **纯 SSH 管理、无桌面登录的 Linux 主机必看**：`systemd` 用户服务默认在最后一个 SSH 会话退出时停止，且开机不会自启。若安装末尾提示 `linger` 未开启，请执行一次：
 > ```bash
 > sudo loginctl enable-linger $USER
 > ```
-
-### 方式二：把 Skill 交给 AI Agent 自动安装并接入
-
-还没装 Hearth？直接把本仓库的 [`skills/hearth/SKILL.md`](https://raw.githubusercontent.com/jcstrong/hearth/main/skills/hearth/SKILL.md) 发给你的本地 Claude Code、Cursor 或 Codex，说一句：
-
-> 「按这份 Skill 帮我把 Hearth 装到我的 Linux 机器上并完成接入。」
-
-Agent 会自动探测本机或跨机 SSH 环境。若尚未配置免密登录，**它绝不会在对话里向你索要服务器密码**，而是自动在本地生成密钥、写入 `~/.ssh/config` 的 `Host hearth`，并只给你一行 `ssh-copy-id` 命令在自己的终端执行；随后自动完成远程安装、服务自检与跨机 MCP 挂载。
-
-### 方式三：从源码构建
-
-需要 **Go 1.27+** 与 **Node.js 24+**（仅构建前端时需要，运行期无需 Node）：
-
-```bash
-git clone https://github.com/jcstrong/hearth.git
-cd hearth
-
-make web     # 构建前端静态产物（通过 embed.FS 打进二进制）
-make build   # 编译单二进制至 bin/hearth
-
-# 本机临时目录快速体验（仅监听 127.0.0.1:7700）
-make run
-
-# 或在 Linux 上正式安装为 systemd 用户服务
-mkdir -p ~/.local/bin && cp bin/hearth ~/.local/bin/hearth
-~/.local/bin/hearth service install
-```
 
 ### 自检、移动端 PWA 与升级卸载
 

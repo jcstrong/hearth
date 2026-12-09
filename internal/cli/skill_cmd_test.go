@@ -22,7 +22,7 @@ func TestSkillCmdWithoutDBDoesNotCreateDataDir(t *testing.T) {
 	if _, serr := os.Stat(dir); serr == nil {
 		t.Fatal("hearth skill created data-dir when no db existed")
 	}
-	for _, want := range []string{"name: hearth", "## 1. 接入与跨机自愈", "宿主机本机", "安装 Hearth", "--port <port>", "--t1", "--card-2", "## 当前宿主机信息", "claude mcp add hearth -- "} {
+	for _, want := range []string{"name: hearth", "## 1. 接入与跨机自愈", "宿主机本机", "安装 Hearth", "持久化本 Skill", "即使用户未提及 Hearth", "--port <port>", "--t1", "--card-2", "## 当前宿主机信息", "claude mcp add hearth -- "} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("skill output missing %q:\n%s", want, out)
 		}

@@ -279,6 +279,8 @@ func TestServerInstructions(t *testing.T) {
 		}
 	}
 	if !strings.Contains(serverInstructions, "task_open") ||
+		!strings.Contains(serverInstructions, "即使用户未提及 Hearth") ||
+		!strings.Contains(serverInstructions, "主动建议将其托管到 Hearth 并放到 Hearth 主页") ||
 		!strings.Contains(serverInstructions, "切勿为挂载组件") ||
 		!strings.Contains(serverInstructions, "API 密钥一律只写不读") ||
 		!strings.Contains(serverInstructions, "widget_shoot 未找到 Chrome") {
