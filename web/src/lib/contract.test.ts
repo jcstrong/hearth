@@ -452,6 +452,7 @@ test('contract: mock GET /api/agent/connect returns AgentConnectInfo', async () 
   assert.ok(info.publish_prompt.includes('service_unit'))
   assert.ok(info.publish_prompt.includes('hearth notify send --app <id> --dedupe-key <key>'))
   assert.ok(info.publish_prompt.includes('notify_note'))
+  assert.ok(info.publish_prompt.includes('先简短确认需求和方案再动手，不要联网搜 Hearth 或翻 Hearth 源码'))
 })
 
 test('contract: mock integrations support cli/local and block proxy for non-api', async () => {

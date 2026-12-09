@@ -132,6 +132,7 @@ func BuildAgentConnect(hostname, displayName, exe, lanURL, remoteURL string) Age
 		sshSelfHeal,
 		"",
 		"二、构建与发布规范",
+		"- 协作要求：先简短确认需求和方案再动手，不要联网搜 Hearth 或翻 Hearth 源码。",
 		"- 托管方式：静态站点在宿主机生成目录后调用 `app_publish`（`static_path` 须为宿主机绝对路径）或 `" + exe + " app publish --static <宿主机目录> --name \"<名称>\" --agent <agent名>`；带后端服务仅监听 `127.0.0.1:<port>`，配置宿主机 systemd 常驻后调用 `app_publish` 或 `" + exe + " app publish --port <port> --name \"<名称>\" --agent <agent名>` 发布。",
 		"- 完整建档：发布时一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有 systemd 单元）、`icon` 及 `integrations`（支持 `api` / `cli` / `local` 三类数据来源）。",
 		"- 预览地址：`preview_url` 统一填本机 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP 与 Tailscale HTTPS 自动重写）；若启用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。",

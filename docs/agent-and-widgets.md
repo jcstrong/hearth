@@ -165,7 +165,7 @@ Hearth 界面中所有复制给 AI Agent 的提示词均由 Go 后端**唯一集
 | 模板类别 | 渲染函数位置 | 接口 / 命令出口 | 用途与包含内容 |
 |---|---|---|---|
 | **接入指令**（`connect_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnect` | `GET /api/agent/connect`、`hearth skill` | 开头为 `【Hearth 接入】连接我的个人主屏与应用运行底座`，附带当前宿主机名、局域网/Tailscale 地址、二进制绝对路径，以及 4 步免密 SSH 自愈与 MCP 挂载自检流程。 |
-| **新建发布指令**（`publish_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnect` | `GET /api/agent/connect` | 开头为 `【Hearth 任务】构建并发布一个自建网页应用`，包含通道选通、`127.0.0.1` 托管规范、完整档案字段、双网预览、伴生卡片与有状态提醒范式，末尾留出 `我想做的应用：` 供用户补充一句话需求。 |
+| **新建发布指令**（`publish_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnect` | `GET /api/agent/connect` | 开头为 `【Hearth 任务】构建并发布一个自建网页应用`，包含通道选通、协作要求（先简短确认需求和方案再动手，不联网搜 Hearth 或翻源码）、`127.0.0.1` 托管规范、完整档案字段、双网预览、伴生卡片与有状态提醒范式，末尾留出 `我想做的应用：` 供用户补充一句话需求。 |
 | **单应用任务指令**（`widget` / `preview` / `adapt`） | [`../internal/service/agent_prompt.go`](../internal/service/agent_prompt.go) `agentPromptText` | `GET /api/apps/{id}/agent-prompt?task=...&size=...` | 开头为 `【Hearth 任务】为应用「<名称>」（<id>）...`，引导 Agent 按优先级通过 MCP `task_open`、本机 CLI 或跨机免密 SSH 打开该应用的实时任务单并走完 `task_check` 闭环，末尾留出 `我的需求：`。 |
 
 ### 5.2 前端一键复制入口总表
@@ -174,6 +174,7 @@ Hearth 界面中所有复制给 AI Agent 的提示词均由 Go 后端**唯一集
 |---|---|---|---|---|
 | **设置 › 通用 › 连接 AI Agent** | [`../web/src/settings/GeneralPage.tsx`](../web/src/settings/GeneralPage.tsx) | `复制接入指令` | `connect_prompt` | `已复制接入指令` |
 | **编辑主屏 › 添加应用 › 交给 AI Agent 构建并发布** | [`../web/src/edit/LibraryPanel.tsx`](../web/src/edit/LibraryPanel.tsx) | `复制发布指令` | `publish_prompt` | `已复制发布指令，粘贴给你的 AI Agent 并补充想做什么` |
+| **设置 › 手动添加应用** | [`../web/src/settings/SpacerPage.tsx`](../web/src/settings/SpacerPage.tsx) | `复制给 Agent 制作应用` | `publish_prompt` | `已复制给 Agent 的提示词` |
 | **编辑主屏 › 添加应用 › 发现候选行** | [`../web/src/edit/LibraryPanel.tsx`](../web/src/edit/LibraryPanel.tsx) | `采纳并让 Agent 做组件` | 先采纳该服务上屏，再复制 `task=widget`（默认 `M`）提示词 | `已采纳并复制 Agent 指令` |
 | **主屏空状态引导** | [`../web/src/home/EmptyState.tsx`](../web/src/home/EmptyState.tsx) | `连接 AI Agent` | `connect_prompt` | `已复制接入指令，粘贴给你的 AI Agent 即可` |
 | **主屏卡片右键/长按菜单** | [`../web/src/home/ContextMenu.tsx`](../web/src/home/ContextMenu.tsx) | `让 Agent 做组件` / `复制链接` | `task=widget`（跟随当前卡片尺寸，图标取 `M`）提示词 / 应用当前可达 URL | `已复制 Agent 指令` / `已复制链接` |

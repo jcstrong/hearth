@@ -3,6 +3,7 @@ import { markAdopted } from '../edit/add'
 import { addFromLibrary } from '../edit/session'
 import { replaceSpacerWithApp } from '../grid/order'
 import { api, ApiError } from '../lib/api'
+import { copyAsyncText } from '../lib/clipboard'
 import type { Integration, IntegrationAuthKind, IntegrationKind, PreviewOrientation } from '../lib/types'
 import { pageSecure, previewMixed } from '../lib/widget'
 import { toastError } from '../panels/revert'
@@ -18,8 +19,8 @@ import {
   replaceIntegration,
   validIntegration,
 } from './appform'
-import { ApiIcon } from './icons'
-import { Footnote, Lead, SectionHead } from './parts'
+import { ApiIcon, CodeIcon, CopyIcon } from './icons'
+import { Footnote, Lead, LeadRight, SectionHead } from './parts'
 import {
   PREVIEW_MIXED_TEXT,
   PREVIEW_ORIENTATIONS,
@@ -147,6 +148,15 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
     setIntegrations((list) => removeIntegration(list, i))
   }
 
+  const copyAgentCreate = (): void => {
+    void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
+      .then(({ ok, text }) => {
+        if (ok) showToast('已复制给 Agent 的提示词')
+        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      })
+      .catch(toastError)
+  }
+
   const trimmedPreview = previewUrl.trim()
   const mixedPreview =
     trimmedPreview !== '' &&
@@ -228,6 +238,27 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           ? '填好名称和地址，这个留白块就会变成一个打开该地址的应用。'
           : '填好名称和地址，创建一个打开该地址的应用并添加到主屏。'}
       </p>
+
+      {spacerKey === undefined && (
+        <section>
+          <div className="st-card">
+            <Lead
+              icon={<CodeIcon />}
+              title="让 AI Agent 制作应用"
+              desc="复制提示词发给 Agent，自动构建、发布并配好主屏组件"
+              end
+              right={
+                <LeadRight>
+                  <button type="button" className="btn sm pri" onClick={copyAgentCreate}>
+                    <CopyIcon />
+                    复制给 Agent 制作应用
+                  </button>
+                </LeadRight>
+              }
+            />
+          </div>
+        </section>
+      )}
 
       <section>
         <SectionHead title="基本信息" />
