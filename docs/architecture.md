@@ -40,7 +40,8 @@ internal/
   config/ herr/      命令行/环境变量配置与结构化错误（code / message / fix_hint）
 skills/              内嵌进二进制的标准 Agent Skill（skills/hearth/SKILL.md）
 web/                 React + TypeScript + Vite 单页前端与 PWA Service Worker
-scripts/             POSIX sh 一行安装/升级脚本（install.sh）与图标库维护脚本
+site/                官网落地页（index.html、样式与图标）及其 Cloudflare Pages Functions（/releases/* 先给快照里的包，旧版本透传 GitHub）
+scripts/             POSIX sh 安装/升级脚本（install.sh）、官网快照的生成与校验（site-snapshot.sh、site-check.sh）与图标库维护脚本
 ```
 
 ### 跨进程协同机制

@@ -1,0 +1,12 @@
+# Content types of the two files that are fetched as text rather than opened
+# as a page. The installer is fetched by curl and by Agents, the Skill by
+# Agents: both should be told they are text.
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
+
+/skill.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *

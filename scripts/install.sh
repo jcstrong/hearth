@@ -4,17 +4,23 @@
 # it a systemd user service. Running it again upgrades: the service is stopped,
 # the binary is replaced and `hearth service install` starts it again.
 #
-#   curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh
+#   curl -fsSL https://gethearth.pages.dev/install.sh | sh
+#   (the same script, in case that address cannot be reached:
+#    https://jcstrong.github.io/hearth/install.sh, then
+#    https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh)
 #   sh install.sh [--version v0.1.0|latest] [--listen HOST:PORT] [--dry-run] [--no-service]
 #
 # Needs sh, tar, one of curl / wget and one of sha256sum / shasum / openssl.
 # No root: the service belongs to the user who runs this script.
 #
 #   HEARTH_INSTALL_DIR    where the binary goes (default ~/.local/bin)
-#   HEARTH_DOWNLOAD_BASE  root of the download addresses (default: the variable
-#                         below). Underneath it a release download layout is
-#                         expected: releases/latest/download/<file> and
-#                         releases/download/<tag>/<file>.
+#   HEARTH_DOWNLOAD_BASE  root of the download addresses. Underneath it a
+#                         release download layout is expected:
+#                         releases/latest/download/<file> and
+#                         releases/download/<tag>/<file>. When it is not set,
+#                         the roots named below are tried in turn, and an
+#                         archive is only used when it passes the sha256 that
+#                         came from the same root.
 #   HEARTH_INSTALL_FORCE  1 skips the Linux check. Only for trying this script
 #                         out on another system, with a build for that system
 #                         in the archive.
@@ -26,8 +32,13 @@
 # note about PATH follows.
 set -eu
 
-# Default release download root. HEARTH_DOWNLOAD_BASE overrides it.
-HEARTH_DOWNLOAD_BASE="${HEARTH_DOWNLOAD_BASE:-https://github.com/jcstrong/hearth}"
+# Download roots, tried in turn until one hands out an archive that passes its
+# sha256 check. The first two are the published site, on Cloudflare and on
+# GitHub Pages: a machine that cannot reach GitHub, or gets a few KB/s there,
+# can still reach one of them. GitHub's own release is last. A root that does
+# not know the file (404) is skipped at once. HEARTH_DOWNLOAD_BASE replaces
+# the list with one root.
+HEARTH_DOWNLOAD_BASES="${HEARTH_DOWNLOAD_BASE:-https://gethearth.pages.dev https://jcstrong.github.io/hearth https://github.com/jcstrong/hearth}"
 
 PROG=install.sh
 
@@ -47,7 +58,7 @@ die() {
 usage() {
   cat <<'EOF'
 用法：sh install.sh [--version <版本|latest>] [--listen <host:port>] [--dry-run] [--no-service]
-      curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh -s -- [选项]
+      curl -fsSL https://gethearth.pages.dev/install.sh | sh -s -- [选项]
 
 把 hearth 装到 ~/.local/bin/hearth，再执行 hearth service install（装成 systemd 用户服务并启动）。
 再运行一次就是升级：先停服务，换二进制，再装一次。不要用 root，也不要加 sudo。
@@ -62,7 +73,8 @@ usage() {
 
 环境变量：
   HEARTH_INSTALL_DIR     二进制放哪，默认 ~/.local/bin
-  HEARTH_DOWNLOAD_BASE   下载的根地址，默认是公开发布的地址
+  HEARTH_DOWNLOAD_BASE   下载的根地址。不写就依次试发布站（两处）和 GitHub，
+                         哪个先给出能通过 sha256 的包就用哪个
 EOF
 }
 
@@ -100,10 +112,10 @@ case $VERSION in
     case $VERSION in [0-9]*) VERSION=v$VERSION ;; esac
     case $VERSION in
       v[A-Za-z0-9]*) ;;
-      *) die "--version 要写版本号（如 v0.1.0）或 latest，现在是：$VERSION（--help 看用法）" ;;
+      *) die "--version 要写版本号（如 v0.1.0）或 latest，现在是：${VERSION}（--help 看用法）" ;;
     esac
     case $VERSION in
-      *[!A-Za-z0-9._-]*) die "--version 只能由字母、数字、点、横线、下划线组成，现在是：$VERSION（--help 看用法）" ;;
+      *[!A-Za-z0-9._-]*) die "--version 只能由字母、数字、点、横线、下划线组成，现在是：${VERSION}（--help 看用法）" ;;
     esac
     RELEASE_DIR=releases/download/$VERSION
     ;;
@@ -123,7 +135,7 @@ fi
 case $OS in
   Linux) ;;
   *)
-    die "Hearth 只支持 Linux（它作为 systemd 用户服务运行），这台机器是 $OS/$ARCH。macOS 与 Docker 版还没有做。"
+    die "Hearth 只支持 Linux（它作为 systemd 用户服务运行），这台机器是 $OS/${ARCH}。macOS 与 Docker 版还没有做。"
     ;;
 esac
 case $ARCH in
@@ -174,9 +186,9 @@ sha256_of() {
 # fetch URL FILE
 fetch() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 --connect-timeout 20 -o "$2" "$1"
+    curl -fsSL --retry 2 --connect-timeout 10 -o "$2" "$1"
   else
-    wget -q -t 3 -O "$2" "$1"
+    wget -q -t 2 -T 20 -O "$2" "$1"
   fi
 }
 
@@ -196,10 +208,7 @@ BIN=$INSTALL_DIR/hearth
 NEW=$INSTALL_DIR/.hearth.new
 OLD=$INSTALL_DIR/.hearth.old
 
-HEARTH_DOWNLOAD_BASE=${HEARTH_DOWNLOAD_BASE%/}
 ASSET=hearth-linux-$ARCH.tar.gz
-ARCHIVE_URL=$HEARTH_DOWNLOAD_BASE/$RELEASE_DIR/$ASSET
-SHA256_URL=$ARCHIVE_URL.sha256
 
 if [ -e "$BIN" ] || [ -L "$BIN" ]; then
   UPGRADE=1
@@ -224,7 +233,7 @@ path_hints() {
   fi
   other=$(command -v hearth || true)
   if [ -n "$other" ] && ! [ "$other" -ef "$BIN" ]; then
-    note "PATH 里另有一个 hearth：$other。输入 hearth 运行的是它，不是刚装的 $BIN。"
+    note "PATH 里另有一个 hearth：${other}。输入 hearth 运行的是它，不是刚装的 ${BIN}。"
   fi
 }
 
@@ -236,8 +245,17 @@ if [ "$DRY_RUN" = 1 ]; then
   printf '%s\n' "dry run: nothing was changed"
   printf '  系统:  %s/%s\n' "$OS" "$ARCH"
   printf '  版本:  %s\n' "$VERSION"
-  printf '  下载:  %s\n' "$ARCHIVE_URL"
-  printf '  校验:  %s\n' "$SHA256_URL"
+  first=1
+  for b in $HEARTH_DOWNLOAD_BASES; do
+    b=${b%/}
+    if [ "$first" = 1 ]; then
+      printf '  下载:  %s\n' "$b/$RELEASE_DIR/$ASSET"
+      printf '  校验:  %s\n' "$b/$RELEASE_DIR/$ASSET.sha256"
+      first=0
+    else
+      printf '  备用:  %s\n' "$b/$RELEASE_DIR/$ASSET"
+    fi
+  done
   if [ "$UPGRADE" = 1 ]; then
     printf '  安装:  %s（升级：替换现有的 hearth）\n' "$BIN"
   else
@@ -320,36 +338,66 @@ rm -f "$NEW" "$OLD"
 
 WORK=$(mktemp -d) || die "建不了临时目录"
 
-say "系统 $OS/$ARCH，版本 $VERSION"
-say "下载 $ARCHIVE_URL"
+say "系统 $OS/${ARCH}，版本 $VERSION"
 hint="这个版本可能还没有发布，或者没有发 linux/$ARCH 的包"
 if [ "$VERSION" != latest ]; then
-  hint="$hint；--version latest 装最新的"
+  hint="${hint}；--version latest 装最新的"
 fi
-fetch "$ARCHIVE_URL" "$WORK/$ASSET" || die "下载失败：$ARCHIVE_URL
-  $hint"
-fetch "$SHA256_URL" "$WORK/$ASSET.sha256" || die "下载失败：$SHA256_URL"
 
-want=$(grep -oE '[0-9A-Fa-f]{64}' "$WORK/$ASSET.sha256" | head -n 1 | tr 'A-F' 'a-f')
-have=$(sha256_of "$WORK/$ASSET")
-if [ -z "$want" ] || [ -z "$have" ] || [ "$have" != "$want" ]; then
-  rm -f "$WORK/$ASSET" "$WORK/$ASSET.sha256"
+# get_from ROOT: fetch the archive and its sha256 from ROOT into the work
+# directory and check one against the other. `why` says what went wrong when
+# it returns 1; what came down is thrown away by the caller either way, so
+# nothing unchecked is ever unpacked.
+get_from() {
+  archive_url=$1/$RELEASE_DIR/$ASSET
+  say "下载 $archive_url"
+  fetch "$archive_url" "$WORK/$ASSET" || {
+    why="下载失败"
+    return 1
+  }
+  fetch "$archive_url.sha256" "$WORK/$ASSET.sha256" || {
+    why="下载失败：$archive_url.sha256"
+    return 1
+  }
+  want=$(grep -oE '[0-9A-Fa-f]{64}' "$WORK/$ASSET.sha256" | head -n 1 | tr 'A-F' 'a-f')
+  have=$(sha256_of "$WORK/$ASSET")
+  if [ -n "$want" ] && [ -n "$have" ] && [ "$have" = "$want" ]; then
+    return 0
+  fi
   if [ -z "$want" ]; then
-    die "校验文件里没有 sha256，下载的文件已删掉，没有安装任何东西：$SHA256_URL"
+    why="校验文件里没有 sha256"
+  elif [ -z "$have" ]; then
+    why="算不出下载文件的 sha256"
+  else
+    why="sha256 对不上（应为 ${want}，实际 ${have}）"
   fi
-  if [ -z "$have" ]; then
-    die "算不出下载文件的 sha256，下载的文件已删掉，没有安装任何东西"
+  return 1
+}
+
+GOT=0
+for b in $HEARTH_DOWNLOAD_BASES; do
+  b=${b%/}
+  rm -f "$WORK/$ASSET" "$WORK/$ASSET.sha256"
+  why=
+  if get_from "$b"; then
+    GOT=1
+    break
   fi
-  die "sha256 对不上，下载的文件已删掉，没有安装任何东西
-  文件:  $ASSET
-  应为:  $want
-  实际:  $have"
+  note "这个地址没有给出能通过 sha256 的包（${why}），换下一个"
+done
+rm -f "$WORK/$ASSET.sha256"
+if [ "$GOT" != 1 ]; then
+  rm -f "$WORK/$ASSET"
+  die "每个下载地址都不行，没有下载到能通过 sha256 的包，没有安装任何东西
+  最后一个地址的原因：$why
+  $hint
+  网络不通时可以先配好终端的 https_proxy 再运行；也可以用 HEARTH_DOWNLOAD_BASE 指定一个你信任的镜像根地址"
 fi
-say "sha256 对上了"
+say "sha256 对上了（来自 ${b}）"
 
 mkdir "$WORK/x"
 if ! tar -xzf "$WORK/$ASSET" -C "$WORK/x"; then
-  die "解压不了 $ASSET：sha256 是对的，说明发布的包本身有问题"
+  die "解压不了 ${ASSET}：sha256 是对的，说明发布的包本身有问题"
 fi
 if [ ! -f "$WORK/x/hearth" ] || [ -h "$WORK/x/hearth" ]; then
   die "压缩包 $ASSET 的第一层里没有 hearth 文件，发布的包有问题"
@@ -396,7 +444,7 @@ fi
 service_failed() {
   msg="hearth service install 没有成功，原因见上面的报错。"
   if [ "$UPGRADE" = 0 ]; then
-    msg="$msg只想先放二进制、不装服务：加 --no-service 再运行一次。"
+    msg="${msg}只想先放二进制、不装服务：加 --no-service 再运行一次。"
   fi
   printf '%s: %s\n' "$PROG" "$msg" >&2
   exit 1

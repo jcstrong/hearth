@@ -48,7 +48,7 @@ Vibe Coding 让写一个小工具变得很简单，麻烦的是写完之后怎�
 
 和你的 Agent 直接说：
 
-> 「按这份 Skill [HearthInstallSkill](https://) 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。」
+> 「按这份 Skill [HearthInstallSkill](https://gethearth.pages.dev/skill.md) 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。」
 
 Agent 会自动探测本机或跨机 SSH 环境。若尚未配置免密登录，**它绝不会在对话里向你索要服务器密码**，而是自动在本地生成密钥、写入 `~/.ssh/config` 的 `Host hearth`，并只给你一行 `ssh-copy-id` 命令在自己的终端执行；随后自动完成远程安装、服务自检、跨机 MCP 挂载与本地 Skill 持久化。
 

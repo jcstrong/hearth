@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>没有这个页面 — Hearth</title>
+<!--
+  Cloudflare Pages answers any unknown address with the landing page and a
+  200 unless the site has a 404 page. A missing /install.sh would then be
+  handed out as if it were the installer. This file stands there as itself:
+  it carries no stylesheet and no image, because on GitHub Pages it is shown
+  under paths of any depth, where a relative address would not resolve.
+-->
+<style>
+  body { margin: 0; padding: 12vh 24px; font: 16px/1.7 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { max-width: 34em; }
+  h1 { font-size: 24px; line-height: 1.4; margin: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <p>404</p>
+  <h1>没有这个页面。</h1>
+  <p>这个地址下没有东西。要安装 Hearth，回到首页的「快速开始」。</p>
+  <p><a id="home" href="/">回到首页</a></p>
+</main>
+<script>
+  /* The copy on GitHub Pages lives under /hearth/, not at the root. */
+  if (/\.github\.io$/.test(location.hostname)) document.getElementById('home').href = '/hearth/';
+</script>
+</body>
+</html>

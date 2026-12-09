@@ -337,22 +337,29 @@
       <p class="kicker">快速开始</p>
       <h2>一行命令，在局域网里跑起来</h2>
       <p>Linux（amd64 / arm64），不需要 root，也不需要在机器上装 Go 或 Node。</p>
-      <p>脚本下载最新正式版、核对 sha256 通过后装成 systemd 用户服务并启动（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>hearth doctor</code> 一键自检通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 linger。无桌面或只通过 SSH 管理的机器，装完执行一次 <code>loginctl enable-linger $USER</code>（需要时加 sudo）让它常驻。想从源码构建，见仓库 README。</p>
+      <p>脚本下载最新正式版、核对 sha256 通过后装成 systemd 用户服务并启动（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>hearth doctor</code> 一键自检通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 linger。无桌面或只通过 SSH 管理的机器，装完执行一次 <code>loginctl enable-linger $USER</code>（需要时加 sudo）让它常驻。想从源码构建，见仓库 CONTRIBUTING.md。</p>
       <p>在 iPhone 或 iPad 上用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。</p>
     </div>
     <div class="sec-visual">
       <div class="code">
-<pre><code><span class="c"># 一行安装：下载、校验、装成 systemd 用户服务并启动</span>
-curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh
+<pre><code><span class="c"># 和你的 Agent 直接说（Claude Code / Cursor / Codex），它来装、来接</span>
+按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
+Skill 地址：https://gethearth.pages.dev/skill.md</code></pre>
+        <button type="button" class="copy" data-copy="按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。Skill 地址：https://gethearth.pages.dev/skill.md">复制</button>
+      </div>
+      <div class="code">
+<pre><code><span class="c"># 没有 Agent 也可以自己装：下载、校验、装成 systemd 用户服务并启动</span>
+<span class="c"># 「复制」给出的是带备用地址的完整一行，和下面这行等价</span>
+curl -fsSL https://gethearth.pages.dev/install.sh | sh
 
 <span class="c"># 无桌面或只通过 SSH 管理的机器：让它常驻、开机自启</span>
 loginctl enable-linger $USER</code></pre>
-        <button type="button" class="copy" data-copy="curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh">复制</button>
+        <button type="button" class="copy" data-copy="sh -c &#x27;f=$(mktemp)||exit 1;trap &quot;rm -f $f&quot; EXIT;for u in https://gethearth.pages.dev/install.sh https://jcstrong.github.io/hearth/install.sh;do curl -fsSL -S --connect-timeout 10 --max-time 30 -o &quot;$f&quot; &quot;$u&quot;&amp;&amp;head -c2 &quot;$f&quot;|grep -q &quot;#!&quot;&amp;&amp;sh -n &quot;$f&quot;&amp;&amp;{ sh -s -- &quot;$@&quot; &lt; &quot;$f&quot;;exit $?;};done;echo &quot;Hearth：两个地址都没取到安装脚本，检查网络或代理后重试。&quot;&gt;&amp;2;exit 1&#x27; sh">复制</button>
       </div>
       <div class="code">
-<pre><code><span class="c"># 把 Agent 接进来（以 Claude Code 为例）</span>
-claude mcp add hearth -- hearth mcp</code></pre>
-        <button type="button" class="copy" data-copy="claude mcp add hearth -- hearth mcp">复制</button>
+<pre><code><span class="c"># 装好后把 Agent 接进来（以 Claude Code 为例，~ 要加引号）</span>
+claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
+        <button type="button" class="copy" data-copy="claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp">复制</button>
       </div>
     </div>
   </div>

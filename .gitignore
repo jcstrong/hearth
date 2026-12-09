@@ -4,6 +4,8 @@
 /web/dist/app/
 # Wrangler 本地缓存与临时目录（Pages 直传时生成）
 /.wrangler/
+# 官网快照（sh scripts/site-snapshot.sh 不带参数时生成）
+/out/
 node_modules/
 *.db
 *.db-wal

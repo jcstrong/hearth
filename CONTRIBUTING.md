@@ -45,6 +45,15 @@ git push origin v0.1.0
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) 会先跑完整 CI，再执行 `make dist`，把 `hearth-linux-amd64.tar.gz`、`hearth-linux-arm64.tar.gz` 及各自的 `.sha256` 作为附件创建 GitHub Release（tag 名含 `-rc`、`-beta` 或 `-alpha` 时标记为 Pre-release）。发布后可在 Release 页面补充说明。
 
+## 官网发布
+
+`site/` 是官网落地页。[`.github/workflows/site.yml`](.github/workflows/site.yml) 在它、`scripts/install.sh`、`scripts/site-snapshot.sh`、`scripts/site-check.sh` 或 `skills/hearth/SKILL.md` 变动时，以及每次 Release 发布后，把同一份快照发到两处：Cloudflare Pages（`https://gethearth.pages.dev`）与 GitHub Pages（`https://jcstrong.github.io/hearth/`）。快照由 `scripts/site-snapshot.sh` 生成，含落地页、`install.sh`、`skill.md` 与最新正式版的安装包（放入前先核对各自的 `.sha256`）；每次发布后 `scripts/site-check.sh` 会逐项比对线上内容与快照，任何一项不符都让这次运行为红。README 里的 Skill 链接与 `install.sh` 的下载地址都指向这两处，所以首次启用前需要在仓库里配置一次：
+
+1. Settings → Secrets and variables → Actions 添加 `CLOUDFLARE_API_TOKEN`（Cloudflare 的 Account API tokens → Create Token → Custom Token，权限选 Account / Cloudflare Pages / Edit）与 `CLOUDFLARE_ACCOUNT_ID`。
+2. Settings → Pages 的 Build and deployment → Source 选 GitHub Actions。
+
+在本地预览快照：`sh scripts/site-snapshot.sh /tmp/hearth-site && cd /tmp/hearth-site && npx wrangler pages dev .`。
+
 ## 提交规范建议
 
 - 提交 PR 前请确保 `make test`、`make check-web` 与 `node --test bin/tests/web.test.mjs` 全部通过。

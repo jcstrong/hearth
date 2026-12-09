@@ -1,0 +1,135 @@
+# Publishes the site as one snapshot made by scripts/site-snapshot.sh, in two
+# places that do not depend on each other:
+#
+#   https://gethearth.pages.dev           Cloudflare Pages (project gethearth)
+#   https://jcstrong.github.io/hearth/    GitHub Pages
+#
+#   /                 the landing page (site/)
+#   /install.sh       scripts/install.sh
+#   /skill.md         skills/hearth/SKILL.md: the Skill the README links to
+#   /releases/…       the archives of the newest release
+#
+# A machine that cannot reach GitHub, or gets a few KB/s there, installs from
+# one of them. The README links to the Skill on the first one, and
+# scripts/install.sh takes the archive from whichever answers, so this runs
+# whenever any of that changes on main and whenever a release is published,
+# because the installer takes `latest` from here.
+#
+# Set up once in the repository:
+#
+#   Settings → Secrets and variables → Actions: CLOUDFLARE_API_TOKEN and
+#   CLOUDFLARE_ACCOUNT_ID, as the Cloudflare docs name them for deploying
+#   Pages from GitHub Actions. The token is Account API tokens → Create Token
+#   → Custom Token, with the permission Account / Cloudflare Pages / Edit.
+#
+#   Settings → Pages → Build and deployment → Source: GitHub Actions.
+#
+# wrangler looks for the Functions in ./functions of the directory it is run
+# in, never next to the directory handed to it: that is why it runs inside
+# out/. site-check.sh afterwards is what shows they went along.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - scripts/install.sh
+      - scripts/site-snapshot.sh
+      - scripts/site-check.sh
+      - skills/hearth/SKILL.md
+      - .github/workflows/site.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# One run at a time, oldest first: a run cancelled halfway would leave a copy
+# of the site without its newest release.
+concurrency:
+  group: site-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Said here in so many words, rather than as wrangler's authentication
+      # error further down. The other job does not need these and runs on.
+      - name: Secrets
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::error::仓库缺少 Secret CLOUDFLARE_API_TOKEN 或 CLOUDFLARE_ACCOUNT_ID（Settings → Secrets and variables → Actions）。"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/site-snapshot.sh out
+
+      - name: Publish
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: out
+          command: pages deploy . --project-name=gethearth --branch=main --commit-dirty=true
+
+      - name: Check what is being served
+        # The third argument has the Functions checked too: wrangler running
+        # in the wrong directory would leave them out without a word.
+        run: sh scripts/site-check.sh https://gethearth.pages.dev out functions
+
+  github-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sh scripts/site-snapshot.sh out
+          # GitHub Pages only serves files. The Functions and the header file
+          # belong to the Cloudflare copy.
+          rm -rf out/functions out/_headers
+          touch out/.nojekyll
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Check what is being served
+        run: sh scripts/site-check.sh https://jcstrong.github.io/hearth out

@@ -37,8 +37,9 @@ Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行�
 
 ### 安装 Hearth（在目标 Linux 主机以普通用户执行，严禁使用 root / sudo）
 
-- **正式版一键安装**：`curl -fsSL https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh | sh`
-- **源码构建兜底**（仅当尚无可用发行包，且宿主机具备 Go 1.27+ 与 Node.js 24+ 时）：
+- **正式版一键安装**（在目标 Linux 主机以普通用户执行）：`curl -fsSL https://gethearth.pages.dev/install.sh | sh`。这个地址取不到脚本（连接超时或 404）时依次换：`https://jcstrong.github.io/hearth/install.sh`、`https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh`。脚本自己会依次从 Hearth 官网、GitHub Pages、GitHub Release 取安装包并核对 `sha256`，宿主机不必能访问 GitHub。
+- **是否装好，以下面的「自检校验」为准**：上面的命令没有任何输出不算安装成功（取不到脚本时，`curl` 的失败不会传给管道后面的 `sh`）。
+- **源码构建兜底**（仅当上面的地址都取不到脚本、宿主机能访问 GitHub 且具备 Go 1.27+ 与 Node.js 24+ 时）：
   `git clone https://github.com/jcstrong/hearth.git && cd hearth && make web && make build && mkdir -p ~/.local/bin && cp bin/hearth ~/.local/bin/hearth && ~/.local/bin/hearth service install`
 - **自检校验**：使用绝对路径执行 `<hearth-bin> service status && <hearth-bin> doctor`。
 - **常驻检查（`linger`）**：无桌面登录、仅通过 SSH 管理的 Linux 主机若未开启 `linger`，退出 SSH 会话后 systemd 用户服务即停止且开机不会自启。`hearth service install` 会尝试免密执行一次 `loginctl enable-linger` 并在末尾打印结果；若输出仍提示未开启，请告知用户自行执行 `loginctl enable-linger $USER`（可能需输入 sudo 密码）并用 `loginctl show-user $USER -p Linger` 核验，Agent 自身绝不调用 `sudo`。
