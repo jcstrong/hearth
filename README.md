@@ -39,73 +39,82 @@ Vibe Coding 让写一个小工具变得很简单，麻烦的是写完之后怎�
 
 ## 快速开始
 
-> [!WARNING]
-> **安全边界：Hearth V0.1 没有内置登录与访问口令。**
->
-> 任何能访问到监听端口的设备均拥有完整控制权。请**仅在可信局域网或 Tailscale 等私有网络中使用，严禁通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网**。详见 [`SECURITY.md`](SECURITY.md)。
-
-**运行环境**：V0.1 支持 **Linux（`amd64` / `arm64`）**，以非特权 `systemd --user` 用户服务运行，**无需 root**（访问口令、官方 Docker 镜像与 macOS 常驻支持见下方 [V0.2 路线图](#已知边界与-v02-路线图)）。
-
 和你的 Agent 直接说：
 
 > 「按这份 Skill [HearthInstallSkill](https://gethearth.pages.dev/skill.md) 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。」
 
-Agent 会自动探测本机或跨机 SSH 环境。若尚未配置免密登录，**它绝不会在对话里向你索要服务器密码**，而是自动在本地生成密钥、写入 `~/.ssh/config` 的 `Host hearth`，并只给你一行 `ssh-copy-id` 命令在自己的终端执行；随后自动完成远程安装、服务自检、跨机 MCP 挂载与本地 Skill 持久化。
+**运行环境**：V0.1 支持 **Linux（`amd64` / `arm64`）**，以非特权 `systemd --user` 用户服务运行，**无需 root**（访问口令、官方 Docker 镜像与 macOS 常驻支持见下方 [V0.2 路线图](#已知边界与-v02-路线图)）。
 
-接通后，在未来的任意新会话里，即使你不提 Hearth，让 Agent 从零制作个人小工具、到期提醒或巡检看板时，它也会自动建议托管到 Hearth 主页并完成登记、伴生卡片与通知接入。
+### 上手体验指南
 
-> [!IMPORTANT]
-> **纯 SSH 管理、无桌面登录的 Linux 主机必看**：`systemd` 用户服务默认在最后一个 SSH 会话退出时停止，且开机不会自启。若安装末尾提示 `linger` 未开启，请执行一次：
-> ```bash
-> sudo loginctl enable-linger $USER
-> ```
+装好后，在浏览器打开 `http://<你的主机IP>:7700`，按下面 4 步就能把 Hearth 的核心功能跑通一遍：
 
-### 自检、移动端 PWA 与升级卸载
+#### 1. 收拢本机服务，摆好第一屏
+安装后会自动扫描本机运行的服务与 Docker 容器。点开 **「添加应用 / 发现」**，把平时常用的服务一键收进主屏；
 
-- **全链路自检**：运行 `~/.local/bin/hearth doctor`，一键检查通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 `linger` 状态。
-- **iPhone / iPad 安装 PWA**：在 Safari 打开主屏地址，点击「分享 › 添加到主屏幕」。注意浏览器标准要求 **Web Push 必须在 HTTPS 下生效**（推荐配合 Tailscale HTTPS 使用；纯局域网 HTTP 下可直接使用 Bark 通道推送）。
-- **可选依赖**：Tailscale（远程 HTTPS）、Docker（容器卡片与发现）、Chrome/Chromium（供 Agent 执行 `hearth widget shoot` 无头实测卡片溢出；未装时自动退化为浏览器打开主屏时静默实测）均按需选配。
+#### 2. 让 Agent 给服务做实时卡片和空格预览
+不想只看静态图标？直接在主屏**右键任意服务 ›「让 Agent 做组件」**，或者直接跟你的 Agent 对话：
+> 「用Hearth给 Immich 做一张 s 号相册统计卡片放到第一排，再配一个画廊视图样式的预览页展示近期上传的优选照片」
+>
+> 「为Hearth上的plex做一个L号组件，展示最近添加列表中的前几个媒体的名称，每一个媒体占一行，宽度适中，带白色半透明蒙版的海报背景，发挥你的创意做到和hearth面板协调」
+> 
+> 「为Hearth上的plex做一个预览页面，复用当前L号组件，区别是预览可上下滑动、每个条目可点击后继续播放。」
+>
+
+做完后，**桌面端选中卡片按空格键、手机/平板长按**，就能直接弹出快速预览页。不用担心 AI 把排版改花——内置规范和渲染检查会自动兜底，改得不满意随时可以单步撤销，或从自动保留的历史快照一键回退。
+
+#### 3. 发布你的第一个 Vibe Coding 小网站
+平时让 AI 写的小工具不用再丢在临时端口里了。在 **「添加应用」** 里点 **「复制发布指令」**，或直接对 Agent 提需求：
+> 「帮我写一个域名与 SSL 证书到期巡检网站发布到 Hearth，挂一张 S 号倒计时卡片，到期前 7 天给我发通知。」
+>
+> 「用 `openlist` cli 帮我做一个网页并托管到 Hearth，根据实际功能和我讨论一轮需求」
+> 
+> 「使用Hearth给我做一个磁盘空间监控应用，并添加通知功能可用空间低于20G时提醒」
+
+Agent 会自动完成打包托管并摆上主屏，同时把用到的 CLI / API 来源和端口记录在应用设置页里，以后想接着改功能，不用再翻旧聊天记录。
+
+#### 4. 接上手机通知与远程访问，在手机上打开即用
+- **手机端装成 App（PWA）**：在 iPhone / iPad 的 Safari 打开主屏地址，点击 **「分享 › 添加到主屏幕」**，即可全屏使用（iPhone 横屏放桌面支架时会自动隐藏顶栏）。
+- **开启远程访问与通知**：纯局域网下可直接填 **Bark** 接收手机推送；如果宿主机装了 **Tailscale**，开启远程访问后主屏和托管网站会自动拿到 `https://` 地址，也能直接启用浏览器 **Web Push** 推送。所有网站的提醒都会汇总到主屏的通知中心，随时可以一键静音或设置免打扰时段。
+
+<details>
+<summary><b>进阶：手动接入 Agent、环境自检、可选依赖与升级卸载</b></summary>
+
+- **手动接入 AI Agent**（如果没用开头的自动安装 Skill）：
+  1. **界面一键复制（推荐）**：进入 **设置 › 通用 ›「连接 AI Agent」**，复制接入指令发给 Agent；
+  2. **命令行导出技能**：在宿主机运行 `~/.local/bin/hearth skill`；
+  3. **手动注册 MCP**（以 Claude Code 为例）：
+     ```bash
+     # 本机同机运行
+     claude mcp add hearth -- ~/.local/bin/hearth mcp
+
+     # 本地电脑连接远程 Linux 主机（SSH 别名 hearth）
+     claude mcp add hearth -- ssh hearth ~/.local/bin/hearth mcp
+     ```
+- **一键自检**：运行 `~/.local/bin/hearth doctor`，检查通知、Tailscale、Docker、端口扫描、服务与 `linger` 状态。
+- **可选依赖**：Tailscale（远程 HTTPS）、Docker（容器监控与发现）、Chrome/Chromium（供 Agent 做无头渲染检查，未装时自动退化为浏览器打开主屏时静默检查），均按需选配。
+- **密钥说明**：第三方服务的 API 密钥在前端、CLI、MCP 与日志中只写不读；本地数据库 `~/.local/share/hearth/hearth.db` 由 `0700` 目录权限保护。
 - **升级与卸载**：
-  - **升级**：重新运行一次安装脚本，或替换 `~/.local/bin/hearth` 后执行 `hearth service install`（数据目录完整保留）。
-  - **卸载**：若开启过 Tailscale 远程暴露，先对已暴露应用执行 `hearth app unexpose <id>`，再运行 `hearth service uninstall` 停止并移除服务单元；数据目录 `~/.local/share/hearth`、二进制与主屏自身的 `tailscale serve` 条目默认保留不误删，可按需手动清理。
+  - **升级**：重新运行安装脚本，或替换 `~/.local/bin/hearth` 后执行 `hearth service install`（保留全部数据）。
+  - **卸载**：若开启过远程访问，先对对应应用执行 `hearth app unexpose <id>`，再运行 `~/.local/bin/hearth service uninstall`；数据目录 `~/.local/share/hearth` 与二进制默认保留，按需手动清理。
 
-## 连接并使用你的 AI Agent
+</details>
 
-安装启动后，你有三种方式把日常使用的 Coding Agent 接进来：
-
-1. **界面一键复制（推荐）**：在浏览器打开 Hearth，进入 **设置 › 通用 ›「连接 AI Agent」**，点击「复制接入指令」粘贴给 Agent，自动完成跨机 SSH 免密与 MCP 挂载。
-2. **命令行导出完整技能**：在宿主机执行 `~/.local/bin/hearth skill`，输出带当前主机地址与二进制绝对路径的完整技能说明。
-3. **手动注册 stdio MCP**（以 Claude Code 为例）：
-   ```bash
-   # Agent 与 Hearth 在同一台 Linux 主机
-   claude mcp add hearth -- ~/.local/bin/hearth mcp
-
-   # Agent 在你的个人电脑，Hearth 在远程 Linux 主机（SSH 别名 hearth）
-   claude mcp add hearth -- ssh hearth ~/.local/bin/hearth mcp
-   ```
-
-接通之后，直接在主屏右键任意卡片点击 **「让 Agent 做组件」**，或在「添加应用」面板点击 **「复制发布指令」**，也可以直接对话提需求：
-
-> 「帮我写一个域名与 SSL 证书到期巡检小工具发布到 Hearth 上，挂一张 S 号倒计时卡片，到期前 7 天发通知提醒我。」
->
-> 「给 Immich 做一张 M 号相册统计卡片放到第一排，再配一个按空格弹出的最近上传快览页。」
->
-> 「把主屏换成青瓷配色，夜间切到纯黑模式。」
-
-Hearth 在底层为 Agent 划定了四条工程护栏：
-- **确定性验收闭环**：提供 `hearth agent-docs`、`hearth ui spec` 与 `task open → widget scaffold → widget set → widget shoot → task check` 五步流水线，拒绝盲猜接口与手写残缺 HTML。
-- **只读与托管隔离**：宿主机指标、端口与容器全程只读探测；`tailscale serve` 仅管理 Hearth 自身创建的条目。
-- **接口层密钥只写隔离**：第三方集成 API 密钥在 CLI、REST、MCP 与前端界面一律**只写不读**（仅露 `key_hint` 掩码，不进日志、快照与提示词）。注：数据库文件 `~/.local/share/hearth/hearth.db` 本身为明文存储并由 `0700` 目录权限保护，同一系统用户下的本地进程不受接口层隔离限制。
-- **全量装修可回溯**：任何布局、主题、组件写入均可单步撤销或从 10 分钟自动快照一键还原。
 
 ## 已知边界与 V0.2 路线图
 
 为了保持 V0.1 单二进制底座的干净与克制，当前版本存在以下明确边界，并已规划进 **V0.2 路线图**（完整说明见 [`docs/roadmap.md`](docs/roadmap.md)）：
 
-- **访问口令与会话保护（V0.2 首要目标）**：V0.1 无登录鉴权，仅限可信局域网/Tailscale 私网使用；V0.2 将引入可选 PIN / 访问口令与常亮设备长效会话保护。
-- **官方 Docker / Compose 镜像（V0.2）**：V0.1 仅面向 Linux 裸机 `systemd --user`；V0.2 将提供官方容器镜像与编排模板，覆盖群晖 DSM、飞牛 fnOS、威联通、Unraid 等主流 NAS 系统。
-- **服务发现增强（V0.2）**：V0.1 自动发现仅只读探测 `http://` 根路径 `/`；V0.2 将补充自签名 `https://` 端口（如 Proxmox VE `8006`）回退与常见子路径识别。
+> [!WARNING]
+> **安全边界：Hearth V0.1 没有内置登录与访问口令。**
+>
+> 任何能访问到监听端口的设备均拥有完整控制权。请**仅在可信局域网或 Tailscale 等私有网络中使用，严禁通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网**。详见 [`SECURITY.md`](SECURITY.md)。
+
+
 - **macOS 常驻与多语言（V0.2）**：补齐面向 24h Mac mini 家庭服务器的 `launchd` 服务与原生系统指标支持，并提供英文界面（English i18n）。
+- **官方 Docker / Compose 镜像（V0.2）**：V0.1 仅面向 Linux 裸机 `systemd --user`；V0.2 将提供官方容器镜像与编排模板，覆盖群晖 DSM、飞牛 fnOS、威联通、Unraid 等主流 NAS 系统。
+- **访问口令与会话保护（V0.2 首要目标）**：V0.1 无登录鉴权，仅限可信局域网/Tailscale 私网使用；V0.2 将引入可选 PIN / 访问口令与常亮设备长效会话保护。
+- **服务发现增强（V0.2）**：V0.1 自动发现仅只读探测 `http://` 根路径 `/`；V0.2 将补充自签名 `https://` 端口（如 Proxmox VE `8006`）回退与常见子路径识别。
 
 ## 文档索引
 
@@ -118,6 +127,14 @@ Hearth 在底层为 Agent 划定了四条工程护栏：
 | [`docs/roadmap.md`](docs/roadmap.md)                     | V0.1 真实能力边界、平台客观限制与 V0.2 演进路线图            |
 | [`SECURITY.md`](SECURITY.md)                             | 安全策略、部署边界、跨站防护范围、密钥落盘说明与漏洞私密报告方式          |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md)                     | 本地开发环境、前后端测试命令与 CI / Release 流程           |
+
+
+
+> [!IMPORTANT]
+> **纯 SSH 管理、无桌面登录的 Linux 主机必看**：`systemd` 用户服务默认在最后一个 SSH 会话退出时停止，且开机不会自启。若安装末尾提示 `linger` 未开启，请执行一次：
+> ```bash
+> sudo loginctl enable-linger $USER
+> ```
 
 ## 参与贡献、致谢与许可证
 
