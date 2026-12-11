@@ -32,6 +32,10 @@
   padding: 0 10px 6px;
 }
 
+.doc-nav a + .doc-nav-label {
+  margin-top: 14px;
+}
+
 .doc-nav a {
   display: flex;
   align-items: center;
@@ -141,7 +145,8 @@
   font-weight: 600;
 }
 
-.doc-main a {
+/* Links in the text. A button is left to the colours .btn gives it. */
+.doc-main a:not(.btn) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -155,6 +160,8 @@
   padding: 2px 6px;
   border-radius: 6px;
   border: 1px solid var(--line);
+  /* a long address breaks rather than scrolls the page sideways on a phone */
+  overflow-wrap: anywhere;
 }
 
 .doc-main .code {
