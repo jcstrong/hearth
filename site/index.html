@@ -41,8 +41,7 @@
       <a href="#screen">主屏</a>
       <a href="#devices">多端</a>
       <a href="#agent">Agent</a>
-      <a href="#quickstart">快速开始</a>
-      <a href="docs/">文档</a>
+      <a href="docs/">快速开始</a>
     </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="外观模式">
@@ -368,7 +367,17 @@
     </div>
     <div class="sec-visual">
       <div class="path">
-        <div class="path-head"><span class="path-no">方式一</span><span>一行命令安装</span></div>
+        <div class="path-head"><span class="path-no">方式一</span><span>交给 AI Agent 自动安装并接好 MCP（推荐）</span></div>
+        <p class="path-note">Agent 读完技能规范后自己探测本机或 SSH 环境；还没配免密登录时，它只给你一行 <code>ssh-copy-id</code> 让你在自己的终端执行，不会在对话里索要服务器密码。</p>
+        <div class="code wrap">
+<pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
+Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
+          <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
+        </div>
+      </div>
+
+      <div class="path">
+        <div class="path-head"><span class="path-no">方式二</span><span>一行命令安装</span></div>
         <div class="code">
 <pre><code><span class="c"># 没有 Agent 也可以自己装：下载、校验、装成 systemd 用户服务并启动</span>
 curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh
@@ -381,16 +390,6 @@ loginctl enable-linger $USER</code></pre>
 <pre><code><span class="c"># 装好后把 Agent 接进来（以 Claude Code 为例，~ 要加引号）</span>
 claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
           <button type="button" class="copy" data-copy="claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp"><span>复制</span></button>
-        </div>
-      </div>
-
-      <div class="path">
-        <div class="path-head"><span class="path-no">方式二</span><span>把 SKILL.md 交给 AI Agent，免密自愈安装并接入</span></div>
-        <p class="path-note">Agent 读完技能规范后自己探测本机或 SSH 环境；还没配免密登录时，它只给你一行 <code>ssh-copy-id</code> 让你在自己的终端执行，不会在对话里索要服务器密码。</p>
-        <div class="code wrap">
-<pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
-Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
-          <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
         </div>
       </div>
     </div>
