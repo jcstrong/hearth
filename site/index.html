@@ -38,10 +38,8 @@
       <span>Hearth</span>
     </a>
     <nav class="nav" aria-label="页面导航">
-      <a href="#screen">主屏</a>
-      <a href="#devices">多端</a>
-      <a href="#agent">Agent</a>
       <a href="docs/">快速开始</a>
+      <a href="docs/">文档</a>
     </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="外观模式">
@@ -399,22 +397,6 @@ claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
     <b>安全边界</b>
     <p>Hearth V0.1 目前没有内置登录与访问口令。请仅在可信局域网或 Tailscale 等私有网络中使用，<b>切勿将端口直接暴露到公网</b>。详见仓库中的 <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">SECURITY.md</a>。</p>
   </aside>
-
-  <section class="edge" aria-labelledby="edge-title">
-    <h3 id="edge-title">当前边界与 V0.2 计划</h3>
-    <p>V0.1 只做一件事：Linux 上的单个二进制，在可信私网里稳稳运行。下面这些还没有，都已列入 V0.2 路线图：</p>
-    <ul class="edge-list">
-      <li><b>访问口令保护</b><span>可选 PIN / 访问口令与会话保护，常亮设备可长效免登</span></li>
-      <li><b>官方 Docker 镜像</b><span>群晖、飞牛、Unraid 等 NAS 不必再折腾 systemd 用户服务</span></li>
-      <li><b>HTTPS 端口发现</b><span>识别自签名的 https 端口（如 Proxmox VE 的 8006）与常见子路径</span></li>
-      <li><b>macOS 常驻</b><span>面向 24 小时开机的 Mac mini：launchd 服务与原生系统指标</span></li>
-    </ul>
-    <div class="edge-links">
-      <a href="https://github.com/jcstrong/hearth/blob/main/docs/roadmap.md">完整路线图<span class="arrow" aria-hidden="true">↗</span></a>
-      <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues<span class="arrow" aria-hidden="true">↗</span></a>
-      <a href="https://github.com/jcstrong/hearth">去 Star<span class="arrow" aria-hidden="true">↗</span></a>
-    </div>
-  </section>
 </section>
 
 </main>
