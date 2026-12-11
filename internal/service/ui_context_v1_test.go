@@ -114,6 +114,7 @@ func TestAppContextFields(t *testing.T) {
 func TestPromptGolden(t *testing.T) {
 	svc, st := newUITest(t)
 	svc.d.SelfExe = "/usr/local/bin/hearth"
+	svc.d.Hostname = func() string { return "home-server" }
 	seedV1App(t, st, store.App{
 		ID: "jjz", HostID: "local", Name: "进京证管家", Description: "证件到期提醒", Kind: "service",
 		Owner: "openclaw", Source: "mcp", Status: "active", LocalURL: "http://127.0.0.1:5111",
@@ -132,23 +133,13 @@ func TestPromptGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The prompt is the adapt task's short text: everything else an agent
-	// needs arrives when it runs the command on step 1.
-	want := "【Hearth 任务】为应用「进京证管家」（jjz）评估或完善组件与预览\n" +
-		"\n" +
-		"请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：\n" +
-		"\n" +
-		"1. 选通入口并打开任务单（按优先级三选一）：\n" +
-		"   - 已挂载 MCP（存在 `mcp__hearth__*` 工具）：直接调用 `task_open(app_id=\"jjz\", task=\"adapt\")`。\n" +
-		"   - 宿主机本机 CLI：直接运行 `/usr/local/bin/hearth task open jjz --task adapt`。\n" +
-		"   - 跨机 SSH：先静默探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，挂载跨机 MCP（`claude mcp add hearth -- ssh <target> /usr/local/bin/hearth mcp`）或执行 `ssh <target> /usr/local/bin/hearth task open jjz --task adapt`。若未免密接通，严禁在对话中索要服务器密码：仅询问 `<user>@<host>`，按需生成 `~/.ssh/id_ed25519` 并在 `~/.ssh/config` 追加 `Host hearth` 块（此后 `<target>` 即为 `hearth`），只给我一行 `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>` 在本地终端执行，确认后复测继续。\n" +
-		"\n" +
-		"2. 严格遵循任务单闭环交付：\n" +
-		"   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。\n" +
-		"   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。\n" +
-		"   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。\n" +
-		"\n" +
-		"我的需求："
+	// The prompt is the adapt task's short ticket text: everything else an agent
+	// needs arrives when it opens the ticket.
+	want := "【Hearth 任务】HT1-A0-WZA9-D9N7M-V1Y6（评估或完善「进京证管家」）\n" +
+		"执行：MCP 调用 `task_open(ticket=\"HT1-A0-WZA9-D9N7M-V1Y6\")` 或 CLI 运行 `/usr/local/bin/hearth task open HT1-A0-WZA9-D9N7M-V1Y6`（未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md）。\n\n" +
+		"我的需求（可按需填写或删去）：\n" +
+		"- 目标（组件 / 交互预览 / 数据来源 / 通知）：\n" +
+		"- 具体要求："
 	if ctx.Prompt != want {
 		t.Fatalf("prompt mismatch:\n%q\nwant:\n%q", ctx.Prompt, want)
 	}
@@ -288,7 +279,9 @@ func TestAppContextLinkFacts(t *testing.T) {
 		ctx.Workdir != "" || len(ctx.Widgets) != 0 || len(ctx.Integrations) != 0 {
 		t.Fatalf("context = %+v", ctx)
 	}
-	if !strings.HasPrefix(ctx.Prompt, "【Hearth 任务】为应用「Immich」（immich）评估或完善组件与预览") ||
+	if !strings.HasPrefix(ctx.Prompt, "【Hearth 任务】HT1-A0-") ||
+		!strings.Contains(ctx.Prompt, "评估或完善「Immich」") ||
+		!strings.Contains(ctx.Prompt, "task_open(ticket=") ||
 		strings.Contains(ctx.Prompt, "--task widget") {
 		t.Fatalf("prompt = %q", ctx.Prompt)
 	}

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../lib/api'
 import type { IconLibEntry } from '../lib/types'
 import { classifyIconRef, dataUriTooLarge, isSingleEmoji, validServer } from './forms'
+import { CopyIcon } from './icons'
 
 const TABS = [
   { id: 'lib', label: '图标库' },
@@ -17,8 +18,13 @@ type TabId = (typeof TABS)[number]['id']
  * upload that is kept as a data URI. onChange gets the reference to store
  * ('' restores the default).
  */
-export function IconPicker(props: { value: string; onChange: (ref: string) => void; disabled?: boolean }) {
-  const { value, onChange, disabled } = props
+export function IconPicker(props: {
+  value: string
+  onChange: (ref: string) => void
+  onAgentCreate?: () => void
+  disabled?: boolean
+}) {
+  const { value, onChange, onAgentCreate, disabled } = props
   const [tab, setTab] = useState<TabId>('lib')
 
   return (
@@ -27,12 +33,20 @@ export function IconPicker(props: { value: string; onChange: (ref: string) => vo
         <Preview value={value} />
       </span>
       <div className="ip-main">
-        <div className="pn-seg" role="radiogroup" aria-label="图标来源">
-          {TABS.map((t) => (
-            <button key={t.id} type="button" role="radio" aria-checked={t.id === tab} onClick={() => setTab(t.id)}>
-              {t.label}
+        <div className="ip-bar">
+          <div className="pn-seg" role="radiogroup" aria-label="图标来源">
+            {TABS.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={t.id === tab} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {onAgentCreate && (
+            <button type="button" className="btn sm ip-agent" disabled={disabled} onClick={onAgentCreate}>
+              <CopyIcon />
+              复制给 Agent 创建图标
             </button>
-          ))}
+          )}
         </div>
         {tab === 'lib' && <LibTab disabled={disabled} onPick={(slug) => onChange(`lib:${slug}`)} />}
         {tab === 'url' && <UrlTab disabled={disabled} onUse={onChange} />}

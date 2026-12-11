@@ -15,9 +15,10 @@ import (
 // thin wrappers over the same service methods the CLI calls.
 
 type taskOpenIn struct {
-	AppID string `json:"app_id" jsonschema:"the app id from app_list"`
-	Task  string `json:"task,omitempty" jsonschema:"widget (a home-screen card, default), preview (an interactive page) or adapt (read-only assessment)"`
-	Size  string `json:"size,omitempty" jsonschema:"card size s, m (default), l or xl; a preview page frames by orientation instead"`
+	Ticket string `json:"ticket,omitempty" jsonschema:"Hearth task ticket (HT1-...); when provided, overrides app_id/task/size"`
+	AppID  string `json:"app_id,omitempty" jsonschema:"the app id from app_list (optional when ticket is provided or task=publish)"`
+	Task   string `json:"task,omitempty" jsonschema:"widget (a home-screen card, default), preview (an interactive page), adapt (read-only assessment), publish (new app guide) or icon (app icon design)"`
+	Size   string `json:"size,omitempty" jsonschema:"card size s, m (default), l or xl; a preview page frames by orientation instead"`
 }
 
 type taskOpenOut = service.TaskOpenResult
@@ -28,6 +29,16 @@ func taskOpenTool(get Provider) func(context.Context, *mcp.CallToolRequest, task
 		if err != nil {
 			return toolError(err), taskOpenOut{}, nil
 		}
+		if in.Ticket != "" {
+			res, err := svc.UI.AgentTaskOpenTicket(ctx, in.Ticket, "mcp")
+			if err != nil {
+				return toolError(err), taskOpenOut{}, nil
+			}
+			return nil, res, nil
+		}
+		if in.AppID == "" && in.Task != service.TaskPublish {
+			return toolError(herr.New("invalid_argument", "ticket or app_id is required", "pass ticket (HT1-...), app_id, or task=\"publish\"")), taskOpenOut{}, nil
+		}
 		res, err := svc.UI.AgentTaskOpen(ctx, in.AppID, in.Task, uikit.Size(in.Size), "mcp")
 		if err != nil {
 			return toolError(err), taskOpenOut{}, nil
@@ -37,7 +48,7 @@ func taskOpenTool(get Provider) func(context.Context, *mcp.CallToolRequest, task
 }
 
 type taskCheckIn struct {
-	AppID string `json:"app_id" jsonschema:"the app id the widget is on"`
+	AppID string `json:"app_id" jsonschema:"the app id or HT1-... ticket the widget is on"`
 	Name  string `json:"name" jsonschema:"the widget name"`
 }
 
@@ -129,10 +140,10 @@ func widgetShootTool(get Provider) func(context.Context, *mcp.CallToolRequest, w
 func registerTaskTools(srv *mcp.Server, get Provider) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "task_open",
-		Description: "Read-only briefing for one widget task: call this BEFORE making or changing a widget or preview page on any app. " +
-			"Pass app_id, task (widget = a home-screen card, preview = an interactive page, adapt = assessment only) and size (s|m|l|xl). " +
-			"The answer carries the app's live facts (components, integrations and their key state, preview), the data-channel rules, and the steps of this task as ready-to-run commands — follow them instead of re-deriving them from the docs. " +
-			"The task is finished when task_check reports PASS.",
+		Description: "Read-only briefing for one Hearth task: call this BEFORE making or changing a widget/preview page, designing an app icon, or publishing a new app. " +
+			"Pass ticket (HT1-...) OR app_id + task (widget|preview|adapt|publish|icon) + size (s|m|l|xl). " +
+			"The answer carries the app's or host's live facts, the data-channel rules, and the steps of this task as ready-to-run commands — follow them instead of re-deriving them from the docs. " +
+			"Widget/preview tasks are finished when task_check reports PASS.",
 	}, taskOpenTool(get))
 
 	mcp.AddTool(srv, &mcp.Tool{

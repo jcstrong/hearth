@@ -50,6 +50,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R "$ROOT/site/." "$OUT/"
 find "$OUT" -name .DS_Store -delete
+find "$OUT" -name '*.go' -delete
 cp "$ROOT/scripts/install.sh" "$OUT/install.sh"
 cp "$ROOT/skills/hearth/SKILL.md" "$OUT/skill.md"
 say "落地页、install.sh、skill.md 已放进 $OUT"

@@ -49,22 +49,32 @@ func newTaskOpenCmd(cfg *config.Config) *cobra.Command {
 	var task, size string
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "open <app_id>",
+		Use:   "open <ticket|app_id>",
 		Short: "Brief an agent for one task: the app's live facts, the rules, ready-to-run steps",
-		Long: `Print the briefing for one widget task on one app: what the app looks
-like right now (components, integrations and their key state, preview), the
-data-channel rules, and the steps of this task as commands that can be pasted
-and run. Read-only: nothing is written and no data directory is created.
+		Long: `Print the briefing for one task: pass an HT1-... task ticket (which carries
+the task, size, instance fingerprint and app_id), or pass <app_id> with
+--task / --size (use --task publish without an app_id for new app publishing).
+Read-only: nothing is written and no data directory is created.
 
+  hearth task open HT1-WM-JJ1T-D9N7M-Q2J7
   hearth task open weather --task widget --size m
-  hearth task open plex --task preview`,
-		Args: cobra.ExactArgs(1),
+  hearth task open plex --task preview
+  hearth task open --task publish`,
+		Args: cobra.RangeArgs(0, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDB(*cfg); err != nil {
 				return err
 			}
+			target := ""
+			if len(args) > 0 {
+				target = args[0]
+			}
+			if target == "" && task != service.TaskPublish {
+				return herr.New("invalid_argument", "app_id or ticket is required",
+					"pass an HT1-... ticket, an app_id, or --task publish")
+			}
 			return withUI(cmd, cfg, func(ctx context.Context, ui *service.UIService) error {
-				res, err := ui.AgentTaskOpen(ctx, args[0], task, uikit.Size(size), "cli")
+				res, err := ui.AgentTaskOpen(ctx, target, task, uikit.Size(size), "cli")
 				if err != nil {
 					return err
 				}
@@ -76,7 +86,7 @@ and run. Read-only: nothing is written and no data directory is created.
 			})
 		},
 	}
-	cmd.Flags().StringVar(&task, "task", "widget", "which task: widget, preview or adapt")
+	cmd.Flags().StringVar(&task, "task", "widget", "which task: widget, preview, adapt, publish or icon")
 	cmd.Flags().StringVar(&size, "size", "m", "card size: s, m, l or xl (a preview page frames by orientation instead)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
 	return cmd
@@ -85,7 +95,7 @@ and run. Read-only: nothing is written and no data directory is created.
 func newTaskCheckCmd(cfg *config.Config) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "check <app_id> <name>",
+		Use:   "check <app_id|ticket> <name>",
 		Short: "Accept a widget: lint, hosted page, key state and measurements, one PASS/FAIL/PENDING line each",
 		Long: `Check what one widget needs to pass: its lint, the hosted page answering
 on the loopback, the integration key state and what browsers measured. The

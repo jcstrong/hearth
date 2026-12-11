@@ -1872,11 +1872,27 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
     re: /^\/api\/apps\/([^/]+)\/agent-prompt$/,
     run: (m, url) => {
       const app = requireApp(decodeURIComponent(m[1]))
-      const task = (url.searchParams.get('task') ?? 'adapt') as 'widget' | 'preview' | 'adapt'
-      if (task !== 'widget' && task !== 'preview' && task !== 'adapt') {
-        fail(400, 'invalid_argument', `unknown task ${task}`, 'use one of widget, preview, adapt')
+      const task = (url.searchParams.get('task') ?? 'adapt') as 'widget' | 'preview' | 'adapt' | 'icon'
+      if (task !== 'widget' && task !== 'preview' && task !== 'adapt' && task !== 'icon') {
+        fail(400, 'invalid_argument', `unknown task ${task}`, 'use one of widget, preview, adapt, icon')
       }
-      const text = agentPromptText(app.id, app.name, task, url.searchParams.get('size') ?? undefined)
+      const iconSummary =
+        app.icon.type === 'emoji' && app.icon.emoji
+          ? `Emoji ${app.icon.emoji}`
+          : app.icon.type === 'builtin'
+            ? '官方内置'
+            : app.icon.type === 'image' && app.icon.src
+              ? app.icon.src.startsWith('data:image/')
+                ? '已上传自定义图片'
+                : app.icon.src.startsWith('/api/iconlib/')
+                  ? `图标库 lib:${app.icon.src.slice('/api/iconlib/'.length)}`
+                  : `图片地址 ${app.icon.src}`
+              : `默认首字「${app.icon.glyph.char}」`
+      const text = agentPromptText(app.id, app.name, task, url.searchParams.get('size') ?? undefined, {
+        kind: app.kind,
+        iconSummary,
+        description: app.description,
+      })
       return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
     },
   },

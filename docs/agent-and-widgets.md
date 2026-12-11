@@ -160,13 +160,15 @@ Agent 为任何应用新增或修改组件/预览页时，统一走以下五步�
 
 Hearth 界面中所有复制给 AI Agent 的提示词均由 Go 后端**唯一集中渲染**，前端不做二次拼装，确保 Web 界面、REST 接口与 CLI 输出一字不差。
 
-### 5.1 服务端提示词模板源
+### 5.1 服务端提示词模板源与任务编码（`HT1-...`）
+
+Hearth 为提示词引入了无状态任务票据 `HT1-<K><S>-<INST>-<APP>-<CRC>`（新建发布任务为 `HT1-N0-<INST>-<CRC>`，采用 Crockford Base32 与 CRC-20 校验）：复制出的提示词仅保留极简的任务定位、票据入口、`agent.md` 文档定位（本地 `~/.local/share/hearth/docs/agent.md` 与在线 `https://gethearth.pages.dev/docs/agent.md`）及结构化用户需求模板；完整实时事实与步骤由 Agent 调用 `task_open` / `hearth task open` 动态获取。
 
 | 模板类别 | 渲染函数位置 | 接口 / 命令出口 | 用途与包含内容 |
 |---|---|---|---|
-| **接入指令**（`connect_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnect` | `GET /api/agent/connect`、`hearth skill` | 开头为 `【Hearth 接入】连接我的个人主屏与应用运行底座`，附带当前宿主机名、局域网/Tailscale 地址、二进制绝对路径，以及 4 步免密 SSH 自愈与 MCP 挂载自检流程。 |
-| **新建发布指令**（`publish_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnect` | `GET /api/agent/connect` | 开头为 `【Hearth 任务】构建并发布一个自建网页应用`，包含通道选通、协作要求（先简短确认需求和方案再动手，不联网搜 Hearth 或翻源码）、`127.0.0.1` 托管规范、完整档案字段、双网预览、伴生卡片与有状态提醒范式，末尾留出 `我想做的应用：` 供用户补充一句话需求。 |
-| **单应用任务指令**（`widget` / `preview` / `adapt`） | [`../internal/service/agent_prompt.go`](../internal/service/agent_prompt.go) `agentPromptText` | `GET /api/apps/{id}/agent-prompt?task=...&size=...` | 开头为 `【Hearth 任务】为应用「<名称>」（<id>）...`，引导 Agent 按优先级通过 MCP `task_open`、本机 CLI 或跨机免密 SSH 打开该应用的实时任务单并走完 `task_check` 闭环，末尾留出 `我的需求：`。 |
+| **接入指令**（`connect_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnectWithInstance` | `GET /api/agent/connect`、`hearth skill` | 开头为 `【Hearth 接入】连接我的 Hearth（<displayName> / <hostname>）`，附带当前局域网/Tailscale 地址、二进制绝对路径与 `agent.md` 文档定位（SSH 免密自愈、MCP 挂载与 Skill 持久化规范收口在 `agent.md`）。 |
+| **新建发布指令**（`publish_prompt`） | [`../internal/service/agent_connect.go`](../internal/service/agent_connect.go) `BuildAgentConnectWithInstance` | `GET /api/agent/connect` | 开头为 `【Hearth 任务】HT1-N0-...（新建并发布网页应用）`，引导 Agent 调用 `task_open(ticket=...)` 获取宿主机实时事实与发布规范，主体留出「名称与用途 / 核心功能 / 界面样式与主屏卡片 / 数据来源 / 是否需要手机提醒」可填模板。 |
+| **单应用任务指令**（`widget` / `preview` / `adapt` / `icon`） | [`../internal/service/agent_prompt.go`](../internal/service/agent_prompt.go) `agentPromptText` / `iconPromptText` | `GET /api/apps/{id}/agent-prompt?task=...&size=...` | 开头为 `【Hearth 任务】HT1-...（为「<名称>」...）`，引导 Agent 调用 `task_open(ticket=...)` 或 `<exe> task open <ticket>`，主体留出对应任务的结构化需求模板（其中 `task=icon` 附带当前应用图标摘要与说明）。 |
 
 ### 5.2 前端一键复制入口总表
 
@@ -178,7 +180,8 @@ Hearth 界面中所有复制给 AI Agent 的提示词均由 Go 后端**唯一集
 | **编辑主屏 › 添加应用 › 发现候选行** | [`../web/src/edit/LibraryPanel.tsx`](../web/src/edit/LibraryPanel.tsx) | `采纳并让 Agent 做组件` | 先采纳该服务上屏，再复制 `task=widget`（默认 `M`）提示词 | `已采纳并复制 Agent 指令` |
 | **主屏空状态引导** | [`../web/src/home/EmptyState.tsx`](../web/src/home/EmptyState.tsx) | `连接 AI Agent` | `connect_prompt` | `已复制接入指令，粘贴给你的 AI Agent 即可` |
 | **主屏卡片右键/长按菜单** | [`../web/src/home/ContextMenu.tsx`](../web/src/home/ContextMenu.tsx) | `让 Agent 做组件` / `复制链接` | `task=widget`（跟随当前卡片尺寸，图标取 `M`）提示词 / 应用当前可达 URL | `已复制 Agent 指令` / `已复制链接` |
-| **设置 › 应用详情 › 顶部操作栏** | [`../web/src/settings/AppPage.tsx`](../web/src/settings/AppPage.tsx) | `复制 Agent 指令` | `task=adapt` 综合评估与完善提示词 | `已复制 Agent 指令` |
+| **设置 › 应用详情 › 顶部操作栏** | [`../web/src/settings/AppPage.tsx`](../web/src/settings/AppPage.tsx) | `复制给 Agent` | `task=adapt` 综合评估与完善提示词 | `已复制给 Agent 的提示词` |
+| **设置 › 应用详情 › 基本信息 › 图标** | [`../web/src/settings/IconPicker.tsx`](../web/src/settings/IconPicker.tsx) | `复制给 Agent 创建图标` | `task=icon` 图标创建提示词（含应用 ID、类型、当前图标与说明） | `已复制图标创建指令` |
 | **设置 › 应用详情 › 地址栏** | [`../web/src/settings/AddressRail.tsx`](../web/src/settings/AddressRail.tsx) | 各地址右侧复制图标 | 对应的外部地址、局域网地址、远程 HTTPS 地址或本机地址 | `已复制<标签>地址` |
 | **设置 › 应用详情 › 空格预览** | [`../web/src/settings/PreviewSection.tsx`](../web/src/settings/PreviewSection.tsx) | `让 Agent 做交互预览` / `让 Agent 修改预览` | `task=preview` 交互预览提示词 | `已复制 Agent 指令` |
 | **设置 › 应用详情 › 主屏组件** | [`../web/src/settings/WidgetsSection.tsx`](../web/src/settings/WidgetsSection.tsx) | 各尺寸行 `让 Agent 制作` / `让 Agent 修改`，及底部 `复制综合评估指令` | 对应尺寸 `task=widget&size=s\|m\|l\|xl` 或 `task=adapt` 提示词 | `已复制 Agent 指令` |

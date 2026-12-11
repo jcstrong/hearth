@@ -109,6 +109,7 @@ func TestContractAgentPrompt(t *testing.T) {
 	var want struct {
 		WidgetM string `json:"widget_m"`
 		Adapt   string `json:"adapt"`
+		Icon    string `json:"icon"`
 	}
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
@@ -117,6 +118,7 @@ func TestContractAgentPrompt(t *testing.T) {
 		{"?task=widget&size=m", want.WidgetM},
 		{"?task=widget", want.WidgetM}, // the size defaults to m
 		{"?task=adapt", want.Adapt},
+		{"?task=icon", want.Icon},
 		{"", want.Adapt}, // no task is the adapt one
 	} {
 		code, body := get(t, srv.URL+"/api/apps/jjz/agent-prompt"+tc.query)

@@ -64,6 +64,7 @@ func (s *UIService) serveUp(ctx context.Context, base string) bool {
 // request and the rendered briefing. Text is what the CLI prints; --json and
 // the MCP tool carry the whole struct.
 type TaskOpenResult struct {
+	Ticket  string `json:"ticket,omitempty"`
 	App     string `json:"app"`
 	Task    string `json:"task"`
 	Size    string `json:"size,omitempty"`
@@ -75,17 +76,55 @@ type TaskOpenResult struct {
 	Text      string `json:"text"`
 }
 
+// AgentTaskOpenTicket decodes a stateless HT1-... ticket, verifies that it
+// belongs to this Hearth instance, and opens the corresponding task briefing.
+func (s *UIService) AgentTaskOpenTicket(ctx context.Context, rawTicket, via string) (TaskOpenResult, error) {
+	tk, err := ParseTicket(rawTicket)
+	if err != nil {
+		return TaskOpenResult{}, err
+	}
+	wantInst := TicketInstanceCode(s.instanceSeed(ctx))
+	if tk.Instance != wantInst {
+		return TaskOpenResult{}, herr.New("ticket_wrong_instance",
+			fmt.Sprintf("ticket %s belongs to another Hearth instance (this host is %s, instance code %s)", rawTicket, s.d.hostname(), wantInst),
+			"check your SSH target or copy a fresh ticket from this Hearth instance")
+	}
+	canonical, err := EncodeTicket(tk)
+	if err != nil {
+		return TaskOpenResult{}, err
+	}
+	res, err := s.AgentTaskOpen(ctx, tk.AppID, tk.Task, tk.Size, via)
+	if err != nil {
+		return TaskOpenResult{}, err
+	}
+	res.Ticket = canonical
+	return res, nil
+}
+
 // AgentTaskOpen renders the briefing for one task on one app. via says which
 // entry point the agent came in by ("cli" or "mcp"): the second header line
 // differs, everything else is the same.
 func (s *UIService) AgentTaskOpen(ctx context.Context, appID, task string, size uikit.Size, via string) (TaskOpenResult, error) {
+	if IsTicket(appID) {
+		return s.AgentTaskOpenTicket(ctx, appID, via)
+	}
 	if task == "" {
 		task = TaskWidget
 	}
 	switch task {
-	case TaskWidget, TaskPreview, TaskAdapt:
+	case TaskWidget, TaskPreview, TaskAdapt, TaskPublish, TaskIcon:
 	default:
 		return TaskOpenResult{}, herrNewInvalidTask(task)
+	}
+	if task == TaskPublish {
+		return s.agentTaskOpenPublish(ctx, via)
+	}
+	if task == TaskIcon {
+		app, err := getApp(ctx, s.d.Store.Reads(), appID)
+		if err != nil {
+			return TaskOpenResult{}, err
+		}
+		return s.agentTaskOpenIcon(ctx, app, via)
 	}
 	if size == "" || size == uikit.SizeIcon {
 		size = uikit.SizeM
@@ -140,7 +179,7 @@ func (s *UIService) integrationsWithHints(ctx context.Context, appID, raw string
 
 // herrNewInvalidTask / herrNewInvalidSize keep the error shapes local.
 func herrNewInvalidTask(task string) error {
-	return herr.New("invalid_argument", "unknown task "+task, "use one of widget, preview, adapt")
+	return herr.New("invalid_argument", "unknown task "+task, "use one of widget, preview, adapt, publish, icon")
 }
 
 func herrNewInvalidSize(size uikit.Size) error {
@@ -759,6 +798,22 @@ type TaskCheckResult struct {
 // browsers measured. The verdict is tri-state per line; a result without a
 // FAIL line passes even while keys or measurements are still waited for.
 func (s *UIService) AgentTaskCheck(ctx context.Context, appID, name string) (TaskCheckResult, error) {
+	if IsTicket(appID) {
+		tk, err := ParseTicket(appID)
+		if err != nil {
+			return TaskCheckResult{}, err
+		}
+		wantInst := TicketInstanceCode(s.instanceSeed(ctx))
+		if tk.Instance != wantInst {
+			return TaskCheckResult{}, herr.New("ticket_wrong_instance",
+				fmt.Sprintf("ticket %s belongs to another Hearth instance (this host is %s, instance code %s)", appID, s.d.hostname(), wantInst),
+				"check your SSH target or copy a fresh ticket from this Hearth instance")
+		}
+		if tk.Task == TaskPublish {
+			return TaskCheckResult{}, herr.New("invalid_argument", "publish ticket cannot be passed to task check", "pass the published app_id and widget name instead")
+		}
+		appID = tk.AppID
+	}
 	res := TaskCheckResult{App: appID, Widget: name, Waiting: []string{}}
 	r := s.d.Store.Reads()
 	app, err := getApp(ctx, r, appID)
@@ -933,4 +988,213 @@ func overflowText(reports []WidgetReport, size string) string {
 		return "有浏览器报了问题"
 	}
 	return strings.Join(parts, "；")
+}
+
+// agentTaskOpenPublish renders the briefing for creating and publishing a new
+// web app (`task=publish` or `HT1-N0-...`). It never looks up an app row.
+func (s *UIService) agentTaskOpenPublish(ctx context.Context, via string) (TaskOpenResult, error) {
+	base := s.loopbackBase(ctx)
+	up := s.serveUp(ctx, base)
+	host := strings.TrimSpace(s.d.hostname())
+	if host == "" {
+		host = "unknown"
+	}
+	displayName := host
+	if info, err := s.SystemInfo(ctx); err == nil {
+		if info.Hostname != "" {
+			host = info.Hostname
+		}
+		if info.DisplayName != "" {
+			displayName = info.DisplayName
+		}
+	}
+	exe := strings.TrimSpace(s.d.SelfExe)
+	if exe == "" {
+		exe = "hearth"
+	}
+	lanURL := strings.TrimRight(s.d.addresses(ctx).Base(), "/") + "/"
+	var remoteURL string
+	var existingApps []string
+	var usedPorts []string
+	if s.d.Store != nil {
+		remoteURL = RemoteSelfURL(ctx, s.d.Store)
+		if apps, err := s.d.Store.Reads().ListApps(ctx); err == nil {
+			for _, a := range apps {
+				existingApps = append(existingApps, a.ID)
+				if u, err := url.Parse(a.LocalURL); err == nil && u.Port() != "" {
+					usedPorts = append(usedPorts, u.Port())
+				}
+			}
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString("# Hearth 任务 · 新建并发布网页应用\n")
+	if !up {
+		b.WriteString("注意：hearth serve 没有在 " + base + " 运行，或者 --data-dir 与运行实例不一致。\n")
+	}
+	if via == "mcp" {
+		b.WriteString("当前通道：你走的是 MCP，请直接按本文步骤调用对应工具，无需切换到其他入口。\n")
+	} else {
+		b.WriteString("当前通道：你走的是 CLI（命令路径：" + exe + "），本会话未挂载 Hearth MCP，请直接执行下方命令。\n")
+	}
+	b.WriteString("Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、openclaw），后续所有写工具/命令保持一致；请勿联网搜索 Hearth 或翻读源码。\n\n")
+
+	b.WriteString("## 1. 宿主机实时事实\n")
+	b.WriteString(fmt.Sprintf("- 宿主机：%s（%s）\n", displayName, host))
+	b.WriteString("- 局域网地址：" + lanURL + "\n")
+	if remoteURL != "" {
+		b.WriteString("- 远程 HTTPS 地址（Tailscale）：" + remoteURL + "\n")
+	}
+	b.WriteString("- Hearth 二进制路径：" + exe + "\n")
+	if len(existingApps) > 0 {
+		b.WriteString("- 已有应用 ID（勿重名）：" + strings.Join(existingApps, ", ") + "\n")
+	} else {
+		b.WriteString("- 已有应用 ID：无\n")
+	}
+	if len(usedPorts) > 0 {
+		b.WriteString("- 已登记本机端口（请避开）：" + strings.Join(usedPorts, ", ") + "\n")
+	}
+	b.WriteString("\n")
+
+	b.WriteString("## 2. 构建与托管规范\n")
+	b.WriteString("- 先简短确认：先和用户简短确认需求与技术方案再动手编码。\n")
+	b.WriteString("- 静态站点：在宿主机生成含 `index.html` 的目录后，托管发布即可（`static_path` 须为宿主机绝对路径）。\n")
+	b.WriteString("- 带后端服务：仅绑定回环地址 `127.0.0.1:<port>`（严禁监听 `0.0.0.0`），配置宿主机 `systemd --user` 常驻后发布；切勿自行执行 `tailscale serve`。\n")
+	b.WriteString("- 完整建档：发布时一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有 systemd 单元）、`icon` 及 `integrations`（支持 `api` / `cli` / `local` 三类数据来源）。\n")
+	b.WriteString("- 双网自适应预览：`preview_url` 统一填本机 `local_url`（`http://127.0.0.1:<port>/`），严禁写死 `lan_url` 或 `remote_url`；若启用 `--no-expose`，改用 `widget_set`（`as_preview=true`）制作同源预览页。\n")
+	b.WriteString("- 伴生主屏卡片：顺手为新应用配一张主屏组件（优先提供 `/api/hearth/summary` 走 `source=template` 的 `metric` / `list` / `status`；需定制排版时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check` 闭环）。\n")
+	b.WriteString("- 通知与有状态提醒：若应用涉及**到期续期、阈值告警或慢任务**，主动用具体默认方案询问一次是否接入 Hearth 通知（纯计算/静态工具免问）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本机 `127.0.0.1` 轻量守护服务（共享本地状态文件 + `/api/hearth/summary` + 同进程定时检查），严禁在客户端电脑建定时任务；发信优先用宿主机 `" + exe + " notify send --app <id> --dedupe-key <key>`，传入相对 `url`（如 `/?renew=1`），并在 `notify_note` 写明触发规则。\n\n")
+
+	b.WriteString("## 3. 执行步骤（按顺序执行）\n")
+	if via == "mcp" {
+		b.WriteString("1. 与用户简短确认需求、界面与是否需要提醒后，在宿主机完成应用代码与（若有后端）`127.0.0.1:<port>` systemd 服务。\n")
+		b.WriteString("2. 调用 `app_publish` 完成登记与建档（静态站点传 `static_path`，后端服务传 `port` + `service_unit`，并填齐 `description` / `workdir` / `icon` / `integrations` / `notify_note`）。\n")
+		b.WriteString("3. 若需设置预览地址，调用 `app_set_meta(app_id=..., agent=..., preview_url=\"http://127.0.0.1:<port>/\")`（`--no-expose` 时改用 `widget_set(..., as_preview=true)`）。\n")
+		b.WriteString("4. 为新应用挂载主屏卡片：模板卡直接调用 `widget_set(source=\"template\", ...)`；自由 HTML 卡片请先调用 `task_open(app_id=..., task=\"widget\", size=...)` 按闭环完成并用 `task_check` 验收。\n")
+	} else {
+		b.WriteString("1. 与用户简短确认需求、界面与是否需要提醒后，在宿主机完成应用代码与（若有后端）`127.0.0.1:<port>` systemd 服务。\n")
+		b.WriteString("2. 执行发布命令登记建档：\n")
+		b.WriteString("   - 静态站点：`" + exe + " app publish --static <宿主机目录> --name \"<名称>\" --workdir <代码目录> --description \"<说明>\" --agent <agent名> --json`\n")
+		b.WriteString("   - 后端服务：`" + exe + " app publish --port <port> --name \"<名称>\" --service-unit <单元名> --workdir <代码目录> --description \"<说明>\" --agent <agent名> --json`\n")
+		b.WriteString("3. 如需设置空格预览地址：`" + exe + " app meta <app_id> --preview-url http://127.0.0.1:<port>/ --agent <agent名>`（`--no-expose` 时改用 `app widget set ... --as-preview`）。\n")
+		b.WriteString("4. 为新应用挂载主屏卡片：模板卡直接用 `app widget set --source template ...`；自由 HTML 卡片请先执行 `" + exe + " task open <app_id> --task widget --size <s|m|l|xl>` 按闭环完成并用 `task check` 验收。\n")
+	}
+	b.WriteString("\n## 4. 完成标准\n")
+	b.WriteString("应用已成功发布（返回 `lan_url` 及可选 `remote_url`）、档案完整，且伴生组件通过 `task check`（`PASS` 或仅剩「等待实测」）。向用户汇报 `app_id`、访问地址、`notify_key` 配置状态（若有通知）与伴生卡片情况。\n")
+
+	return TaskOpenResult{
+		Task:      TaskPublish,
+		ServeUp:   up,
+		ServeAddr: base,
+		Text:      b.String(),
+	}, nil
+}
+
+// agentTaskOpenIcon renders the briefing for designing and applying an icon to
+// one app (`task=icon` or `HT1-I0-...`).
+func (s *UIService) agentTaskOpenIcon(ctx context.Context, app App, via string) (TaskOpenResult, error) {
+	base := s.loopbackBase(ctx)
+	up := s.serveUp(ctx, base)
+	exe := strings.TrimSpace(s.d.SelfExe)
+	if exe == "" {
+		exe = "hearth"
+	}
+
+	var def IconDef
+	if s.d.Store != nil {
+		if raw, err := s.d.Store.Reads().AppIconDef(ctx, app.ID); err == nil {
+			def, _ = parseIconDef(raw)
+		}
+	}
+	meta, err := s.iconMeta(ctx, app, def)
+	if err != nil {
+		meta = IconMeta{Type: "glyph", Glyph: glyphFor(app.Name)}
+	}
+
+	scheme, mode, iconStyle := "ink", "system", "color"
+	if th, err := s.Theme(ctx); err == nil {
+		if th.Params.Scheme != "" {
+			scheme = th.Params.Scheme
+		}
+		if th.Params.Mode != "" {
+			mode = th.Params.Mode
+		}
+		if th.Params.Icons != "" {
+			iconStyle = th.Params.Icons
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf("# Hearth 任务 · 为 %s 制作并设置应用图标\n", app.ID))
+	if !up {
+		b.WriteString("注意：hearth serve 没有在 " + base + " 运行，或者 --data-dir 与运行实例不一致。\n")
+	}
+	if via == "mcp" {
+		b.WriteString("当前通道：你走的是 MCP，请直接按本文步骤调用对应工具，无需切换到其他入口。\n")
+	} else {
+		b.WriteString("当前通道：你走的是 CLI（命令路径：" + exe + "），本会话未挂载 Hearth MCP，请直接执行下方命令。\n")
+	}
+	b.WriteString("Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、openclaw），后续写工具/命令保持一致；请勿联网搜索 Hearth 或翻读源码。\n\n")
+
+	b.WriteString("## 1. 应用与当前图标事实（实时）\n")
+	b.WriteString(fmt.Sprintf("- app_id: %s ｜ 名称：%s ｜ 类型：%s\n", app.ID, app.Name, taskKindLabel(appKind(app))))
+	if desc := strings.TrimSpace(app.Description); desc != "" {
+		b.WriteString("- 说明：" + desc + "\n")
+	}
+	b.WriteString(fmt.Sprintf("- 应用地址：本机 %s ｜ 打开地址：%s\n", orFallback(app.LocalURL, "无"), orFallback(app.URL, "无")))
+	if carrier := taskCarrierLine(app); carrier != "" {
+		b.WriteString("- 运行载体：" + carrier + "\n")
+	}
+	if app.Workdir != "" {
+		b.WriteString("- 代码目录：" + app.Workdir + "\n")
+	}
+	if app.IconSlug != "" {
+		b.WriteString("- 指纹匹配图标库 slug：" + app.IconSlug + "\n")
+	}
+	b.WriteString(fmt.Sprintf("- 当前图标：%s（type=%s）\n", iconSummaryForPrompt(def, meta), meta.Type))
+	if meta.Glyph.Char != "" {
+		b.WriteString(fmt.Sprintf("- 首字兜底配色：字「%s」，亮色（bg=%s, fg=%s），暗色（bg=%s, fg=%s）\n",
+			meta.Glyph.Char, meta.Glyph.Light.BG, meta.Glyph.Light.FG, meta.Glyph.Dark.BG, meta.Glyph.Dark.FG))
+	}
+	if def.Src != "" && !strings.HasPrefix(def.Src, "data:image/") {
+		b.WriteString("- 已存 icon.src：" + def.Src + "\n")
+	}
+	if def.Dark != "" && !strings.HasPrefix(def.Dark, "data:image/") {
+		b.WriteString("- 已存 icon.dark：" + def.Dark + "\n")
+	}
+	if def.Mono != "" && !strings.HasPrefix(def.Mono, "data:image/") {
+		b.WriteString("- 已存 icon.mono：" + def.Mono + "\n")
+	}
+	b.WriteString(fmt.Sprintf("- 当前主屏主题：scheme=%s ｜ mode=%s ｜ 图标风格=%s\n\n", scheme, mode, iconStyle))
+
+	b.WriteString("## 2. 图标视觉与和谐规范\n")
+	b.WriteString(fmt.Sprintf("- **优先查内置图标库**：若应用是常见开源/自建服务，先查询 `%s/api/iconlib?q=<关键词>`；命中时直接设 `src=\"lib:<slug>\"`。\n", base))
+	b.WriteString("- **自建应用手写矢量 SVG**：优先编写干净的 **1:1 正方形 SVG**（`viewBox=\"0 0 64 64\"` 或 `0 0 128 128`，编码为 `data:image/svg+xml;base64,...`，通常 1–4 KB，严禁超过 64 KB）。\n")
+	b.WriteString("- **构图与主屏协调**：主体占画布 72%–80%（Hearth 会自动测量边界并归一化到 80%）；选用 1–2 个克制耐看的主色与当前主题协调，避免荧光高饱和、复杂多层渐变、细碎描边或小字号文字；圆角底板推荐 `rx=\"14\"`（64×64），线条推荐 `stroke-linecap=\"round\" stroke-linejoin=\"round\"`。\n")
+	b.WriteString("- **亮/暗/单色适配**：避免深墨图形在暗色或纯黑夜间档沉底，亮色图标在暗底对比度不足时同步提供 `dark` 变体；建议附带纯单色剪影 SVG 作为 `mono` 变体（单色模式下由 Hearth 以 `mask-image` 着色为 `--t1`）。\n")
+	b.WriteString("- **格式红线**：仅接受 `lib:<slug>`、`data:image/svg+xml;base64,...`、`data:image/png;base64,...`（≤ 64 KB）、`https://...`（< 2048 字符）或单个 Emoji（仅 `src`），严禁传本地文件路径。\n\n")
+
+	b.WriteString("## 3. 执行步骤（按顺序执行）\n")
+	if via == "mcp" {
+		b.WriteString("1. 确定图标方案：查询图标库或生成 1:1 矢量 SVG 并编码为 `data:image/svg+xml;base64,...`（确认长度 ≤ 65536 字节）。\n")
+		b.WriteString(fmt.Sprintf("2. 写入应用图标：调用 `app_set_appearance(agent=%q, app_id=%q, icon={src: \"...\", dark: \"...\", mono: \"...\"})`（可先传 `dry_run=true` 预检，确认无误后 `dry_run=false` 正式写入；仅需主图标时可省略 `dark`/`mono`）。\n",
+			"<agent名>", app.ID))
+		b.WriteString("3. 向用户汇报：返回 `change_id`（可用于一键撤销）、图标设计说明与已设置的变体。\n")
+	} else {
+		b.WriteString("1. 确定图标方案：查询图标库或生成 1:1 矢量 SVG 并编码为 `data:image/svg+xml;base64,...`（确认长度 ≤ 65536 字节）。\n")
+		b.WriteString(fmt.Sprintf("2. 写入应用图标：运行 `%s app appearance %s --icon '<ref>' [--icon-dark '<darkRef>'] [--icon-mono '<monoRef>'] --agent %s --json`。\n",
+			exe, app.ID, "<agent名>"))
+		b.WriteString("3. 向用户汇报：返回 `change_id`（可用于一键撤销）、图标设计说明与已设置的变体。\n")
+	}
+	b.WriteString("\n## 4. 完成标准\n")
+	b.WriteString("写入返回 `status: \"applied\"` 与 `change_id` 即完成；遇到 `invalid_icon` 报错时按 `fix_hint` 修正后重试，同一错误重复两次即停下询问用户。\n")
+
+	return TaskOpenResult{
+		App:       app.ID,
+		Task:      TaskIcon,
+		ServeUp:   up,
+		ServeAddr: base,
+		Text:      b.String(),
+	}, nil
 }

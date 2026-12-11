@@ -374,6 +374,9 @@ Hearth has no login: keep it to the LAN or to Tailscale.`,
 			if err != nil {
 				return err
 			}
+			if !dryRun {
+				_, _ = service.SyncLocalDocs(rep.Plan.Spec.DataDir)
+			}
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), rep)
 			}
@@ -614,6 +617,7 @@ func printServiceInstall(w io.Writer, rep service.InstallReport, dryRun bool) er
 		{"重新启动", "systemctl --user restart hearth"},
 		{"卸载", "hearth service uninstall"},
 		{"接入 Agent", "运行 hearth skill，或在网页「设置 › 通用」一键复制接入指令"},
+		{"Agent 文档", service.LocalAgentDocPath(p.Spec.DataDir)},
 	}); err != nil {
 		return err
 	}

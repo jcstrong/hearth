@@ -114,10 +114,10 @@ func TestSystemInfoAndSpec(t *testing.T) {
 	if !strings.Contains(conn.MCPCommandLocal, " mcp") || !strings.Contains(conn.MCPCommandSSH, "ssh hearth") || !strings.Contains(conn.SkillCommand, " skill") {
 		t.Fatalf("agent/connect commands unexpected: %+v", conn)
 	}
-	if !strings.Contains(conn.ConnectPrompt, "严禁在对话中索要服务器密码") || !strings.Contains(conn.ConnectPrompt, "ssh-copy-id") {
-		t.Fatalf("connect_prompt missing SSH zero-password self-heal: %s", conn.ConnectPrompt)
+	if !strings.Contains(conn.ConnectPrompt, "严禁索要密码") || !strings.Contains(conn.ConnectPrompt, "~/.local/share/hearth/docs/agent.md") {
+		t.Fatalf("connect_prompt unexpected: %s", conn.ConnectPrompt)
 	}
-	if !strings.Contains(conn.PublishPrompt, "preview_url") || !strings.Contains(conn.PublishPrompt, "service_unit") || !strings.Contains(conn.PublishPrompt, "我想做的应用：") || !strings.Contains(conn.PublishPrompt, "先简短确认需求和方案再动手，不要联网搜 Hearth 或翻 Hearth 源码") {
+	if !strings.Contains(conn.PublishPrompt, "HT1-N0-") || !strings.Contains(conn.PublishPrompt, "我想做的应用（可按需填写或删去）：") || !strings.Contains(conn.PublishPrompt, "task_open(ticket=") {
 		t.Fatalf("publish_prompt unexpected: %s", conn.PublishPrompt)
 	}
 	code, _ = do(t, http.MethodPost, e.url("/api/agent/connect"), "")

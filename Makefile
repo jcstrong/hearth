@@ -27,8 +27,8 @@ build-linux-arm64:
 
 # Explicit Go roots keep `go list`, `go test`, `go vet` and `gofmt` out of
 # web/node_modules/ (some npm transitive packages ship stray .go files).
-GOPKGS  := ./cmd/... ./internal/... ./web
-GOFILES := cmd internal web/embed.go
+GOPKGS  := ./cmd/... ./internal/... ./web ./site
+GOFILES := cmd internal web/embed.go site/embed.go
 
 test:
 	go test $(GOPKGS)

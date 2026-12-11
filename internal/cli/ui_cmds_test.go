@@ -185,7 +185,7 @@ func TestThemeSetGetAndRevert(t *testing.T) {
 func TestAppContextAndAppearance(t *testing.T) {
 	dir := seededDir(t)
 	out, err := run(t, "app", "context", "a", "--prompt", "--data-dir", dir)
-	if err != nil || !strings.Contains(out, "task open a --task adapt") || strings.Contains(out, "SECRETKEY") {
+	if err != nil || !strings.Contains(out, "HT1-A0-") || !strings.Contains(out, "task open HT1-A0-") || strings.Contains(out, "SECRETKEY") {
 		t.Fatalf("prompt = %q (err %v)", out, err)
 	}
 	out, err = run(t, "app", "context", "a", "--json", "--data-dir", dir)

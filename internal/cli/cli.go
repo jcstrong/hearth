@@ -192,6 +192,14 @@ func runServe(cmd *cobra.Command, cfg config.Config) error {
 	if err := st.SetSetting(ctx, service.SettingServerListen, ln.Addr().String()); err != nil {
 		return herr.Wrap(err, "store_error", "could not record the listen address "+ln.Addr().String(), "check that the data directory is writable")
 	}
+	if id, ok, err := st.GetSetting(ctx, service.SettingInstanceID); err == nil && (!ok || strings.TrimSpace(id) == "") {
+		if err := st.SetSetting(ctx, service.SettingInstanceID, service.NewInstanceID()); err != nil {
+			logger.Warn("could not record instance id", "err", err)
+		}
+	}
+	if _, err := service.SyncLocalDocs(cfg.DataDir); err != nil {
+		logger.Warn("could not sync local agent docs", "err", err)
+	}
 	if !config.LoopbackOnly(ln.Addr().String()) {
 		// Worth saying every time: Hearth has no login, and from here on
 		// every access port is as open as this one.
@@ -581,14 +589,24 @@ the response is written; keep it open instead, e.g.
 
 func newAgentDocsCmd(cfg *config.Config) *cobra.Command {
 	var topic string
+	var syncLocal bool
 	cmd := &cobra.Command{
-		Use:   "agent-docs [--topic <topic>]",
+		Use:   "agent-docs [--topic <topic>] [--sync]",
 		Short: "Print the conventions to paste into AGENTS.md or an agent skill, whole or one topic",
 		Long: `Print the agent conventions. Without --topic the whole document comes out;
 with --topic one section: publish, notify, layout, widgets, checks, preview,
-official, tasks or integrations. An unknown topic returns an error listing valid topics.`,
+official, tasks or integrations. An unknown topic returns an error listing valid topics.
+With --sync, write the embedded agent.md reference to <data-dir>/docs/agent.md.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if syncLocal {
+				path, err := service.SyncLocalDocs(cfg.DataDir)
+				if err != nil {
+					return herr.Wrap(err, "sync_failed", "cannot sync local agent docs", "check that --data-dir is writable")
+				}
+				_, err = fmt.Fprintln(cmd.OutOrStdout(), path)
+				return err
+			}
 			out, err := agentDocsFor(cmd.Context(), *cfg, topic)
 			if err != nil {
 				return err
@@ -598,6 +616,7 @@ official, tasks or integrations. An unknown topic returns an error listing valid
 		},
 	}
 	cmd.Flags().StringVar(&topic, "topic", "", "one section: publish, notify, layout, widgets, checks, preview, official, tasks or integrations")
+	cmd.Flags().BoolVar(&syncLocal, "sync", false, "write the embedded agent.md reference to <data-dir>/docs/agent.md")
 	return cmd
 }
 

@@ -321,7 +321,7 @@ func TestMCPXiaomusicWidgetNoFakeApp(t *testing.T) {
 		t.Fatalf("app_context: err=%v res=%s", err, text(t, ctxRes))
 	}
 	ctxText := text(t, ctxRes)
-	if !strings.Contains(ctxText, "task open app-58090 --task adapt") {
+	if !strings.Contains(ctxText, "HT1-A0-") || !strings.Contains(ctxText, "task_open(ticket=") {
 		t.Fatalf("app_context prompt is not the task hand-off: %s", ctxText)
 	}
 

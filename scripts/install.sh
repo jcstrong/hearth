@@ -451,8 +451,9 @@ service_failed() {
 }
 
 if [ "$NO_SERVICE" = 1 ]; then
+  "$BIN" agent-docs --sync >/dev/null 2>&1 || true
   printf '%s\n' "没有装成服务（--no-service）"
-  printf '  %s\n' "手动启动:      hearth serve" "装成服务:      hearth service install"
+  printf '  %s\n' "手动启动:      hearth serve" "装成服务:      hearth service install" "Agent 文档:    ${HEARTH_DATA_DIR:-$HOME/.local/share/hearth}/docs/agent.md"
   if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet hearth.service 2>/dev/null; then
     note "hearth.service 还在运行原来的版本。要它换成刚放的二进制：systemctl --user restart hearth.service"
   fi

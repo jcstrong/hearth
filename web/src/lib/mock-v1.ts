@@ -761,44 +761,161 @@ export const ICONLIB_EXTRA = ['plex', 'paperless-ngx', 'calibre-web', 'grafana',
  * and pinned against the contract fixture in contract.test.ts.
  */
 export const MOCK_AGENT_EXE = '/usr/local/bin/hearth'
+const AGENT_DOC_LOCAL_PATH = '~/.local/share/hearth/docs/agent.md'
+const AGENT_DOC_SITE_URL = 'https://gethearth.pages.dev/docs/agent.md'
+const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-export type AgentPromptTask = 'widget' | 'preview' | 'adapt'
+const crcTable = (() => {
+  const table = new Uint32Array(256)
+  for (let i = 0; i < 256; i++) {
+    let c = i
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    }
+    table[i] = c >>> 0
+  }
+  return table
+})()
+
+function crc32IEEE(text: string): number {
+  const bytes = new TextEncoder().encode(text)
+  let crc = 0xffffffff
+  for (let i = 0; i < bytes.length; i++) {
+    crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function crc20Base32(text: string): string {
+  const v = crc32IEEE(text) & 0xfffff
+  return (
+    CROCKFORD_ALPHABET[(v >>> 15) & 31] +
+    CROCKFORD_ALPHABET[(v >>> 10) & 31] +
+    CROCKFORD_ALPHABET[(v >>> 5) & 31] +
+    CROCKFORD_ALPHABET[v & 31]
+  )
+}
+
+function encodeCrockfordBase32(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let bits = 0
+  let value = 0
+  let out = ''
+  for (let i = 0; i < bytes.length; i++) {
+    value = (value << 8) | bytes[i]
+    bits += 8
+    while (bits >= 5) {
+      out += CROCKFORD_ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) {
+    out += CROCKFORD_ALPHABET[(value << (5 - bits)) & 31]
+  }
+  return out
+}
+
+export type AgentPromptTask = 'widget' | 'preview' | 'adapt' | 'icon'
+
+export interface AgentIconPromptContext {
+  kind?: string
+  iconSummary?: string
+  description?: string
+}
+
+export function encodeMockTicket(task: AgentPromptTask | 'publish', appId: string, size?: string): string {
+  const inst = crc20Base32(HOSTNAME)
+  let ks: string
+  if (task === 'widget') {
+    const sz = size === undefined || size === '' || size === 'icon' ? 'm' : size.toLowerCase()
+    const sChar = sz === 's' ? 'S' : sz === 'l' ? 'L' : sz === 'xl' ? 'X' : 'M'
+    ks = `W${sChar}`
+  } else if (task === 'preview') {
+    ks = 'P0'
+  } else if (task === 'icon') {
+    ks = 'I0'
+  } else if (task === 'publish') {
+    ks = 'N0'
+  } else {
+    ks = 'A0'
+  }
+  const payload =
+    task === 'publish' ? `HT1-${ks}-${inst}` : `HT1-${ks}-${inst}-${encodeCrockfordBase32(appId)}`
+  return `${payload}-${crc20Base32(payload)}`
+}
+
+function mockKindLabel(kind?: string): string {
+  if (kind === 'service') return '本机服务'
+  if (kind === 'static') return '静态站点'
+  if (kind === 'builtin') return '官方应用'
+  return '链接应用'
+}
+
+function truncatePromptDesc(s: string | undefined, maxRunes: number): string {
+  const clean = (s ?? '').trim().replace(/\s+/g, ' ')
+  if (!clean) return ''
+  const chars = Array.from(clean)
+  return chars.length <= maxRunes ? clean : `${chars.slice(0, maxRunes).join('')}…`
+}
 
 /** The text an entry point copies for one task on one app, as the server writes it. */
-export function agentPromptText(appId: string, name: string, task: AgentPromptTask, size?: string): string {
-  let title: string
-  let open: string
-  let mcpCall: string
+export function agentPromptText(
+  appId: string,
+  name: string,
+  task: AgentPromptTask,
+  size?: string,
+  iconCtx?: AgentIconPromptContext,
+): string {
+  const sz = size === undefined || size === '' || size === 'icon' ? 'm' : size
+  const ticket = encodeMockTicket(task, appId, sz)
+  if (task === 'icon') {
+    const kind = mockKindLabel(iconCtx?.kind)
+    const iconSummary = iconCtx?.iconSummary || `默认首字「${Array.from(name.trim())[0] ?? 'A'}」`
+    const desc = truncatePromptDesc(iconCtx?.description, 60)
+    const info =
+      `应用信息：app_id=${appId} ｜ 类型=${kind} ｜ 当前图标=${iconSummary}` + (desc ? ` ｜ 说明=${desc}` : '')
+    return [
+      `【Hearth 任务】${ticket}（为「${name}」制作应用图标）`,
+      info,
+      `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(ticket)})\` 或 CLI 运行 \`${MOCK_AGENT_EXE} task open ${ticket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
+      '',
+      '图标需求（可按需填写或删去）：',
+      '- 风格偏好（极简几何 / 品牌徽标 / 扁平微质感 / 线条图标）：',
+      '- 主色调或元素联想：',
+      '- 暗色与单色适配（默认同步提供暗色/单色变体）：',
+    ].join('\n')
+  }
+  let header: string
+  let template: string[]
   if (task === 'widget') {
-    const sz = size === undefined || size === '' ? 'm' : size
-    title = `【Hearth 任务】为应用「${name}」（${appId}）制作 ${sz.toUpperCase()} 尺寸主屏组件`
-    open = `task open ${appId} --task widget --size ${sz}`
-    mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="widget", size=${JSON.stringify(sz)})`
+    header = `【Hearth 任务】${ticket}（为「${name}」制作 ${sz.toUpperCase()} 尺寸主屏组件）`
+    template = [
+      '我的需求（可按需填写或删去）：',
+      '- 展示内容：',
+      '- 样式偏好：',
+      '- 数据来源/刷新频率：',
+    ]
   } else if (task === 'preview') {
-    title = `【Hearth 任务】为应用「${name}」（${appId}）制作交互预览页`
-    open = `task open ${appId} --task preview`
-    mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="preview")`
+    header = `【Hearth 任务】${ticket}（为「${name}」制作交互预览页）`
+    template = [
+      '我的需求（可按需填写或删去）：',
+      '- 展示与交互功能：',
+      '- 排版与画幅（竖向/横向）：',
+      '- 参考样式（如复用现有组件）：',
+    ]
   } else {
-    title = `【Hearth 任务】为应用「${name}」（${appId}）评估或完善组件与预览`
-    open = `task open ${appId} --task adapt`
-    mcpCall = `task_open(app_id=${JSON.stringify(appId)}, task="adapt")`
+    header = `【Hearth 任务】${ticket}（评估或完善「${name}」）`
+    template = [
+      '我的需求（可按需填写或删去）：',
+      '- 目标（组件 / 交互预览 / 数据来源 / 通知）：',
+      '- 具体要求：',
+    ]
   }
   return [
-    title,
+    header,
+    `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(ticket)})\` 或 CLI 运行 \`${MOCK_AGENT_EXE} task open ${ticket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
     '',
-    '请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：',
-    '',
-    '1. 选通入口并打开任务单（按优先级三选一）：',
-    `   - 已挂载 MCP（存在 \`mcp__hearth__*\` 工具）：直接调用 \`${mcpCall}\`。`,
-    `   - 宿主机本机 CLI：直接运行 \`${MOCK_AGENT_EXE} ${open}\`。`,
-    `   - 跨机 SSH：先静默探测已有 \`~/.ssh/config\`（优先 \`Host hearth\`）或 Tailscale SSH：\`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true\`。接通后将该别名或 \`user@host\` 作为 \`<target>\`，挂载跨机 MCP（\`claude mcp add hearth -- ssh <target> ${MOCK_AGENT_EXE} mcp\`）或执行 \`ssh <target> ${MOCK_AGENT_EXE} ${open}\`。若未免密接通，严禁在对话中索要服务器密码：仅询问 \`<user>@<host>\`，按需生成 \`~/.ssh/id_ed25519\` 并在 \`~/.ssh/config\` 追加 \`Host hearth\` 块（此后 \`<target>\` 即为 \`hearth\`），只给我一行 \`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>\` 在本地终端执行，确认后复测继续。`,
-    '',
-    '2. 严格遵循任务单闭环交付：',
-    '   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。',
-    '   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。',
-    '   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。',
-    '',
-    '我的需求：',
+    ...template,
   ].join('\n')
 }
 
@@ -812,26 +929,7 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
   const mcpLocal = `claude mcp add hearth -- ${exe} mcp`
   const mcpSSH = `claude mcp add hearth -- ssh hearth ${exe} mcp`
   const skillCmd = `${exe} skill`
-  const hostBlock = [
-    `- 宿主机：${name}（${host}）`,
-    `- 局域网地址：${lanUrl}`,
-    `- 远程 HTTPS 地址（Tailscale）：${remoteUrl}`,
-    `- Hearth 二进制路径：${exe}`,
-  ].join('\n')
-  const sshSelfHeal = [
-    `1. 确认本机或已挂载通道：若已存在 \`mcp__hearth__*\` 工具，或你就在这台宿主机本机运行（可执行 \`${exe}\`），直接跳至第 4 步。`,
-    '2. 跨机静默探测：若你在我的个人电脑上，先探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，直接执行第 4 步。',
-    '3. 免密自愈（**严禁在对话中索要服务器密码或明文密码登录**）：',
-    '   - 若未知目标地址，仅向我询问 `<user>@<host>`；',
-    '   - 检查 `~/.ssh/id_ed25519.pub`，缺失则执行 `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；',
-    '   - 在 `~/.ssh/config` 追加 `Host hearth` 配置块（`HostName`、`User`、`IdentityFile ~/.ssh/id_ed25519`，此后 `<target>` 即为 `hearth`）；',
-    '   - 只给我唯一一行命令在本地终端执行：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；',
-    '   - 等我确认后，复测 `ssh -o BatchMode=yes hearth true`。',
-    '4. 挂载 MCP 并自检：',
-    `   - 宿主机本机：\`${mcpLocal}\``,
-    `   - 跨机 SSH：\`claude mcp add hearth -- ssh <target> ${exe} mcp\``,
-    `   完成后调用一次 \`app_list\`（或 \`${exe} app list\`）确认接入就绪并向我汇报。`,
-  ].join('\n')
+  const publishTicket = encodeMockTicket('publish', '')
 
   return {
     hostname: host,
@@ -843,34 +941,24 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
     mcp_command_ssh: mcpSSH,
     skill_command: skillCmd,
     connect_prompt: [
-      '【Hearth 接入】连接我的个人主屏与应用运行底座',
+      `【Hearth 接入】连接我的 Hearth（${name} / ${host}）`,
+      `- 宿主机地址：${lanUrl} ｜ 远程：${remoteUrl}`,
+      `- 二进制路径：${exe}`,
+      `- 接入规范：本地 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
       '',
-      '请连接到我的 Hearth，后续我让你开发个人网页、巡检看板或小工具时，均默认托管到这台主机上。',
-      '',
-      '宿主机信息：',
-      hostBlock,
-      '',
-      '接入与自检步骤：',
-      sshSelfHeal,
+      '请按上述文档完成免密连接（跨机走 SSH 免密自愈，严禁索要密码）、挂载 Hearth MCP 并持久化 Skill，完成后调用 `app_list` 向我确认就绪。',
     ].join('\n'),
     publish_prompt: [
-      '【Hearth 任务】构建并发布一个自建网页应用',
+      `【Hearth 任务】${publishTicket}（新建并发布网页应用）`,
+      `宿主机：${name}（${host}）｜ 地址：${lanUrl} ｜ 远程：${remoteUrl}`,
+      `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(publishTicket)})\` 或 CLI 运行 \`${exe} task open ${publishTicket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
       '',
-      '宿主机信息：',
-      hostBlock,
-      '',
-      '一、选通接入通道',
-      sshSelfHeal,
-      '',
-      '二、构建与发布规范',
-      '- 协作要求：先简短确认需求和方案再动手，不要联网搜 Hearth 或翻 Hearth 源码。',
-      `- 托管方式：静态站点在宿主机生成目录后调用 \`app_publish\`（\`static_path\` 须为宿主机绝对路径）或 \`${exe} app publish --static <宿主机目录> --name "<名称>" --agent <agent名>\`；带后端服务仅监听 \`127.0.0.1:<port>\`，配置宿主机 systemd 常驻后调用 \`app_publish\` 或 \`${exe} app publish --port <port> --name "<名称>" --agent <agent名>\` 发布。`,
-      '- 完整建档：发布时一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有 systemd 单元）、`icon` 及 `integrations`（支持 `api` / `cli` / `local` 三类数据来源）。',
-      '- 预览地址：`preview_url` 统一填本机 `local_url`（`http://127.0.0.1:<port>/`），禁止写死 `lan_url` 或 `remote_url`（Hearth 会按局域网 HTTP 与 Tailscale HTTPS 自动重写）；若启用 `--no-expose`，改用 `widget_set --as-preview` 制作同源预览页。',
-      '- 伴生卡片：顺手为新应用配一张主屏组件（优先用 `source=template` 的 `metric` / `list` / `status`；需定制排版时严格走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check` 闭环）。',
-      '- 通知与有状态提醒：若应用涉及**到期续期、阈值告警或慢任务**，主动用具体默认方案询问一次是否接入 Hearth 通知（纯计算/静态工具免问）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本机 `127.0.0.1` 轻量守护服务（共享本地状态文件 + `/api/hearth/summary` + 同进程定时检查），严禁在客户端电脑建定时任务；发信优先用宿主机 `hearth notify send --app <id> --dedupe-key <key>`，传入相对 `url`（如 `/?renew=1`），并在 `notify_note` 写明触发规则。',
-      '',
-      '我想做的应用：',
+      '我想做的应用（可按需填写或删去）：',
+      '- 名称与用途：',
+      '- 核心功能：',
+      '- 界面样式与主屏卡片（风格、是否要 S/M/L/XL 卡片）：',
+      '- 数据来源（API / CLI / 本地文件，无则留空）：',
+      '- 是否需要手机提醒（触发条件，不需要可留空）：',
     ].join('\n'),
   }
 }

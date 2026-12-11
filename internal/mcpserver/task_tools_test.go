@@ -294,3 +294,68 @@ func TestServerInstructions(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskOpenTicketAndPublishTool(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	seedTaskApp(t, st)
+	svc := service.New(service.Deps{
+		Store:    st,
+		Tailnet:  &memTailnet{raw: "{}"},
+		Prober:   prober{},
+		Hostname: func() string { return "box" },
+	})
+	srv := New(Static(svc))
+	ct, stt := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, stt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+
+	inst := service.TicketInstanceCode("box")
+	wt, err := service.EncodeTicket(service.Ticket{Task: service.TaskWidget, Size: uikit.SizeM, Instance: inst, AppID: "weather"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "task_open",
+		Arguments: map[string]any{"ticket": wt},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("task_open(ticket) failed: %s", text(t, res))
+	}
+	if out := text(t, res); !strings.Contains(out, wt) || !strings.Contains(out, `"app":"weather"`) {
+		t.Fatalf("task_open(ticket) output = %s", out)
+	}
+
+	pt, err := service.EncodeTicket(service.Ticket{Task: service.TaskPublish, Instance: inst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "task_open",
+		Arguments: map[string]any{"ticket": pt},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res2.IsError {
+		t.Fatalf("task_open(publish ticket) failed: %s", text(t, res2))
+	}
+	if out := text(t, res2); !strings.Contains(out, `"task":"publish"`) || !strings.Contains(out, "新建并发布网页应用") {
+		t.Fatalf("task_open(publish ticket) output = %s", out)
+	}
+}

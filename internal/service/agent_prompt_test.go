@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ func goldenPromptSvc(t *testing.T) (*UIService, *store.Store) {
 	t.Helper()
 	svc, st := newUITest(t)
 	svc.d.SelfExe = "/usr/local/bin/hearth"
+	svc.d.Hostname = func() string { return "box" }
 	seedV1App(t, st, store.App{
 		ID: "ss-node-manager", HostID: "local", Name: "SS Node Manager", Kind: "link", Owner: "user",
 		Source: "manual", Status: "active", URL: "http://192.168.1.10:8333/", CreatedAt: 1, UpdatedAt: 1,
@@ -25,54 +27,60 @@ func goldenPromptSvc(t *testing.T) (*UIService, *store.Store) {
 
 func TestAgentPromptGolden(t *testing.T) {
 	svc, _ := goldenPromptSvc(t)
+	inst := TicketInstanceCode("box")
 
+	widgetTicket, err := EncodeTicket(Ticket{Task: TaskWidget, Size: uikit.SizeM, Instance: inst, AppID: "ss-node-manager"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	widget, err := svc.AgentPrompt(bg, "ss-node-manager", TaskWidget, uikit.SizeM)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantWidget := "【Hearth 任务】为应用「SS Node Manager」（ss-node-manager）制作 M 尺寸主屏组件\n" +
-		"\n" +
-		"请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：\n" +
-		"\n" +
-		"1. 选通入口并打开任务单（按优先级三选一）：\n" +
-		"   - 已挂载 MCP（存在 `mcp__hearth__*` 工具）：直接调用 `task_open(app_id=\"ss-node-manager\", task=\"widget\", size=\"m\")`。\n" +
-		"   - 宿主机本机 CLI：直接运行 `/usr/local/bin/hearth task open ss-node-manager --task widget --size m`。\n" +
-		"   - 跨机 SSH：先静默探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，挂载跨机 MCP（`claude mcp add hearth -- ssh <target> /usr/local/bin/hearth mcp`）或执行 `ssh <target> /usr/local/bin/hearth task open ss-node-manager --task widget --size m`。若未免密接通，严禁在对话中索要服务器密码：仅询问 `<user>@<host>`，按需生成 `~/.ssh/id_ed25519` 并在 `~/.ssh/config` 追加 `Host hearth` 块（此后 `<target>` 即为 `hearth`），只给我一行 `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>` 在本地终端执行，确认后复测继续。\n" +
-		"\n" +
-		"2. 严格遵循任务单闭环交付：\n" +
-		"   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。\n" +
-		"   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。\n" +
-		"   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。\n" +
-		"\n" +
-		"我的需求："
+	wantWidget := fmt.Sprintf("【Hearth 任务】%s（为「SS Node Manager」制作 M 尺寸主屏组件）\n"+
+		"执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `/usr/local/bin/hearth task open %s`（未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md）。\n\n"+
+		"我的需求（可按需填写或删去）：\n"+
+		"- 展示内容：\n"+
+		"- 样式偏好：\n"+
+		"- 数据来源/刷新频率：", widgetTicket, widgetTicket, widgetTicket)
 	if widget != wantWidget {
 		t.Fatalf("widget prompt mismatch:\n%q\nwant:\n%q", widget, wantWidget)
 	}
+	if tk, err := ParseTicket(widgetTicket); err != nil || tk.AppID != "ss-node-manager" || tk.Task != TaskWidget || tk.Size != uikit.SizeM {
+		t.Fatalf("ParseTicket(%q) = %+v, %v", widgetTicket, tk, err)
+	}
 
+	previewTicket, err := EncodeTicket(Ticket{Task: TaskPreview, Instance: inst, AppID: "ss-node-manager"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	preview, err := svc.AgentPrompt(bg, "ss-node-manager", TaskPreview, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPreview := strings.Replace(wantWidget,
-		"制作 M 尺寸主屏组件", "制作交互预览页", 1)
-	wantPreview = strings.ReplaceAll(wantPreview,
-		`task_open(app_id="ss-node-manager", task="widget", size="m")`, `task_open(app_id="ss-node-manager", task="preview")`)
-	wantPreview = strings.ReplaceAll(wantPreview,
-		"task open ss-node-manager --task widget --size m", "task open ss-node-manager --task preview")
+	wantPreview := fmt.Sprintf("【Hearth 任务】%s（为「SS Node Manager」制作交互预览页）\n"+
+		"执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `/usr/local/bin/hearth task open %s`（未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md）。\n\n"+
+		"我的需求（可按需填写或删去）：\n"+
+		"- 展示与交互功能：\n"+
+		"- 排版与画幅（竖向/横向）：\n"+
+		"- 参考样式（如复用现有组件）：", previewTicket, previewTicket, previewTicket)
 	if preview != wantPreview {
 		t.Fatalf("preview prompt mismatch:\n%q\nwant:\n%q", preview, wantPreview)
 	}
 
+	adaptTicket, err := EncodeTicket(Ticket{Task: TaskAdapt, Instance: inst, AppID: "ss-node-manager"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapt, err := svc.AgentPrompt(bg, "ss-node-manager", TaskAdapt, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantAdapt := strings.Replace(wantWidget,
-		"制作 M 尺寸主屏组件", "评估或完善组件与预览", 1)
-	wantAdapt = strings.ReplaceAll(wantAdapt,
-		`task_open(app_id="ss-node-manager", task="widget", size="m")`, `task_open(app_id="ss-node-manager", task="adapt")`)
-	wantAdapt = strings.ReplaceAll(wantAdapt,
-		"task open ss-node-manager --task widget --size m", "task open ss-node-manager --task adapt")
+	wantAdapt := fmt.Sprintf("【Hearth 任务】%s（评估或完善「SS Node Manager」）\n"+
+		"执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `/usr/local/bin/hearth task open %s`（未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md）。\n\n"+
+		"我的需求（可按需填写或删去）：\n"+
+		"- 目标（组件 / 交互预览 / 数据来源 / 通知）：\n"+
+		"- 具体要求：", adaptTicket, adaptTicket, adaptTicket)
 	if adapt != wantAdapt {
 		t.Fatalf("adapt prompt mismatch:\n%q\nwant:\n%q", adapt, wantAdapt)
 	}
@@ -88,7 +96,7 @@ func TestAgentPromptDefaultsAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, err := svc.AgentPrompt(ctx, "ss-node-manager", TaskWidget, "")
-	if err != nil || !strings.Contains(p, "--size m") {
+	if err != nil || !strings.Contains(p, "制作 M 尺寸主屏组件") || !strings.Contains(p, "HT1-WM-") {
 		t.Fatalf("default size = %q, %v", p, err)
 	}
 	if _, err := svc.AgentPrompt(ctx, "ss-node-manager", "other", ""); errCode(err) != "invalid_argument" {
@@ -99,5 +107,21 @@ func TestAgentPromptDefaultsAndErrors(t *testing.T) {
 	}
 	if _, err := svc.AgentPrompt(ctx, "nope", TaskAdapt, ""); errCode(err) != "app_not_found" {
 		t.Fatalf("unknown app: %v", err)
+	}
+
+	iconPrompt, err := svc.AgentPrompt(ctx, "ss-node-manager", TaskIcon, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"HT1-I0-",
+		"为「SS Node Manager」制作应用图标",
+		"app_id=ss-node-manager",
+		"当前图标=默认首字「S」",
+		"图标需求（可按需填写或删去）：",
+	} {
+		if !strings.Contains(iconPrompt, want) {
+			t.Fatalf("icon prompt missing %q:\n%s", want, iconPrompt)
+		}
 	}
 }

@@ -409,6 +409,10 @@ test('mock agent prompt matches the Go contract fixture word for word', async ()
   const name = '进京证管家'
   assert.equal(agentPromptText('jjz', name, 'adapt'), agentPromptFixture.adapt)
   assert.equal(agentPromptText('jjz', name, 'widget', 'm'), agentPromptFixture.widget_m)
+  assert.equal(
+    agentPromptText('jjz', name, 'icon', undefined, { kind: 'service', iconSummary: '默认首字「进」' }),
+    agentPromptFixture.icon,
+  )
 
   // The mock route answers the same text the real endpoint does.
   const r = await mockRequest('GET', '/api/apps/jjz/agent-prompt?task=widget&size=m')
@@ -438,21 +442,15 @@ test('contract: mock GET /api/agent/connect returns AgentConnectInfo', async () 
   ]) {
     assert.ok(typeof info[key] === 'string' && info[key].length > 0, `expected non-empty ${key}`)
   }
-  assert.ok(info.connect_prompt.includes('ssh-copy-id'))
-  assert.ok(info.connect_prompt.includes('BatchMode=yes'))
-  assert.ok(info.connect_prompt.includes('Host hearth'))
-  assert.ok(info.connect_prompt.includes(info.mcp_command_local))
-  // The prompts name the target that answered the probe, never a hard-coded alias;
-  // the ready-made command keeps `hearth`, for the alias the skill creates.
-  assert.ok(info.connect_prompt.includes('claude mcp add hearth -- ssh <target> '))
-  assert.ok(!info.connect_prompt.includes('-- ssh hearth '))
+  assert.ok(info.connect_prompt.includes('~/.local/share/hearth/docs/agent.md'))
+  assert.ok(info.connect_prompt.includes('https://gethearth.pages.dev/docs/agent.md'))
+  assert.ok(info.connect_prompt.includes('严禁索要密码'))
+  assert.ok(info.connect_prompt.includes('app_list'))
   assert.ok(info.mcp_command_ssh.includes('-- ssh hearth '))
-  assert.ok(info.publish_prompt.includes('local_url'))
-  assert.ok(info.publish_prompt.includes('widget_set --as-preview'))
-  assert.ok(info.publish_prompt.includes('service_unit'))
-  assert.ok(info.publish_prompt.includes('hearth notify send --app <id> --dedupe-key <key>'))
-  assert.ok(info.publish_prompt.includes('notify_note'))
-  assert.ok(info.publish_prompt.includes('先简短确认需求和方案再动手，不要联网搜 Hearth 或翻 Hearth 源码'))
+  assert.ok(info.publish_prompt.includes('HT1-N0-'))
+  assert.ok(info.publish_prompt.includes('task_open(ticket='))
+  assert.ok(info.publish_prompt.includes('我想做的应用（可按需填写或删去）：'))
+  assert.ok(info.publish_prompt.includes('是否需要手机提醒'))
 })
 
 test('contract: mock integrations support cli/local and block proxy for non-api', async () => {

@@ -64,7 +64,7 @@ jobs:
 
       - name: gofmt
         run: |
-          files=$(gofmt -l cmd internal web/embed.go)
+          files=$(gofmt -l cmd internal web/embed.go site/embed.go)
           test -z "$files" || { printf 'not formatted with gofmt:\n%s\n' "$files"; exit 1; }
 
       - name: Go vet

@@ -344,3 +344,95 @@ func TestAgentTaskOpenInjectsLintAndOverflowStatus(t *testing.T) {
 		t.Fatalf("preview task_open missing preview layout rule:\n%s", prevRes.Text)
 	}
 }
+
+func TestAgentTaskOpenAndCheckWithTickets(t *testing.T) {
+	svc, st := newUITest(t)
+	svc.d.DataDir = t.TempDir()
+	svc.d.SelfExe = "/usr/local/bin/hearth"
+	svc.d.Hostname = func() string { return "box" }
+	ctx := context.Background()
+
+	seedV1App(t, st, store.App{
+		ID: "weather", HostID: "local", Name: "天气", Kind: "link", Source: "link",
+		Owner: "user", Status: "active", URL: "http://192.168.1.10:8080/", LocalURL: "http://127.0.0.1:8080/",
+		CreatedAt: 1, UpdatedAt: 1,
+	})
+	if _, err := svc.UpsertWidget(ctx, AgentActor("openclaw"), "weather", WidgetUpsertRequest{
+		Name: "status-m", Source: "page", Sizes: []uikit.Size{uikit.SizeM}, Refresh: 60,
+		HTML: "<!doctype html><html><head><style>.w{display:flex;color:var(--t1);min-width:0}</style></head><body><div class=\"w\">ok</div></body></html>",
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	inst := TicketInstanceCode("box")
+	wt, err := EncodeTicket(Ticket{Task: TaskWidget, Size: uikit.SizeM, Instance: inst, AppID: "weather"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.AgentTaskOpenTicket(ctx, wt, "mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Ticket != wt || res.App != "weather" || res.Task != TaskWidget || res.Size != "m" {
+		t.Fatalf("ticket open result = %+v", res)
+	}
+	if !strings.Contains(res.Text, "app_id: weather") {
+		t.Fatalf("ticket open text missing app_id:\n%s", res.Text)
+	}
+
+	// Wrong instance code -> ticket_wrong_instance
+	otherInst := TicketInstanceCode("other-host")
+	wrongTicket, err := EncodeTicket(Ticket{Task: TaskWidget, Size: uikit.SizeM, Instance: otherInst, AppID: "weather"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AgentTaskOpenTicket(ctx, wrongTicket, "cli"); errCode(err) != "ticket_wrong_instance" {
+		t.Fatalf("wrong instance err = %v", err)
+	}
+
+	// Corrupt ticket -> invalid_ticket
+	if _, err := svc.AgentTaskOpen(ctx, "HT1-WM-0000-0000-0000", "", "", "cli"); errCode(err) != "invalid_ticket" {
+		t.Fatalf("corrupt ticket err = %v", err)
+	}
+
+	// Publish ticket -> host facts + existing app/port list + publish rules
+	pt, err := EncodeTicket(Ticket{Task: TaskPublish, Instance: inst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pubRes, err := svc.AgentTaskOpen(ctx, pt, "", "", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"新建并发布网页应用", "已有应用 ID（勿重名）：weather", "已登记本机端口（请避开）：8080", "127.0.0.1:<port>"} {
+		if !strings.Contains(pubRes.Text, want) {
+			t.Fatalf("publish briefing missing %q:\n%s", want, pubRes.Text)
+		}
+	}
+
+	// TaskCheck accepts widget ticket and rejects publish ticket
+	if _, err := svc.AgentTaskCheck(ctx, wt, "status-m"); err != nil {
+		t.Fatalf("AgentTaskCheck with ticket: %v", err)
+	}
+	if _, err := svc.AgentTaskCheck(ctx, pt, "status-m"); errCode(err) != "invalid_argument" {
+		t.Fatalf("AgentTaskCheck with publish ticket err = %v", err)
+	}
+
+	// Icon ticket -> current icon/theme facts + SVG/appearance instructions
+	it, err := EncodeTicket(Ticket{Task: TaskIcon, Instance: inst, AppID: "weather"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iconRes, err := svc.AgentTaskOpen(ctx, it, "", "", "mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if iconRes.Task != TaskIcon || iconRes.App != "weather" || iconRes.Ticket != it {
+		t.Fatalf("icon ticket open result = %+v", iconRes)
+	}
+	for _, want := range []string{"制作并设置应用图标", "当前图标：", "当前主屏主题：", "64 KB", "app_set_appearance("} {
+		if !strings.Contains(iconRes.Text, want) {
+			t.Fatalf("icon briefing missing %q:\n%s", want, iconRes.Text)
+		}
+	}
+}

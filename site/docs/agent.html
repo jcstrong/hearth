@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 接入与开发指南 — Hearth 文档</title>
+<meta name="description" content="Hearth BYOA Agent 接入机制、HT1 任务编码与极简提示词模板、五步验收闭环以及本地与在线 agent.md 文档同步说明。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="docs.css">
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="../#screen">主屏</a>
+      <a href="../#devices">多端</a>
+      <a href="../#agent">Agent</a>
+      <a href="./" aria-current="page">文档</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
+        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="文档导航">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">文档目录</span>
+      <a href="./">快速开始</a>
+      <a href="features.html">功能详解</a>
+      <a href="agent.html" aria-current="page">Agent 指南</a>
+      <a href="faq.html">边界与 FAQ</a>
+    </nav>
+    <div class="doc-schemes">
+      <span class="doc-nav-label">配色</span>
+      <div class="schemes" role="group" aria-label="配色">
+        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
+        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
+        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
+        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">文档 · 03</p>
+    <h1>Agent 接入与开发指南</h1>
+    <p class="doc-lede">Hearth 围绕 <strong>BYOA（Bring Your Own Agent）</strong> 设计：不内置大模型，也不绑定 API Key，把固定流程收口进确定性的 MCP 与 CLI 工具。</p>
+
+    <div class="doc-actions">
+      <a class="btn btn-sm btn-primary" href="agent.md">查看 Agent 纯文本规范（agent.md）</a>
+      <a class="btn btn-sm" href="../skill.md">查看安装技能（skill.md）</a>
+    </div>
+
+    <h2>1. 任务编码（<code>HT1-...</code>）与极简提示词</h2>
+    <p>在 Hearth 界面复制任何「让 Agent 做组件 / 交互预览 / 发布应用」的指令时，后端会生成一个带校验位的无状态任务票据 <code>HT1-...</code>：</p>
+    <ul>
+      <li><strong>提示词只做定位与需求模板</strong>：复制出来只有几行——携带 <code>HT1-...</code> 票据、<code>task_open</code> 入口与参考文档路径，主体位置留给「展示内容 / 样式偏好 / 数据来源 / 手机提醒」等结构化提示，方便你按需填写或删减。</li>
+      <li><strong>实时事实由服务端下发</strong>：Agent 收到票据后，第一步调用 <code>task_open(ticket="HT1-...")</code>（或 <code>hearth task open HT1-...</code>），即可拿到最新应用档案、端口/代理状态、规范红线与可执行步骤。</li>
+      <li><strong>实例指纹防贴错主机</strong>：票据内含当前 Hearth 实例指纹，若误贴到另一台主机，会明确报 <code>ticket_wrong_instance</code> 而非盲猜。</li>
+    </ul>
+
+    <h2>2. 本地与在线 Agent 文档自动同步</h2>
+    <p><code>site/docs/agent.md</code> 是 Agent 规范的唯一数据源（SSOT）：</p>
+    <ul>
+      <li><strong>在线访问</strong>：位于 <code>https://gethearth.pages.dev/docs/agent.md</code>，供跨机或尚未安装 Hearth 的 Agent 查阅。</li>
+      <li><strong>本地自动同步</strong>：<code>hearth</code> 二进制内嵌了同一份 <code>agent.md</code>，在 <code>hearth service install</code>、<code>hearth serve</code> 启动或 <code>install.sh --no-service</code> 时会自动原子写入宿主机 <code>~/.local/share/hearth/docs/agent.md</code>（也可随时运行 <code>hearth agent-docs --sync</code> 手动同步）。</li>
+    </ul>
+
+    <h2>3. 五步验收闭环</h2>
+    <ol>
+      <li><code>task_open</code>：读取应用或宿主机实时事实、只读通道规则与当前任务步骤。</li>
+      <li><code>widget_scaffold</code>：生成对应尺寸或预览方向的 0 静态告警起步骨架。</li>
+      <li><code>widget_set(dry_run=true)</code>：先做静态预检（<code>widgetlint</code>），清零告警后再正式写入。</li>
+      <li><code>widget_shoot</code>：调用宿主机无头 Chrome/Chromium 渲染并回写溢出/空白实测（无 Chrome 时返回 <code>pending_browser</code>）。</li>
+      <li><code>task_check</code>：逐行输出静态检查、回环可达性、密钥与实测状态，输出 <code>PASS</code>（或仅剩需用户配合的等待项）即闭环交付。</li>
+    </ol>
+
+    <nav class="doc-pager" aria-label="上下篇">
+      <a class="btn btn-sm" href="features.html">← 功能详解</a>
+      <a class="btn btn-sm btn-primary" href="faq.html">下一篇：边界与 FAQ →</a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
+  <nav aria-label="文档">
+    <a href="./">快速开始</a>
+    <a href="features.html">功能详解</a>
+    <a href="agent.html">Agent 指南</a>
+    <a href="faq.html">边界与 FAQ</a>
+    <a href="https://github.com/jcstrong/hearth">GitHub</a>
+  </nav>
+</footer>
+
+<script src="docs.js"></script>
+</body>
+</html>

@@ -164,7 +164,7 @@ export const api = {
    * verbatim. task picks widget, preview or adapt; size only matters to
    * widget and defaults to m.
    */
-  agentPrompt: (id: string, task: 'widget' | 'preview' | 'adapt', size?: string): Promise<string> =>
+  agentPrompt: (id: string, task: 'widget' | 'preview' | 'adapt' | 'icon', size?: string): Promise<string> =>
     requestText('GET', `/api/apps/${enc(id)}/agent-prompt${query({ task, size })}`),
   setAppearance: (id: string, patch: AppearancePatch & { dry_run?: boolean }) =>
     appWrite(request<WriteResult<HomeApp>>('PUT', `/api/apps/${enc(id)}/appearance`, patch)),

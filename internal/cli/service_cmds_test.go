@@ -693,6 +693,7 @@ func TestServiceInstallRuns(t *testing.T) {
 		"  重新启动:    systemctl --user restart hearth\n" +
 		"  卸载:        hearth service uninstall\n" +
 		"  接入 Agent:  运行 hearth skill，或在网页「设置 › 通用」一键复制接入指令\n" +
+		"  Agent 文档:  " + service.LocalAgentDocPath(sampleDataDir) + "\n" +
 		"注意：" + service.LingerNote(false, "") + "\n" +
 		"注意：" + service.NoLoginWarning + "\n"
 	if out != want {

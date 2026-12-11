@@ -103,8 +103,8 @@ archive_ok() {
   fi
 }
 
-[ -f "$OUT/install.sh" ] && [ -f "$OUT/skill.md" ] || {
-  echo "site-check: $OUT 里没有 install.sh 或 skill.md，它不是 site-snapshot.sh 做的快照" >&2
+[ -f "$OUT/install.sh" ] && [ -f "$OUT/skill.md" ] && [ -f "$OUT/docs/agent.md" ] || {
+  echo "site-check: $OUT 里没有 install.sh、skill.md 或 docs/agent.md，它不是 site-snapshot.sh 做的快照" >&2
   exit 1
 }
 
@@ -113,9 +113,12 @@ same install.sh install.sh
 # must never happen is a page of HTML being handed out as the installer.
 not_page install.sh
 
-# An Agent reads the Skill as text, so there the type has to say so.
+# An Agent reads the Skill and agent.md as text, so there the type has to say so.
 same skill.md skill.md
 text skill.md text/
+same docs/agent.md docs/agent.md
+text docs/agent.md text/
+expected 200 docs/
 
 if [ -d "$OUT/releases/latest/download" ]; then
   for archive in "$OUT"/releases/latest/download/*.tar.gz; do

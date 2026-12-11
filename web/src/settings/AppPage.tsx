@@ -14,7 +14,7 @@ import { tierFor } from '../grid/device'
 import { openPreview } from '../home/keyboard'
 import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
-import { copyText } from '../lib/clipboard'
+import { copyAsyncText, copyText } from '../lib/clipboard'
 import { openApp } from '../lib/open'
 import type { AppContext, AppMetaPatch, HomeApp, Integration, IntegrationAuthKind, IntegrationKind, WidgetDecl, WidgetSize } from '../lib/types'
 import { servesSize, widgetFor } from '../lib/widget'
@@ -675,7 +675,7 @@ function AppPageBody({
                 <div className="st-tt">
                   <span className="st-nm">应用图标</span>
                 </div>
-                <div className="st-ds">支持上传、图标库或首字图标</div>
+                <div className="st-ds">支持图标库、上传、首字图标或让 Agent 创建</div>
               </div>
               <button
                 type="button"
@@ -694,6 +694,14 @@ function AppPageBody({
                 value={iconValue}
                 onChange={(srcRef) => {
                   void saveMeta({ icon: { src: srcRef } })
+                }}
+                onAgentCreate={() => {
+                  void copyAsyncText(() => api.agentPrompt(appId, 'icon'))
+                    .then(({ ok, text }) => {
+                      if (ok) showToast('已复制图标创建指令')
+                      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+                    })
+                    .catch(toastError)
                 }}
               />
             </div>

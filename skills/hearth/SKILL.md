@@ -62,7 +62,7 @@ Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行�
 
 为任何应用制作或修改组件与预览页时，**必须走完整验收闭环**，严禁跳过任务单手写 HTML，也严禁为挂载组件重复新建应用：
 
-1. **打开任务单**：调用 `task_open(app_id, task, size)`（或 `<hearth-bin> task open <app_id> --task widget|preview|adapt [--size s|m|l|xl]`），读取实时应用事实、只读代理规则与可执行步骤；适配存量应用时，顺手通过 `app_set_meta` 补齐缺失的档案字段（`description`、`workdir`、`service_unit`、`integrations`）。
+1. **打开任务单**：收到 `HT1-...` 任务票据时直接调用 `task_open(ticket="HT1-...")`（或 `<hearth-bin> task open HT1-...`）；也可直接传 `app_id`（`task_open(app_id, task, size)` 或 `<hearth-bin> task open <app_id> --task widget|preview|adapt|publish [--size s|m|l|xl]`），读取实时应用/宿主机事实、只读代理规则与可执行步骤；适配存量应用时，顺手通过 `app_set_meta` 补齐缺失的档案字段（`description`、`workdir`、`service_unit`、`integrations`）。完整 Agent 速查手册同步于宿主机 `~/.local/share/hearth/docs/agent.md`（在线：`https://gethearth.pages.dev/docs/agent.md`）。
 2. **模板优先**：常规指标、列表与状态展示优先采用 `source=template`（`metric` / `list` / `status`），零 HTML、零溢出。
 3. **自由页面开发（`source=page`）**：
    - 使用 `widget_scaffold` 生成对应尺寸或预览方向的 0 告警起步骨架；

@@ -32,7 +32,8 @@ func newContractServer(t *testing.T) (*store.Store, *service.Services, *httptest
 		Now:    func() time.Time { return clock },
 		// The agent prompt spells this out verbatim; pinned so the fixture
 		// and the mock's copy of the template stay comparable.
-		SelfExe: "/usr/local/bin/hearth",
+		SelfExe:  "/usr/local/bin/hearth",
+		Hostname: func() string { return "home-server" },
 	})
 	h := NewHandler(svc, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv := httptest.NewServer(h)

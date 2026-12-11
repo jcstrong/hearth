@@ -1,0 +1,275 @@
+/* Hearth docs layout on top of ../style.css tokens. Zero hardcoded colours. */
+
+.doc-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 36px;
+  padding-top: 32px;
+  padding-bottom: 64px;
+  align-items: start;
+}
+
+.doc-side {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.doc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.doc-nav-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0 10px 6px;
+}
+
+.doc-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: calc(var(--r) - 4px);
+  color: var(--t2);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.doc-nav a:hover {
+  background: var(--card-2);
+  color: var(--t1);
+}
+
+.doc-nav a[aria-current="page"] {
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--shadow);
+}
+
+.doc-schemes {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doc-schemes .schemes {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doc-main {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) + 4px);
+  padding: 36px 40px 44px;
+  box-shadow: var(--shadow);
+}
+
+.doc-main .kicker {
+  margin-bottom: 8px;
+}
+
+.doc-main h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+  color: var(--t1);
+}
+
+.doc-lede {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--t2);
+  margin: 0 0 28px;
+}
+
+.doc-main h2 {
+  font-size: 20px;
+  line-height: 1.35;
+  margin: 34px 0 12px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--t1);
+}
+
+.doc-main h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 22px 0 8px;
+  color: var(--t1);
+}
+
+.doc-main p,
+.doc-main li {
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--t2);
+}
+
+.doc-main p {
+  margin: 0 0 14px;
+}
+
+.doc-main ul,
+.doc-main ol {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.doc-main li + li {
+  margin-top: 6px;
+}
+
+.doc-main strong {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.doc-main a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.doc-main code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--card-2);
+  color: var(--t1);
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+
+.doc-main .code {
+  margin: 12px 0 18px;
+}
+
+.doc-main .code pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.doc-main .code code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.doc-callout {
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  margin: 16px 0 20px;
+}
+
+.doc-callout.warn {
+  border-left-color: var(--warn);
+}
+
+.doc-callout b {
+  display: block;
+  font-size: 14px;
+  color: var(--t1);
+  margin-bottom: 4px;
+}
+
+.doc-callout p:last-child {
+  margin-bottom: 0;
+}
+
+.doc-table-wrap {
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.doc-table th,
+.doc-table td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.doc-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-table th {
+  font-weight: 600;
+  color: var(--t1);
+  background: var(--card-2);
+}
+
+.doc-table td {
+  color: var(--t2);
+}
+
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+
+.doc-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.doc-pager a {
+  text-decoration: none;
+}
+
+@media (max-width: 860px) {
+  .doc-shell {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding-top: 20px;
+  }
+  .doc-side {
+    position: static;
+  }
+  .doc-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .doc-nav-label {
+    display: none;
+  }
+  .doc-main {
+    padding: 24px 20px 30px;
+  }
+}

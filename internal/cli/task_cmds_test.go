@@ -251,3 +251,29 @@ func TestHelpTextsMentionTaskFlow(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskOpenPublishAndTicket(t *testing.T) {
+	dir := seedTaskCLIApp(t)
+	pubOut, err := run(t, "task", "open", "--task", "publish", "--data-dir", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(pubOut, "新建并发布网页应用") || !strings.Contains(pubOut, "weather") {
+		t.Fatalf("publish task open output unexpected:\n%s", pubOut)
+	}
+
+	// Open by ticket (using hostname-based instance code when instance.id is not persisted)
+	host, _ := os.Hostname()
+	inst := service.TicketInstanceCode(host)
+	ticket, err := service.EncodeTicket(service.Ticket{Task: service.TaskWidget, Size: uikit.SizeM, Instance: inst, AppID: "weather"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tkOut, err := run(t, "task", "open", ticket, "--data-dir", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tkOut, "app_id: weather") {
+		t.Fatalf("ticket task open output unexpected:\n%s", tkOut)
+	}
+}

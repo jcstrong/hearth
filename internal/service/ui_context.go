@@ -282,7 +282,7 @@ func (s *UIService) AppContext(ctx context.Context, appID string) (AppContext, e
 		Widgets: widgetNames,
 		// The prompt an entry point copies is the adapt task's short text;
 		// the facts stay in the fields above, the briefing carries the rest.
-		Prompt:        agentPromptText(app.ID, app.Name, TaskAdapt, "", s.d.SelfExe),
+		Prompt:        agentPromptText(app.ID, app.Name, TaskAdapt, "", s.d.SelfExe, TicketInstanceCode(s.instanceSeed(ctx))),
 		WidgetReports: reports,
 		CreatedAt:     app.CreatedAt * 1000, Integrations: integrations,
 		Notify: notify, Exposure: exposure,

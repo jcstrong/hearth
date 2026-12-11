@@ -4,25 +4,27 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jcstrong/hearth/internal/uikit"
 )
 
-// The copyable prompt is the whole hand-off between the UI and an agent: a
-// few lines that send it to `hearth task open` and tell it to follow the
-// steps that come back. The text is rendered here only — the web page, the
-// mock and the REST answer copy it and never build one.
+const (
+	// AgentDocLocalPath is where Hearth syncs the local copy of agent.md.
+	AgentDocLocalPath = "~/.local/share/hearth/docs/agent.md"
+	// AgentDocSiteURL is the published online URL of agent.md.
+	AgentDocSiteURL = "https://gethearth.pages.dev/docs/agent.md"
+)
 
-// AgentPrompt renders the text an entry point copies for one task on one
-// app. task is widget, preview or adapt; size only matters to widget and
-// defaults to m. The facts live in the task briefing, not here: the prompt
-// carries nothing but the name, the id and how to start.
+// AgentPrompt renders the compact, ticket-based hand-off text for one task on
+// one app. The ticket carries task, size, instance fingerprint and app_id;
+// the body gives the user an editable template for their requirements.
 func (s *UIService) AgentPrompt(ctx context.Context, appID, task string, size uikit.Size) (string, error) {
 	if task == "" {
 		task = TaskAdapt
 	}
 	switch task {
-	case TaskWidget, TaskPreview, TaskAdapt:
+	case TaskWidget, TaskPreview, TaskAdapt, TaskIcon:
 	default:
 		return "", herrNewInvalidTask(task)
 	}
@@ -34,47 +36,154 @@ func (s *UIService) AgentPrompt(ctx context.Context, appID, task string, size ui
 			return "", herrNewInvalidSize(size)
 		}
 	}
-	app, err := getApp(ctx, s.d.Store.Reads(), appID)
+	r := s.d.Store.Reads()
+	app, err := getApp(ctx, r, appID)
 	if err != nil {
 		return "", err
 	}
-	return agentPromptText(app.ID, app.Name, task, size, s.d.SelfExe), nil
+	inst := TicketInstanceCode(s.instanceSeed(ctx))
+	if task == TaskIcon {
+		var def IconDef
+		if raw, err := r.AppIconDef(ctx, appID); err == nil {
+			def, _ = parseIconDef(raw)
+		}
+		meta, err := s.iconMeta(ctx, app, def)
+		if err != nil {
+			meta = IconMeta{Type: "glyph", Glyph: glyphFor(app.Name)}
+		}
+		return iconPromptText(app, iconSummaryForPrompt(def, meta), s.d.SelfExe, inst), nil
+	}
+	return agentPromptText(app.ID, app.Name, task, size, s.d.SelfExe, inst), nil
 }
 
-// agentPromptText fills the one template. exe is the absolute path of this
-// hearth binary, written out verbatim so step 1 runs without the agent
-// having to find hearth on its PATH.
-func agentPromptText(appID, name, task string, size uikit.Size, exe string) string {
-	var title, open, mcpCall string
-	switch task {
-	case TaskWidget:
-		title = fmt.Sprintf("【Hearth 任务】为应用「%s」（%s）制作 %s 尺寸主屏组件", name, appID, strings.ToUpper(string(size)))
-		open = fmt.Sprintf("task open %s --task widget --size %s", appID, size)
-		mcpCall = fmt.Sprintf("task_open(app_id=%q, task=\"widget\", size=%q)", appID, size)
-	case TaskPreview:
-		title = fmt.Sprintf("【Hearth 任务】为应用「%s」（%s）制作交互预览页", name, appID)
-		open = "task open " + appID + " --task preview"
-		mcpCall = fmt.Sprintf("task_open(app_id=%q, task=\"preview\")", appID)
+// iconSummaryForPrompt summarizes an app's current icon in one human-readable
+// phrase without exposing any data URI payload.
+func iconSummaryForPrompt(def IconDef, meta IconMeta) string {
+	var base string
+	switch {
+	case strings.HasPrefix(def.Src, "lib:"):
+		base = "图标库 " + def.Src
+	case strings.HasPrefix(def.Src, "builtin:"):
+		base = "官方内置 " + def.Src
+	case meta.Type == "emoji":
+		base = "Emoji " + meta.Emoji
+	case strings.HasPrefix(def.Src, "data:image/"):
+		base = "已上传自定义图片"
+	case def.Src != "":
+		base = "图片地址 " + def.Src
+	case meta.Type == "builtin":
+		base = "官方内置"
+	case meta.Type == "image":
+		base = "自动探测图片"
 	default:
-		title = fmt.Sprintf("【Hearth 任务】为应用「%s」（%s）评估或完善组件与预览", name, appID)
-		open = "task open " + appID + " --task adapt"
-		mcpCall = fmt.Sprintf("task_open(app_id=%q, task=\"adapt\")", appID)
+		ch := meta.Glyph.Char
+		if ch == "" {
+			ch = glyphFor("").Char
+		}
+		base = fmt.Sprintf("默认首字「%s」", ch)
+	}
+	var variants []string
+	if def.Dark != "" {
+		variants = append(variants, "暗色")
+	}
+	if def.Mono != "" {
+		variants = append(variants, "单色")
+	}
+	if len(variants) > 0 {
+		base += "（含" + strings.Join(variants, "/") + "变体）"
+	}
+	return base
+}
+
+func truncatePromptDesc(s string, maxRunes int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" || utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	return string(runes[:maxRunes]) + "…"
+}
+
+func iconPromptText(app App, iconSummary, exe, inst string) string {
+	if exe == "" {
+		exe = "hearth"
+	}
+	ticket, err := EncodeTicket(Ticket{
+		Task:     TaskIcon,
+		Instance: inst,
+		AppID:    app.ID,
+	})
+	if err != nil {
+		ticket = app.ID
+	}
+	info := fmt.Sprintf("应用信息：app_id=%s ｜ 类型=%s ｜ 当前图标=%s",
+		app.ID, taskKindLabel(appKind(app)), iconSummary)
+	if desc := truncatePromptDesc(app.Description, 60); desc != "" {
+		info += " ｜ 说明=" + desc
 	}
 	return strings.Join([]string{
-		title,
+		fmt.Sprintf("【Hearth 任务】%s（为「%s」制作应用图标）", ticket, app.Name),
+		info,
+		fmt.Sprintf("执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `%s task open %s`（未接入或需查规范见 `%s` 或 %s）。",
+			ticket, exe, ticket, AgentDocLocalPath, AgentDocSiteURL),
 		"",
-		"请按以下步骤在我的 Hearth（个人主屏与应用运行底座）上执行任务：",
-		"",
-		"1. 选通入口并打开任务单（按优先级三选一）：",
-		"   - 已挂载 MCP（存在 `mcp__hearth__*` 工具）：直接调用 `" + mcpCall + "`。",
-		"   - 宿主机本机 CLI：直接运行 `" + exe + " " + open + "`。",
-		"   - 跨机 SSH：先静默探测已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：`ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`。接通后将该别名或 `user@host` 作为 `<target>`，挂载跨机 MCP（`claude mcp add hearth -- ssh <target> " + exe + " mcp`）或执行 `ssh <target> " + exe + " " + open + "`。若未免密接通，严禁在对话中索要服务器密码：仅询问 `<user>@<host>`，按需生成 `~/.ssh/id_ed25519` 并在 `~/.ssh/config` 追加 `Host hearth` 块（此后 `<target>` 即为 `hearth`），只给我一行 `ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>` 在本地终端执行，确认后复测继续。",
-		"",
-		"2. 严格遵循任务单闭环交付：",
-		"   - 按 `task_open` / `task open` 返回的实时应用事实、数据通道规则与步骤顺序执行，不要跳步或另起方案。",
-		"   - 报错按 `fix_hint` 修正，同一错误重复两次即停下询问我。",
-		"   - 不要联网搜索 Hearth、不要翻读 Hearth 源码、不要自行搭建浏览器测试环境；所有命令与字段一律以本次实时输出为准。",
-		"",
-		"我的需求：",
+		"图标需求（可按需填写或删去）：",
+		"- 风格偏好（极简几何 / 品牌徽标 / 扁平微质感 / 线条图标）：",
+		"- 主色调或元素联想：",
+		"- 暗色与单色适配（默认同步提供暗色/单色变体）：",
 	}, "\n")
+}
+
+// agentPromptText renders the compact prompt for widget, preview, or adapt.
+func agentPromptText(appID, name, task string, size uikit.Size, exe, inst string) string {
+	if exe == "" {
+		exe = "hearth"
+	}
+	ticket, err := EncodeTicket(Ticket{
+		Task:     task,
+		Size:     size,
+		Instance: inst,
+		AppID:    appID,
+	})
+	if err != nil {
+		// Fall back to direct app_id if encoding somehow fails.
+		ticket = appID
+	}
+
+	var header string
+	var template []string
+	switch task {
+	case TaskWidget:
+		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作 %s 尺寸主屏组件）", ticket, name, strings.ToUpper(string(size)))
+		template = []string{
+			"我的需求（可按需填写或删去）：",
+			"- 展示内容：",
+			"- 样式偏好：",
+			"- 数据来源/刷新频率：",
+		}
+	case TaskPreview:
+		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作交互预览页）", ticket, name)
+		template = []string{
+			"我的需求（可按需填写或删去）：",
+			"- 展示与交互功能：",
+			"- 排版与画幅（竖向/横向）：",
+			"- 参考样式（如复用现有组件）：",
+		}
+	default:
+		header = fmt.Sprintf("【Hearth 任务】%s（评估或完善「%s」）", ticket, name)
+		template = []string{
+			"我的需求（可按需填写或删去）：",
+			"- 目标（组件 / 交互预览 / 数据来源 / 通知）：",
+			"- 具体要求：",
+		}
+	}
+
+	lines := []string{
+		header,
+		fmt.Sprintf("执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `%s task open %s`（未接入或需查规范见 `%s` 或 %s）。",
+			ticket, exe, ticket, AgentDocLocalPath, AgentDocSiteURL),
+		"",
+	}
+	lines = append(lines, template...)
+	return strings.Join(lines, "\n")
 }

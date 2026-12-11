@@ -244,9 +244,9 @@ Hearth 二进制内置两个 kind=builtin 的官方应用：system（机器状�
 		topic: "tasks",
 		title: "## Agent 任务闭环工具（Hearth）",
 		body: `
-当用户要求为应用制作或修改主屏组件、交互预览页时，请勿从通读本文档开始，直接运行：
-  hearth task open <app_id> --task widget|preview|adapt [--size s|m|l|xl]（MCP：task_open）
-并严格按返回的任务单步骤执行。任务单已内联该应用的实时状态、只读数据通道规则与可直接执行的命令清单。
+当用户要求从零发布新应用，或为应用制作或修改主屏组件、交互预览页时，请勿从通读本文档开始，直接运行：
+  hearth task open <ticket|app_id> [--task widget|preview|adapt|publish] [--size s|m|l|xl]（MCP：task_open）
+并严格按返回的任务单步骤执行。界面复制的提示词携带 HT1-... 无状态任务票据（编码了任务类型、尺寸、实例指纹与 app_id），task open <ticket> 会自动校验实例并返回实时应用/宿主机事实、只读数据通道规则与可直接执行的命令清单；精简速查手册同步于 <DataDir>/docs/agent.md（hearth agent-docs --sync）。
 
 - hearth widget scaffold [--task widget|preview] [--size <s>] [--app <id>]（MCP：widget_scaffold）：输出对应尺寸或预览画幅的 0 告警起步 HTML 骨架，在其基础上填充结构与接口字段。
 - hearth widget shoot <app_id> <name>（MCP：widget_shoot）：调用宿主机无头 Chrome/Chromium 真实渲染页面、保存亮/暗模式 PNG 截图，并将溢出与空白实测数据写回服务端（使 task_check 的实测项转为 PASS；无 Chrome 时返回 pending_browser）。
