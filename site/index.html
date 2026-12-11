@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth — 把自建服务和 AI 写的小工具，收进同一块常亮主屏</title>
-<meta name="description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。整个项目编译成单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖；局域网打开即用，配了 Tailscale 也能从外面连回来。">
+<title>Hearth — 把自建服务和 AI 写的小工具，收进同一块主屏</title>
+<meta name="description" content="面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。整个项目编译成单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖；局域网打开即用，配了 Tailscale 也能从外面连回来。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Hearth — 把自建服务和 AI 写的小工具，收进同一块常亮主屏">
-<meta property="og:description" content="面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 打通远程。">
+<meta property="og:title" content="Hearth — 把自建服务和 AI 写的小工具，收进同一块主屏">
+<meta property="og:description" content="面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 打通远程。">
 <meta property="og:image" content="assets/icon-512.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
@@ -57,8 +57,8 @@
 <!-- ============================== Hero ============================== -->
 <section class="wrap hero">
   <p class="eyebrow">开源 · Apache-2.0 · Linux</p>
-  <h1>把自建服务和 AI 写的小工具，<br>收进同一块常亮主屏。</h1>
-  <p class="lede">家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 隔三差五写出来的小网页。Hearth 把它们收到一块主屏上：单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。</p>
+  <h1>把自建服务和 AI 写的小工具，<br>收进同一块主屏。</h1>
+  <p class="lede">家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 写出来的小网页：想用的时候早忘了端口，回头想改还得翻聊天记录。Hearth 把它们收进一块主屏：单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。</p>
   <div class="cta">
     <a class="btn btn-primary" href="https://github.com/jcstrong/hearth">在 GitHub 查看</a>
     <a class="btn" href="#quickstart">一行安装</a>
@@ -162,7 +162,7 @@
       </div>
     </div>
     <figcaption class="screen-cap">
-      <span class="cap-text">主屏示意 · <b data-scheme-name>纸墨</b>配色 · 色阶卡片 · 桌面 12 列网格，窄屏自动切 8 列、手机 4 列（右上角可切换亮 / 暗 / 夜间）</span>
+      <span class="cap-text">主屏示意 · <b data-scheme-name>纸墨</b>配色 · 色阶卡片 · 桌面 12 列网格，iPad 竖屏 8 列、手机 4 列（右上角可切换亮 / 暗 / 夜间）</span>
       <span class="cap-hint">提示：点击卡片或选中后按空格键，体验交互快览抽屉</span>
       <div class="schemes" role="group" aria-label="配色">
         <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
@@ -181,7 +181,7 @@
       <p class="kicker">01 · 一块主屏</p>
       <h2>服务越装越多，入口只有一处</h2>
       <p>入口散落在书签、便签和聊天记录里，通知也各发各的。Hearth 自动<b>只读</b>扫描本机端口与 Docker 容器，发现的服务进入「添加应用」面板，上不上屏由你决定。</p>
-      <p>图标与 S / M / L / XL 多尺寸卡片混排在同一张网格上，拖拽编辑、自动排布，同一个应用也可以放多份。</p>
+      <p>图标与 S / M / L / XL 多尺寸卡片混排在同一张网格上，拖拽编辑，同一个应用也可以放多份。</p>
     </div>
     <div class="sec-visual">
       <div class="sizes" role="img" aria-label="五种卡片尺寸：icon 1×1、s 2×2、m 4×2、l 4×4、xl 8×4">
@@ -299,11 +299,11 @@
     <div class="sec-text">
       <p class="kicker">03 · Agent 接入</p>
       <h2>让你的 AI Agent 替你装修与挂组件</h2>
-      <p>通过 <code>hearth mcp</code>（stdio）把你手头的 Agent（如 Claude Code、Cursor）接进来，说句话就能发布小网页、调整主题、排布卡片，或给已有服务挂上结构化模板卡、自由组件页与空格快览页。</p>
-      <p>Hearth <b>不内置 LLM</b>，端口绑定、托管、地址回填、通知投递等确定性流程全部由代码包办。</p>
+      <p>Hearth <b>不内置大模型</b>，也不用填任何模型 API Key：通过 MCP / CLI 让你手头的 Agent（如 Claude Code、Cursor）直接调用 Hearth 能力。在主屏右键任意服务，复制提示词给 Agent，就能挂上 S / M / L / XL 实时数据卡片，或者做一个按空格键（触屏长按）弹出的快速预览页。</p>
+      <p>Agent 发布的小网页会自动托管并摆上主屏，用到的 CLI / API 来源和端口也记在应用设置页里，以后想接着改，不用再翻旧聊天记录；端口绑定、地址回填、通知投递这些确定性流程全部由代码包办。</p>
     </div>
     <div class="sec-visual">
-      <div class="terminal"><span class="ps">$</span> <span class="cmd">claude mcp add hearth</span> <span class="flag">-- hearth mcp</span></div>
+      <div class="terminal"><span class="ps">$</span> <span class="cmd">claude mcp add hearth</span> <span class="flag">-- ~/.local/bin/hearth mcp</span></div>
       <ul class="prompts">
         <li><span class="who">你</span>「帮我做一个 SSL 证书到期提醒页面，发布到 Hearth 上。」</li>
         <li><span class="who">你</span>「给 NAS 挂一张磁盘用量卡，放到 Jellyfin 前面。」</li>
@@ -406,7 +406,7 @@ claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
     <img src="assets/logo.svg" width="20" height="20" alt="">
     <span>Hearth · Apache-2.0</span>
   </div>
-  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。应用图标源自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
+  <p>面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。应用图标源自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
   <nav aria-label="文档">
     <a href="docs/">快速开始</a>
     <a href="docs/features.html">功能详解</a>
