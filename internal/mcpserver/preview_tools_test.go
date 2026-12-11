@@ -56,7 +56,7 @@ func TestMCPPreview(t *testing.T) {
 	if p := previewOf(c); p["source"] != "default" || p["orientation"] != "auto" || p["shows"] != "card" || p["hosted_pages"] == nil {
 		t.Fatalf("preview = %v", p)
 	}
-	if prompt := c["prompt"].(string); !strings.Contains(prompt, "HT1-A0-") || !strings.Contains(prompt, "task_open(ticket=") {
+	if prompt := c["prompt"].(string); !strings.Contains(prompt, "HT1-A0-") || !strings.Contains(prompt, "~/.local/share/hearth/docs/agent.md") {
 		t.Fatalf("prompt = %s", prompt)
 	}
 

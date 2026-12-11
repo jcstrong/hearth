@@ -875,9 +875,8 @@ export function agentPromptText(
     const info =
       `应用信息：app_id=${appId} ｜ 类型=${kind} ｜ 当前图标=${iconSummary}` + (desc ? ` ｜ 说明=${desc}` : '')
     return [
-      `【Hearth 任务】${ticket}（为「${name}」制作应用图标）`,
+      `【Hearth 任务】${ticket}（为「${name}」制作应用图标）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
       info,
-      `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(ticket)})\` 或 CLI 运行 \`${MOCK_AGENT_EXE} task open ${ticket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
       '',
       '图标需求（可按需填写或删去）：',
       '- 风格偏好（极简几何 / 品牌徽标 / 扁平微质感 / 线条图标）：',
@@ -888,7 +887,7 @@ export function agentPromptText(
   let header: string
   let template: string[]
   if (task === 'widget') {
-    header = `【Hearth 任务】${ticket}（为「${name}」制作 ${sz.toUpperCase()} 尺寸主屏组件）`
+    header = `【Hearth 任务】${ticket}（为「${name}」制作 ${sz.toUpperCase()} 尺寸主屏组件）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
     template = [
       '我的需求（可按需填写或删去）：',
       '- 展示内容：',
@@ -896,7 +895,7 @@ export function agentPromptText(
       '- 数据来源/刷新频率：',
     ]
   } else if (task === 'preview') {
-    header = `【Hearth 任务】${ticket}（为「${name}」制作交互预览页）`
+    header = `【Hearth 任务】${ticket}（为「${name}」制作交互预览页）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
     template = [
       '我的需求（可按需填写或删去）：',
       '- 展示与交互功能：',
@@ -904,19 +903,10 @@ export function agentPromptText(
       '- 参考样式（如复用现有组件）：',
     ]
   } else {
-    header = `【Hearth 任务】${ticket}（评估或完善「${name}」）`
-    template = [
-      '我的需求（可按需填写或删去）：',
-      '- 目标（组件 / 交互预览 / 数据来源 / 通知）：',
-      '- 具体要求：',
-    ]
+    header = `【Hearth 任务】${ticket}（评估或完善「${name}」）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
+    template = ['我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）：']
   }
-  return [
-    header,
-    `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(ticket)})\` 或 CLI 运行 \`${MOCK_AGENT_EXE} task open ${ticket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
-    '',
-    ...template,
-  ].join('\n')
+  return [header, '', ...template].join('\n')
 }
 
 /** The mock's copy of GET /api/agent/connect (internal/service/agent_connect.go). */
@@ -949,9 +939,8 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
       '请按上述文档完成免密连接（跨机走 SSH 免密自愈，严禁索要密码）、挂载 Hearth MCP 并持久化 Skill，完成后调用 `app_list` 向我确认就绪。',
     ].join('\n'),
     publish_prompt: [
-      `【Hearth 任务】${publishTicket}（新建并发布网页应用）`,
+      `【Hearth 任务】${publishTicket}（新建并发布网页应用）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
       `宿主机：${name}（${host}）｜ 地址：${lanUrl} ｜ 远程：${remoteUrl}`,
-      `执行：MCP 调用 \`task_open(ticket=${JSON.stringify(publishTicket)})\` 或 CLI 运行 \`${exe} task open ${publishTicket}\`（未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}）。`,
       '',
       '我想做的应用（可按需填写或删去）：',
       '- 名称与用途：',

@@ -117,7 +117,7 @@ func TestSystemInfoAndSpec(t *testing.T) {
 	if !strings.Contains(conn.ConnectPrompt, "严禁索要密码") || !strings.Contains(conn.ConnectPrompt, "~/.local/share/hearth/docs/agent.md") {
 		t.Fatalf("connect_prompt unexpected: %s", conn.ConnectPrompt)
 	}
-	if !strings.Contains(conn.PublishPrompt, "HT1-N0-") || !strings.Contains(conn.PublishPrompt, "我想做的应用（可按需填写或删去）：") || !strings.Contains(conn.PublishPrompt, "task_open(ticket=") {
+	if !strings.Contains(conn.PublishPrompt, "HT1-N0-") || !strings.Contains(conn.PublishPrompt, "我想做的应用（可按需填写或删去）：") || !strings.Contains(conn.PublishPrompt, "~/.local/share/hearth/docs/agent.md") {
 		t.Fatalf("publish_prompt unexpected: %s", conn.PublishPrompt)
 	}
 	code, _ = do(t, http.MethodPost, e.url("/api/agent/connect"), "")

@@ -135,11 +135,8 @@ func TestPromptGolden(t *testing.T) {
 	}
 	// The prompt is the adapt task's short ticket text: everything else an agent
 	// needs arrives when it opens the ticket.
-	want := "【Hearth 任务】HT1-A0-WZA9-D9N7M-V1Y6（评估或完善「进京证管家」）\n" +
-		"执行：MCP 调用 `task_open(ticket=\"HT1-A0-WZA9-D9N7M-V1Y6\")` 或 CLI 运行 `/usr/local/bin/hearth task open HT1-A0-WZA9-D9N7M-V1Y6`（未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md）。\n\n" +
-		"我的需求（可按需填写或删去）：\n" +
-		"- 目标（组件 / 交互预览 / 数据来源 / 通知）：\n" +
-		"- 具体要求："
+	want := "【Hearth 任务】HT1-A0-WZA9-D9N7M-V1Y6（评估或完善「进京证管家」）。未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md\n\n" +
+		"我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）："
 	if ctx.Prompt != want {
 		t.Fatalf("prompt mismatch:\n%q\nwant:\n%q", ctx.Prompt, want)
 	}
@@ -281,7 +278,7 @@ func TestAppContextLinkFacts(t *testing.T) {
 	}
 	if !strings.HasPrefix(ctx.Prompt, "【Hearth 任务】HT1-A0-") ||
 		!strings.Contains(ctx.Prompt, "评估或完善「Immich」") ||
-		!strings.Contains(ctx.Prompt, "task_open(ticket=") ||
+		!strings.Contains(ctx.Prompt, "~/.local/share/hearth/docs/agent.md") ||
 		strings.Contains(ctx.Prompt, "--task widget") {
 		t.Fatalf("prompt = %q", ctx.Prompt)
 	}

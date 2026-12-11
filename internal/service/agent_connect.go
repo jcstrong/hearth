@@ -119,10 +119,8 @@ func BuildAgentConnectWithInstance(hostname, displayName, exe, lanURL, remoteURL
 		hostSummary += " ｜ 远程：" + remoteURL
 	}
 	publishPrompt := strings.Join([]string{
-		fmt.Sprintf("【Hearth 任务】%s（新建并发布网页应用）", ticket),
+		fmt.Sprintf("【Hearth 任务】%s（新建并发布网页应用）。未接入或需查规范见 `%s` 或 %s", ticket, AgentDocLocalPath, AgentDocSiteURL),
 		hostSummary,
-		fmt.Sprintf("执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `%s task open %s`（未接入或需查规范见 `%s` 或 %s）。",
-			ticket, exe, ticket, AgentDocLocalPath, AgentDocSiteURL),
 		"",
 		"我想做的应用（可按需填写或删去）：",
 		"- 名称与用途：",

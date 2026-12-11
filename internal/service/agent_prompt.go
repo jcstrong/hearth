@@ -104,10 +104,7 @@ func truncatePromptDesc(s string, maxRunes int) string {
 	return string(runes[:maxRunes]) + "…"
 }
 
-func iconPromptText(app App, iconSummary, exe, inst string) string {
-	if exe == "" {
-		exe = "hearth"
-	}
+func iconPromptText(app App, iconSummary, _ string, inst string) string {
 	ticket, err := EncodeTicket(Ticket{
 		Task:     TaskIcon,
 		Instance: inst,
@@ -122,10 +119,9 @@ func iconPromptText(app App, iconSummary, exe, inst string) string {
 		info += " ｜ 说明=" + desc
 	}
 	return strings.Join([]string{
-		fmt.Sprintf("【Hearth 任务】%s（为「%s」制作应用图标）", ticket, app.Name),
+		fmt.Sprintf("【Hearth 任务】%s（为「%s」制作应用图标）。未接入或需查规范见 `%s` 或 %s",
+			ticket, app.Name, AgentDocLocalPath, AgentDocSiteURL),
 		info,
-		fmt.Sprintf("执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `%s task open %s`（未接入或需查规范见 `%s` 或 %s）。",
-			ticket, exe, ticket, AgentDocLocalPath, AgentDocSiteURL),
 		"",
 		"图标需求（可按需填写或删去）：",
 		"- 风格偏好（极简几何 / 品牌徽标 / 扁平微质感 / 线条图标）：",
@@ -135,10 +131,7 @@ func iconPromptText(app App, iconSummary, exe, inst string) string {
 }
 
 // agentPromptText renders the compact prompt for widget, preview, or adapt.
-func agentPromptText(appID, name, task string, size uikit.Size, exe, inst string) string {
-	if exe == "" {
-		exe = "hearth"
-	}
+func agentPromptText(appID, name, task string, size uikit.Size, _ string, inst string) string {
 	ticket, err := EncodeTicket(Ticket{
 		Task:     task,
 		Size:     size,
@@ -154,7 +147,8 @@ func agentPromptText(appID, name, task string, size uikit.Size, exe, inst string
 	var template []string
 	switch task {
 	case TaskWidget:
-		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作 %s 尺寸主屏组件）", ticket, name, strings.ToUpper(string(size)))
+		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作 %s 尺寸主屏组件）。未接入或需查规范见 `%s` 或 %s",
+			ticket, name, strings.ToUpper(string(size)), AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
 			"我的需求（可按需填写或删去）：",
 			"- 展示内容：",
@@ -162,7 +156,8 @@ func agentPromptText(appID, name, task string, size uikit.Size, exe, inst string
 			"- 数据来源/刷新频率：",
 		}
 	case TaskPreview:
-		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作交互预览页）", ticket, name)
+		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作交互预览页）。未接入或需查规范见 `%s` 或 %s",
+			ticket, name, AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
 			"我的需求（可按需填写或删去）：",
 			"- 展示与交互功能：",
@@ -170,18 +165,15 @@ func agentPromptText(appID, name, task string, size uikit.Size, exe, inst string
 			"- 参考样式（如复用现有组件）：",
 		}
 	default:
-		header = fmt.Sprintf("【Hearth 任务】%s（评估或完善「%s」）", ticket, name)
+		header = fmt.Sprintf("【Hearth 任务】%s（评估或完善「%s」）。未接入或需查规范见 `%s` 或 %s",
+			ticket, name, AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
-			"我的需求（可按需填写或删去）：",
-			"- 目标（组件 / 交互预览 / 数据来源 / 通知）：",
-			"- 具体要求：",
+			"我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）：",
 		}
 	}
 
 	lines := []string{
 		header,
-		fmt.Sprintf("执行：MCP 调用 `task_open(ticket=%q)` 或 CLI 运行 `%s task open %s`（未接入或需查规范见 `%s` 或 %s）。",
-			ticket, exe, ticket, AgentDocLocalPath, AgentDocSiteURL),
 		"",
 	}
 	lines = append(lines, template...)
