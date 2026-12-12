@@ -61,7 +61,7 @@ test('widgetRows: one row per size; a declaration over several sizes gets a row 
   )
   assert.deepEqual(
     rows.map((r) => r.grid),
-    ['2 × 2', '4 × 2', '4 × 4', '8 × 4'],
+    ['2 × 2', '4 × 2', '4 × 4', '6 × 4'],
   )
   // m has no crop of its own and shows the default; l shows the one drawn for it; the others show none.
   assert.equal(rows[1].crop, M.embed!.crop)

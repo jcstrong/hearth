@@ -747,7 +747,7 @@ func TestCLIAgentDocsV1Sections(t *testing.T) {
 		"相对路径引用（对应 /w/{app_id}/{name}/<path>",
 		"--t1, --t2", "--scrim / --plate", "--font, --pad and --hero",
 		".w .wh .mini .meta .hero .capn .foot .bar .stats .spark .list .row .x .m",
-		"m 436x212, l 436x436, xl 884x436", "436x436", "width: 100% or flex",
+		"m 436x212, l 436x436, xl 660x436", "436x436", "width: 100% or flex",
 		"k = min(1, cardWidth / canvasWidth", "transform: scale(k), transform-origin: 0 0", "var(--pad)",
 	} {
 		if !strings.Contains(out, want) {

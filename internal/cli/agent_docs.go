@@ -176,7 +176,7 @@ var agentDocSections = []agentDocSection{
        .foot           贴底页脚（margin-top: auto）
        .chip / .stats  状态胶囊与次级指标网格
    - 动态重绘与懒加载：mode 取 light / dark / night，device 取 desktop / tablet / phone；主题或设备档位切换时重新加载，卡片在视口内按 refresh 秒定时刷新，离开视口或后台隐藏时不加载。
-   - 逻辑画布与等比缩放：source=page 组件按固定逻辑画布排版——s 212x212, m 436x212, l 436x436, xl 884x436（手机端 xl 降为 l 436x436）。当实际卡片小于逻辑画布时，主屏与预览容器按
+   - 逻辑画布与等比缩放：source=page 组件按固定逻辑画布排版——s 212x212, m 436x212, l 436x436, xl 660x436（手机端 xl 降为 l 436x436）。当实际卡片小于逻辑画布时，主屏与预览容器按
      k = min(1, cardWidth / canvasWidth, cardHeight / canvasHeight)
      做等比缩放（transform: scale(k), transform-origin: 0 0），并将内部布局盒扩展为 cardWidth / k × cardHeight / k，确保完整铺满卡片且零裁切；卡片大于等于逻辑画布时按 1:1 原生铺满（width: 100%; height: 100%）。页面须使用响应式布局（width: 100% or flex，纵向弹性区设 flex: 1; min-height: 0）配合 var(--pad) 内边距，切勿写死外框像素尺寸。
 

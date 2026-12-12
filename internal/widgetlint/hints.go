@@ -8,7 +8,7 @@ const (
 	hintColour = "改用 kit 的 token：文字用 var(--t1) / var(--t2) / var(--t3)，强调色用 var(--accent)，" +
 		"状态用 var(--ok) / var(--warn) / var(--bad)，面与线用 var(--card-2) / var(--line-2) / var(--track)，" +
 		"压在图片上的遮罩与文字用 var(--scrim) / var(--plate)"
-	hintOversizeWidth  = "按逻辑画布排版（s 212×212、m 436×212、l 436×436、xl 884×436）：宽度让外层撑满（width: 100% 或 flex），不要写死超过画布的值"
+	hintOversizeWidth  = "按逻辑画布排版（s 212×212、m 436×212、l 436×436、xl 660×436）：宽度让外层撑满（width: 100% 或 flex），不要写死超过画布的值"
 	hintOversizeHeight = "高度交给 flex（flex: 1; min-height: 0），或用不超过画布高度的值；内容放不下就精简内容"
 	hintScrollbar      = "卡片里不要滚动：去掉 auto / scroll（kit 已把 html、body 设为 overflow: hidden），内容放不下就精简内容"
 	hintFont           = "不要外链字体：页面默认用 kit 的字体栈（不写 font-family，或写 var(--font)）；" +

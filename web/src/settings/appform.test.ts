@@ -248,7 +248,7 @@ test('sizeRows: one row per size, smallest first, with the cells it takes on a b
   )
   assert.deepEqual(
     rows.map((r) => r.grid),
-    ['2 × 2', '4 × 2', '4 × 4', '8 × 4'],
+    ['2 × 2', '4 × 2', '4 × 4', '6 × 4'],
   )
   assert.deepEqual(
     rows.map((r) => r.decl),
@@ -279,7 +279,7 @@ test('sizeRows: each size finds the first declaration whose sizes include it', (
   )
   assert.deepEqual(
     rows.map((r) => r.grid),
-    ['2 × 2', '4 × 2', '4 × 4', '8 × 4'],
+    ['2 × 2', '4 × 2', '4 × 4', '6 × 4'],
   )
 })
 

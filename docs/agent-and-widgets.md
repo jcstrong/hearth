@@ -121,7 +121,7 @@ Hearth 从底层围绕 **BYOA（Bring Your Own Agent）** 设计：不内置大�
 
 ### 3.4 自由组件页（`source=page`）画布与 `widgetlint` 规则
 
-- **固定逻辑画布像素**：`s` `212×212`、`m` `436×212`、`l` `436×436`、`xl` `884×436`；快览页 `--as-preview` 支持横版 `landscape`（默认，`960×640` 基准）与竖版 `portrait`（`520×680` 基准）。主屏容器自动按实际卡片宽高做等比缩放。
+- **固定逻辑画布像素**：`s` `212×212`、`m` `436×212`、`l` `436×436`、`xl` `660×436`；快览页 `--as-preview` 支持横版 `landscape`（默认，`960×640` 基准）与竖版 `portrait`（`520×680` 基准）。主屏容器自动按实际卡片宽高做等比缩放。
 - **语义样式套件（`/w/_kit/kit.css`）**：所有颜色必须引用语义 CSS 变量（`--bg`、`--card`、`--card-2`、`--t1`、`--t2`、`--t3`、`--line`、`--line-2`、`--accent`、`--accent-soft`、`--accent-ink`、`--ok`、`--warn`、`--bad`、`--exited`、`--track`），天然适配亮色、暗色与 `#000000` 纯黑夜间三档模式及四套主题配色。
 - **`widgetlint` 静态检查（8 条规则）**：
   - **阻断级（Error，直接拒绝写入）**：`entry-missing`（缺少 `index.html`）、`external-url`（引用外部 CDN / 远程脚本 / Web 字体）、`mixed-content`（硬编码 `http://` 资源）。

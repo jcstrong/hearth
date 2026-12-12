@@ -107,7 +107,7 @@
     <h2>2. 三种组件来源</h2>
     <ul>
       <li><strong><code>template</code>（结构化模板，首选）</strong>：零 HTML / CSS，提供返回标准 JSON 的只读接口即可渲染 <code>metric</code> / <code>list</code> / <code>status</code>（状态枚举 <code>ok</code> / <code>warn</code> / <code>bad</code>，列表与状态另支持 <code>exited</code>），服务端缓存上限 256 KiB，天然跟随所有主题且永不溢出。</li>
-      <li><strong><code>page</code>（自由组件页）</strong>：运行在沙箱 iframe（<code>/w/&lt;id&gt;/&lt;slot&gt;/</code>，CSP <code>default-src 'self'</code>），保留最近 3 个版本；自动注入 <code>kit.css</code> 语义令牌与 <code>kit.js</code> 实测脚本。固定逻辑画布：<code>s</code> <code>212×212</code>、<code>m</code> <code>436×212</code>、<code>l</code> <code>436×436</code>、<code>xl</code> <code>884×436</code>；预览页支持横版 <code>960×640</code> 与竖版 <code>520×680</code>。</li>
+      <li><strong><code>page</code>（自由组件页）</strong>：运行在沙箱 iframe（<code>/w/&lt;id&gt;/&lt;slot&gt;/</code>，CSP <code>default-src 'self'</code>），保留最近 3 个版本；自动注入 <code>kit.css</code> 语义令牌与 <code>kit.js</code> 实测脚本。固定逻辑画布：<code>s</code> <code>212×212</code>、<code>m</code> <code>436×212</code>、<code>l</code> <code>436×436</code>、<code>xl</code> <code>660×436</code>；预览页支持横版 <code>960×640</code> 与竖版 <code>520×680</code>。</li>
       <li><strong><code>embed</code>（网页区域框选，辅助）</strong>：仅由用户在浏览器界面框选设定（Agent 不可手写裁剪坐标）；受目标页 <code>X-Frame-Options</code> / CSP 与 HTTPS 混合内容拦截限制。</li>
     </ul>
 

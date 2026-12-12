@@ -8,7 +8,7 @@ test('LOGICAL_CANVAS has the exact dimensions for s/m/l/xl', () => {
     s: { w: 212, h: 212 },
     m: { w: 436, h: 212 },
     l: { w: 436, h: 436 },
-    xl: { w: 884, h: 436 },
+    xl: { w: 660, h: 436 },
   })
 })
 
@@ -49,7 +49,7 @@ test('canvasScale & canvasFrameStyle: unmeasured or >= logical boxes render 1:1;
   const sizes: { size: WidgetSize; box: { width: number; height: number }; k: number }[] = [
     { size: 'l', box: { width: 218, height: 327 }, k: 0.5 },
     { size: 'm', box: { width: 376, height: 176 }, k: 176 / 212 },
-    { size: 'xl', box: { width: 442, height: 218 }, k: 0.5 },
+    { size: 'xl', box: { width: 330, height: 218 }, k: 0.5 },
   ]
   for (const t of sizes) {
     assert.equal(canvasScale(t.size, t.box), t.k)

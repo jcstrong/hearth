@@ -16,7 +16,7 @@ func TestDims(t *testing.T) {
 		{SizeM, true, 4, 2},
 		{SizeL, false, 4, 4},
 		{SizeL, true, 4, 4},
-		{SizeXL, false, 8, 4},
+		{SizeXL, false, 6, 4},
 		{SizeXL, true, 4, 4},
 		{Size("bogus"), false, 1, 1},
 		{Size(""), true, 1, 1},

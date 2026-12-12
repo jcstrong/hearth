@@ -7,8 +7,9 @@ import { anchorMotion, navigate, placeMenu, placeNearAnchor, previewScale, wrapI
 const item = (key: string, size: Size): LayoutItem => ({ key, kind: 'app', app_id: key, size })
 
 // Batch plan §3.6, V1: the horizontal flow of 14 blocks in 12 x 6 bands.
-//   A xl (0,0)  B m (8,0)  C m (8,2)  D..K icons on row 4 (x 0..7)
-//   L l (12,0)  M icon (8,4)  N icon (9,4)
+//   A xl (0,0)  B m (6,0)  C m (6,2)
+//   D..K icons on cols 10..11, rows 0..3: D(10,0) E(11,0) F(10,1) G(11,1) H(10,2) I(11,2) J(10,3) K(11,3)
+//   L l (12,0)  M icon (0,4)  N icon (1,4)
 const V1: LayoutItem[] = [
   item('A', 'xl'),
   item('B', 'm'),
@@ -24,16 +25,16 @@ test('navigate: table of moves on the V1 layout', () => {
   const cases: [string, string, Direction, string | null][] = [
     ['right along a row', 'D', 'right', 'E'],
     ['left along a row', 'E', 'left', 'D'],
-    ['left at the left edge', 'D', 'left', null],
-    ['up under a wide block', 'D', 'up', 'A'],
+    ['left at the left edge', 'M', 'left', null],
+    ['up under a wide block', 'M', 'up', 'A'],
     ['right from the big block takes the first of the tied overlaps', 'A', 'right', 'B'],
-    ['down from the big block picks the closest centre, earlier on ties', 'A', 'down', 'G'],
+    ['down from the big block picks the closest centre, earlier on ties', 'A', 'down', 'N'],
     ['down between stacked blocks', 'B', 'down', 'C'],
     ['up between stacked blocks', 'C', 'up', 'B'],
-    ['right across the end of a row stays in the row', 'K', 'right', 'M'],
-    ['right with nothing in the row falls back to the nearest block', 'N', 'right', 'L'],
-    ['left across the band border', 'L', 'left', 'B'],
-    ['down at the bottom of a band', 'D', 'down', null],
+    ['right across the band border from a block on row 0', 'E', 'right', 'L'],
+    ['right with nothing in the row falls back to the nearest block', 'N', 'right', 'C'],
+    ['left across the band border', 'L', 'left', 'G'],
+    ['down at the bottom of a band', 'M', 'down', null],
   ]
   for (const [name, from, dir, want] of cases) {
     assert.equal(navigate(placements, from, dir), want, name)
@@ -54,7 +55,7 @@ test('navigate: empty list and a single block', () => {
 
 test('navigate: only the blocks passed in are candidates', () => {
   const subset = placements.filter((p) => p.key !== 'E')
-  assert.equal(navigate(subset, 'D', 'right'), 'F')
+  assert.equal(navigate(subset, 'D', 'right'), 'L')
 })
 
 test('navigate: vertical flow wraps rows by going down, not right', () => {

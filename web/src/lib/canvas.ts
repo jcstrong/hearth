@@ -6,7 +6,7 @@ export const LOGICAL_CANVAS: Record<WidgetSize, { readonly w: number; readonly h
   s: { w: 212, h: 212 },
   m: { w: 436, h: 212 },
   l: { w: 436, h: 436 },
-  xl: { w: 884, h: 436 },
+  xl: { w: 660, h: 436 },
 }
 
 export interface BoxSize {

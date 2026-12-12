@@ -8,7 +8,7 @@ const (
 	SizeS    Size = "s"    // 2×2
 	SizeM    Size = "m"    // 4×2
 	SizeL    Size = "l"    // 4×4
-	SizeXL   Size = "xl"   // 8×4, phones treat it as l
+	SizeXL   Size = "xl"   // 6×4, phones treat it as l
 )
 
 // Grid describes the board. BandRows is 0 for a vertical flow (no bands).
@@ -28,8 +28,8 @@ var (
 )
 
 // TabletCols is the number of columns desktop-vertical is packed on when a
-// tablet holds it upright. 8 divides every widget width (2 and 4), and keeps
-// the cell near the phone's.
+// tablet holds it upright. 8 divides icon/s/m/l (1, 2, 4) and fits xl
+// (6 columns, leaving 2 columns for s/icons), keeping the cell near the phone's.
 const TabletCols = 8
 
 // GridOnTabletPortrait is the grid a layout is packed with on a tablet held
@@ -68,7 +68,7 @@ func Dims(s Size, phone bool) (w, h int) {
 		if phone {
 			return 4, 4
 		}
-		return 8, 4
+		return 6, 4
 	}
 	return 1, 1
 }

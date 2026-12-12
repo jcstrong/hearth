@@ -18,7 +18,7 @@ export function dims(size: Size, phone: boolean): [number, number] {
     case 'l':
       return [4, 4]
     case 'xl':
-      return phone ? [4, 4] : [8, 4]
+      return phone ? [4, 4] : [6, 4]
     default:
       return [1, 1]
   }

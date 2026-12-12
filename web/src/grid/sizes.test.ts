@@ -9,7 +9,7 @@ test('dims: desktop and phone', () => {
     { size: 's', desktop: [2, 2], phone: [2, 2] },
     { size: 'm', desktop: [4, 2], phone: [4, 2] },
     { size: 'l', desktop: [4, 4], phone: [4, 4] },
-    { size: 'xl', desktop: [8, 4], phone: [4, 4] },
+    { size: 'xl', desktop: [6, 4], phone: [4, 4] },
   ]
   for (const t of table) {
     assert.deepEqual(dims(t.size, false), t.desktop, `${t.size} desktop`)

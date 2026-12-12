@@ -20,10 +20,13 @@ func TestGridOnTabletPortrait(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}
-	// 8 columns fit every width a block can have on a tablet, xl included.
+	// 8 columns fit every block width on a tablet, xl included, and divide icon/s/m/l.
 	for _, s := range Sizes() {
 		w, _ := Dims(s, false)
-		if TabletCols%w != 0 {
+		if w > TabletCols {
+			t.Errorf("a %s block (%d columns) exceeds %d columns", s, w, TabletCols)
+		}
+		if s != SizeXL && TabletCols%w != 0 {
 			t.Errorf("a %s block (%d columns) does not divide %d columns", s, w, TabletCols)
 		}
 	}

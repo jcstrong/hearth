@@ -135,16 +135,16 @@ test('miniCell: the whole layout fits and a small one is not blown up', () => {
   assert.equal(miniCell(few, board, false, 520, 190), 18, 'a small board stops at the largest cell')
   assert.equal(miniCell([], board, false, 520, 190), 18, 'nothing to place')
 
-  // Consecutive xl blocks pack flush (8 columns each, bridging band seams): 16 blocks (128 cols) still fit the width at cell 3.
+  // Consecutive xl blocks pack flush (6 columns each): 21 blocks (126 cols) still fit the width at cell 3.
   const bands = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => app(`a${i}`, 'xl'))
-  const sixteen = miniCell(bands(16), board, false, 520, 190)
-  assert.equal(sixteen, 3)
-  const size = miniSize(bands(16), board, false, sixteen, miniGap(sixteen))
+  const twentyOne = miniCell(bands(21), board, false, 520, 190)
+  assert.equal(twentyOne, 3)
+  const size = miniSize(bands(21), board, false, twentyOne, miniGap(twentyOne))
   assert.ok(size.width <= 520 && size.height <= 190, `${size.width}×${size.height}`)
   // Beyond that the board is drawn at the smallest cell and outgrows the stage, which then scrolls.
-  const eighteen = miniCell(bands(18), board, false, 520, 190)
-  assert.equal(eighteen, 3)
-  assert.ok(miniSize(bands(18), board, false, eighteen, miniGap(eighteen)).width > 520)
+  const twentyTwo = miniCell(bands(22), board, false, 520, 190)
+  assert.equal(twentyTwo, 3)
+  assert.ok(miniSize(bands(22), board, false, twentyTwo, miniGap(twentyTwo)).width > 520)
   // The tallest board (six rows) fits the height as well: two big blocks, a
   // wide one, a spacer, and a wide one that only finds room in the last two rows.
   const tall = [app('a', 'l'), app('b', 'l'), app('c', 'm'), spacer('x'), app('d', 'm')]

@@ -618,7 +618,7 @@
     }
    ],
    "moving": "app:x",
-   "x": 11,
+   "x": 9,
    "y": 0,
    "expect_index": 1
   },
@@ -716,7 +716,7 @@
     }
    ],
    "moving": "app:x",
-   "x": 8,
+   "x": 2,
    "y": 4,
    "expect_index": 11
   },
@@ -814,8 +814,8 @@
     }
    ],
    "moving": "app:x",
-   "x": 2,
-   "y": 5,
+   "x": 6,
+   "y": 4,
    "expect_index": 14
   },
   {

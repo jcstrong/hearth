@@ -103,7 +103,7 @@ function mulberry32(a) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-const DIMS = {icon:[1,1], s:[2,2], m:[4,2], l:[4,4], xl:[8,4]};
+const DIMS = {icon:[1,1], s:[2,2], m:[4,2], l:[4,4], xl:[6,4]};
 function dims(size, phone) { return size === 'xl' && phone ? [4, 4] : DIMS[size]; }
 
 function pack() {

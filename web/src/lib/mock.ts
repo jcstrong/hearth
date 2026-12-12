@@ -1800,7 +1800,7 @@ function appContext(id: string): AppContext {
 function uiSpec(): UISpec {
   return {
     version: 'm3.1',
-    sizes: { icon: [1, 1], s: [2, 2], m: [4, 2], l: [4, 4], xl: [8, 4] },
+    sizes: { icon: [1, 1], s: [2, 2], m: [4, 2], l: [4, 4], xl: [6, 4] },
     phone_degrade: { xl: 'l' },
     grids: GRIDS,
     layout_model:

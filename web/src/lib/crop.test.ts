@@ -55,7 +55,7 @@ test('cardBox: a card without its border, from the cells it takes', () => {
   assert.deepEqual(cardBox('s', 100, 12, false), { width: 210, height: 210 })
   assert.deepEqual(cardBox('m', 100, 12, false), { width: 434, height: 210 })
   assert.deepEqual(cardBox('l', 100, 12, false), { width: 434, height: 434 })
-  assert.deepEqual(cardBox('xl', 100, 12, false), { width: 882, height: 434 })
+  assert.deepEqual(cardBox('xl', 100, 12, false), { width: 658, height: 434 })
   assert.deepEqual(cardBox('xl', 82.75, 9, true), { width: 356, height: 356 }, 'xl is an l card on a phone')
   assert.equal(TIME_STRIP, 16)
 })

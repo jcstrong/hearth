@@ -304,7 +304,7 @@ func TestSpecDescribesTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.Version != "v1" || spec.Sizes["xl"] != [2]int{8, 4} || spec.Sizes["icon"] != [2]int{1, 1} || spec.PhoneDegrade["xl"] != "l" {
+	if spec.Version != "v1" || spec.Sizes["xl"] != [2]int{6, 4} || spec.Sizes["icon"] != [2]int{1, 1} || spec.PhoneDegrade["xl"] != "l" {
 		t.Fatalf("spec = %+v", spec)
 	}
 	if spec.Grids[LayoutDesktopHorizontal] != (uikit.Grid{Cols: 12, BandRows: 6}) || spec.Grids[LayoutPhoneVertical] != (uikit.Grid{Cols: 4}) {

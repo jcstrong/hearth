@@ -256,13 +256,13 @@
 .ms[data-size=xl][data-v=nano] .drow,.ms[data-size=xl][data-v=nano] .crow{height:20px;font-size:11px}
 .ms[data-size=xl][data-v=nano] .drow .du{display:none}
 .ms[data-size=xl][data-v=nano] .foot{margin-top:2px;padding-top:0}
-.ms .xrow{display:flex;gap:28px;align-items:flex-start;margin-top:17.6px}
+.ms .xrow{display:flex;gap:18px;align-items:flex-start;margin-top:17.6px}
 .ms .xrow .kv{flex:none}
 .ms .xrow .kv .netline{margin-top:3px}
-.ms .xrow .sys{margin-left:auto;text-align:right;max-width:38%}
-.ms[data-v=compact] .xrow{gap:16px}
-.ms .cols{display:flex;gap:26px;margin-top:14px}
-.ms[data-v=compact] .cols{margin-top:8px;gap:18px}
+.ms .xrow .sys{margin-left:auto;text-align:right;max-width:34%}
+.ms[data-v=compact] .xrow{gap:14px}
+.ms .cols{display:flex;gap:20px;margin-top:14px}
+.ms[data-v=compact] .cols{margin-top:8px;gap:14px}
 .ms .cols .c1{flex:1.15;min-width:0}
 .ms .cols .c2{flex:1;min-width:0}
 .ms .crow{display:flex;align-items:center;gap:8px;height:30px;font-size:13px}
@@ -788,7 +788,7 @@ function cardL(w, h0, tier, v, ds){
   return out;
 }
 
-/* xl（8×4）：四格概览 + 行尾系统信息 → 5 分钟双曲线 → 磁盘详情 | 容器。很矮时是极简档：没有曲线，第一行只有 CPU 与内存，两栏各取几行 */
+/* xl（6×4）：四格概览 + 行尾系统信息 → 5 分钟双曲线 → 磁盘详情 | 容器。很矮时是极简档：没有曲线，第一行只有 CPU 与内存，两栏各取几行 */
 function cardXL(w, h0, tier, v, ds){
   const pad = tier === 'phone' ? 12 : 16, ih = h0 - 2 * pad;
   const nano = ih < TH.xNano;
@@ -854,7 +854,7 @@ function cardXL(w, h0, tier, v, ds){
   const tier = () => device === 'phone' ? 'phone' : device === 'desktop' ? 'desktop' : getComputedStyle(html).getPropertyValue('--pad').trim() === '12px' ? 'phone' : 'desktop';
   function guess(w, h0){                       // 没给档位：方的看大小分 s 与 l，扁的看大小分 m 与 xl
     const t = tier(), pad = t === 'phone' ? 12 : 16, iw = w - 2 * pad, ih = h0 - 2 * pad;
-    return iw / ih < 1.5 ? (iw < (t === 'phone' ? 226 : 220) ? 's' : 'l') : iw >= 600 ? 'xl' : 'm';
+    return iw / ih < 1.35 ? (iw < (t === 'phone' ? 226 : 220) ? 's' : 'l') : iw >= 460 ? 'xl' : 'm';
   }
   function render(v){
     cur = v;

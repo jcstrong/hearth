@@ -39,9 +39,9 @@ func TestCanvas(t *testing.T) {
 		{uikit.SizeS, 212, 212, "2 × 2 cells"},
 		{uikit.SizeM, 436, 212, "4 × 2 cells"},
 		{uikit.SizeL, 436, 436, "4 × 4 cells"},
-		{uikit.SizeXL, 884, 436, "8 × 4 cells"},
-		{uikit.SizeIcon, 884, 436, "no card: the widest canvas"},
-		{uikit.Size(""), 884, 436, "no size: the widest canvas"},
+		{uikit.SizeXL, 660, 436, "6 × 4 cells"},
+		{uikit.SizeIcon, 660, 436, "no card: the widest canvas"},
+		{uikit.Size(""), 660, 436, "no size: the widest canvas"},
 	} {
 		if w, h := Canvas(tc.size); w != tc.w || h != tc.h {
 			t.Errorf("Canvas(%q) = %d×%d, want %d×%d (%s)", tc.size, w, h, tc.w, tc.h, tc.note)
@@ -138,8 +138,8 @@ func TestLint(t *testing.T) {
 		{name: "size/min-height", sizes: []uikit.Size{uikit.SizeM}, css: `body{min-height:500px}`,
 			want: []found{{CodeOversizeHeight, "", 1, "`min-height` 是 500px", ""}}},
 		{name: "size/no size means xl, past it", css: `.a{width:900px}`,
-			want: []found{{CodeOversizeWidth, "", 1, "超过了 xl 卡片的画布宽度 884px", ""}}},
-		{name: "size/no size means xl, at it", css: `.a{width:884px;height:436px}`},
+			want: []found{{CodeOversizeWidth, "", 1, "超过了 xl 卡片的画布宽度 660px", ""}}},
+		{name: "size/no size means xl, at it", css: `.a{width:660px;height:436px}`},
 		{name: "size/judged by the largest declared size, fits", sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, css: `.tp-l .a{height:300px}`},
 		{name: "size/unqualified in multi-size judged by smallest height", sizes: []uikit.Size{uikit.SizeM, uikit.SizeL}, css: `.a{height:300px}`,
 			want: []found{{CodeOversizeHeight, "", 1, "超过了 m 卡片的画布高度 212px", ""}}},
@@ -413,7 +413,7 @@ func TestNothingToRead(t *testing.T) {
 
 func TestPreviewAllowsScrollbarAndUsesPreviewCanvas(t *testing.T) {
 	src := `<style>.scroller{overflow-y:auto}.box{width:500px;height:600px}</style>`
-	// Card mode flags both scrollbar and oversize_height (xl is 884x436).
+	// Card mode flags both scrollbar and oversize_height (xl is 660x436).
 	card := HTML("index.html", []byte(src), Options{})
 	if len(card) != 2 {
 		t.Fatalf("card findings = %s, want 2", show(card))
