@@ -575,6 +575,10 @@ func TestValidateWidgetCrops(t *testing.T) {
 		{"invalid crop corner color", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Corners: &WidgetCropCorners{NW: "#123"}}}, "invalid_widget", "invalid crop corner nw color"},
 		{"invalid crop scheme source", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Schemes: &WidgetCropSchemes{Light: &WidgetCropScheme{Source: "derived"}}}}, "invalid_widget", "invalid crop scheme light source"},
 		{"invalid crop scheme edge", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Fit: "contain", Schemes: &WidgetCropSchemes{Dark: &WidgetCropScheme{Source: "manual", Edges: &WidgetCropEdges{N: &WidgetCropEdge{Kind: "flat", C: "bad"}}}}}}, "invalid_widget", "invalid flat crop edge n"},
+		{"invalid crop engine", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Engine: "trident"}}, "invalid_widget", "invalid crop engine"},
+		{"invalid crop engine viewport", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Engines: &WidgetCropEngines{Chromium: &WidgetCropRect{RefWidth: 100, RefHeight: 860, X: 0, Y: 0, W: 100, H: 100}}}}, "invalid_widget", "invalid crop for engine chromium"},
+		{"invalid crop engine bounds", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Engines: &WidgetCropEngines{WebKit: &WidgetCropRect{RefWidth: 390, RefHeight: 860, X: 300, Y: 0, W: 200, H: 100}}}}, "invalid_widget", "invalid crop for engine webkit"},
+		{"invalid crop engine small", map[uikit.Size]WidgetCrop{uikit.SizeM: {RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 200, H: 150, Engines: &WidgetCropEngines{Gecko: &WidgetCropRect{RefWidth: 390, RefHeight: 860, X: 0, Y: 0, W: 10, H: 100}}}}, "invalid_widget", "invalid crop for engine gecko"},
 	}
 	for _, tc := range cases {
 		ws := []WidgetDecl{{Name: "w", Source: WidgetSourceEmbed, Sizes: []uikit.Size{uikit.SizeM}, Embed: &WidgetEmbed{URL: pageURL, Crops: tc.crops}}}
@@ -606,6 +610,11 @@ func TestValidateWidgetCrops(t *testing.T) {
 						Corners: &WidgetCropCorners{NW: "#0F1217"},
 					},
 				},
+				Engine: "webkit",
+				Engines: &WidgetCropEngines{
+					Chromium: &WidgetCropRect{RefWidth: 390, RefHeight: 860, X: 0, Y: 20, W: 200, H: 160},
+					Gecko:    &WidgetCropRect{RefWidth: 390, RefHeight: 860, X: 0, Y: 10, W: 200, H: 155},
+				},
 			},
 		}}}}
 	if err := validateWidgets("link", ws); err != nil {
@@ -617,11 +626,68 @@ func TestValidateWidgetCrops(t *testing.T) {
 		t.Errorf("empty crops = %s", raw)
 	}
 	var back WidgetEmbed
-	if err := json.Unmarshal([]byte(`{"url":"https://a.test/","crop":null,"crops":{"m":{"ref_width":390,"ref_height":844,"x":1,"y":2,"w":300,"h":139.5,"fit":"contain","fill":"edge","edges":{"n":{"kind":"flat","c":"#112233"},"e":{"kind":"grad","stops":[{"p":0,"c":"#112233"},{"p":1,"c":"#445566"}]}},"corners":{"nw":"#112233"}}}}`), &back); err != nil || len(back.Crops) != 1 || back.Crop != nil || back.Crops[uikit.SizeM].Fit != "contain" || back.Crops[uikit.SizeM].Fill != "edge" || back.Crops[uikit.SizeM].Edges == nil || back.Crops[uikit.SizeM].Edges.N.C != "#112233" || len(back.Crops[uikit.SizeM].Edges.E.Stops) != 2 || back.Crops[uikit.SizeM].Corners.NW != "#112233" {
+	if err := json.Unmarshal([]byte(`{"url":"https://a.test/","crop":null,"crops":{"m":{"ref_width":390,"ref_height":844,"x":1,"y":2,"w":300,"h":139.5,"fit":"contain","fill":"edge","edges":{"n":{"kind":"flat","c":"#112233"},"e":{"kind":"grad","stops":[{"p":0,"c":"#112233"},{"p":1,"c":"#445566"}]}},"corners":{"nw":"#112233"},"engine":"webkit","engines":{"chromium":{"ref_width":390,"ref_height":900,"x":1,"y":24,"w":300,"h":150}}}}}`), &back); err != nil || len(back.Crops) != 1 || back.Crop != nil || back.Crops[uikit.SizeM].Fit != "contain" || back.Crops[uikit.SizeM].Fill != "edge" || back.Crops[uikit.SizeM].Edges == nil || back.Crops[uikit.SizeM].Edges.N.C != "#112233" || len(back.Crops[uikit.SizeM].Edges.E.Stops) != 2 || back.Crops[uikit.SizeM].Corners.NW != "#112233" || back.Crops[uikit.SizeM].Engine != "webkit" || back.Crops[uikit.SizeM].Engines == nil || back.Crops[uikit.SizeM].Engines.Chromium == nil || back.Crops[uikit.SizeM].Engines.Chromium.Y != 24 || back.Crops[uikit.SizeM].Engines.Chromium.RefHeight != 900 {
 		t.Errorf("crops from json = %+v, %v", back, err)
 	}
 	if c := back.CropFor(uikit.SizeL); c != nil {
 		t.Errorf("a size without a crop and no default = %+v", c)
+	}
+}
+
+func TestSetWidgetCropEngineOverridesAndReverts(t *testing.T) {
+	svc, st := newEmbedTestSvc(t)
+	seedLink(t, st, "weather", "Weather", "https://box.tailnet-name.ts.net:8080/")
+	mustUpsert(t, svc, "weather", "now", []uikit.Size{uikit.SizeM}, pageURL)
+
+	// First crop records only source engine with no overrides.
+	first := &WidgetCrop{
+		RefWidth: 390, RefHeight: 1600, X: 17, Y: 141, W: 353, H: 139,
+		Fit: "contain", Fill: "edge",
+		Schemes: &WidgetCropSchemes{
+			Dark: &WidgetCropScheme{Source: "manual", Edges: &WidgetCropEdges{N: &WidgetCropEdge{Kind: "flat", C: "#131D30"}}},
+		},
+		Engine: "webkit",
+	}
+	mustCrop(t, svc, "weather", "now", uikit.SizeM, first)
+	got := embedOf(t, svc, "weather", "now").Crops[uikit.SizeM]
+	if got.Engine != "webkit" || got.Engines != nil || got.Schemes == nil || got.Schemes.Dark == nil {
+		t.Fatalf("first crop = %+v", got)
+	}
+
+	// Second save adds a chromium refinement while preserving top-level webkit crop and schemes.
+	refined := &WidgetCrop{
+		RefWidth: 390, RefHeight: 1600, X: 17, Y: 141, W: 353, H: 139,
+		Fit: "contain", Fill: "edge",
+		Schemes: first.Schemes,
+		Engine:  "webkit",
+		Engines: &WidgetCropEngines{
+			Chromium: &WidgetCropRect{RefWidth: 390, RefHeight: 1600, X: 17, Y: 152, W: 353, H: 155},
+		},
+	}
+	mustCrop(t, svc, "weather", "now", uikit.SizeM, refined)
+	got = embedOf(t, svc, "weather", "now").Crops[uikit.SizeM]
+	if got.Y != 141 || got.Engine != "webkit" || got.Engines == nil || got.Engines.Chromium == nil || got.Engines.Chromium.Y != 152 || got.Engines.Chromium.H != 155 || got.Schemes == nil || got.Schemes.Dark.Edges.N.C != "#131D30" {
+		t.Fatalf("refined crop = %+v", got)
+	}
+
+	// Re-framing to another region clears engine overrides; reverting brings them back.
+	reframed := &WidgetCrop{
+		RefWidth: 390, RefHeight: 1600, X: 17, Y: 900, W: 353, H: 180,
+		Fit: "contain", Fill: "edge",
+		Schemes: first.Schemes,
+		Engine:  "chromium",
+	}
+	res := mustCrop(t, svc, "weather", "now", uikit.SizeM, reframed)
+	got = embedOf(t, svc, "weather", "now").Crops[uikit.SizeM]
+	if got.Y != 900 || got.Engine != "chromium" || got.Engines != nil {
+		t.Fatalf("reframed crop = %+v", got)
+	}
+	if _, err := svc.UI.Revert(bg, ActorUser, res.ChangeID, false); err != nil {
+		t.Fatal(err)
+	}
+	got = embedOf(t, svc, "weather", "now").Crops[uikit.SizeM]
+	if got.Y != 141 || got.Engine != "webkit" || got.Engines == nil || got.Engines.Chromium == nil || got.Engines.Chromium.Y != 152 {
+		t.Fatalf("reverted crop = %+v", got)
 	}
 }
 

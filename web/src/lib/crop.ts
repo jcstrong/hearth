@@ -1,6 +1,18 @@
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
-import type { CropCorners, CropEdgeScheme, CropEdges, CropFillMode, CropSchemes, WidgetCrop, WidgetEmbed, WidgetSize } from './types'
+import type {
+  CropCorners,
+  CropEdgeScheme,
+  CropEdges,
+  CropEngine,
+  CropEngineOverrides,
+  CropEngineRect,
+  CropFillMode,
+  CropSchemes,
+  WidgetCrop,
+  WidgetEmbed,
+  WidgetSize,
+} from './types'
 
 // Geometry of a cropped page: how a selection of a page fills a card, and
 // the rectangles the picker draws while the user chooses one. Pure functions;
@@ -130,14 +142,15 @@ const round3 = (v: number): number => Math.round(v * 1000) / 1000
  * The style of the frame that shows `crop` of a page in a card. The page is
  * laid out at its reference viewport — the one the selection was drawn on, so
  * it breaks its lines in the same places — then moved and scaled as a whole,
- * from its top-left corner.
+ * from its top-left corner. `fit.k` keeps full floating-point precision so
+ * large vertical offsets (e.g. y=6000) do not drift by several pixels.
  */
-export function frameStyle(crop: WidgetCrop, fit: CropFit): FrameStyle {
+export function frameStyle(crop: Pick<WidgetCrop, 'ref_width' | 'ref_height'>, fit: CropFit): FrameStyle {
   return {
     width: crop.ref_width,
     height: crop.ref_height,
     transformOrigin: '0 0',
-    transform: `translate(${round3(fit.tx)}px, ${round3(fit.ty)}px) scale(${round3(fit.k)})`,
+    transform: `translate(${round3(fit.tx)}px, ${round3(fit.ty)}px) scale(${fit.k})`,
   }
 }
 
@@ -354,22 +367,210 @@ export function cropFor(embed: Pick<WidgetEmbed, 'crop' | 'crops'> | undefined, 
   return embed?.crops?.[size] ?? embed?.crop ?? null
 }
 
+// ---- per-browser-engine crop coordinates ----
+
+export const CROP_ENGINES: readonly CropEngine[] = ['chromium', 'webkit', 'gecko']
+
+/** Human-facing labels for browser layout engines; raw engine keys stay internal. */
+export const CROP_ENGINE_LABEL: Record<CropEngine, string> = {
+  webkit: 'Safari / iOS',
+  chromium: 'Chrome / Edge',
+  gecko: 'Firefox',
+}
+
 /**
- * Why the server refuses a crop, or null: its reference viewport is out of
- * range, it is too small, or it runs past the viewport (the server allows one
- * pixel there).
+ * Classifies the browser rendering engine into `webkit` (Safari and all iOS
+ * browsers), `chromium` (Chrome, Edge, Arc, Brave, Opera, etc.) or `gecko`
+ * (Firefox). Returns undefined when no UA is available.
  */
-export function cropProblem(crop: WidgetCrop): 'viewport' | 'small' | 'outside' | null {
+export function detectCropEngine(userAgent?: string): CropEngine | undefined {
+  const ua = userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  if (!ua) return undefined
+  // All iOS / iPadOS browsers (including CriOS, FxiOS, EdgiOS) render with WebKit.
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'webkit'
+  if (/Firefox\//i.test(ua)) return 'gecko'
+  if (/Chrome\/|Chromium\/|Edg\/|EdgA\/|OPR\//i.test(ua)) return 'chromium'
+  if (/AppleWebKit\//i.test(ua)) return 'webkit'
+  return undefined
+}
+
+/** Extracts the six layout-geometry fields from a crop or engine override. */
+export function cropRectOf(crop: CropEngineRect): CropEngineRect {
+  return {
+    ref_width: crop.ref_width,
+    ref_height: crop.ref_height,
+    x: crop.x,
+    y: crop.y,
+    w: crop.w,
+    h: crop.h,
+  }
+}
+
+/**
+ * Resolves the effective crop for `engine`: uses the engine's coordinate
+ * override when present while keeping shared appearance fields (`fit`, `fill`,
+ * `edges`, `corners`, `schemes`), falling back to the top-level crop otherwise.
+ */
+export function resolveCropForEngine(crop: WidgetCrop | null | undefined, engine?: CropEngine): WidgetCrop | null {
+  if (!crop) return null
+  const ov = engine ? crop.engines?.[engine] : undefined
+  if (!ov) return crop
+  return {
+    ...crop,
+    ref_width: ov.ref_width,
+    ref_height: ov.ref_height,
+    x: ov.x,
+    y: ov.y,
+    w: ov.w,
+    h: ov.h,
+  }
+}
+
+function cleanEngineOverrides(engines: CropEngineOverrides | undefined): CropEngineOverrides | undefined {
+  if (!engines) return undefined
+  const out: CropEngineOverrides = {}
+  let count = 0
+  for (const e of CROP_ENGINES) {
+    const r = engines[e]
+    if (r) {
+      out[e] = cropRectOf(r)
+      count++
+    }
+  }
+  return count > 0 ? out : undefined
+}
+
+/** Other browser engines (besides `current`) that have coordinates stored on `crop`. */
+export function otherAdaptedEngines(crop: WidgetCrop | null | undefined, current?: CropEngine): CropEngine[] {
+  if (!crop) return []
+  const out: CropEngine[] = []
+  for (const e of CROP_ENGINES) {
+    if (e === current) continue
+    if (crop.engine === e || crop.engines?.[e] !== undefined) out.push(e)
+  }
+  return out
+}
+
+/**
+ * True when editing `crop` in `current` involves another browser engine — either
+ * the crop originated in another (or legacy unknown) engine, or another engine
+ * already has a saved override. False for brand-new crops and single-engine edits.
+ */
+export function hasCrossEngineContext(crop: WidgetCrop | null | undefined, current?: CropEngine): boolean {
+  if (!crop || !current) return false
+  if (crop.engine !== current) return true
+  return otherAdaptedEngines(crop, current).length > 0
+}
+
+/**
+ * Whether `next` is a positional micro-adjustment of `base` (same reference
+ * width, substantial overlap >= 25% of the smaller box, and center displacement
+ * within the selection's own size) rather than re-framing a different part of
+ * the page.
+ */
+export function isCropRefinement(base: CropEngineRect, next: CropEngineRect): boolean {
+  if (base.ref_width !== next.ref_width) return false
+  const ix = Math.max(0, Math.min(base.x + base.w, next.x + next.w) - Math.max(base.x, next.x))
+  const iy = Math.max(0, Math.min(base.y + base.h, next.y + next.h) - Math.max(base.y, next.y))
+  const inter = ix * iy
+  if (inter <= 0) return false
+  const minArea = Math.min(base.w * base.h, next.w * next.h)
+  if (minArea <= 0 || inter / minArea < 0.25) return false
+  const dx = Math.abs(next.x + next.w / 2 - (base.x + base.w / 2))
+  const dy = Math.abs(next.y + next.h / 2 - (base.y + base.h / 2))
+  return dx <= Math.max(base.w, next.w) && dy <= Math.max(base.h, next.h)
+}
+
+export type CropSaveScope = 'engine' | 'all'
+
+/**
+ * Merges a newly framed `draft` with an optional previously saved crop for
+ * `engine`.
+ *  - New crop (`!prev`) or `scope === 'all'`: writes top-level coordinates with
+ *    `engine` recorded as source and clears any stale per-engine overrides.
+ *  - `scope === 'engine'` on an existing crop: updates only `engine`'s
+ *    coordinates (top-level when `prev.engine === engine`, else `engines[engine]`)
+ *    while preserving other engines' coordinates and applying shared appearance
+ *    settings (`fit`, `fill`, `edges`, `corners`, `schemes`) from `draft`.
+ */
+export function mergeCropForEngine(
+  prev: WidgetCrop | null | undefined,
+  draft: WidgetCrop,
+  engine?: CropEngine,
+  scope: CropSaveScope = 'all',
+): WidgetCrop {
+  const { engine: ignoredEngine, engines: ignoredEngines, ...cleanDraft } = draft
+  void ignoredEngine
+  void ignoredEngines
+
+  if (!engine) return cleanDraft
+  if (!prev || scope === 'all') {
+    return { ...cleanDraft, engine }
+  }
+
+  const existing = cleanEngineOverrides(prev.engines)
+  if (prev.engine === engine) {
+    let others: CropEngineOverrides | undefined
+    if (existing) {
+      const rest = { ...existing }
+      delete rest[engine]
+      others = cleanEngineOverrides(rest)
+    }
+    return {
+      ...cleanDraft,
+      engine,
+      ...(others ? { engines: others } : null),
+    }
+  }
+
+  const nextEngines: CropEngineOverrides = {
+    ...(existing ?? {}),
+    [engine]: cropRectOf(cleanDraft),
+  }
+  return {
+    ...cleanDraft,
+    ref_width: prev.ref_width,
+    ref_height: prev.ref_height,
+    x: prev.x,
+    y: prev.y,
+    w: prev.w,
+    h: prev.h,
+    ...(prev.engine ? { engine: prev.engine } : null),
+    engines: nextEngines,
+  }
+}
+
+function rectProblem(r: CropEngineRect): 'viewport' | 'small' | 'outside' | null {
   if (
-    crop.ref_width < REF_WIDTH_RANGE.min ||
-    crop.ref_width > REF_WIDTH_RANGE.max ||
-    crop.ref_height < REF_HEIGHT_RANGE.min ||
-    crop.ref_height > REF_HEIGHT_RANGE.max
+    r.ref_width < REF_WIDTH_RANGE.min ||
+    r.ref_width > REF_WIDTH_RANGE.max ||
+    r.ref_height < REF_HEIGHT_RANGE.min ||
+    r.ref_height > REF_HEIGHT_RANGE.max
   ) {
     return 'viewport'
   }
-  if (crop.x < 0 || crop.y < 0 || crop.w < 20 || crop.h < 20) return 'small'
-  if (crop.x + crop.w > crop.ref_width + 1 || crop.y + crop.h > crop.ref_height + 1) return 'outside'
+  if (r.x < 0 || r.y < 0 || r.w < 20 || r.h < 20) return 'small'
+  if (r.x + r.w > r.ref_width + 1 || r.y + r.h > r.ref_height + 1) return 'outside'
+  return null
+}
+
+/**
+ * Why the server refuses a crop, or null: its reference viewport is out of
+ * range, it is too small, it runs past the viewport (the server allows one
+ * pixel there), or an engine key is unknown.
+ */
+export function cropProblem(crop: WidgetCrop): 'viewport' | 'small' | 'outside' | 'engine' | null {
+  const top = rectProblem(crop)
+  if (top) return top
+  if (crop.engine !== undefined && !CROP_ENGINES.includes(crop.engine)) return 'engine'
+  if (crop.engines) {
+    for (const [k, v] of Object.entries(crop.engines)) {
+      if (v === undefined) continue
+      if (!CROP_ENGINES.includes(k as CropEngine)) return 'engine'
+      const p = rectProblem(v)
+      if (p) return p
+    }
+  }
   return null
 }
 

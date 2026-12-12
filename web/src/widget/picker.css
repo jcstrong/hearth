@@ -74,8 +74,8 @@
 .pk-inp{width:64px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);color:var(--t1);font:inherit;font-size:12px;text-align:right}
 .pk-inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .pk-inp.is-bad{border-color:var(--bad)}
-/* The card at its real size inside, scaled down to the column's width when it has to be. */
-.pk-shell{position:relative;overflow:hidden;flex:none;border:1px solid var(--line-2);background:var(--card);box-shadow:var(--shadow);border-radius:var(--r)}
+/* The card at its real size inside, scaled down to the column's width when it has to be. content-box keeps the 1px frame outside the card viewport so nothing is clipped on the right or bottom. */
+.pk-shell{position:relative;overflow:hidden;flex:none;box-sizing:content-box;border:1px solid var(--line-2);background:var(--card);box-shadow:var(--shadow);border-radius:var(--r)}
 .pk-mini{position:absolute;left:0;top:0;transform-origin:0 0}
 .pk-read{display:flex;flex-direction:column;gap:6px;font-size:12px}
 .pk-line{display:flex;align-items:center;gap:8px}
@@ -86,6 +86,8 @@
 .pk-pill.pk-fine{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .pk-pill.pk-small,.pk-pill.pk-large{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
 .pk-pill.pk-tiny{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.pk-engine-bar{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line-2)}
+.pk-engine-note{font-size:11px;line-height:1.5;color:var(--t2)}
 
 /* ---- free-ratio margin fill & edge eyedropper ---- */
 .pk-ico-ed{width:13px;height:13px;flex:none}

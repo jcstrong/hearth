@@ -1,5 +1,5 @@
 import { dims } from '../grid/sizes'
-import { cropFor as cropOfSize } from '../lib/crop'
+import { cropFor as cropOfSize, detectCropEngine, resolveCropForEngine } from '../lib/crop'
 import type {
   HomeApp,
   WidgetCheckResponse,
@@ -42,11 +42,13 @@ export interface SizeRow {
 
 /** One row per size, smallest first. A declaration that covers several sizes gets a row for each. */
 export function widgetRows(app: Pick<HomeApp, 'widgets'>): SizeRow[] {
+  const engine = detectCropEngine()
   return SIZE_ORDER.map((size) => {
     const decl = widgetFor(app, size)
     const kind = decl ? kindOf(decl) : null
     const [w, h] = dims(size, false)
-    return { size, decl, kind, grid: `${w} × ${h}`, source: kind ? SOURCE_TEXT[kind] : null, crop: decl && kind === 'embed' ? cropFor(decl.embed, size) : null }
+    const crop = decl && kind === 'embed' ? resolveCropForEngine(cropFor(decl.embed, size), engine) : null
+    return { size, decl, kind, grid: `${w} × ${h}`, source: kind ? SOURCE_TEXT[kind] : null, crop }
   })
 }
 

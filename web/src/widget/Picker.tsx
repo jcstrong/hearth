@@ -18,6 +18,7 @@ import { useBoardGeometry } from '../home/geometry'
 import { refocus } from '../home/keyboard'
 import { usePrefersDark } from '../icon/useIconMetrics'
 import {
+  CROP_ENGINE_LABEL,
   HANDLES,
   PICKER_PAGE_HEIGHT,
   REF_HEIGHTS,
@@ -33,15 +34,22 @@ import {
   cropContain,
   cropFor,
   cropProblem,
+  cropRectOf,
+  detectCropEngine,
   displayScale,
   drawRect,
   expandRefHeight,
   fitWidth,
   fromCrop,
+  hasCrossEngineContext,
   initialRect,
+  isCropRefinement,
   isFreeCrop,
+  mergeCropForEngine,
   moveRect,
+  otherAdaptedEngines,
   resizeRect,
+  resolveCropForEngine,
   sameRect,
   scaleLevel,
   scaleText,
@@ -49,6 +57,7 @@ import {
   toCrop,
   toRatio,
   trimRefHeight,
+  type CropSaveScope,
   type Handle,
   type Point,
   type Rect,
@@ -206,21 +215,25 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const prefersDark = usePrefersDark()
   const activeMode: CropColorMode = prefersDark ? 'dark' : 'light'
   const otherMode: CropColorMode = activeMode === 'light' ? 'dark' : 'light'
+  const currentEngine = useMemo(() => detectCropEngine(), [])
 
   const [size, setSize] = useState<WidgetSize>(first)
   const region = regionOf(app, size)
+  const rawSavedCrop = cropFor(region?.embed, size)
+  const savedCrop = useMemo(() => resolveCropForEngine(rawSavedCrop, currentEngine), [rawSavedCrop, currentEngine])
   const card = useMemo(() => cardBox(size, cell, gap, phone), [size, cell, gap, phone])
   // The proportion of the card's page area when locked.
   const locked = cardRatio(card)
-  const firstCrop = cropFor(regionOf(app, first)?.embed, first)
+  const firstRawCrop = cropFor(regionOf(app, first)?.embed, first)
+  const firstCrop = resolveCropForEngine(firstRawCrop, currentEngine)
   const firstHeight = clampRefHeight(firstCrop?.ref_height ?? PICKER_PAGE_HEIGHT)
   const [mode, setMode] = useState<'lock' | 'free'>(() => (isFreeCrop(firstCrop, cardRatio(cardBox(first, cell, gap, phone))) ? 'free' : 'lock'))
-  const [refWidth, setRefWidth] = useState(() => cropFor(region?.embed, size)?.ref_width ?? DEFAULT_REF)
+  const [refWidth, setRefWidth] = useState(() => firstCrop?.ref_width ?? DEFAULT_REF)
   const [refHeight, setRefHeight] = useState(firstHeight)
-  const [rect, setRect] = useState<Rect>(() => {
-    const saved = cropFor(region?.embed, size)
-    return saved ? fromCrop(saved) : initialRect(locked, { width: refWidth, height: firstHeight })
-  })
+  const [rect, setRect] = useState<Rect>(() =>
+    firstCrop ? fromCrop(firstCrop) : initialRect(locked, { width: refWidth, height: firstHeight }),
+  )
+  const [manualScope, setManualScope] = useState<CropSaveScope | null>(null)
   const [fill, setFill] = useState<CropFillMode>(() => firstCrop?.fill ?? 'edge')
   const [schemes, setSchemes] = useState<CropSchemes>(() => initialSchemesForCrop(firstCrop, activeMode))
   const [manual, setManual] = useState<Partial<Record<EdgeSide, string>>>(() =>
@@ -274,9 +287,17 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const lockActive = mode === 'lock' ? !shift : shift
   const ratio = lockActive ? locked : 0
   const fitMode = mode === 'free' ? 'contain' : 'cover'
-  const crop = useMemo(
+  const draft = useMemo(
     () => toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes } : undefined, refHeight),
     [rect, refWidth, refHeight, fitMode, fill, schemes],
+  )
+  const crossEngine = hasCrossEngineContext(rawSavedCrop, currentEngine)
+  const autoScope: CropSaveScope =
+    !crossEngine || (savedCrop !== null && !isCropRefinement(cropRectOf(savedCrop), cropRectOf(draft))) ? 'all' : 'engine'
+  const saveScope: CropSaveScope = manualScope ?? autoScope
+  const crop = useMemo(
+    () => mergeCropForEngine(rawSavedCrop, draft, currentEngine, saveScope),
+    [rawSavedCrop, draft, currentEngine, saveScope],
   )
   const contain = useMemo(
     () => (mode === 'free' ? cropContain({ width: card.width, height: card.height - TIME_STRIP }, rect) : null),
@@ -726,7 +747,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
 
   /** What another size starts from: the region it already has, else the usual width and height. */
   const cropOfNext = (next: WidgetSize): { width: number; height: number; crop: WidgetCrop | null } => {
-    const c = cropFor(regionOf(app, next)?.embed, next)
+    const c = resolveCropForEngine(cropFor(regionOf(app, next)?.embed, next), currentEngine)
     return {
       width: c?.ref_width ?? DEFAULT_REF,
       height: clampRefHeight(c?.ref_height ?? PICKER_PAGE_HEIGHT),
@@ -745,6 +766,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     pendingRevealRef.current = saved.crop ? nextRect : 'top'
     setSize(next)
     setMode(nextMode)
+    setManualScope(null)
     setRefWidth(saved.width)
     setRefText(String(saved.width))
     setRefBad(false)
@@ -871,10 +893,11 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const commitSave = (schemesToSave: CropSchemes): void => {
     if (!canSave || saving) return
     setSaving(true)
+    const draftToSave = toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes: schemesToSave } : undefined, refHeight)
     Promise.resolve(
       onSaved({
         size,
-        crop: toCrop(rect, refWidth, fitMode, fitMode === 'contain' ? { fill, schemes: schemesToSave } : undefined, refHeight),
+        crop: mergeCropForEngine(rawSavedCrop, draftToSave, currentEngine, saveScope),
       }),
     )
       .catch(() => {})
@@ -950,8 +973,25 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   }
   const coords = `${Math.round(r.x)}, ${Math.round(r.y)} · ${Math.round(r.w)}×${Math.round(r.h)}${mode === 'free' ? ' · 自由' : ''}`
   // The card is shown at its real size; when the column is too narrow for that, smaller, and it says so.
+  // Subtract 32px column padding + 2px outer border on .pk-shell (content-box) so the frame never overflows or clips.
   const columnWidth = Math.min(Math.max(Math.min(card.width, 520) + 38, 340), 620)
-  const previewK = Math.min(1, Math.max(0.1, ((availWidth || columnWidth) - 32) / card.width))
+  const previewK = Math.min(1, Math.max(0.1, ((availWidth || columnWidth) - 34) / card.width))
+  const otherEngines = otherAdaptedEngines(rawSavedCrop, currentEngine)
+  const currentEngineLabel = currentEngine ? CROP_ENGINE_LABEL[currentEngine] : ''
+  const engineNote = (() => {
+    if (!crossEngine || !currentEngine) return ''
+    if (autoScope === 'all' && manualScope === null) {
+      return '已移至新区域；保存默认同步覆盖全部浏览器，避免其他浏览器停在旧位置。'
+    }
+    const otherText = otherEngines.map((e) => CROP_ENGINE_LABEL[e]).join('、')
+    if (rawSavedCrop?.engine && rawSavedCrop.engine !== currentEngine && !rawSavedCrop.engines?.[currentEngine]) {
+      return `原选区来自 ${CROP_ENGINE_LABEL[rawSavedCrop.engine]}；微调默认仅适配 ${currentEngineLabel}，不影响原浏览器。`
+    }
+    if (otherText) {
+      return `已分别适配 ${otherText}；微调仅更新 ${currentEngineLabel}，重框可同步覆盖。`
+    }
+    return `原选区未记录来源浏览器；微调默认仅适配 ${currentEngineLabel}，保留原有位置。`
+  })()
   const bandsText =
     mode === 'free' && contain
       ? [contain.top > 0.5 ? `上下各 ${Math.round(contain.top)}px` : '', contain.left > 0.5 ? `左右各 ${Math.round(contain.left)}px` : '']
@@ -1245,6 +1285,29 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                   </div>
                 )}
               </div>
+              {crossEngine && currentEngine && (
+                <div className="pk-engine-bar">
+                  <div className="pk-engine-note">{engineNote}</div>
+                  <div className="pk-seg pk-seg-full" role="group" aria-label="浏览器适配范围">
+                    <button
+                      type="button"
+                      className={saveScope === 'engine' ? 'on' : undefined}
+                      aria-pressed={saveScope === 'engine'}
+                      onClick={() => setManualScope('engine')}
+                    >
+                      仅微调 {currentEngineLabel}
+                    </button>
+                    <button
+                      type="button"
+                      className={saveScope === 'all' ? 'on' : undefined}
+                      aria-pressed={saveScope === 'all'}
+                      onClick={() => setManualScope('all')}
+                    >
+                      同步覆盖全部浏览器
+                    </button>
+                  </div>
+                </div>
+              )}
               {mode === 'free' && (
                 <div className="pk-fill-panel">
                   <h4>留白填充</h4>

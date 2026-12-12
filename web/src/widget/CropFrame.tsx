@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { useContentBox } from '../home/geometry'
 import { usePrefersDark } from '../icon/useIconMetrics'
-import { TIME_STRIP, cropContain, cropFit, frameStyle } from '../lib/crop'
+import { TIME_STRIP, cropContain, cropFit, detectCropEngine, frameStyle, resolveCropForEngine } from '../lib/crop'
 import { computeBands, resolveCropScheme } from '../lib/cropColor'
 import { embedSandbox } from '../lib/embed'
 import type { CropColorMode, WidgetCrop, WidgetSize } from '../lib/types'
@@ -128,7 +128,9 @@ export function CropFrame({
   const colorMode: CropColorMode = prefersDark ? 'dark' : 'light'
   const tick = ticks + frame.reloads
   const area = useMemo(() => ({ width: Math.max(0, width), height: Math.max(0, height - TIME_STRIP) }), [width, height])
-  const shown = crop !== null && crop !== undefined && crop.w > 0 && crop.h > 0 ? crop : null
+  const engine = detectCropEngine()
+  const effective = useMemo(() => resolveCropForEngine(crop, engine), [crop, engine])
+  const shown = effective !== null && effective.w > 0 && effective.h > 0 ? effective : null
   const refWidth = shown ? shown.ref_width : Math.round(area.width)
   const sandbox = embedSandbox(mock === undefined ? src : null, pageOrigin ?? window.location.origin)
   const contain = useMemo(() => (shown?.fit === 'contain' ? cropContain(area, shown) : null), [area, shown])

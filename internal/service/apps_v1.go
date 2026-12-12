@@ -95,6 +95,27 @@ type WidgetCropSchemes struct {
 	Dark  *WidgetCropScheme `json:"dark,omitempty"`
 }
 
+// WidgetCropRect holds the viewport and rectangle coordinates of a crop.
+// Used for per-engine overrides when another browser engine lays out the same
+// cross-origin page at a different position.
+type WidgetCropRect struct {
+	RefWidth  int     `json:"ref_width"`
+	RefHeight int     `json:"ref_height"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	W         float64 `json:"w"`
+	H         float64 `json:"h"`
+}
+
+// WidgetCropEngines stores optional per-browser-engine coordinate overrides
+// (chromium, webkit, gecko) so adjusting a cross-origin crop in one engine
+// does not displace the others.
+type WidgetCropEngines struct {
+	Chromium *WidgetCropRect `json:"chromium,omitempty"`
+	WebKit   *WidgetCropRect `json:"webkit,omitempty"`
+	Gecko    *WidgetCropRect `json:"gecko,omitempty"`
+}
+
 // WidgetCrop is a user-selected rectangle on an embedded target page.
 type WidgetCrop struct {
 	RefWidth  int                `json:"ref_width"`
@@ -108,6 +129,8 @@ type WidgetCrop struct {
 	Edges     *WidgetCropEdges   `json:"edges,omitempty"`
 	Corners   *WidgetCropCorners `json:"corners,omitempty"`
 	Schemes   *WidgetCropSchemes `json:"schemes,omitempty"`
+	Engine    string             `json:"engine,omitempty"`
+	Engines   *WidgetCropEngines `json:"engines,omitempty"`
 }
 
 // WidgetEmbed configures source="embed": an existing web page with optional
@@ -538,21 +561,45 @@ func validateWidgets(kind string, ws []WidgetDecl) error {
 	return nil
 }
 
-func validateCrop(c *WidgetCrop) error {
-	if c.RefWidth < 200 || c.RefWidth > 4096 || c.RefHeight < 200 || c.RefHeight > 8192 {
+func validateCropRect(refWidth, refHeight int, x, y, w, h float64) error {
+	if refWidth < 200 || refWidth > 4096 || refHeight < 200 || refHeight > 8192 {
 		return herr.New("invalid_widget", "crop ref_width/ref_height out of range", "use ref_width 200–4096 and ref_height 200–8192")
 	}
-	if c.X < 0 || c.Y < 0 || c.W < 20 || c.H < 20 {
+	if x < 0 || y < 0 || w < 20 || h < 20 {
 		return herr.New("invalid_widget", "crop rectangle must have x,y >= 0 and w,h >= 20", "draw a larger crop area")
 	}
-	if c.X+c.W > float64(c.RefWidth)+1 || c.Y+c.H > float64(c.RefHeight)+1 {
+	if x+w > float64(refWidth)+1 || y+h > float64(refHeight)+1 {
 		return herr.New("invalid_widget", "crop rectangle exceeds reference viewport", "keep x+w <= ref_width and y+h <= ref_height")
+	}
+	return nil
+}
+
+func validateCrop(c *WidgetCrop) error {
+	if err := validateCropRect(c.RefWidth, c.RefHeight, c.X, c.Y, c.W, c.H); err != nil {
+		return err
 	}
 	if c.Fit != "" && c.Fit != "cover" && c.Fit != "contain" {
 		return herr.New("invalid_widget", fmt.Sprintf("invalid crop fit %q", c.Fit), "use cover or contain")
 	}
 	if c.Fill != "" && c.Fill != "edge" && c.Fill != "card" {
 		return herr.New("invalid_widget", fmt.Sprintf("invalid crop fill %q", c.Fill), "use edge or card")
+	}
+	if c.Engine != "" && c.Engine != "chromium" && c.Engine != "webkit" && c.Engine != "gecko" {
+		return herr.New("invalid_widget", fmt.Sprintf("invalid crop engine %q", c.Engine), "use chromium, webkit, or gecko")
+	}
+	if c.Engines != nil {
+		for _, pair := range []struct {
+			name string
+			rect *WidgetCropRect
+		}{{"chromium", c.Engines.Chromium}, {"webkit", c.Engines.WebKit}, {"gecko", c.Engines.Gecko}} {
+			if pair.rect == nil {
+				continue
+			}
+			if err := validateCropRect(pair.rect.RefWidth, pair.rect.RefHeight, pair.rect.X, pair.rect.Y, pair.rect.W, pair.rect.H); err != nil {
+				he := herr.From(err)
+				return herr.New("invalid_widget", fmt.Sprintf("invalid crop for engine %s: %s", pair.name, he.Message), he.FixHint)
+			}
+		}
 	}
 	if err := validateCropEdgesAndCorners(c.Edges, c.Corners); err != nil {
 		return err

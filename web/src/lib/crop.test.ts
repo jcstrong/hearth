@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  CROP_ENGINE_LABEL,
   HANDLES,
   PICKER_PAGE_HEIGHT,
   REF_HEIGHTS,
@@ -17,17 +18,23 @@ import {
   cropFit,
   cropFor,
   cropProblem,
+  detectCropEngine,
   displayScale,
   drawRect,
   expandRefHeight,
   fitWidth,
   frameStyle,
   fromCrop,
+  hasCrossEngineContext,
   initialRect,
+  isCropRefinement,
   isFreeCrop,
+  mergeCropForEngine,
   moveRect,
+  otherAdaptedEngines,
   pageToClient,
   resizeRect,
+  resolveCropForEngine,
   scaleLevel,
   scaleText,
   sizeText,
@@ -70,14 +77,25 @@ test('cropFit: the larger of the two scales, so the selection fills the card', (
   assert.equal(displayScale({ width: 434, height: 210 }, { x: 0, y: 0, w: 217, h: 97 }), 2)
 })
 
-test('frameStyle: laid out at the reference viewport, moved and scaled from its corner', () => {
+test('frameStyle: laid out at the reference viewport, moved and scaled from its corner without scale truncation drift', () => {
   const crop = { ref_width: 390, ref_height: 844, x: 20, y: 300, w: 350, h: 139.5 }
-  const s = frameStyle(crop, cropFit({ width: 424, height: 196 }, crop))
+  const fit = cropFit({ width: 424, height: 196 }, crop)
+  const s = frameStyle(crop, fit)
   assert.equal(s.width, 390)
   assert.equal(s.height, 844)
   assert.equal(s.transformOrigin, '0 0')
-  // k = max(424 / 350, 196 / 139.5) = 1.405018…; translate(-20k, -300k), to a thousandth of a pixel
-  assert.equal(s.transform, 'translate(-28.1px, -421.505px) scale(1.405)')
+  // k keeps full floating-point precision so deep vertical offsets do not drift.
+  assert.equal(s.transform, `translate(-28.1px, -421.505px) scale(${fit.k})`)
+
+  // Deep page (y=6000): crop.y * parsedScale + parsedTy must stay within 0.001px of 0.
+  const deep = { ref_width: 430, ref_height: 6400, x: 15, y: 6000, w: 400, h: 164 }
+  const deepFit = cropFit({ width: 882, height: 460 }, deep)
+  const deepStyle = frameStyle(deep, deepFit)
+  const m = deepStyle.transform.match(/^translate\(([^p]+)px, ([^p]+)px\) scale\(([^)]+)\)$/)
+  assert.ok(m, `unexpected transform: ${deepStyle.transform}`)
+  const ty = Number(m[2])
+  const k = Number(m[3])
+  assert.ok(Math.abs(deep.y * k + ty) < 0.001, `deep-page vertical drift: ${deep.y * k + ty}`)
 })
 
 test('scaleLevel: the thresholds of the samples, only a hint', () => {
@@ -341,4 +359,184 @@ test('cropColor helpers: edgeCss, swatchBg, applyManualEdge, and computeBands', 
   assert.equal(manual.edges.n?.kind, 'flat')
   assert.equal(manual.corners?.nw, '#222222', 'corner adjacent to manual west edge keeps west color') // allow-color
   assert.equal(manual.corners?.ne, '#ABCDEF', 'unpinned northeast corner updates to new north color') // allow-color
+})
+
+test('detectCropEngine: classifies Safari/iOS as webkit, Chrome/Edge as chromium, Firefox as gecko', () => {
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'),
+    'webkit',
+  )
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1'),
+    'webkit',
+    'iOS Chrome renders with WebKit',
+  )
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15'),
+    'webkit',
+    'iPadOS Firefox renders with WebKit',
+  )
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+    'chromium',
+  )
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'),
+    'chromium',
+  )
+  assert.equal(
+    detectCropEngine('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0'),
+    'gecko',
+  )
+  assert.equal(detectCropEngine(''), undefined)
+  assert.deepEqual(CROP_ENGINE_LABEL, { webkit: 'Safari / iOS', chromium: 'Chrome / Edge', gecko: 'Firefox' })
+})
+
+test('resolveCropForEngine: uses matching engine override and falls back cleanly while keeping shared schemes', () => {
+  const schemes: WidgetCrop['schemes'] = {
+    light: { source: 'manual', edges: { n: { kind: 'flat', c: '#112233' } }, corners: { nw: '#112233' } }, // allow-color
+    dark: { source: 'manual', edges: { n: { kind: 'flat', c: '#223344' } }, corners: { nw: '#223344' } }, // allow-color
+  }
+  const crop: WidgetCrop = {
+    ref_width: 390,
+    ref_height: 2859,
+    x: 20,
+    y: 991,
+    w: 343,
+    h: 183,
+    fit: 'contain',
+    fill: 'edge',
+    schemes,
+    engine: 'chromium',
+    engines: {
+      webkit: { ref_width: 390, ref_height: 2859, x: 20, y: 949, w: 343, h: 199 },
+    },
+  }
+  const inWebKit = resolveCropForEngine(crop, 'webkit')
+  assert.equal(inWebKit?.y, 949)
+  assert.equal(inWebKit?.h, 199)
+  assert.equal(inWebKit?.fit, 'contain')
+  assert.deepEqual(inWebKit?.schemes, schemes)
+
+  const inChromium = resolveCropForEngine(crop, 'chromium')
+  assert.equal(inChromium?.y, 991)
+  assert.equal(inChromium?.h, 183)
+
+  const inGecko = resolveCropForEngine(crop, 'gecko')
+  assert.equal(inGecko?.y, 991, 'unmatched engine falls back to top-level coordinates')
+  assert.deepEqual(inGecko?.schemes, schemes)
+
+  assert.equal(resolveCropForEngine(null, 'webkit'), null)
+})
+
+test('isCropRefinement: distinguishes positional micro-adjustments from re-framing another section', () => {
+  const base = { ref_width: 390, ref_height: 2859, x: 20, y: 991, w: 343, h: 183 }
+  // 42px cross-engine vertical shift on the same card: substantial overlap -> refinement
+  assert.equal(isCropRefinement(base, { ...base, y: 949, h: 199 }), true)
+  // Slight resize on the same card -> refinement
+  assert.equal(isCropRefinement(base, { ...base, y: 1005, h: 195 }), true)
+  // Disjoint card further down -> re-frame
+  assert.equal(isCropRefinement(base, { ...base, y: 1200, h: 183 }), false)
+  // Adjacent card grazing by 10px (< 25% overlap) -> re-frame
+  assert.equal(isCropRefinement(base, { ...base, y: 1164, h: 183 }), false)
+  // Switched reference width (390 -> 1024) -> re-frame
+  assert.equal(isCropRefinement(base, { ...base, ref_width: 1024 }), false)
+})
+
+test('mergeCropForEngine: first save, cross-engine refinement, base-engine tweak, re-frame reset, legacy crop, and schemes', () => {
+  const schemesA: WidgetCrop['schemes'] = {
+    light: { source: 'manual', edges: { n: { kind: 'flat', c: '#131D30' } }, corners: { nw: '#131D30' } }, // allow-color
+    dark: { source: 'manual', edges: { n: { kind: 'flat', c: '#131D30' } }, corners: { nw: '#131D30' } }, // allow-color
+  }
+  const schemesB: WidgetCrop['schemes'] = {
+    ...schemesA,
+    dark: { source: 'manual', edges: { n: { kind: 'flat', c: '#171A23' } }, corners: { nw: '#171A23' } }, // allow-color
+  }
+
+  // 1. Brand-new crop in Safari: top-level only, records source engine, no engines map, no cross-engine UI context.
+  assert.equal(hasCrossEngineContext(null, 'webkit'), false)
+  const safariFirst = mergeCropForEngine(
+    null,
+    toCrop({ x: 17, y: 141, w: 353, h: 139 }, 390, 'contain', { fill: 'edge', schemes: schemesA }, 3883),
+    'webkit',
+    'all',
+  )
+  assert.equal(safariFirst.engine, 'webkit')
+  assert.equal(safariFirst.engines, undefined)
+  assert.equal(hasCrossEngineContext(safariFirst, 'webkit'), false, 'same engine without other overrides stays quiet')
+  assert.equal(hasCrossEngineContext(safariFirst, 'chromium'), true, 'different engine triggers cross-engine context')
+
+  // 2. Micro-adjustment in Chrome: preserves Safari top-level, stores Chrome override, updates shared schemes.
+  const chromeDraft = toCrop({ x: 17, y: 152, w: 353, h: 155 }, 390, 'contain', { fill: 'edge', schemes: schemesB }, 3883)
+  assert.equal(isCropRefinement(safariFirst, chromeDraft), true)
+  const afterChrome = mergeCropForEngine(safariFirst, chromeDraft, 'chromium', 'engine')
+  assert.equal(afterChrome.y, 141, 'Safari top-level y stays untouched')
+  assert.equal(afterChrome.h, 139, 'Safari top-level h stays untouched')
+  assert.equal(afterChrome.engine, 'webkit')
+  assert.deepEqual(afterChrome.engines, {
+    chromium: { ref_width: 390, ref_height: 3883, x: 17, y: 152, w: 353, h: 155 },
+  })
+  assert.deepEqual(afterChrome.schemes, schemesB, 'shared light/dark schemes update cleanly alongside engine override')
+  assert.equal(cropProblem(afterChrome), null)
+  assert.equal(hasCrossEngineContext(afterChrome, 'webkit'), true, 'Safari now sees that Chrome has an override')
+  assert.deepEqual(otherAdaptedEngines(afterChrome, 'webkit'), ['chromium'])
+  assert.deepEqual(otherAdaptedEngines(afterChrome, 'chromium'), ['webkit'])
+
+  // 3. Subsequent tweak back in Safari (scope=engine): updates top-level while preserving Chrome override.
+  const safariTweak = toCrop({ x: 17, y: 144, w: 353, h: 140 }, 390, 'contain', { fill: 'edge', schemes: schemesB }, 3883)
+  const afterSafariTweak = mergeCropForEngine(afterChrome, safariTweak, 'webkit', 'engine')
+  assert.equal(afterSafariTweak.y, 144)
+  assert.equal(afterSafariTweak.engine, 'webkit')
+  assert.deepEqual(afterSafariTweak.engines, afterChrome.engines, 'Chrome override survives Safari micro-adjustment')
+
+  // 4. Large re-frame in Chrome (scope=all): updates top-level, switches source engine, clears stale overrides.
+  const reframedDraft = toCrop({ x: 20, y: 991, w: 343, h: 183 }, 390, 'contain', { fill: 'edge', schemes: schemesB }, 3883)
+  assert.equal(isCropRefinement(resolveCropForEngine(afterSafariTweak, 'chromium')!, reframedDraft), false)
+  const afterReframe = mergeCropForEngine(afterSafariTweak, reframedDraft, 'chromium', 'all')
+  assert.equal(afterReframe.y, 991)
+  assert.equal(afterReframe.engine, 'chromium')
+  assert.equal(afterReframe.engines, undefined, 're-frame clears stale overrides from other engines')
+  assert.deepEqual(afterReframe.schemes, schemesB)
+
+  // 5. Legacy crop (no engine field) refined in Chrome: preserves legacy top-level for Safari and writes Chrome override.
+  const legacy: WidgetCrop = { ref_width: 390, ref_height: 860, x: 17, y: 141, w: 353, h: 139, fit: 'contain', fill: 'edge', schemes: schemesA }
+  assert.equal(hasCrossEngineContext(legacy, 'chromium'), true)
+  const legacyRefined = mergeCropForEngine(
+    legacy,
+    toCrop({ x: 17, y: 150, w: 353, h: 150 }, 390, 'contain', { fill: 'edge', schemes: schemesA }, 860),
+    'chromium',
+    'engine',
+  )
+  assert.equal(legacyRefined.y, 141)
+  assert.equal(legacyRefined.engine, undefined)
+  assert.deepEqual(legacyRefined.engines, {
+    chromium: { ref_width: 390, ref_height: 860, x: 17, y: 150, w: 353, h: 150 },
+  })
+})
+
+test('cropProblem: validates engine and per-engine override rectangles', () => {
+  const good: WidgetCrop = {
+    ref_width: 390,
+    ref_height: 860,
+    x: 10,
+    y: 20,
+    w: 200,
+    h: 120,
+    engine: 'webkit',
+    engines: { chromium: { ref_width: 390, ref_height: 900, x: 10, y: 40, w: 200, h: 130 } },
+  }
+  assert.equal(cropProblem(good), null)
+  assert.equal(cropProblem({ ...good, engine: 'trident' as WidgetCrop['engine'] }), 'engine')
+  assert.equal(
+    cropProblem({ ...good, engines: { chromium: { ref_width: 100, ref_height: 860, x: 0, y: 0, w: 80, h: 80 } } }),
+    'viewport',
+  )
+  assert.equal(
+    cropProblem({ ...good, engines: { webkit: { ref_width: 390, ref_height: 860, x: 300, y: 0, w: 200, h: 100 } } }),
+    'outside',
+  )
+  assert.equal(
+    cropProblem({ ...good, engines: { gecko: { ref_width: 390, ref_height: 860, x: 0, y: 0, w: 10, h: 100 } } }),
+    'small',
+  )
 })

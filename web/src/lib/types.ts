@@ -136,6 +136,16 @@ export interface CropSchemes {
   light?: CropEdgeScheme
   dark?: CropEdgeScheme
 }
+export type CropEngine = 'chromium' | 'webkit' | 'gecko'
+export interface CropEngineRect {
+  ref_width: number
+  ref_height: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export type CropEngineOverrides = Partial<Record<CropEngine, CropEngineRect>>
 
 export interface WidgetCrop {
   ref_width: number
@@ -149,6 +159,8 @@ export interface WidgetCrop {
   edges?: CropEdges
   corners?: CropCorners
   schemes?: CropSchemes
+  engine?: CropEngine
+  engines?: CropEngineOverrides
 }
 export interface WidgetEmbed {
   url: string
