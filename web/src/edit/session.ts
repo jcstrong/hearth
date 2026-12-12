@@ -1,6 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { gridFor } from '../grid/device'
-import { addInstanceToDraft, addSpacer, newSpacerKey, removeFromDraft } from '../grid/order'
+import {
+  compactFill,
+  hasPinnedCoords,
+  insertRightHorizontal,
+  instanceKey,
+  newSpacerKey,
+  normalizeVerticalFlow,
+  removeCompact,
+  removeFromDraft,
+  resize,
+  resizeSafe,
+} from '../grid/order'
 import { pack } from '../grid/pack'
 import { dims } from '../grid/sizes'
 import { getBoardGeometry } from '../home/geometry'
@@ -199,10 +210,84 @@ export function spotAfter(
   return firstFreeAfter(shown, grid, anchor.x, anchor.y, w, h)
 }
 
-/** `d` with the block `key` at (x, y); the same draft without a position. */
-function withPosition(d: LayoutDraft, key: string, spot: { x: number; y: number } | null): LayoutDraft {
-  if (!spot) return d
-  return { ...d, items: d.items.map((it) => (it.key === key ? { ...it, x: spot.x, y: spot.y } : it)) }
+/**
+ * Places a newly added app or spacer block into the board:
+ *  - Vertical flow: normalizes any legacy pinned coordinates into reading order
+ *    and inserts right after `afterKey` (or at the end).
+ *  - Horizontal flow with a selected anchor `afterKey`:
+ *      - If the space immediately to the right of the anchor is occupied,
+ *        inserts directly there, pushing colliding right neighbors along their
+ *        rows and compacting left.
+ *      - If that space is free and still inside the anchor's band (or the row
+ *        already extends past the band), places it right beside the anchor
+ *        (clamping `y` upward if taller than the remaining rows).
+ *      - Otherwise wraps into the next free slot in the current band (or next
+ *        band if full) via `firstFreeAfter`.
+ *  - Horizontal flow without a selection: starts from the visually last block
+ *    in reading order and takes the first free spot after it (or `(0, 0)` on an
+ *    empty board), never dropping into earlier holes or blank rows.
+ */
+export function insertIntoBoard(
+  before: readonly LayoutItem[],
+  afterKey: string | null | undefined,
+  newItem: LayoutItem,
+  grid: Grid,
+  phone: boolean,
+): LayoutItem[] {
+  if (grid.band_rows === 0) {
+    const base = normalizeVerticalFlow(before, grid, phone)
+    const idx = insertionIndexAfter(base, afterKey)
+    return [...base.slice(0, idx), { ...newItem }, ...base.slice(idx)]
+  }
+  if (before.length === 0) return [{ ...newItem }]
+
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const cur = pack(before, grid, phone)
+  let [nw, nh] = dims(newItem.size, phone)
+  if (nw > cols) nw = cols
+  if (nh > grid.band_rows) nh = grid.band_rows
+
+  const anchorIdx = afterKey ? before.findIndex((it) => it.key === afterKey) : -1
+  if (anchorIdx >= 0) {
+    const anchor = cur[anchorIdx]
+    const rightX = anchor.x + anchor.w
+    const targetY = Math.min(anchor.y, Math.max(0, grid.band_rows - nh))
+    const rightOccupied = cur.some(
+      (p) => rightX < p.x + p.w && rightX + nw > p.x && targetY < p.y + p.h && targetY + nh > p.y,
+    )
+    if (rightOccupied) {
+      return insertRightHorizontal(before, grid, anchorIdx, newItem, phone)
+    }
+    const bandEnd = (Math.floor(anchor.x / cols) + 1) * cols
+    const hasExtendingRight = cur.some((p) => p.x >= bandEnd && p.y < targetY + nh && p.y + p.h > targetY)
+    const spot =
+      rightX + nw <= bandEnd || hasExtendingRight
+        ? { x: rightX, y: targetY }
+        : firstFreeAfter(cur, grid, anchor.x, anchor.y, nw, nh)
+    const idx = anchorIdx + 1
+    const unpinned = [...before.slice(0, idx), { ...newItem }, ...before.slice(idx)]
+    if (!spot) return unpinned
+    if (!hasPinnedCoords(before)) {
+      const flow = pack(unpinned, grid, phone)[idx]
+      if (flow && flow.x === spot.x && flow.y === spot.y) return unpinned
+    }
+    return [...before.slice(0, idx), { ...newItem, x: spot.x, y: spot.y }, ...before.slice(idx)]
+  }
+
+  // No selection: append after the visually last block in reading order.
+  let last = cur[0]
+  for (let i = 1; i < cur.length; i++) {
+    const p = cur[i]
+    if (readsBefore(last.x, last.y, p.x, p.y, cols)) last = p
+  }
+  const spot = firstFreeAfter(cur, grid, last.x, last.y, nw, nh)
+  const unpinned = [...before, { ...newItem }]
+  if (!spot) return unpinned
+  if (!hasPinnedCoords(before)) {
+    const flow = pack(unpinned, grid, phone)[before.length]
+    if (flow && flow.x === spot.x && flow.y === spot.y) return unpinned
+  }
+  return [...before, { ...newItem, x: spot.x, y: spot.y }]
 }
 
 /**
@@ -581,29 +666,59 @@ function blockName(item: LayoutItem): string {
   return getState().apps.find((a) => a.id === item.app_id)?.name ?? item.app_id ?? item.key
 }
 
-/** "−" on a block (or Delete): soft delete into the draft, with a 10 second undo toast. */
+/** "−" on a block (or Delete / context menu): soft delete + auto-compact, with a 10 second undo toast. */
 export function removeBlock(key: string): void {
-  const edit = getState().edit
+  const { edit, layout } = getState()
   if (!edit) return
   const index = edit.draft.items.findIndex((it) => it.key === key)
   if (index < 0) return
   const item = edit.draft.items[index]
-  updateDraft((d) => removeFromDraft(d, key))
+  const before = edit.draft
+  const removed = removeFromDraft(before, key)
+  const items = layout ? removeCompact(before.items, key, boardGrid(layout), layout.device === 'phone') : removed.items
+  const after: LayoutDraft = { items, hidden: removed.hidden }
+  updateDraft(() => after)
   const name = blockName(item)
   announce(`已移除${name}`)
   showToast(item.kind === 'spacer' ? '已移除留白块' : `已移除「${name}」`, {
     actionLabel: '撤销',
     timeout: UNDO_TOAST_MS,
     onAction: () => {
-      if (getState().edit) updateDraft((d) => reinsert(d, item, index))
+      const cur = getState().edit
+      if (!cur) return
+      if (sameDraft(cur.draft, after)) updateDraft(() => before)
+      else updateDraft((d) => reinsert(d, item, index))
     },
   })
+}
+
+/** Resizes a block in the edit draft safely, clamping y and compacting horizontal gaps. */
+export function resizeBlock(key: string, size: Size): void {
+  const { edit, layout } = getState()
+  if (!edit) return
+  updateDraft((d) => ({
+    ...d,
+    items: layout ? resizeSafe(d.items, key, size, boardGrid(layout), layout.device === 'phone') : resize(d.items, key, size),
+  }))
+}
+
+/** One-click compaction (工具栏「补空」): packs items densely in current visual reading order. */
+export function compactBoard(): void {
+  const { edit, layout } = getState()
+  if (!edit || !layout || session.saving || session.dialog) return
+  const next = compactFill(edit.draft.items, boardGrid(layout), layout.device === 'phone')
+  if (!next) {
+    showToast('布局已经很紧凑了')
+    return
+  }
+  updateDraft((d) => ({ ...d, items: next }))
+  announce('已补空整理布局')
 }
 
 export type LibraryEntry = { kind: 'app'; appId: string } | { kind: 'spacer'; size: Extract<Size, 'icon' | 's'> }
 
 /** The grid the board on screen is packed with, as Board and useDrag derive it. */
-function boardGrid(layout: Layout): Grid {
+export function boardGrid(layout: Layout): Grid {
   const base = gridFor(layout, getState().device.cls)
   const rows = getBoardGeometry().bandRows
   return rows > 0 ? { ...base, band_rows: rows } : base
@@ -612,29 +727,31 @@ function boardGrid(layout: Layout): Grid {
 /**
  * Adds another instance of an app (the key is app:<id>, or
  * app:<id>#<suffix> when that is taken, and the app leaves hidden), or a
- * spacer, after the focused block (or at the end) and focuses the new block.
- * The new block is shown right after the focused one: where the blocks with
- * a stored position would leave the flow no room there, it gets the first
- * free spot after it (spotAfter).
+ * spacer, after the focused block (or at the visual end) and focuses the new block.
  */
 export function addFromLibrary(entry: LibraryEntry): void {
   const { edit, ui, layout } = getState()
   if (!edit) return
-  const index = insertionIndexAfter(edit.draft.items, ui.focusKey)
   let key: string
-  let next: LayoutDraft
+  let newItem: LayoutItem
+  let hidden = edit.draft.hidden
   if (entry.kind === 'app') {
-    const added = addInstanceToDraft(edit.draft, entry.appId, index)
-    next = added.draft
-    key = added.key
+    key = instanceKey(entry.appId, edit.draft.items)
+    newItem = { key, kind: 'app', app_id: entry.appId, size: 'icon' }
+    hidden = hidden.filter((id) => id !== entry.appId)
   } else {
     key = newSpacerKey()
-    next = { ...edit.draft, items: addSpacer(edit.draft.items, key, entry.size, index) }
+    newItem = { key, kind: 'spacer', size: entry.size }
   }
-  const spot = layout ? spotAfter(edit.draft.items, ui.focusKey, next.items, key, boardGrid(layout), layout.device === 'phone') : null
-  updateDraft(() => withPosition(next, key, spot))
+  const items = layout
+    ? insertIntoBoard(edit.draft.items, ui.focusKey, newItem, boardGrid(layout), layout.device === 'phone')
+    : (() => {
+        const index = insertionIndexAfter(edit.draft.items, ui.focusKey)
+        return [...edit.draft.items.slice(0, index), newItem, ...edit.draft.items.slice(index)]
+      })()
+  updateDraft(() => ({ items, hidden }))
   setUI({ focusKey: key })
-  announce(entry.kind === 'app' ? `已添加${blockName({ key, kind: 'app', app_id: entry.appId, size: 'icon' })}` : '已添加留白块')
+  announce(entry.kind === 'app' ? `已添加${blockName(newItem)}` : '已添加留白块')
   requestAnimationFrame(() => tileElement(key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 

@@ -83,7 +83,11 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
     }
     return (
       <div {...drag} className="slot spacer" data-key={item.key} style={slotStyle}>
-        <div className="t spacer-box" onContextMenu={onSpacerContextMenu}>
+        <div
+          className={menuOpen || selected ? 't spacer-box sel' : 't spacer-box'}
+          onContextMenu={onSpacerContextMenu}
+          onFocus={() => setUI({ focusKey: item.key })}
+        >
           <span className="del" role="button" aria-label="移除留白块">
             −
           </span>
@@ -178,7 +182,7 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
         onPointerUp={cancelPress}
         onPointerCancel={cancelPress}
         onPointerLeave={cancelPress}
-        onMouseEnter={focus}
+        onMouseEnter={editing ? undefined : focus}
         onFocus={focus}
       >
         {editing && (

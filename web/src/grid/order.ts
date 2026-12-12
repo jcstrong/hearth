@@ -1,5 +1,5 @@
 import type { Grid, LayoutDraft, LayoutItem, Size } from '../lib/types'
-import { forDevice } from './sizes'
+import { dims, forDevice } from './sizes'
 import { pack } from './pack'
 
 // Twin of internal/uikit/order.go. Every function returns a new array and
@@ -176,6 +176,373 @@ export function placeFree(
   return out.map((it, i) => ({ ...it, x: rects[i].x, y: rects[i].y }))
 }
 
+type Rect = { x: number; y: number; w: number; h: number }
+
+const rectsOverlap = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+const yOverlaps = (a: Rect, b: Rect): boolean => a.y < b.y + b.h && a.y + a.h > b.y
+
+/** True when at least one item carries explicit (x, y) coordinates. */
+export function hasPinnedCoords(items: readonly LayoutItem[]): boolean {
+  return items.some((it) => it.x !== undefined && it.y !== undefined)
+}
+
+/**
+ * Slides every rectangle in `indices` as far left as possible while preserving
+ * its row `y` and the left-to-right order of vertically overlapping rectangles.
+ */
+function compactRectsLeft(rects: Rect[], indices: readonly number[]): void {
+  const order = [...indices].sort((a, b) => rects[a].x - rects[b].x || rects[a].y - rects[b].y || a - b)
+  const placed: Rect[] = []
+  for (const idx of order) {
+    const r = rects[idx]
+    let minX = 0
+    for (const p of placed) {
+      if (yOverlaps(p, r) && p.x + p.w > minX) minX = p.x + p.w
+    }
+    r.x = minX
+    placed.push(r)
+  }
+}
+
+/**
+ * Pushes any rectangle in `others` (processed left-to-right) rightward along
+ * its existing row whenever it collides with `anchors` or an already-settled
+ * rectangle.
+ */
+function pushRightHorizontal(rects: Rect[], anchors: readonly number[], others: readonly number[]): void {
+  const ordered = [...others].sort((a, b) => rects[a].x - rects[b].x || rects[a].y - rects[b].y || a - b)
+  const settled: number[] = [...anchors]
+  for (const idx of ordered) {
+    const r = rects[idx]
+    for (;;) {
+      let shifted = false
+      for (const si of settled) {
+        const s = rects[si]
+        if (rectsOverlap(r, s)) {
+          const nx = s.x + s.w
+          if (nx > r.x) {
+            r.x = nx
+            shifted = true
+          }
+        }
+      }
+      if (!shifted) break
+    }
+    settled.push(idx)
+  }
+}
+
+/**
+ * Converts a legacy vertical layout that still carries pinned (x, y) into a
+ * pure reading-order flow sorted by current on-screen (y, x). Already unpinned
+ * layouts are returned as a shallow copy in their existing order.
+ */
+export function normalizeVerticalFlow(items: readonly LayoutItem[], grid: Grid, phone: boolean): LayoutItem[] {
+  if (!hasPinnedCoords(items)) return items.map((it) => ({ ...it }))
+  const cur = pack(items, grid, phone)
+  const order = items.map((_, i) => i).sort((a, b) => cur[a].y - cur[b].y || cur[a].x - cur[b].x || a - b)
+  return order.map((i) => stripXY(items[i]))
+}
+
+/**
+ * Materializes left-compacted (x, y) coordinates for every item while keeping
+ * each item on its current row `y` (preserving intentional blank rows).
+ */
+export function compactLeft(items: readonly LayoutItem[], grid: Grid, phone: boolean): LayoutItem[] {
+  if (items.length === 0) return []
+  const cur = pack(items, grid, phone)
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  compactRectsLeft(
+    rects,
+    rects.map((_, i) => i),
+  )
+  return items.map((it, i) => ({ ...it, x: rects[i].x, y: rects[i].y }))
+}
+
+/**
+ * Horizontal-flow drag placement with row-preserving left compaction:
+ * 1. Lifts `items[moveIdx]` and compacts all other items left along their rows,
+ *    closing the vacated hole at once.
+ * 2. Places the moving item at row `targetY` (clamped to `band_rows`), using
+ *    symmetric horizontal midpoint checks (`2 * targetX >= 2 * r.x + r.w`)
+ *    against vertically intersecting neighbors so half-overlaps snap cleanly
+ *    left or right without leaving gaps.
+ * 3. Pushes colliding right-hand neighbors rightward along their rows and runs
+ *    a final left-compaction pass across all items.
+ */
+export function placeCompactHorizontal(
+  items: readonly LayoutItem[],
+  grid: Grid,
+  moveIdx: number,
+  targetX: number,
+  targetY: number,
+  phone: boolean,
+): LayoutItem[] {
+  const out = items.map((it) => ({ ...it }))
+  if (moveIdx < 0 || moveIdx >= out.length) return out
+
+  const cur = pack(out, grid, phone)
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  const others = out.map((_, i) => i).filter((i) => i !== moveIdx)
+
+  compactRectsLeft(rects, others)
+
+  const mv = rects[moveIdx]
+  const mx = Math.max(0, targetX)
+  const maxY = grid.band_rows > 0 ? Math.max(0, grid.band_rows - mv.h) : Infinity
+  const my = Math.min(Math.max(0, targetY), maxY)
+  mv.y = my
+
+  let leftLimit = 0
+  for (const idx of others) {
+    const r = rects[idx]
+    if (yOverlaps(r, mv) && 2 * mx >= 2 * r.x + r.w) {
+      if (r.x + r.w > leftLimit) leftLimit = r.x + r.w
+    }
+  }
+  mv.x = leftLimit
+
+  pushRightHorizontal(rects, [moveIdx], others)
+  compactRectsLeft(
+    rects,
+    rects.map((_, i) => i),
+  )
+
+  return out.map((it, i) => ({ ...it, x: rects[i].x, y: rects[i].y }))
+}
+
+/**
+ * Inserts `newItem` immediately to the right of `items[anchorIdx]` in
+ * horizontal flow, pushing colliding right-hand neighbors rightward along
+ * their rows and compacting left. Clamps `y` upward if `newItem` is taller
+ * than the remaining rows below the anchor.
+ */
+export function insertRightHorizontal(
+  items: readonly LayoutItem[],
+  grid: Grid,
+  anchorIdx: number,
+  newItem: LayoutItem,
+  phone: boolean,
+): LayoutItem[] {
+  if (anchorIdx < 0 || anchorIdx >= items.length) return [...items, newItem]
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const cur = pack(items, grid, phone)
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  const anchor = rects[anchorIdx]
+  let [nw, nh] = dims(newItem.size, phone)
+  if (nw > cols) nw = cols
+  if (grid.band_rows > 0 && nh > grid.band_rows) nh = grid.band_rows
+
+  const rightX = anchor.x + anchor.w
+  const maxY = grid.band_rows > 0 ? Math.max(0, grid.band_rows - nh) : Infinity
+  const targetY = Math.min(anchor.y, maxY)
+  const newRect: Rect = { x: rightX, y: targetY, w: nw, h: nh }
+
+  // If clamping y upward causes an item starting strictly left of rightX to
+  // extend across rightX on those rows, start the new block just past it so
+  // that left-hand item stays in place.
+  for (const r of rects) {
+    if (yOverlaps(r, newRect) && r.x < rightX && r.x + r.w > newRect.x) {
+      newRect.x = r.x + r.w
+    }
+  }
+
+  const out = insertAt(items, { ...newItem }, anchorIdx + 1)
+  const newIdx = anchorIdx + 1
+  rects.splice(newIdx, 0, newRect)
+  const others = out.map((_, i) => i).filter((i) => i !== newIdx)
+
+  pushRightHorizontal(rects, [newIdx], others)
+  compactRectsLeft(
+    rects,
+    rects.map((_, i) => i),
+  )
+
+  return out.map((it, i) => ({ ...it, x: rects[i].x, y: rects[i].y }))
+}
+
+/**
+ * Resizes block `key` safely:
+ *  - Unpinned layouts update only the size so `pack` reflows cleanly.
+ *  - Legacy pinned vertical layouts normalize to reading-order flow.
+ *  - Pinned horizontal layouts clamp `y` inside `band_rows`, push colliding
+ *    neighbors right along their rows when growing, and compact left when
+ *    shrinking or settling.
+ */
+export function resizeSafe(
+  items: readonly LayoutItem[],
+  key: string,
+  size: Size,
+  grid: Grid,
+  phone: boolean,
+): LayoutItem[] {
+  const idx = indexOf(items, key)
+  if (idx < 0) return items.map((it) => ({ ...it }))
+  if (!hasPinnedCoords(items)) return resize(items, key, size)
+  if (grid.band_rows === 0) {
+    return resize(normalizeVerticalFlow(items, grid, phone), key, size)
+  }
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const cur = pack(items, grid, phone)
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  const out = items.map((it, i) => (i === idx ? { ...it, size } : { ...it }))
+  let [nw, nh] = dims(size, phone)
+  if (nw > cols) nw = cols
+  if (nh > grid.band_rows) nh = grid.band_rows
+  const target = rects[idx]
+  target.w = nw
+  target.h = nh
+  const maxY = Math.max(0, grid.band_rows - nh)
+  if (target.y > maxY) target.y = maxY
+
+  const others = out.map((_, i) => i).filter((i) => i !== idx)
+  pushRightHorizontal(rects, [idx], others)
+  compactRectsLeft(
+    rects,
+    rects.map((_, i) => i),
+  )
+  return out.map((it, i) => ({ ...it, x: rects[i].x, y: rects[i].y }))
+}
+
+/**
+ * Removes block `key` and closes the vacated space:
+ *  - Unpinned layouts remove the item directly (dense `pack` closes the gap).
+ *  - Legacy pinned vertical layouts normalize remaining items to reading order.
+ *  - Pinned horizontal layouts compact remaining items leftward along their rows.
+ */
+export function removeCompact(items: readonly LayoutItem[], key: string, grid: Grid, phone: boolean): LayoutItem[] {
+  const idx = indexOf(items, key)
+  if (idx < 0) return items.map((it) => ({ ...it }))
+  if (!hasPinnedCoords(items)) return remove(items, key)
+  const cur = pack(items, grid, phone)
+  if (grid.band_rows === 0) {
+    const restIndices = items
+      .map((_, i) => i)
+      .filter((i) => i !== idx)
+      .sort((a, b) => cur[a].y - cur[b].y || cur[a].x - cur[b].x || a - b)
+    return restIndices.map((i) => stripXY(items[i]))
+  }
+  const remItems: LayoutItem[] = []
+  const remRects: Rect[] = []
+  for (let i = 0; i < items.length; i++) {
+    if (i === idx) continue
+    remItems.push({ ...items[i] })
+    const p = cur[i]
+    remRects.push({ x: p.x, y: p.y, w: p.w, h: p.h })
+  }
+  compactRectsLeft(
+    remRects,
+    remRects.map((_, i) => i),
+  )
+  return remItems.map((it, i) => ({ ...it, x: remRects[i].x, y: remRects[i].y }))
+}
+
+/**
+ * One-click compaction: sorts items by their current on-screen visual reading
+ * order and strips pinned coordinates so `pack` fills every hole, blank row,
+ * and cross-row pocket densely. Returns `null` when every item already sits at
+ * the exact same visual coordinates.
+ */
+export function compactFill(items: readonly LayoutItem[], grid: Grid, phone: boolean): LayoutItem[] | null {
+  if (items.length === 0) return null
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const cur = pack(items, grid, phone)
+  const order = items.map((_, i) => i).sort((a, b) => {
+    const pa = cur[a]
+    const pb = cur[b]
+    if (grid.band_rows > 0) {
+      const ba = Math.floor(pa.x / cols)
+      const bb = Math.floor(pb.x / cols)
+      if (ba !== bb) return ba - bb
+      if (pa.y !== pb.y) return pa.y - pb.y
+      const xa = pa.x % cols
+      const xb = pb.x % cols
+      if (xa !== xb) return xa - xb
+      return a - b
+    }
+    return pa.y - pb.y || pa.x - pb.x || a - b
+  })
+  const next = order.map((i) => stripXY(items[i]))
+  const nextPack = pack(next, grid, phone)
+  const beforeByKey = new Map(cur.map((p) => [p.key, p]))
+  const moved = nextPack.some((p) => {
+    const prev = beforeByKey.get(p.key)
+    return !prev || prev.x !== p.x || prev.y !== p.y
+  })
+  return moved ? next : null
+}
+
+export type NudgeDir = 'left' | 'right' | 'up' | 'down'
+
+/**
+ * Moves block `key` one step via Alt+Arrow:
+ *  - Vertical flow: one place earlier/later in reading order (normalizing
+ *    legacy pinned coordinates first).
+ *  - Horizontal flow: left/right swaps with the nearest neighbor on the same
+ *    rows; up/down moves one row up/down, preserving left-compaction.
+ * Returns null when the block is unknown or already at that boundary.
+ */
+export function nudge(
+  items: readonly LayoutItem[],
+  key: string,
+  dir: NudgeDir,
+  grid: Grid,
+  phone: boolean,
+): LayoutItem[] | null {
+  if (grid.band_rows === 0) {
+    const base = normalizeVerticalFlow(items, grid, phone)
+    const i = indexOf(base, key)
+    if (i < 0) return null
+    const delta = dir === 'left' || dir === 'up' ? -1 : 1
+    const to = i + delta
+    if (to < 0 || to >= base.length) return null
+    return move(base, key, to)
+  }
+  const moveIdx = indexOf(items, key)
+  if (moveIdx < 0) return null
+  const cur = pack(items, grid, phone)
+  const mv = cur[moveIdx]
+  if (dir === 'up') {
+    if (mv.y <= 0) return null
+    return placeCompactHorizontal(items, grid, moveIdx, mv.x, mv.y - 1, phone)
+  }
+  if (dir === 'down') {
+    const maxY = Math.max(0, grid.band_rows - mv.h)
+    if (mv.y >= maxY) return null
+    return placeCompactHorizontal(items, grid, moveIdx, mv.x, mv.y + 1, phone)
+  }
+  if (dir === 'left') {
+    let best: (typeof cur)[number] | null = null
+    for (let i = 0; i < cur.length; i++) {
+      if (i === moveIdx) continue
+      const p = cur[i]
+      if (!yOverlaps(p, mv) || p.x >= mv.x) continue
+      if (!best || p.x + p.w > best.x + best.w || (p.x + p.w === best.x + best.w && p.x > best.x)) best = p
+    }
+    if (!best) {
+      if (mv.x > 0) return placeCompactHorizontal(items, grid, moveIdx, 0, mv.y, phone)
+      return null
+    }
+    return placeCompactHorizontal(items, grid, moveIdx, best.x, mv.y, phone)
+  }
+  // dir === 'right'
+  let bestIdx = -1
+  for (let i = 0; i < cur.length; i++) {
+    if (i === moveIdx) continue
+    const p = cur[i]
+    if (!yOverlaps(p, mv) || p.x < mv.x + mv.w) continue
+    if (bestIdx < 0 || p.x < cur[bestIdx].x || (p.x === cur[bestIdx].x && p.y < cur[bestIdx].y)) bestIdx = i
+  }
+  if (bestIdx < 0) return null
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  const others = items.map((_, i) => i).filter((i) => i !== moveIdx)
+  compactRectsLeft(rects, others)
+  const targetX = rects[bestIdx].x + rects[bestIdx].w
+  return placeCompactHorizontal(items, grid, moveIdx, targetX, mv.y, phone)
+}
+
 export type ArrangeMode = 'widgets_first' | 'by_name'
 
 const stripXY = (it: LayoutItem): LayoutItem => {
@@ -284,7 +651,8 @@ export function removeFromDraft(d: LayoutDraft, key: string): LayoutDraft {
 
 /**
  * Turns a spacer into a block of app `appId` in place, keeping the spacer's
- * size, and takes the app out of hidden. Null when the spacer is not in the draft.
+ * size and pinned coordinates (if any), and takes the app out of hidden.
+ * Null when the spacer is not in the draft.
  */
 export function replaceSpacerWithApp(
   d: LayoutDraft,
@@ -294,7 +662,15 @@ export function replaceSpacerWithApp(
   const i = d.items.findIndex((x) => x.key === spacerKey && x.kind === 'spacer')
   if (i < 0) return null
   const key = instanceKey(appId, d.items)
-  const items = d.items.map((it, j): LayoutItem => (j === i ? { key, kind: 'app', app_id: appId, size: it.size } : it))
+  const items = d.items.map((it, j): LayoutItem => {
+    if (j !== i) return it
+    const next: LayoutItem = { key, kind: 'app', app_id: appId, size: it.size }
+    if (it.x !== undefined && it.y !== undefined) {
+      next.x = it.x
+      next.y = it.y
+    }
+    return next
+  })
   return { draft: { items, hidden: d.hidden.filter((id) => id !== appId) }, key }
 }
 

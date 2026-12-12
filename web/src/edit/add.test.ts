@@ -555,19 +555,20 @@ describe('addFromLibrary against the mock', () => {
     assert.deepEqual([second.x, second.y], [7, 2])
     assert.equal(getState().ui.focusKey, second.key)
 
-    // A spacer takes the first spot after the selected block that holds it, right in the order.
+    // A spacer added after alist when plex sits immediately beside it inserts directly at (5, 2) and shifts plex right.
     setUI({ focusKey: appKey('alist') })
     addFromLibrary({ kind: 'spacer', size: 's' })
     const block = getState().edit!.draft.items.find((i) => i.kind === 'spacer')!
-    assert.deepEqual([block.x, block.y, block.size], [8, 2, 's'])
+    assert.deepEqual([block.x, block.y, block.size], [5, 2, 's'])
     assert.equal(getState().edit!.draft.items[3], block)
+    const plexAfter = getState().edit!.draft.items.find((i) => i.key === appKey('plex'))!
+    assert.deepEqual([plexAfter.x, plexAfter.y], [7, 2])
 
-    // Without a selected block the new one flows, as before.
+    // Without a selected block the new one appends after the visually last block instead of falling into an earlier hole.
     setUI({ focusKey: null })
     addFromLibrary({ kind: 'app', appId: 'immich' })
     const last = getState().edit!.draft.items.at(-1)!
-    assert.equal(last.x, undefined)
-    assert.equal(last.y, undefined)
+    assert.deepEqual([last.x, last.y], [10, 2])
   })
 })
 

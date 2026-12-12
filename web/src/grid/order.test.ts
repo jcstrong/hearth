@@ -6,16 +6,24 @@ import {
   addSpacer,
   appKey,
   arrange,
+  compactFill,
+  compactLeft,
   copyForDevice,
   insertIndexAt,
+  insertRightHorizontal,
   instanceKey,
   move,
   newSpacerKey,
+  normalizeVerticalFlow,
+  nudge,
+  placeCompactHorizontal,
   placeFree,
   remove,
+  removeCompact,
   removeFromDraft,
   replaceSpacerWithApp,
   resize,
+  resizeSafe,
   restore,
   restoreToDraft,
 } from './order'
@@ -242,4 +250,216 @@ test('placeFree: horizontal drag pushes overlapped items right along their rows;
 
   const arranged = arrange(next, 'widgets_first')
   assert.ok(arranged.every((it) => it.x === undefined && it.y === undefined))
+})
+
+test('replaceSpacerWithApp preserves pinned (x, y) coordinates', () => {
+  const d: LayoutDraft = {
+    items: [
+      { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 0, y: 0 },
+      { key: 'spacer:1', kind: 'spacer', size: 's', x: 4, y: 2 },
+    ],
+    hidden: ['n'],
+  }
+  const r = replaceSpacerWithApp(d, 'spacer:1', 'n')
+  assert.ok(r)
+  assert.deepEqual(r.draft.items[1], { key: 'app:n', kind: 'app', app_id: 'n', size: 's', x: 4, y: 2 })
+})
+
+test('placeCompactHorizontal: swap across midpoint, move to end/other row without leaving holes, snap half-overlap', () => {
+  const grid: Grid = { cols: 12, band_rows: 6 }
+  const row: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 0, y: 0 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'm', x: 4, y: 0 },
+    { key: 'app:c', kind: 'app', app_id: 'c', size: 'm', x: 8, y: 0 },
+  ]
+  const coords = (list: LayoutItem[]) => list.map((it) => [it.key.replace('app:', ''), it.x, it.y])
+
+  // Drag A past B's midpoint -> [B][A][C] seamlessly.
+  assert.deepEqual(coords(placeCompactHorizontal(row, grid, 0, 2, 0, false)), [
+    ['a', 4, 0],
+    ['b', 0, 0],
+    ['c', 8, 0],
+  ])
+
+  // Drag A to row 4 -> row 0 closes gap to [B][C], blank rows 2..3 preserved.
+  assert.deepEqual(coords(placeCompactHorizontal(row, grid, 0, 0, 4, false)), [
+    ['a', 0, 4],
+    ['b', 0, 0],
+    ['c', 4, 0],
+  ])
+
+  // Drag C onto A's right half (2, 0) -> snaps cleanly to [A][C][B] with zero gap.
+  assert.deepEqual(coords(placeCompactHorizontal(row, grid, 2, 2, 0, false)), [
+    ['a', 0, 0],
+    ['b', 8, 0],
+    ['c', 4, 0],
+  ])
+})
+
+test('insertRightHorizontal: inserts directly right of anchor, pushes colliding right neighbors, clamps bottom row', () => {
+  const grid: Grid = { cols: 12, band_rows: 6 }
+  const row: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 0, y: 0 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'm', x: 4, y: 0 },
+    { key: 'app:c', kind: 'app', app_id: 'c', size: 'm', x: 8, y: 0 },
+  ]
+  const first = insertRightHorizontal(row, grid, 0, app('n1'), false)
+  assert.deepEqual(
+    first.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:n1', 4, 0],
+      ['app:b', 5, 0],
+      ['app:c', 9, 0],
+    ],
+  )
+  const second = insertRightHorizontal(first, grid, 1, app('n2'), false)
+  assert.deepEqual(
+    second.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:n1', 4, 0],
+      ['app:n2', 5, 0],
+      ['app:b', 6, 0],
+      ['app:c', 10, 0],
+    ],
+  )
+
+  // Bottom row 1x1 + 2x2 spacer clamps y up to 4.
+  const bottom: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'icon', x: 0, y: 5 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'icon', x: 1, y: 5 },
+  ]
+  const sp = insertRightHorizontal(bottom, grid, 0, spacer('spacer:1', 's'), false)
+  assert.deepEqual(
+    sp.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 5],
+      ['spacer:1', 1, 4],
+      ['app:b', 3, 5],
+    ],
+  )
+})
+
+test('compactLeft, removeCompact, resizeSafe, normalizeVerticalFlow, compactFill, and nudge', () => {
+  const hGrid: Grid = { cols: 12, band_rows: 6 }
+  const vGrid: Grid = { cols: 4, band_rows: 0 }
+
+  // compactLeft preserves rows and closes horizontal holes.
+  const gapped: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 2, y: 0 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'm', x: 9, y: 0 },
+    { key: 'app:c', kind: 'app', app_id: 'c', size: 'icon', x: 5, y: 4 },
+  ]
+  assert.deepEqual(
+    compactLeft(gapped, hGrid, false).map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:b', 4, 0],
+      ['app:c', 0, 4],
+    ],
+  )
+
+  // removeCompact closes horizontal gap on row without moving other rows.
+  const removed = removeCompact(compactLeft(gapped, hGrid, false), 'app:a', hGrid, false)
+  assert.deepEqual(
+    removed.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:b', 0, 0],
+      ['app:c', 0, 4],
+    ],
+  )
+
+  // resizeSafe: shrinking pulls right neighbor left; growing pushes right neighbor right and clamps bottom y.
+  const pair: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 0, y: 0 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'm', x: 4, y: 0 },
+  ]
+  const shrunk = resizeSafe(pair, 'app:a', 'icon', hGrid, false)
+  assert.deepEqual(
+    shrunk.map((it) => [it.key, it.size, it.x, it.y]),
+    [
+      ['app:a', 'icon', 0, 0],
+      ['app:b', 'm', 1, 0],
+    ],
+  )
+  const grown = resizeSafe(shrunk, 'app:a', 'm', hGrid, false)
+  assert.deepEqual(
+    grown.map((it) => [it.key, it.size, it.x, it.y]),
+    [
+      ['app:a', 'm', 0, 0],
+      ['app:b', 'm', 4, 0],
+    ],
+  )
+  const bottomGrow = resizeSafe(
+    [
+      { key: 'app:a', kind: 'app', app_id: 'a', size: 'icon', x: 0, y: 5 },
+      { key: 'app:b', kind: 'app', app_id: 'b', size: 'icon', x: 1, y: 4 },
+    ],
+    'app:a',
+    's',
+    hGrid,
+    false,
+  )
+  assert.deepEqual(
+    bottomGrow.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 4],
+      ['app:b', 2, 4],
+    ],
+  )
+
+  // normalizeVerticalFlow converts legacy pinned vertical layouts in visual (y, x) order.
+  const legacyV: LayoutItem[] = [
+    { key: 'app:bottom', kind: 'app', app_id: 'bottom', size: 'icon', x: 2, y: 3 },
+    { key: 'app:top', kind: 'app', app_id: 'top', size: 'icon', x: 0, y: 0 },
+    { key: 'app:mid', kind: 'app', app_id: 'mid', size: 'icon', x: 1, y: 1 },
+  ]
+  const norm = normalizeVerticalFlow(legacyV, vGrid, true)
+  assert.deepEqual(keys(norm), ['app:top', 'app:mid', 'app:bottom'])
+  assert.ok(norm.every((it) => it.x === undefined && it.y === undefined))
+
+  // compactFill closes blank rows and returns null once already compact.
+  const filled = compactFill(gapped, hGrid, false)
+  assert.ok(filled)
+  assert.deepEqual(keys(filled), ['app:a', 'app:b', 'app:c'])
+  assert.ok(filled.every((it) => it.x === undefined && it.y === undefined))
+  assert.equal(compactFill(filled, hGrid, false), null)
+
+  // nudge in horizontal flow: right/left swap with neighbor, down/up change row.
+  const nRight = nudge(pair, 'app:a', 'right', hGrid, false)
+  assert.ok(nRight)
+  assert.deepEqual(
+    nRight.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 4, 0],
+      ['app:b', 0, 0],
+    ],
+  )
+  const nLeft = nudge(nRight, 'app:a', 'left', hGrid, false)
+  assert.ok(nLeft)
+  assert.deepEqual(
+    nLeft.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:b', 4, 0],
+    ],
+  )
+  const nDown = nudge(pair, 'app:a', 'down', hGrid, false)
+  assert.ok(nDown)
+  assert.deepEqual(
+    nDown.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 1],
+      ['app:b', 4, 0],
+    ],
+  )
+  assert.equal(nudge(pair, 'app:a', 'up', hGrid, false), null)
+  assert.equal(nudge(pair, 'app:a', 'left', hGrid, false), null)
+  assert.equal(nudge(pair, 'app:b', 'right', hGrid, false), null)
+
+  // nudge in vertical flow normalizes legacy pinned coordinates first.
+  const nV = nudge(legacyV, 'app:mid', 'left', vGrid, true)
+  assert.ok(nV)
+  assert.deepEqual(keys(nV), ['app:mid', 'app:top', 'app:bottom'])
 })

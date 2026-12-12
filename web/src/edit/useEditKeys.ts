@@ -1,16 +1,16 @@
 import { useEffect } from 'react'
-import { move } from '../grid/order'
+import { nudge, type NudgeDir } from '../grid/order'
 import { focusTile, tileElement } from '../home/keyboard'
 import { getState, setUI, updateDraft } from '../state/store'
 import {
   announce,
+  boardGrid,
   closeDialog,
   getSession,
   installSession,
   redo,
   removeBlock,
   requestExit,
-  shiftIndex,
   undo,
 } from './session'
 import { cancelDrag, isDragging } from './useDrag'
@@ -41,14 +41,22 @@ function focusedKey(t: EventTarget | null): string | null {
   return key && edit.draft.items.some((it) => it.key === key) ? key : null
 }
 
-function moveBy(key: string, delta: number): void {
-  const edit = getState().edit
-  if (!edit) return
-  const to = shiftIndex(edit.draft.items, key, delta)
-  if (to === null) return
-  updateDraft((d) => ({ ...d, items: move(d.items, key, to) }))
+function moveBy(key: string, dir: NudgeDir): void {
+  const { edit, layout } = getState()
+  if (!edit || !layout) return
+  const grid = boardGrid(layout)
+  const phone = layout.device === 'phone'
+  const next = nudge(edit.draft.items, key, dir, grid, phone)
+  if (!next) return
+  updateDraft((d) => ({ ...d, items: next }))
   setUI({ focusKey: key })
-  announce(`已移到第 ${to + 1} 位，共 ${edit.draft.items.length} 个`)
+  if (grid.band_rows === 0) {
+    const to = next.findIndex((it) => it.key === key)
+    if (to >= 0) announce(`已移到第 ${to + 1} 位，共 ${next.length} 个`)
+  } else {
+    const label: Record<NudgeDir, string> = { left: '左移一格', right: '右移一格', up: '上移一行', down: '下移一行' }
+    announce(`已${label[dir]}`)
+  }
   requestAnimationFrame(() => {
     focusTile(key)
     tileElement(key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -98,12 +106,21 @@ function onKeyDown(e: KeyboardEvent): void {
   if (isEditable(e.target) || ui.menu || ui.preview) return
 
   if (e.altKey && !mod && !e.shiftKey) {
-    const delta = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0
-    if (delta === 0) return
+    const dir: NudgeDir | null =
+      e.key === 'ArrowLeft'
+        ? 'left'
+        : e.key === 'ArrowRight'
+          ? 'right'
+          : e.key === 'ArrowUp'
+            ? 'up'
+            : e.key === 'ArrowDown'
+              ? 'down'
+              : null
+    if (!dir) return
     const key = focusedKey(e.target)
     if (!key) return
     e.preventDefault()
-    moveBy(key, delta)
+    moveBy(key, dir)
     return
   }
 

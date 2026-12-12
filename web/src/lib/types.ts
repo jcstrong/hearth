@@ -53,8 +53,8 @@ export interface SaveLayoutReq extends LayoutDraft {
 }
 export type LayoutOp =
   | { op: 'place'; app_id: string; size?: Size; index?: number; before?: string; after?: string; at?: [number, number]; band_rows?: number; new_instance?: boolean }
-  | { op: 'resize'; key?: string; app_id?: string; size: Size }
-  | { op: 'remove'; key?: string; app_id?: string }
+  | { op: 'resize'; key?: string; app_id?: string; size: Size; band_rows?: number }
+  | { op: 'remove'; key?: string; app_id?: string; band_rows?: number }
   | { op: 'restore'; app_id: string; index?: number }
   | { op: 'add_spacer'; size: 'icon' | 's'; index?: number }
   | { op: 'arrange'; mode: 'widgets_first' | 'by_name' }

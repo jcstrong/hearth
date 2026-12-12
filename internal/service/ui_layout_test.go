@@ -395,6 +395,38 @@ func TestOpRemoveAndRestore(t *testing.T) {
 	}
 }
 
+func TestOpRemoveAndResizeCompactPinnedHorizontal(t *testing.T) {
+	svc, st := newUITest(t)
+	seedABC(t, st)
+	h := LayoutDesktopHorizontal
+
+	// Pin a(m) at (0,0), b(m) at (4,0), c(icon) at (0,4) via explicit place --at.
+	mustOp(t, svc, h, LayoutOp{Op: "place", AppID: "a", Size: uikit.SizeM, At: &[2]int{0, 0}})
+	mustOp(t, svc, h, LayoutOp{Op: "place", AppID: "b", Size: uikit.SizeM, At: &[2]int{4, 0}})
+	mustOp(t, svc, h, LayoutOp{Op: "place", AppID: "c", Size: uikit.SizeIcon, At: &[2]int{0, 4}})
+
+	// Shrinking a pulls b left to x=1 while preserving c's blank rows.
+	r := mustOp(t, svc, h, LayoutOp{Op: "resize", Key: "app:a", Size: uikit.SizeIcon})
+	var bItem, cItem uikit.Item
+	for _, it := range r.Result.Items {
+		if it.Key == "app:b" {
+			bItem = it
+		}
+		if it.Key == "app:c" {
+			cItem = it
+		}
+	}
+	if bItem.X == nil || *bItem.X != 1 || *bItem.Y != 0 || cItem.Y == nil || *cItem.Y != 4 {
+		t.Fatalf("after shrink = %+v", r.Result.Items)
+	}
+
+	// Removing a pulls b to x=0 while preserving c on row 4.
+	r = mustOp(t, svc, h, LayoutOp{Op: "remove", Key: "app:a"})
+	if len(r.Result.Items) != 2 || *r.Result.Items[0].X != 0 || *r.Result.Items[0].Y != 0 || *r.Result.Items[1].Y != 4 {
+		t.Fatalf("after remove = %+v", r.Result.Items)
+	}
+}
+
 func TestOpSpacers(t *testing.T) {
 	svc, st := newUITest(t)
 	seedABC(t, st)

@@ -1,7 +1,7 @@
 import { TimeMachineIcon } from '../home/icons'
 import { setUI, useStore } from '../state/store'
 import { EditDialog } from './EditDialog'
-import { commitEdit, conflictActor, redo, undo, useSession } from './session'
+import { commitEdit, compactBoard, conflictActor, redo, undo, useSession } from './session'
 import './edit.css'
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
@@ -11,6 +11,14 @@ const SHIFT = IS_MAC ? '⇧' : 'Shift+'
 const Plus = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+const CompactIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <path d="M19.5 19.5 14 14M14 18.5V14h4.5" />
   </svg>
 )
 const UndoIcon = () => (
@@ -59,6 +67,17 @@ export function EditToolbar() {
       >
         <Plus />
         <span className="ed-txt">添加应用</span>
+      </button>
+      <button
+        type="button"
+        className="btn ed-compact"
+        aria-label="补空"
+        title="消除空隙，按当前顺序紧密排布"
+        disabled={saving}
+        onClick={compactBoard}
+      >
+        <CompactIcon />
+        <span className="ed-txt">补空</span>
       </button>
       <button type="button" className="btn" aria-pressed={panel === 'appearance'} onClick={() => toggle('appearance')}>
         外观

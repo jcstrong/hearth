@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { EditLayer } from '../edit/EditLayer'
 import { gridFor } from '../grid/device'
 import { gridExtent, placementRect, type BoardMetrics } from '../grid/metrics'
 import { pack } from '../grid/pack'
 import type { Grid, HomeApp, LayoutItem } from '../lib/types'
-import { getState, openBoardMenu, useStore } from '../state/store'
+import { getState, openBoardMenu, setUI, useStore } from '../state/store'
 import { EmptyState } from './EmptyState'
 import {
   EMPTY_GEOMETRY,
@@ -417,12 +417,19 @@ export function Board({ metrics, lead = 0 }: { metrics: BoardMetrics; lead?: num
       })
   const emptyRect = placementRect({ key: 'empty', x: 0, y: 0, w: EMPTY_EXTENT.cols, h: EMPTY_EXTENT.rows }, metrics)
 
+  const onBoardClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!getState().edit) return
+    if (e.target instanceof Element && e.target.closest('.board .slot')) return
+    if (getState().ui.focusKey !== null) setUI({ focusKey: null })
+  }
+
   return (
     <div className="scroll-wrap" style={lead ? { marginTop: lead - TOP_BLEED } : undefined}>
       <div
         ref={scrollerRef}
         className="scroller"
         style={{ scrollPaddingLeft: metrics.padLeft }}
+        onClick={onBoardClick}
         onPointerDown={onPressStart}
         onPointerMove={onPressMove}
         onPointerUp={cancelPress}

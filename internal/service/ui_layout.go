@@ -508,6 +508,18 @@ func findItem(items []uikit.Item, key string) int {
 	return slices.IndexFunc(items, func(it uikit.Item) bool { return it.Key == key })
 }
 
+func opGrid(id LayoutID, info layoutInfo, cur Layout, opBandRows int) uikit.Grid {
+	g := info.Grid
+	if id == LayoutDesktopHorizontal {
+		if opBandRows >= 4 && opBandRows <= 8 {
+			g.BandRows = opBandRows
+		} else if cur.Grid.BandRows >= 4 && cur.Grid.BandRows <= 8 {
+			g.BandRows = cur.Grid.BandRows
+		}
+	}
+	return g
+}
+
 func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur Layout, apps []App, op LayoutOp) (layoutEdit, error) {
 	info, _ := layoutInfoOf(id)
 	names := appNames(apps)
@@ -650,7 +662,8 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		if it.Kind == uikit.KindApp {
 			summary = fmt.Sprintf("把 %s 改为 %s", nameOf(names, it.AppID), op.Size)
 		}
-		return layoutEdit{items: uikit.Resize(items, key, op.Size), hidden: hidden, summary: summary, warnings: sizeWarning(apps, it, op.Size)}, nil
+		g := opGrid(id, info, cur, op.BandRows)
+		return layoutEdit{items: uikit.ResizeSafe(items, key, op.Size, g, info.Phone), hidden: hidden, summary: summary, warnings: sizeWarning(apps, it, op.Size)}, nil
 
 	case "remove":
 		key := op.Key
@@ -669,10 +682,11 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 			return layoutEdit{}, itemNotFound(key)
 		}
 		it := items[pos]
+		g := opGrid(id, info, cur, op.BandRows)
 		if it.Kind == uikit.KindSpacer {
-			return layoutEdit{items: uikit.Remove(items, key), hidden: hidden, summary: "移除留白块"}, nil
+			return layoutEdit{items: uikit.RemoveCompact(items, key, g, info.Phone), hidden: hidden, summary: "移除留白块"}, nil
 		}
-		out := uikit.Remove(items, key)
+		out := uikit.RemoveCompact(items, key, g, info.Phone)
 		// The app only goes into hidden when its last block in this
 		// layout is gone.
 		if !slices.ContainsFunc(out, func(x uikit.Item) bool { return x.Kind == uikit.KindApp && x.AppID == it.AppID }) {

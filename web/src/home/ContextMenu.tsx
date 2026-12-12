@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { removeBlock } from '../edit/session'
+import { boardGrid, removeBlock, resizeBlock } from '../edit/session'
 import { SIZES } from '../grid/sizes'
-import { removeFromDraft, resize } from '../grid/order'
 import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
 import { copyAsyncText, copyText } from '../lib/clipboard'
@@ -10,7 +9,7 @@ import { NO_ADDRESS_MESSAGE, resolveOpenTarget } from '../lib/open'
 import { widgetFor } from '../lib/widget'
 import { revertAndRefresh, toastError } from '../panels/revert'
 import { shortUrl } from '../panels/format'
-import { getState, openSettings, setLayout, setUI, showToast, updateDraft, useStore } from '../state/store'
+import { getState, openSettings, setLayout, setUI, showToast, useStore } from '../state/store'
 import { closeMenu, openPreview } from './keyboard'
 import { placeMenu, wrapIndex } from './nav'
 import './overlay.css'
@@ -256,13 +255,19 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
     closeMenu(true)
     if (size === item.size) return
     if (getState().edit) {
-      updateDraft((d) => ({ ...d, items: resize(d.items, item.key, size) }))
+      resizeBlock(item.key, size)
       return
     }
     const layout = getState().layout
     if (!layout) return
+    const bandRows = layout.id === 'desktop-horizontal' ? boardGrid(layout).band_rows : 0
     try {
-      const res = await api.layoutOp(layout.id, { op: 'resize', key: item.key, size })
+      const res = await api.layoutOp(layout.id, {
+        op: 'resize',
+        key: item.key,
+        size,
+        ...(bandRows > 0 ? { band_rows: bandRows } : {}),
+      })
       setLayout(res.result)
     } catch (e) {
       toastError(e)
@@ -270,25 +275,20 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
   }
   const remove = async () => {
     closeMenu(true)
-    const message = `已移除「${app.name}」`
-    const edit = getState().edit
-    if (edit) {
-      // The draft is local: undo puts the draft from before the removal back.
-      const before = edit.draft
-      updateDraft((d) => removeFromDraft(d, item.key))
-      showToast(message, {
-        actionLabel: '撤销',
-        timeout: UNDO_MS,
-        onAction: () => {
-          if (getState().edit) updateDraft(() => before)
-        },
-      })
+    if (getState().edit) {
+      removeBlock(item.key)
       return
     }
+    const message = `已移除「${app.name}」`
     const layout = getState().layout
     if (!layout) return
+    const bandRows = layout.id === 'desktop-horizontal' ? boardGrid(layout).band_rows : 0
     try {
-      const res = await api.layoutOp(layout.id, { op: 'remove', key: item.key })
+      const res = await api.layoutOp(layout.id, {
+        op: 'remove',
+        key: item.key,
+        ...(bandRows > 0 ? { band_rows: bandRows } : {}),
+      })
       setLayout(res.result)
       const changeId = res.change_id
       showToast(

@@ -64,7 +64,8 @@ body.hearth-dragging, body.hearth-dragging * { cursor: grabbing !important; }
 .ed-stale .dot { background: var(--warn-dot); }
 :root[data-device=phone] .ed-tb { gap: 4px; }
 :root[data-device=phone] .ed-tb .ed-txt { display: none; }
-:root[data-device=phone] .ed-tb .ed-add { padding: 0 9px; }
+:root[data-device=phone] .ed-tb .ed-add,
+:root[data-device=phone] .ed-tb .ed-compact { padding: 0 9px; }
 :root[data-device=phone] .ed-stale { padding: 0 9px; }
 
 /* ---- dialog ---- */

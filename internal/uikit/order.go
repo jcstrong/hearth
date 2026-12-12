@@ -280,6 +280,374 @@ func PlaceFree(items []Item, g Grid, moveIdx, targetX, targetY int, phone bool) 
 	return out
 }
 
+type rect struct{ x, y, w, h int }
+
+func rectsOverlap(a, b rect) bool {
+	return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y
+}
+
+func yOverlaps(a, b rect) bool {
+	return a.y < b.y+b.h && a.y+a.h > b.y
+}
+
+// HasPinnedCoords reports whether at least one item carries explicit (X, Y) coordinates.
+func HasPinnedCoords(items []Item) bool {
+	for _, it := range items {
+		if it.X != nil && it.Y != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func compactRectsLeft(rects []rect, indices []int) {
+	order := make([]int, len(indices))
+	copy(order, indices)
+	sort.SliceStable(order, func(a, b int) bool {
+		ra, rb := rects[order[a]], rects[order[b]]
+		if ra.x != rb.x {
+			return ra.x < rb.x
+		}
+		if ra.y != rb.y {
+			return ra.y < rb.y
+		}
+		return order[a] < order[b]
+	})
+	placed := make([]rect, 0, len(order))
+	for _, idx := range order {
+		r := rects[idx]
+		minX := 0
+		for _, p := range placed {
+			if yOverlaps(p, r) && p.x+p.w > minX {
+				minX = p.x + p.w
+			}
+		}
+		r.x = minX
+		rects[idx] = r
+		placed = append(placed, r)
+	}
+}
+
+func pushRightHorizontal(rects []rect, anchors, others []int) {
+	ordered := make([]int, len(others))
+	copy(ordered, others)
+	sort.SliceStable(ordered, func(a, b int) bool {
+		ra, rb := rects[ordered[a]], rects[ordered[b]]
+		if ra.x != rb.x {
+			return ra.x < rb.x
+		}
+		if ra.y != rb.y {
+			return ra.y < rb.y
+		}
+		return ordered[a] < ordered[b]
+	})
+	settled := make([]int, 0, len(anchors)+len(ordered))
+	settled = append(settled, anchors...)
+	for _, idx := range ordered {
+		r := rects[idx]
+		for {
+			shifted := false
+			for _, si := range settled {
+				s := rects[si]
+				if rectsOverlap(r, s) {
+					if nx := s.x + s.w; nx > r.x {
+						r.x = nx
+						shifted = true
+					}
+				}
+			}
+			if !shifted {
+				break
+			}
+		}
+		rects[idx] = r
+		settled = append(settled, idx)
+	}
+}
+
+// NormalizeVerticalFlow converts a legacy vertical layout that carries pinned
+// (X, Y) coordinates into a reading-order flow sorted by current on-screen
+// (Y, X). Already unpinned layouts are returned as a copy in their existing order.
+func NormalizeVerticalFlow(items []Item, g Grid, phone bool) []Item {
+	if !HasPinnedCoords(items) {
+		return clone(items)
+	}
+	cur := Pack(items, g, phone)
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		pa, pb := cur[order[a]], cur[order[b]]
+		if pa.Y != pb.Y {
+			return pa.Y < pb.Y
+		}
+		if pa.X != pb.X {
+			return pa.X < pb.X
+		}
+		return order[a] < order[b]
+	})
+	out := make([]Item, len(items))
+	for i, idx := range order {
+		it := items[idx]
+		it.X, it.Y = nil, nil
+		out[i] = it
+	}
+	return out
+}
+
+// CompactLeft materializes left-compacted (X, Y) coordinates for every item
+// while keeping each item on its current row Y (preserving blank rows).
+func CompactLeft(items []Item, g Grid, phone bool) []Item {
+	if len(items) == 0 {
+		return nil
+	}
+	out := clone(items)
+	cur := Pack(out, g, phone)
+	rects := make([]rect, len(out))
+	indices := make([]int, len(out))
+	for i, p := range cur {
+		rects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+		indices[i] = i
+	}
+	compactRectsLeft(rects, indices)
+	for i := range out {
+		out[i].X = IntPtr(rects[i].x)
+		out[i].Y = IntPtr(rects[i].y)
+	}
+	return out
+}
+
+// PlaceCompactHorizontal places items[moveIdx] in horizontal flow with
+// row-preserving left compaction: lifts the block, compacts remaining blocks
+// left along their rows, snaps horizontally around midpoints of vertically
+// overlapping neighbors, pushes colliding right neighbors rightward, and runs
+// a final left compaction pass.
+func PlaceCompactHorizontal(items []Item, g Grid, moveIdx, targetX, targetY int, phone bool) []Item {
+	out := clone(items)
+	if moveIdx < 0 || moveIdx >= len(out) {
+		return out
+	}
+	cur := Pack(out, g, phone)
+	rects := make([]rect, len(out))
+	others := make([]int, 0, len(out)-1)
+	all := make([]int, len(out))
+	for i, p := range cur {
+		rects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+		all[i] = i
+		if i != moveIdx {
+			others = append(others, i)
+		}
+	}
+	compactRectsLeft(rects, others)
+
+	mv := &rects[moveIdx]
+	mx := max(0, targetX)
+	my := max(0, targetY)
+	if g.BandRows > 0 {
+		if maxY := max(0, g.BandRows-mv.h); my > maxY {
+			my = maxY
+		}
+	}
+	mv.y = my
+
+	leftLimit := 0
+	for _, idx := range others {
+		r := rects[idx]
+		if yOverlaps(r, *mv) && 2*mx >= 2*r.x+r.w {
+			if r.x+r.w > leftLimit {
+				leftLimit = r.x + r.w
+			}
+		}
+	}
+	mv.x = leftLimit
+
+	pushRightHorizontal(rects, []int{moveIdx}, others)
+	compactRectsLeft(rects, all)
+
+	for i := range out {
+		out[i].X = IntPtr(rects[i].x)
+		out[i].Y = IntPtr(rects[i].y)
+	}
+	return out
+}
+
+// ResizeSafe resizes block key safely: unpinned layouts keep unpinned flow,
+// legacy pinned vertical layouts normalize to reading order, and pinned
+// horizontal layouts clamp Y inside BandRows, push colliding neighbors right
+// along their rows when growing, and compact left when shrinking or settling.
+func ResizeSafe(items []Item, key string, s Size, g Grid, phone bool) []Item {
+	idx := indexOf(items, key)
+	if idx < 0 || !s.Valid() {
+		return clone(items)
+	}
+	if !HasPinnedCoords(items) {
+		return Resize(items, key, s)
+	}
+	if g.BandRows == 0 {
+		return Resize(NormalizeVerticalFlow(items, g, phone), key, s)
+	}
+	cols := g.Cols
+	if cols < 1 {
+		cols = 1
+	}
+	out := clone(items)
+	cur := Pack(out, g, phone)
+	rects := make([]rect, len(out))
+	others := make([]int, 0, len(out)-1)
+	all := make([]int, len(out))
+	for i, p := range cur {
+		rects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+		all[i] = i
+		if i != idx {
+			others = append(others, i)
+		}
+	}
+	out[idx].Size = s
+	nw, nh := Dims(s, phone)
+	if nw > cols {
+		nw = cols
+	}
+	if nh > g.BandRows {
+		nh = g.BandRows
+	}
+	target := &rects[idx]
+	target.w, target.h = nw, nh
+	if maxY := max(0, g.BandRows-nh); target.y > maxY {
+		target.y = maxY
+	}
+	pushRightHorizontal(rects, []int{idx}, others)
+	compactRectsLeft(rects, all)
+	for i := range out {
+		out[i].X = IntPtr(rects[i].x)
+		out[i].Y = IntPtr(rects[i].y)
+	}
+	return out
+}
+
+// RemoveCompact removes block key and closes the vacated space: unpinned
+// layouts remove directly, legacy pinned vertical layouts normalize remaining
+// items to reading order, and pinned horizontal layouts compact remaining
+// items leftward along their rows.
+func RemoveCompact(items []Item, key string, g Grid, phone bool) []Item {
+	idx := indexOf(items, key)
+	if idx < 0 {
+		return clone(items)
+	}
+	if !HasPinnedCoords(items) {
+		return Remove(items, key)
+	}
+	cur := Pack(items, g, phone)
+	if g.BandRows == 0 {
+		rest := make([]int, 0, len(items)-1)
+		for i := range items {
+			if i != idx {
+				rest = append(rest, i)
+			}
+		}
+		sort.SliceStable(rest, func(a, b int) bool {
+			pa, pb := cur[rest[a]], cur[rest[b]]
+			if pa.Y != pb.Y {
+				return pa.Y < pb.Y
+			}
+			if pa.X != pb.X {
+				return pa.X < pb.X
+			}
+			return rest[a] < rest[b]
+		})
+		out := make([]Item, len(rest))
+		for i, ri := range rest {
+			it := items[ri]
+			it.X, it.Y = nil, nil
+			out[i] = it
+		}
+		return out
+	}
+	out := make([]Item, 0, len(items)-1)
+	rects := make([]rect, 0, len(items)-1)
+	indices := make([]int, 0, len(items)-1)
+	for i, it := range items {
+		if i == idx {
+			continue
+		}
+		p := cur[i]
+		indices = append(indices, len(out))
+		out = append(out, it)
+		rects = append(rects, rect{x: p.X, y: p.Y, w: p.W, h: p.H})
+	}
+	compactRectsLeft(rects, indices)
+	for i := range out {
+		out[i].X = IntPtr(rects[i].x)
+		out[i].Y = IntPtr(rects[i].y)
+	}
+	return out
+}
+
+// CompactFill sorts items by their current on-screen visual reading order and
+// strips pinned coordinates so Pack fills every hole, blank row, and cross-row
+// pocket densely. The boolean reports whether any block moved visually.
+func CompactFill(items []Item, g Grid, phone bool) ([]Item, bool) {
+	if len(items) == 0 {
+		return clone(items), false
+	}
+	cols := g.Cols
+	if cols < 1 {
+		cols = 1
+	}
+	cur := Pack(items, g, phone)
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		pa, pb := cur[order[a]], cur[order[b]]
+		if g.BandRows > 0 {
+			ba, bb := pa.X/cols, pb.X/cols
+			if ba != bb {
+				return ba < bb
+			}
+			if pa.Y != pb.Y {
+				return pa.Y < pb.Y
+			}
+			xa, xb := pa.X%cols, pb.X%cols
+			if xa != xb {
+				return xa < xb
+			}
+			return order[a] < order[b]
+		}
+		if pa.Y != pb.Y {
+			return pa.Y < pb.Y
+		}
+		if pa.X != pb.X {
+			return pa.X < pb.X
+		}
+		return order[a] < order[b]
+	})
+	next := make([]Item, len(items))
+	for i, idx := range order {
+		it := items[idx]
+		it.X, it.Y = nil, nil
+		next[i] = it
+	}
+	nextPack := Pack(next, g, phone)
+	beforeByKey := make(map[string]Placement, len(cur))
+	for _, p := range cur {
+		beforeByKey[p.Key] = p
+	}
+	moved := false
+	for _, p := range nextPack {
+		prev, ok := beforeByKey[p.Key]
+		if !ok || prev.X != p.X || prev.Y != p.Y {
+			moved = true
+			break
+		}
+	}
+	if !moved {
+		return clone(items), false
+	}
+	return next, true
+}
+
 // Arrange reorders a layout. names maps app id to display name and is only read
 // for by_name; an app missing from it sorts by its id. Clearing saved (X, Y)
 // coordinates lets Pack reflow everything densely according to the new order.

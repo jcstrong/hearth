@@ -10,11 +10,13 @@ import {
   HISTORY_LIMIT,
   closeDialog,
   commitEdit,
+  compactBoard,
   conflictActor,
   confirmDiscard,
   editGeneration,
   firstFreeAfter,
   getSession,
+  insertIntoBoard,
   insertionIndexAfter,
   installSession,
   isDirty,
@@ -27,6 +29,7 @@ import {
   reinsert,
   removeBlock,
   requestExit,
+  resizeBlock,
   sameDraft,
   saveRequest,
   shiftIndex,
@@ -231,6 +234,55 @@ test('firstFreeAfter: reads on from the cell given, down the vertical flow and s
   assert.deepEqual(firstFreeAfter([], BANDS, 11, 4, 4, 2), { x: 11, y: 4 }, 'starts at x0=11, not edgeStart=9')
   const blockedAt11 = [{ key: 'b', x: 11, y: 4, w: 1, h: 2 }]
   assert.deepEqual(firstFreeAfter(blockedAt11, BANDS, 11, 4, 4, 2), { x: 12, y: 0 }, 'does not fall back to x=9 or x=10 on row 4')
+})
+
+test('insertIntoBoard: horizontal occupied right pushes row, band right-edge wraps inside band, no selection appends after visual end', () => {
+  // Occupied right: [A][B][C] with A selected -> [A][new][B][C].
+  const row = [at('a', 0, 0, 'm'), at('b', 4, 0, 'm'), at('c', 8, 0, 'm')]
+  const ins = insertIntoBoard(row, appKey('a'), app('n'), BANDS, false)
+  assert.deepEqual(
+    ins.map((it) => [it.key.replace('app:', ''), it.x, it.y]),
+    [
+      ['a', 0, 0],
+      ['n', 4, 0],
+      ['b', 5, 0],
+      ['c', 9, 0],
+    ],
+  )
+
+  // Band right edge (11, 0) wraps to (8, 1) when nothing extends into band 1.
+  const edge = [
+    at('sys', 0, 0, 'l'),
+    at('con', 4, 0, 'm'),
+    at('i1', 8, 0),
+    at('i2', 9, 0),
+    at('i3', 10, 0),
+    at('i4', 11, 0),
+  ]
+  const wrapped = insertIntoBoard(edge, appKey('i4'), app('i5'), BANDS, false)
+  const i5 = wrapped.find((it) => it.key === appKey('i5'))!
+  assert.deepEqual([i5.x, i5.y], [8, 1])
+
+  // Bottom row 1x1 + 2x2 spacer clamps y upward to 4.
+  const bottom = [at('a', 0, 5)]
+  const sp = insertIntoBoard(bottom, appKey('a'), spacer('spacer:1', 's'), BANDS, false)
+  const spItem = sp.find((it) => it.key === 'spacer:1')!
+  assert.deepEqual([spItem.x, spItem.y], [1, 4])
+
+  // No selection on a board with blank top rows appends after visual end instead of (0, 0).
+  const blankTop = [at('a', 0, 2), at('b', 1, 2)]
+  const tail = insertIntoBoard(blankTop, null, app('c'), BANDS, false)
+  const cItem = tail.find((it) => it.key === appKey('c'))!
+  assert.deepEqual([cItem.x, cItem.y], [2, 2])
+
+  // Vertical flow normalizes legacy pinned coordinates and inserts right after anchor.
+  const legacyV = [at('b', 1, 1), at('a', 0, 0)]
+  const vNext = insertIntoBoard(legacyV, appKey('a'), app('n'), COLUMNS, true)
+  assert.deepEqual(
+    vNext.map((it) => it.key.replace('app:', '')),
+    ['a', 'n', 'b'],
+  )
+  assert.ok(vNext.every((it) => it.x === undefined && it.y === undefined))
 })
 
 test('reinsert puts a removed block back with its size', () => {
@@ -670,5 +722,57 @@ describe('edit session runtime', () => {
     await restoreSnapshotAndRefresh('snp_1')
     assert.equal(getState().edit, null)
     assert.deepEqual(keys({ items: getState().layout!.items, hidden: getState().layout!.hidden }), ['b', 'a'])
+  })
+
+  test('removeBlock / resizeBlock / compactBoard: auto-compact with full undo and no-op toast when already compact', () => {
+    setState({
+      layout: {
+        ...layout(3),
+        items: [at('a', 0, 0, 'm'), at('b', 4, 0, 'm'), at('c', 0, 4)],
+      },
+    })
+    enterEdit()
+
+    // Removing a pulls b left to x=0 while keeping c on row 4; undo toast restores original coordinates.
+    removeBlock(appKey('a'))
+    assert.deepEqual(
+      getState().edit!.draft.items.map((it) => [it.key.replace('app:', ''), it.x, it.y]),
+      [
+        ['b', 0, 0],
+        ['c', 0, 4],
+      ],
+    )
+    getState().ui.toast?.onAction?.()
+    assert.deepEqual(
+      getState().edit!.draft.items.map((it) => [it.key.replace('app:', ''), it.x, it.y]),
+      [
+        ['a', 0, 0],
+        ['b', 4, 0],
+        ['c', 0, 4],
+      ],
+    )
+
+    // Shrinking a pulls b left; undo restores both size and coordinates.
+    resizeBlock(appKey('a'), 'icon')
+    assert.deepEqual(
+      getState().edit!.draft.items.map((it) => [it.key.replace('app:', ''), it.size, it.x, it.y]),
+      [
+        ['a', 'icon', 0, 0],
+        ['b', 'm', 1, 0],
+        ['c', 'icon', 0, 4],
+      ],
+    )
+
+    // compactBoard closes blank rows as one undo step; calling again when already compact toasts without pushing undo.
+    compactBoard()
+    assert.ok(getState().edit!.draft.items.every((it) => it.x === undefined && it.y === undefined))
+    const canUndoBeforeNoop = getSession().canUndo
+    const draftAfterCompact = getState().edit!.draft
+    compactBoard()
+    assert.equal(getState().ui.toast?.message, '布局已经很紧凑了')
+    assert.equal(getState().edit!.draft, draftAfterCompact)
+    assert.equal(getSession().canUndo, canUndoBeforeNoop)
+    undo()
+    assert.equal(getState().edit!.draft.items[2].y, 4)
   })
 })

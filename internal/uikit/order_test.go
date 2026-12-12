@@ -249,3 +249,75 @@ func TestCopyForDevice(t *testing.T) {
 		t.Errorf("empty input should give an empty copy")
 	}
 }
+
+func pinnedItem(id string, s Size, x, y int) Item {
+	it := app(id, s)
+	it.X = IntPtr(x)
+	it.Y = IntPtr(y)
+	return it
+}
+
+func TestPlaceCompactHorizontalAndCompaction(t *testing.T) {
+	g := Grid{Cols: 12, BandRows: 6}
+	row := []Item{
+		pinnedItem("a", SizeM, 0, 0),
+		pinnedItem("b", SizeM, 4, 0),
+		pinnedItem("c", SizeM, 8, 0),
+	}
+
+	// Swap A past B's midpoint -> [B][A][C].
+	swapped := PlaceCompactHorizontal(row, g, 0, 2, 0, false)
+	if *swapped[0].X != 4 || *swapped[1].X != 0 || *swapped[2].X != 8 {
+		t.Fatalf("swap = %+v", swapped)
+	}
+
+	// Move A to row 4 -> row 0 compacts to [B][C], blank rows preserved.
+	movedRow := PlaceCompactHorizontal(row, g, 0, 0, 4, false)
+	if *movedRow[0].X != 0 || *movedRow[0].Y != 4 || *movedRow[1].X != 0 || *movedRow[2].X != 4 {
+		t.Fatalf("movedRow = %+v", movedRow)
+	}
+
+	// Drag C onto A's right half (2, 0) -> [A][C][B].
+	snapped := PlaceCompactHorizontal(row, g, 2, 2, 0, false)
+	if *snapped[0].X != 0 || *snapped[2].X != 4 || *snapped[1].X != 8 {
+		t.Fatalf("snapped = %+v", snapped)
+	}
+
+	// RemoveCompact closes horizontal gap while keeping other rows.
+	removed := RemoveCompact(movedRow, "app:b", g, false)
+	if len(removed) != 2 || *removed[0].Y != 4 || *removed[1].X != 0 || *removed[1].Y != 0 {
+		t.Fatalf("removed = %+v", removed)
+	}
+
+	// ResizeSafe: shrink pulls right neighbor left, grow pushes right and clamps bottom y.
+	shrunk := ResizeSafe(row[:2], "app:a", SizeIcon, g, false)
+	if *shrunk[0].X != 0 || *shrunk[1].X != 1 {
+		t.Fatalf("shrunk = %+v", shrunk)
+	}
+	bottom := []Item{pinnedItem("a", SizeIcon, 0, 5), pinnedItem("b", SizeIcon, 1, 4)}
+	grown := ResizeSafe(bottom, "app:a", SizeS, g, false)
+	if *grown[0].Y != 4 || *grown[1].X != 2 || *grown[1].Y != 4 {
+		t.Fatalf("grown = %+v", grown)
+	}
+
+	// CompactFill closes blank rows and reports false once compact.
+	filled, changed := CompactFill(movedRow, g, false)
+	if !changed || keysOf(filled) != "b,c,a" {
+		t.Fatalf("CompactFill = %v, %s", changed, keysOf(filled))
+	}
+	if _, again := CompactFill(filled, g, false); again {
+		t.Fatalf("second CompactFill should report unchanged")
+	}
+
+	// Vertical legacy normalization sorts by visual (Y, X) and clears pinned coords.
+	vg := Grid{Cols: 4, BandRows: 0}
+	legacyV := []Item{
+		pinnedItem("bottom", SizeIcon, 2, 3),
+		pinnedItem("top", SizeIcon, 0, 0),
+		pinnedItem("mid", SizeIcon, 1, 1),
+	}
+	norm := NormalizeVerticalFlow(legacyV, vg, true)
+	if keysOf(norm) != "top,mid,bottom" || HasPinnedCoords(norm) {
+		t.Fatalf("NormalizeVerticalFlow = %+v", norm)
+	}
+}

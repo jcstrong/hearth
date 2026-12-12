@@ -1,7 +1,7 @@
 import { useMemo, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { gridFor } from '../grid/device'
 import { placementRect } from '../grid/metrics'
-import { placeFree } from '../grid/order'
+import { normalizeVerticalFlow, placeCompactHorizontal } from '../grid/order'
 import { pack } from '../grid/pack'
 import { dims } from '../grid/sizes'
 import { getBoardGeometry } from '../home/geometry'
@@ -10,13 +10,16 @@ import { getState, setUI, updateDraft } from '../state/store'
 import { armed, edgeSpeed, scrollStep } from './autoscroll'
 import {
   DRAG,
+  dropIndex,
   ghostTransform,
   liftProgress,
   passedSlop,
+  probeCell,
   sameCell,
   smooth,
   targetCell,
   tiltFor,
+  withItemAt,
   type ProbeCell,
 } from './drag'
 import { editGeneration, getSession, recordStep, removeBlock, suspendHistory } from './session'
@@ -68,6 +71,9 @@ type Active = {
   /** Pointer offset inside the block at the start. */
   grabX: number
   grabY: number
+  /** Width and height of the lifted block (px), used for vertical center-point probing. */
+  ghostW: number
+  ghostH: number
   ghost: HTMLElement
   startedAt: number
   lastT: number
@@ -78,6 +84,8 @@ type Active = {
   reduced: boolean
   /** Draft before the drag (restored on cancel, recorded as the undo step on drop). */
   before: LayoutDraft
+  /** Initial packed placements of `before.items`, used to avoid no-op coordinate pinning. */
+  beforeShown: Placement[]
   /** Session generation at the start; a mismatch means the draft was replaced. */
   gen: number
   moving: LayoutItem
@@ -85,10 +93,14 @@ type Active = {
   rest: LayoutItem[]
   grid: Grid
   phone: boolean
-  /** Index of the moving block in `rest` order, as currently shown. */
+  /** Index of the moving block in `rest` order, as currently shown (vertical flow). */
   index: number
+  /** True once a vertical-flow drag actually changed order. */
+  moved: boolean
   shownItems: LayoutItem[]
   shown: Placement[]
+  /** Starting cell in horizontal flow; returning here restores `before.items`. */
+  startCell: ProbeCell | null
   cell: ProbeCell | null
   /** Scroller rect and window scroll at the start; the rect is derived from them later. */
   rectLeft: number
@@ -195,11 +207,20 @@ function start(p: Pending, e?: PointerEvent): void {
   finishSettle()
 
   const items = edit.draft.items
-  const moving = items[index]
-  const rest = items.filter((it) => it.key !== p.key)
   const phone = layout.device === 'phone'
   const baseGrid = gridFor(layout, getState().device.cls)
   const grid: Grid = g.bandRows > 0 ? { ...baseGrid, band_rows: g.bandRows } : baseGrid
+  const horizontal = grid.band_rows > 0
+  const beforeShown = pack(items, grid, phone)
+  const flowBase = horizontal ? items : normalizeVerticalFlow(items, grid, phone)
+  const moving = flowBase.find((it) => it.key === p.key) ?? items[index]
+  const rest = flowBase.filter((it) => it.key !== p.key)
+  const flowIndex = horizontal ? index : flowBase.findIndex((it) => it.key === p.key)
+  let initialShown = beforeShown
+  if (!horizontal) {
+    const byKey = new Map(beforeShown.map((pl) => [pl.key, pl]))
+    initialShown = flowBase.map((it) => byKey.get(it.key)!).filter(Boolean)
+  }
   // The slot, not the .t: hover lifts the .t by 1px.
   const rect = p.slot.getBoundingClientRect()
   const sr = g.scroller.getBoundingClientRect()
@@ -233,6 +254,8 @@ function start(p: Pending, e?: PointerEvent): void {
     y: p.y,
     grabX,
     grabY,
+    ghostW: rect.width,
+    ghostH: rect.height,
     ghost,
     startedAt: now,
     lastT: now,
@@ -242,14 +265,17 @@ function start(p: Pending, e?: PointerEvent): void {
     armed: false,
     reduced,
     before: edit.draft,
+    beforeShown,
     gen: editGeneration(),
     moving,
     rest,
     grid,
     phone,
-    index,
-    shownItems: items,
-    shown: pack(items, grid, phone),
+    index: flowIndex,
+    moved: false,
+    shownItems: flowBase,
+    shown: initialShown,
+    startCell: null,
     cell: null,
     rectLeft: sr.left,
     rectTop: sr.top,
@@ -261,13 +287,19 @@ function start(p: Pending, e?: PointerEvent): void {
   }
   // Start in the cell the block currently occupies so lifting without moving
   // never rearranges neighbors.
-  const startPl = d.shown[index]
-  if (startPl) {
-    d.cell = { hx: startPl.x, y: startPl.y }
+  if (horizontal) {
+    const startPl = beforeShown[index]
+    if (startPl) {
+      d.startCell = { hx: startPl.x, y: startPl.y }
+    } else {
+      const [tlx, tly] = boardPoint(d, d.x - d.grabX, d.y - d.grabY)
+      const [w, h] = dims(d.moving.size, phone)
+      d.startCell = targetCell(null, tlx, tly, g.cell, g.gap, w, h, d.grid).cell
+    }
+    d.cell = d.startCell
   } else {
-    const [tlx, tly] = boardPoint(d, d.x - d.grabX, d.y - d.grabY)
-    const [w, h] = dims(d.moving.size, phone)
-    d.cell = targetCell(null, tlx, tly, g.cell, g.gap, w, h, d.grid).cell
+    const [cx, cy] = boardPoint(d, d.x - d.grabX + d.ghostW / 2, d.y - d.grabY + d.ghostH / 2)
+    d.cell = probeCell(null, cx, cy, g.cell, g.gap)
   }
   current = d
   swallowClick = true
@@ -328,6 +360,14 @@ function autoScroll(d: Active, dt: number): void {
   }
 }
 
+function samePlacements(a: readonly Placement[], b: readonly Placement[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].key !== b[i].key || a[i].x !== b[i].x || a[i].y !== b[i].y) return false
+  }
+  return true
+}
+
 function frame(now: number): void {
   const d = current
   if (!d || d.phase !== 'dragging') return
@@ -348,22 +388,55 @@ function frame(now: number): void {
   const scale = d.reduced ? 1 : 1 + (DRAG.liftScale - 1) * lift
   d.ghost.style.transform = ghostTransform(d.x - d.grabX, d.y - d.grabY, d.angle * lift, scale)
 
-  // Target cell: snapped from the ghost's top-left corner and computed from
-  // `d.before.items` non-destructively so moving away lets pushed neighbors return.
   const g = getBoardGeometry()
   const activeGrid = g.bandRows > 0 ? { ...d.grid, band_rows: g.bandRows } : d.grid
   d.grid = activeGrid
-  const [tlx, tly] = boardPoint(d, d.x - d.grabX, d.y - d.grabY)
-  const [w, h] = dims(d.moving.size, d.phone)
-  const snap = targetCell(d.cell, tlx, tly, g.cell, g.gap, w, h, activeGrid)
-  if (!sameCell(snap.cell, d.cell)) {
-    d.cell = snap.cell
-    const moveIdx = d.before.items.findIndex((it) => it.key === d.key)
-    if (moveIdx >= 0) {
-      const next = placeFree(d.before.items, activeGrid, moveIdx, snap.col, snap.row, d.phone)
-      d.shownItems = next
-      d.shown = pack(next, activeGrid, d.phone)
-      updateDraft((dr) => ({ ...dr, items: next }))
+  if (activeGrid.band_rows > 0) {
+    // Horizontal flow: row-preserving left-compacted drag computed
+    // non-destructively from `d.before.items`, so moving back lets pushed
+    // neighbors return cleanly.
+    const [tlx, tly] = boardPoint(d, d.x - d.grabX, d.y - d.grabY)
+    const [w, h] = dims(d.moving.size, d.phone)
+    const snap = targetCell(d.cell, tlx, tly, g.cell, g.gap, w, h, activeGrid)
+    if (!sameCell(snap.cell, d.cell)) {
+      d.cell = snap.cell
+      if (sameCell(snap.cell, d.startCell)) {
+        d.shownItems = d.before.items
+        d.shown = d.beforeShown
+        updateDraft((dr) => ({ ...dr, items: d.before.items }))
+      } else {
+        const moveIdx = d.before.items.findIndex((it) => it.key === d.key)
+        if (moveIdx >= 0) {
+          const next = placeCompactHorizontal(d.before.items, activeGrid, moveIdx, snap.col, snap.row, d.phone)
+          const nextShown = pack(next, activeGrid, d.phone)
+          if (samePlacements(nextShown, d.beforeShown)) {
+            d.shownItems = d.before.items
+            d.shown = d.beforeShown
+            updateDraft((dr) => ({ ...dr, items: d.before.items }))
+          } else {
+            d.shownItems = next
+            d.shown = nextShown
+            updateDraft((dr) => ({ ...dr, items: next }))
+          }
+        }
+      }
+    }
+  } else {
+    // Vertical flow: reading-order dense reflow using the lifted block's
+    // center point with midpoint refinement and boundary hysteresis.
+    const [cx, cy] = boardPoint(d, d.x - d.grabX + d.ghostW / 2, d.y - d.grabY + d.ghostH / 2)
+    const c = probeCell(d.cell, cx, cy, g.cell, g.gap)
+    if (!sameCell(c, d.cell)) {
+      d.cell = c
+      const nextIndex = dropIndex(d.shownItems, d.shown, activeGrid, d.phone, d.key, c, d.index)
+      if (nextIndex !== d.index) {
+        d.index = nextIndex
+        d.moved = true
+        const next = withItemAt(d.rest, d.moving, nextIndex)
+        d.shownItems = next
+        d.shown = pack(next, activeGrid, d.phone)
+        updateDraft((dr) => ({ ...dr, items: next }))
+      }
     }
   }
   d.raf = requestAnimationFrame(frame)
@@ -400,7 +473,7 @@ function finish(drop: boolean): void {
   }
 
   // Glide into the slot's final rectangle, then hand back to the real block.
-  const items = drop ? d.shownItems : d.before.items
+  const items = drop && (d.grid.band_rows > 0 || d.moved) ? d.shownItems : d.before.items
   const g = getBoardGeometry()
   const p = pack(items, d.grid, d.phone).find((x) => x.key === d.key)
   if (!p || !g.scroller || d.reduced || !getState().edit) {
@@ -499,6 +572,8 @@ export function useDrag(key: string): DragProps {
         }
         if (lastPointerType !== 'mouse') {
           setUI({ menu: { key, x: e.clientX, y: e.clientY }, focusKey: key })
+        } else {
+          setUI({ focusKey: key })
         }
       },
       onContextMenu: (e) => {

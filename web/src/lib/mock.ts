@@ -37,7 +37,20 @@
 // checks 刷新后保持 against the mock too); a stored copy that fails to parse
 // or has an unexpected shape is dropped for a fresh one.
 import tokenFile from '../../../internal/uikit/testdata/tokens.json'
-import { addSpacer, appKey, arrange, copyForDevice, instanceKey, move, newSpacerKey, placeFree, resize, restore } from '../grid/order'
+import {
+  addSpacer,
+  appKey,
+  arrange,
+  copyForDevice,
+  instanceKey,
+  move,
+  newSpacerKey,
+  placeFree,
+  removeCompact,
+  resize,
+  resizeSafe,
+  restore,
+} from '../grid/order'
 import { pack } from '../grid/pack'
 import { isSize } from '../grid/sizes'
 import { libIconUrl, mockFaviconHref } from './favicon'
@@ -951,14 +964,28 @@ function layoutOp(id: LayoutId, actor: string, op: LayoutOp & { dry_run?: boolea
         const it = items.find((i) => i.key === key) ?? missing(key)
         const size = phone && op.size === 'xl' ? 'l' : op.size
         if (size !== op.size) warnings.push('手机布局不支持 xl，已降为 l')
-        items = resize(items, key, size)
+        let g = grid
+        if (id === 'desktop-horizontal') {
+          if (op.band_rows && op.band_rows >= 4 && op.band_rows <= 8) g = { ...grid, band_rows: op.band_rows }
+          else if (db.theme.params.band_rows && db.theme.params.band_rows >= 4 && db.theme.params.band_rows <= 8) {
+            g = { ...grid, band_rows: db.theme.params.band_rows }
+          }
+        }
+        items = resizeSafe(items, key, size, g, phone)
         summary = `把 ${it.app_id ? appName(it.app_id) : '留白块'} 改为 ${size}`
         break
       }
       case 'remove': {
         const key = resolveKey(items, op) ?? missing('目标')
         const it = items.find((i) => i.key === key) ?? missing(key)
-        items = items.filter((i) => i.key !== key)
+        let g = grid
+        if (id === 'desktop-horizontal') {
+          if (op.band_rows && op.band_rows >= 4 && op.band_rows <= 8) g = { ...grid, band_rows: op.band_rows }
+          else if (db.theme.params.band_rows && db.theme.params.band_rows >= 4 && db.theme.params.band_rows <= 8) {
+            g = { ...grid, band_rows: db.theme.params.band_rows }
+          }
+        }
+        items = removeCompact(items, key, g, phone)
         if (it.kind === 'app' && it.app_id) {
           // Hidden only when the last block of the app goes.
           const appId = it.app_id
