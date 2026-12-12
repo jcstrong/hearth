@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>功能详解 — Hearth 文档</title>
-<meta name="description" content="Hearth 功能详解：Vibe Coding 作品集托管、四套多端独立布局、三种组件来源、统一通知中心、Tailscale HTTPS 与可回溯快照。">
+<title>核心功能目录 — Hearth 文档</title>
+<meta name="description" content="Hearth 核心功能专题文档目录：应用托管与发现、组件与空格快览、多端主屏与回溯、统一通知中心、局域网与远程访问。">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -50,66 +50,57 @@
 <main class="wrap doc-shell">
   <aside class="doc-side" aria-label="文档导航">
     <nav class="doc-nav">
-      <span class="doc-nav-label">文档目录</span>
+      <span class="doc-nav-label">起步</span>
       <a href="./">快速开始</a>
-      <a href="features.html" aria-current="page">功能详解</a>
+      <span class="doc-nav-label">核心功能</span>
+      <a href="apps.html">应用托管与发现</a>
+      <a href="widgets.html">组件与空格快览</a>
+      <a href="board.html">多端主屏与回溯</a>
+      <a href="notifications.html">统一通知中心</a>
+      <a href="network.html">局域网与远程访问</a>
+      <span class="doc-nav-label">参考与协作</span>
       <a href="agent.html">Agent 指南</a>
       <a href="faq.html">边界与 FAQ</a>
     </nav>
+    <div class="doc-schemes">
+      <span class="doc-nav-label">配色</span>
+      <div class="schemes" role="group" aria-label="配色">
+        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
+        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
+        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
+        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
+      </div>
+    </div>
   </aside>
 
   <article class="doc-main">
-    <p class="kicker">文档 · 02</p>
-    <h1>功能详解</h1>
-    <p class="doc-lede">把散落的自建服务与 AI 写的小工具收进同一块常亮主屏，并补齐端口托管、数据来源归档、多端布局、通知与远程访问。</p>
+    <p class="kicker">核心功能索引</p>
+    <h1>功能文档已拆分为五个专题</h1>
+    <p class="doc-lede">原「功能详解」已按核心模块拆分为 5 篇独立专题文档，方便人类按需查阅，也方便 AI Agent 直接读取对应规范。</p>
 
-    <h2>1. Vibe Coding 作品集托管与数据来源归档</h2>
-    <ul>
-      <li><strong>静态与后端双托管</strong>：纯前端页面交由 Hearth 静态托管（保留最近 3 个版本）；带后端的微应用只监听 <code>127.0.0.1</code> 并由 Hearth 分配专属局域网端口（<code>8500–8599</code>）。</li>
-      <li><strong>数据来源与目录归档</strong>：每个应用可在设置页记录代码目录（<code>workdir</code>）、守护服务（<code>service_unit</code>）以及用到的 HTTP API、CLI 命令或本地数据文件（<code>integrations</code>），下次换一个 Agent 会话也能直接接手迭代。</li>
-      <li><strong>只读与密钥隔离</strong>：外部 API 密钥保存在独立隔离表中，在 CLI、REST、MCP 与前端界面一律只写不读（仅显示 <code>key_hint</code> 掩码），不进入日志、快照或提示词。</li>
-    </ul>
+    <div class="doc-actions">
+      <a class="btn btn-sm btn-primary" href="apps.html">从第一篇开始：应用托管与发现</a>
+      <a class="btn btn-sm" href="index.md">Markdown 文档索引（index.md）</a>
+    </div>
 
-    <h2>2. 四套多端独立布局与常亮主屏</h2>
     <div class="doc-table-wrap">
       <table class="doc-table">
         <thead>
-          <tr><th>布局档位</th><th>适用场景</th><th>网格与交互特性</th></tr>
+          <tr><th>专题文档</th><th>核心内容</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>desktop-horizontal</code></td><td>桌面浏览器、iPad 横屏</td><td>12 列 Bento 网格，支持 <code>icon</code> / <code>s</code> / <code>m</code> / <code>l</code> / <code>xl</code> 混排</td></tr>
-          <tr><td><code>desktop-vertical</code></td><td>窄屏桌面、iPad 竖屏</td><td>8 列网格，旧 iPad 设为 PWA + 永不锁屏即可挂墙常亮</td></tr>
-          <tr><td><code>phone-vertical</code></td><td>手机竖屏</td><td>4 列紧凑网格（<code>xl</code> 自动降为 <code>l</code>）</td></tr>
-          <tr><td><code>phone-horizontal</code></td><td>手机横屏桌面支架</td><td>8 列 × 4 行横向滑动，隐藏顶栏改用左侧边栏</td></tr>
+          <tr><td><a href="apps.html">应用托管与发现</a></td><td>Agent 安装前后自动托管网页流程、静态/后端双形态发布、端口与 Docker 自动发现、数据来源归档与密钥只写隔离</td></tr>
+          <tr><td><a href="widgets.html">组件与空格快览</a></td><td>主屏只读卡片与空格快览分工、<code>template</code>/<code>page</code>/<code>embed</code>、JSON 契约、<code>widgetlint</code> 与单卡故障隔离</td></tr>
+          <tr><td><a href="board.html">多端主屏与回溯</a></td><td>五档尺寸、四套设备独立布局、OKLCH 主题与纯黑夜间档、内置官方应用、500 条变更撤销与 10 份自动快照</td></tr>
+          <tr><td><a href="notifications.html">统一通知中心</a></td><td><code>/api/notify</code> 与 Bark 兼容入口、Web Push/Bark 双出口、国内网络本地代理自愈、免打扰与幂等去重</td></tr>
+          <tr><td><a href="network.html">局域网与远程访问</a></td><td>纯局域网运行、三段互不重叠端口池、双网智能路由、Tailscale 托管隔离与防公网 Funnel</td></tr>
         </tbody>
       </table>
     </div>
-    <p>内置纸墨、青瓷、群青、暮紫四套配色，以及亮色、暗色和 <code>#000000</code> 纯黑夜间三档模式；也可按 OKLCH 空间微调中性色与强调色，并由服务端校验可读对比度。</p>
-
-    <h2>3. 三种组件来源与空格快览页</h2>
-    <ul>
-      <li><strong><code>template</code>（结构化模板，首选）</strong>：提供返回标准 JSON 的只读接口即可渲染 <code>metric</code> / <code>list</code> / <code>status</code> 卡片，零 HTML、零溢出，自动跟随全部主题。</li>
-      <li><strong><code>page</code>（自由组件页）</strong>：运行在沙箱 iframe 中，自动注入 <code>kit.css</code> 主题令牌与 <code>kit.js</code> 实测脚本；主屏卡片保持纯只读，点击任意位置直接打开应用。</li>
-      <li><strong><code>embed</code>（网页区域框选）</strong>：在界面内直接框选已有网页的局部区域作为卡片；受目标页 <code>X-Frame-Options</code> / CSP 限制时可改用模板或自由组件页。</li>
-      <li><strong>空格快览（Quick Look）</strong>：选中卡片按 <strong>空格键</strong>（触屏长按）即可弹出同源交互预览抽屉，支持筛选、列表滚动与「打开应用」跳转。</li>
-    </ul>
-
-    <h2>4. 统一通知中心与双出口推送</h2>
-    <p>所有自建工具与脚本统一往 Hearth 的 <code>/api/notify</code>（或本机 <code>hearth notify send</code>，亦兼容 Bark 请求格式）发信：</p>
-    <ul>
-      <li><strong>双出口送达</strong>：支持浏览器 PWA Web Push（需 HTTPS，如配合 Tailscale）与 Bark 推送；无推送设备时自动保留在右上角铃铛通知中心。</li>
-      <li><strong>统一治理</strong>：提供多时段夜间免打扰（非静默通知自动降级并在结束时汇总）、按应用静音、<code>dedupe_key</code> 幂等去重与点击相对路径深链跳转。</li>
-    </ul>
-
-    <h2>5. 局域网与 Tailscale 远程 HTTPS</h2>
-    <p>平时纯局域网开箱即用；宿主机连接 Tailscale 并启用 MagicDNS 与 HTTPS 证书后，Hearth 通过 LocalAPI 自动为主屏和已发布应用分配 <code>https://</code> 远程地址，且严格只管理带有 <code>managed=1</code> 标记的自身条目，绝不改动用户原有的 <code>tailscale serve</code> 规则。</p>
-
-    <h2>6. 变更记录与自动快照回溯</h2>
-    <p>每一次布局、主题、应用元数据与组件改动都会生成一条变更记录（最多保留 500 条），支持单步撤销；主屏停止变动 10 分钟后自动按内容哈希去重保存快照（最多 10 份），还原前可全屏预览。</p>
 
     <nav class="doc-pager" aria-label="上下篇">
       <a class="btn btn-sm" href="./">← 快速开始</a>
-      <a class="btn btn-sm btn-primary" href="agent.html">下一篇：Agent 指南 →</a>
+      <a class="btn btn-sm btn-primary" href="apps.html">进入：应用托管与发现 →</a>
     </nav>
   </article>
 </main>
@@ -122,7 +113,11 @@
   <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
   <nav aria-label="文档">
     <a href="./">快速开始</a>
-    <a href="features.html">功能详解</a>
+    <a href="apps.html">应用托管与发现</a>
+    <a href="widgets.html">组件与空格快览</a>
+    <a href="board.html">多端主屏与回溯</a>
+    <a href="notifications.html">统一通知中心</a>
+    <a href="network.html">局域网与远程访问</a>
     <a href="agent.html">Agent 指南</a>
     <a href="faq.html">边界与 FAQ</a>
     <a href="https://github.com/jcstrong/hearth">GitHub</a>
