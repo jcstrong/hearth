@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>局域网与远程访问 — Hearth 文档</title>
+<meta name="description" content="Hearth 局域网与 Tailscale 远程访问：三段互不重叠端口池、双网智能路由、Tailscale LocalAPI 自动对账、managed=1 托管隔离与防公网 Funnel。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="docs.css">
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="../#screen">主屏</a>
+      <a href="../#devices">多端</a>
+      <a href="../#agent">Agent</a>
+      <a href="./" aria-current="page">文档</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
+        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="文档导航">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">起步</span>
+      <a href="./">快速开始</a>
+      <span class="doc-nav-label">核心功能</span>
+      <a href="apps.html">应用托管与发现</a>
+      <a href="widgets.html">组件与空格快览</a>
+      <a href="board.html">多端主屏与回溯</a>
+      <a href="notifications.html">统一通知中心</a>
+      <a href="network.html" aria-current="page">局域网与远程访问</a>
+      <span class="doc-nav-label">参考与协作</span>
+      <a href="agent.html">Agent 指南</a>
+      <a href="faq.html">边界与 FAQ</a>
+    </nav>
+    <div class="doc-schemes">
+      <span class="doc-nav-label">配色</span>
+      <div class="schemes" role="group" aria-label="配色">
+        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
+        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
+        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
+        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">核心功能 · 05</p>
+    <h1>局域网与 Tailscale 远程访问</h1>
+    <p class="doc-lede">平时纯局域网开箱即用；宿主机接入 Tailscale 后，经 LocalAPI 自动为主屏和已发布应用补齐 <code>https://</code> 远程地址，同时严格隔离存量规则。</p>
+
+    <div class="doc-actions">
+      <a class="btn btn-sm btn-primary" href="network.md">查看 Markdown 原文（供 Agent 查阅）</a>
+      <a class="btn btn-sm" href="index.md">文档目录索引（index.md）</a>
+    </div>
+
+    <h2>1. 三段互不重叠的端口池</h2>
+    <p>Hearth 默认监听 <code>0.0.0.0:7700</code>，未装 Tailscale 时静默运行于纯局域网模式，并在内部维护三段互不重叠的端口池：</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead>
+          <tr><th>端口池</th><th>范围</th><th>用途与绑定范围</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>静态页面内部托管池</strong></td><td><code>17800–17899</code></td><td>仅绑定 <code>127.0.0.1</code>，承载 <code>kind=static</code> 静态站点</td></tr>
+          <tr><td><strong>局域网反向代理池</strong></td><td><code>8500–8599</code></td><td>跟随 <code>--listen</code> 绑定范围，为仅监听 <code>127.0.0.1</code> 的应用提供局域网访问并透传 WebSocket / SSE</td></tr>
+          <tr><td><strong>Tailscale Serve HTTPS 池</strong></td><td><code>8443–8499</code></td><td>优先复用本机端口，冲突时从该池分配并映射为 <code>https://&lt;machine&gt;.&lt;tailnet&gt;.ts.net:&lt;port&gt;/</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. 双网打开地址智能路由</h2>
+    <ul>
+      <li><strong>自动匹配访问来源</strong>：官方应用始终打开同源 <code>/apps/&lt;id&gt;/</code>；经 HTTPS（Tailscale）访问主屏时优先跳转 <code>remote_url</code>，避免混合内容或跨网不可达；经局域网 HTTP 访问时自动跳转 <code>http://&lt;当前主机&gt;:&lt;lan_port&gt;/</code> 并保留子路径与查询参数。</li>
+      <li><strong>预览地址动态重写</strong>：配置 <code>--preview-url</code> 时统一填写本机 <code>http://127.0.0.1:&lt;port&gt;/</code>（<code>local_url</code>），严禁写死局域网 IP 或 Tailscale 域名。</li>
+    </ul>
+
+    <h2>3. Tailscale 远程 HTTPS 与托管隔离</h2>
+    <ol>
+      <li>宿主机加入 Tailscale，并在控制台开启 <strong>MagicDNS</strong> 与 <strong>HTTPS Certificates</strong>。</li>
+      <li>授予运行 Hearth 的普通用户 operator 权限：<code>sudo tailscale set --operator=$USER</code>（无需以 root 运行 Hearth）。</li>
+      <li>在「设置 › 网络与远程访问」或通过 <code>hearth app expose &lt;id&gt;</code> 开启远程地址。</li>
+    </ol>
+    <div class="doc-callout warn">
+      <b>托管隔离与私网红线</b>
+      <p>Hearth 通过 LocalAPI unix socket <strong>严格只管理带有 <code>managed=1</code> 标记的自建条目</strong>，绝不修改或删除用户手写的 <code>tailscale serve</code> 规则；检测到目标端口已开启公网 <strong>Tailscale Funnel</strong> 时会主动拒绝写入（<code>funnel_port</code>）。V0.1 无内置鉴权，切勿通过端口映射、FRP 或 Funnel 暴露到公网。</p>
+    </div>
+
+    <nav class="doc-pager" aria-label="上下篇">
+      <a class="btn btn-sm" href="notifications.html">← 统一通知中心</a>
+      <a class="btn btn-sm btn-primary" href="agent.html">下一篇：Agent 指南 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
+  <nav aria-label="文档">
+    <a href="./">快速开始</a>
+    <a href="apps.html">应用托管与发现</a>
+    <a href="widgets.html">组件与空格快览</a>
+    <a href="board.html">多端主屏与回溯</a>
+    <a href="notifications.html">统一通知中心</a>
+    <a href="network.html">局域网与远程访问</a>
+    <a href="agent.html">Agent 指南</a>
+    <a href="faq.html">边界与 FAQ</a>
+    <a href="https://github.com/jcstrong/hearth">GitHub</a>
+  </nav>
+</footer>
+
+<script src="docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多端主屏与回溯 — Hearth 文档</title>
+<meta name="description" content="Hearth 多端主屏与历史回溯：五档卡片尺寸、四套设备独立布局、OKLCH 主题与纯黑夜间档、内置官方应用、500 条变更撤销与 10 份自动快照。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="docs.css">
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="../#screen">主屏</a>
+      <a href="../#devices">多端</a>
+      <a href="../#agent">Agent</a>
+      <a href="./" aria-current="page">文档</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
+        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="文档导航">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">起步</span>
+      <a href="./">快速开始</a>
+      <span class="doc-nav-label">核心功能</span>
+      <a href="apps.html">应用托管与发现</a>
+      <a href="widgets.html">组件与空格快览</a>
+      <a href="board.html" aria-current="page">多端主屏与回溯</a>
+      <a href="notifications.html">统一通知中心</a>
+      <a href="network.html">局域网与远程访问</a>
+      <span class="doc-nav-label">参考与协作</span>
+      <a href="agent.html">Agent 指南</a>
+      <a href="faq.html">边界与 FAQ</a>
+    </nav>
+    <div class="doc-schemes">
+      <span class="doc-nav-label">配色</span>
+      <div class="schemes" role="group" aria-label="配色">
+        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
+        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
+        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
+        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">核心功能 · 03</p>
+    <h1>多端主屏、主题与历史回溯</h1>
+    <p class="doc-lede">面向 24 小时常亮陈列的 Bento 卡片网格：为桌面、挂墙 iPad 与横屏床头 iPhone 分别维护独立布局，并内置单步撤销与自动快照回溯。</p>
+
+    <div class="doc-actions">
+      <a class="btn btn-sm btn-primary" href="board.md">查看 Markdown 原文（供 Agent 查阅）</a>
+      <a class="btn btn-sm" href="index.md">文档目录索引（index.md）</a>
+    </div>
+
+    <h2>1. 五档卡片尺寸与四套设备独立布局</h2>
+    <p>主屏支持 <code>icon</code>（1×1）、<code>s</code>（2×2）、<code>m</code>（4×2）、<code>l</code>（4×4）与 <code>xl</code>（8×4，手机端自动降级为 <code>l</code>）五档尺寸混排；同一应用可放多份，右键「显示为」随时切换。</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead>
+          <tr><th>布局 ID</th><th>适用场景</th><th>网格规格与交互特性</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>desktop-horizontal</code></td><td>桌面浏览器（默认横向流）、iPad 横屏</td><td>12 列 × 自适应 4–8 行分带横向滚动（可手动锁定行数）</td></tr>
+          <tr><td><code>desktop-vertical</code></td><td>桌面纵向流、iPad 竖屏</td><td>桌面 12 列纵向滚动；<strong>iPad 竖屏自动按 8 列装箱</strong>，旧 iPad 装成 PWA + 永不锁屏即可挂墙常亮</td></tr>
+          <tr><td><code>phone-vertical</code></td><td>iPhone / 手机竖屏</td><td>4 列纵向滚动，间距自动收敛为桌面值的 0.75 倍</td></tr>
+          <tr><td><code>phone-horizontal</code></td><td>iPhone / 手机横屏支架</td><td><strong>8 列 × 4 行横向分带滑动，彻底隐藏顶栏</strong>，将搜索、通知、编辑与设置收纳进安全区竖向侧栏（<code>EdgeRail</code>）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>支持 2D 自由拖拽与非破坏性窄窗重排；桌面、iPad 与手机横屏下打开编辑、外观或快照面板时，面板并排停靠侧边，不遮挡正在排布的卡片。</p>
+
+    <h2>2. 外观主题与 <code>#000000</code> 纯黑夜间档</h2>
+    <ul>
+      <li><strong>克制的视觉原则</strong>：不做毛玻璃，不铺大面积高饱和色块，零空闲装饰动画，确保五颜六色的自建图标摆在一起依然协调。</li>
+      <li><strong>三档外观模式</strong>：亮色（<code>light</code>）、暗色（<code>dark</code>，可跟随系统）以及专为 OLED 常亮屏设计的 <code>#000000</code> 纯黑夜间档（<code>night</code>，手动切换，系统模式不会误入）。</li>
+      <li><strong>四套内置配色与 OKLCH 自定义</strong>：内置纸墨（<code>ink</code>）、青瓷（<code>celadon</code>）、群青（<code>ultramarine</code>）、暮紫（<code>dusk</code>），支持按 OKLCH 空间新增自定义配色并由服务端校验对比度；另可调中性色倾向（<code>auto</code> / <code>warm</code> / <code>pure</code> / <code>cool</code>）、卡片形态（<code>tonal</code> / <code>raised</code> / <code>outline</code>）、圆角（<code>8–32px</code>）与间距（<code>8–24px</code>）。</li>
+    </ul>
+
+    <h2>3. 开箱内置官方应用</h2>
+    <ul>
+      <li><strong>机器状态</strong>（默认 <code>L</code>，全页 <code>/apps/system/</code>）：CPU、内存、磁盘挂载点、网络速率、5 分钟趋势与容器摘要；全页另含逐核占用、Top 5 进程与 1 小时网络曲线。</li>
+      <li><strong>容器</strong>（默认 <code>M</code>，全页 <code>/apps/containers/</code>）：Docker 容器运行状态矩阵与内存排行；无 Docker 权限时平滑显示「未配置」引导。</li>
+    </ul>
+
+    <h2>4. 变更记录与自动快照回溯</h2>
+    <ul>
+      <li><strong>500 条单步变更记录</strong>：每一次布局、主题、配色、应用元数据与组件改动都会记录前后状态，支持单步撤销（还原本身也是一条变更，可再次撤销即重做）。</li>
+      <li><strong>10 份自动全屏快照</strong>：主屏停止变动满 <strong>10 分钟</strong>后自动按内容 SHA-256 去重保存快照；还原前支持全屏预览，还原瞬间自动留存 <code>pre-restore</code> 保护快照。</li>
+    </ul>
+
+    <nav class="doc-pager" aria-label="上下篇">
+      <a class="btn btn-sm" href="widgets.html">← 组件与空格快览</a>
+      <a class="btn btn-sm btn-primary" href="notifications.html">下一篇：统一通知中心 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
+  <nav aria-label="文档">
+    <a href="./">快速开始</a>
+    <a href="apps.html">应用托管与发现</a>
+    <a href="widgets.html">组件与空格快览</a>
+    <a href="board.html">多端主屏与回溯</a>
+    <a href="notifications.html">统一通知中心</a>
+    <a href="network.html">局域网与远程访问</a>
+    <a href="agent.html">Agent 指南</a>
+    <a href="faq.html">边界与 FAQ</a>
+    <a href="https://github.com/jcstrong/hearth">GitHub</a>
+  </nav>
+</footer>
+
+<script src="docs.js"></script>
+</body>
+</html>

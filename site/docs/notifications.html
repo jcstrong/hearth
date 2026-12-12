@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统一通知中心 — Hearth 文档</title>
+<meta name="description" content="Hearth 统一通知中心：/api/notify 与 Bark 兼容路由、Web Push 与 Bark 双出口、国内网络本地代理自愈、多时段免打扰、按应用静音与幂等去重。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="docs.css">
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="../#screen">主屏</a>
+      <a href="../#devices">多端</a>
+      <a href="../#agent">Agent</a>
+      <a href="./" aria-current="page">文档</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
+        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="文档导航">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">起步</span>
+      <a href="./">快速开始</a>
+      <span class="doc-nav-label">核心功能</span>
+      <a href="apps.html">应用托管与发现</a>
+      <a href="widgets.html">组件与空格快览</a>
+      <a href="board.html">多端主屏与回溯</a>
+      <a href="notifications.html" aria-current="page">统一通知中心</a>
+      <a href="network.html">局域网与远程访问</a>
+      <span class="doc-nav-label">参考与协作</span>
+      <a href="agent.html">Agent 指南</a>
+      <a href="faq.html">边界与 FAQ</a>
+    </nav>
+    <div class="doc-schemes">
+      <span class="doc-nav-label">配色</span>
+      <div class="schemes" role="group" aria-label="配色">
+        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
+        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
+        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
+        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">核心功能 · 04</p>
+    <h1>统一通知中心与双出口推送</h1>
+    <p class="doc-lede">把所有自建工具、巡检脚本与 Vibe Coding 微应用的提醒统一收口到 Hearth，在一处管理免打扰、静音、幂等去重与双出口手机送达。</p>
+
+    <div class="doc-actions">
+      <a class="btn btn-sm btn-primary" href="notifications.md">查看 Markdown 原文（供 Agent 查阅）</a>
+      <a class="btn btn-sm" href="index.md">文档目录索引（index.md）</a>
+    </div>
+
+    <h2>1. 三种发信入口（含 Bark 兼容）</h2>
+    <ul>
+      <li><strong>宿主机 CLI / MCP（优先）</strong>：本机免密钥直接发信：<code>hearth notify send --app &lt;id&gt; --title "备份完成" --body "耗时 3 分钟" --dedupe-key backup-20261211 --url "/?tab=logs"</code>，或调用 MCP <code>notify</code> 工具。</li>
+      <li><strong>HTTP API（<code>POST /api/notify</code>）</strong>：跨机脚本与容器服务携带 <code>Authorization: Bearer &lt;notify_key&gt;</code> 发送 JSON。</li>
+      <li><strong>Bark 兼容路由</strong>：把存量脚本的 Bark 地址指向 <code>/bark/&lt;notify_key&gt;/&lt;title&gt;/&lt;body&gt;</code> 即可零代码迁移；可用 <code>hearth bark scan</code> 只读扫描宿主机现有 Bark 直连调用。</li>
+    </ul>
+
+    <h2>2. 双出口送达与国内网络自愈</h2>
+    <ul>
+      <li><strong>PWA Web Push + Bark 双出口</strong>：Web Push 需通过 HTTPS 访问主屏（如配合 Tailscale）；纯局域网无 HTTPS 时可用 Bark 直达 iPhone；无推送设备时保留在右上角铃铛通知中心并通过 SSE 实时同步未读。</li>
+      <li><strong>国内网络本地代理自愈</strong>：Apple / Mozilla 推送通常可直连，针对 Google FCM 在中国大陆直连易超时的问题，Hearth 在直连超时（3.5 秒）后自动探测宿主机常见本地代理端口并缓存可用路线，亦可在「设置 › 诊断」一键探测固化。</li>
+      <li><strong>持久化指数退避重试</strong>：遇到 429 / 403 / 5xx 或网络抖动进入持久化重试队列（30 秒起至 15 分钟，最长 24 小时）；404 / 410 失效订阅自动清理。</li>
+    </ul>
+
+    <h2>3. 统一治理与有状态提醒范式</h2>
+    <ul>
+      <li><strong>多时段免打扰与早间汇总</strong>：支持 1–12 个免打扰时段（可跨午夜，默认 <code>00:30–07:30</code>），时段内静默入库，结束时自动推送合并汇总。</li>
+      <li><strong>静音、去重与深链</strong>：支持按应用一键静音；<code>dedupe_key</code> 默认 86400 秒（可配 60 秒–7 天）幂等去重，投递全败或静音时不占去重坑位；传入相对路径 <code>url</code>（如 <code>/?renew=1</code>）点击后按局域网或 Tailscale 自动拼接跳转。</li>
+      <li><strong>有状态提醒微应用范式</strong>：跨端提醒状态必须落盘在宿主机 <code>127.0.0.1</code> 守护进程的本地文件/SQLite 中（严禁用浏览器 <code>localStorage</code> 或客户端定时任务），在 <code>notify_note</code> 写明触发规则，状态变化后调用 <code>hearth app widget refresh &lt;id&gt;</code> 刷新卡片。</li>
+    </ul>
+
+    <nav class="doc-pager" aria-label="上下篇">
+      <a class="btn btn-sm" href="board.html">← 多端主屏与回溯</a>
+      <a class="btn btn-sm btn-primary" href="network.html">下一篇：局域网与远程访问 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
+  <nav aria-label="文档">
+    <a href="./">快速开始</a>
+    <a href="apps.html">应用托管与发现</a>
+    <a href="widgets.html">组件与空格快览</a>
+    <a href="board.html">多端主屏与回溯</a>
+    <a href="notifications.html">统一通知中心</a>
+    <a href="network.html">局域网与远程访问</a>
+    <a href="agent.html">Agent 指南</a>
+    <a href="faq.html">边界与 FAQ</a>
+    <a href="https://github.com/jcstrong/hearth">GitHub</a>
+  </nav>
+</footer>
+
+<script src="docs.js"></script>
+</body>
+</html>
