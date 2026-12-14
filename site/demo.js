@@ -437,7 +437,7 @@
     qlCurrentApp = app;
 
     box.querySelector('.ql-name').textContent = tileName(tile);
-    if (qlTag) qlTag.textContent = tpl ? '交互预览' : '应用概览';
+    if (qlTag) qlTag.textContent = tpl ? (tile.classList.contains('is-agent') ? 'Agent 预览页' : '交互预览') : '应用概览';
 
     /* Clear any leftover inline style (--mg-*) before copying the new tile's icon */
     mini.removeAttribute('style');

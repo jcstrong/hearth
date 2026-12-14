@@ -4,12 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hearth — AI 写的小工具，别再丢在临时端口上</title>
-<meta name="description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知；家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。开源，跑在 Linux 小主机上，单个二进制，无需 root。">
+<meta name="description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知；家里服务器上跑着的 Immich、Jellyfin、Nextcloud 这些自托管服务，也排在同一块屏幕上。开源，跑在 Linux 小主机上，单个二进制，无需 root。">
 <link rel="canonical" href="https://gethearth.pages.dev/">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://gethearth.pages.dev/">
 <meta property="og:title" content="Hearth — AI 写的小工具，别再丢在临时端口上">
-<meta property="og:description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知。家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。">
-<meta property="og:image" content="https://gethearth.pages.dev/assets/icon-512.png">
+<meta property="og:description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知。家里服务器上跑着的 Immich、Jellyfin、Nextcloud 这些自托管服务，也排在同一块屏幕上。">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hearth — AI 写的小工具，别再丢在临时端口上">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hearth — AI 写的小工具，别再丢在临时端口上">
+<meta name="twitter:description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知。家里服务器上跑着的 Immich、Jellyfin、Nextcloud 这些自托管服务，也排在同一块屏幕上。">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -59,7 +67,7 @@
 <section class="wrap hero">
   <p class="eyebrow">开源 · 自托管 · Linux</p>
   <h1>AI 写的小工具，<br>别再丢在临时端口上。</h1>
-  <p class="lede">Hearth 给它们固定的地址、主屏上的位置，和推到手机的通知。家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。</p>
+  <p class="lede">Hearth 给它们固定的地址、主屏上的位置，和推到手机的通知。家里服务器上跑着的 Immich、Jellyfin、Nextcloud 这些自托管服务，也排在同一块屏幕上。</p>
   <div class="cta">
     <a class="btn btn-primary" href="#install">快速开始</a>
     <a class="btn" href="docs/">阅读文档</a>
@@ -359,19 +367,19 @@
           <span class="tile icon"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
           <span class="tile icon"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
           <span class="tile icon"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span><span class="lbl">Paperless</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/radarr.svg" alt=""></span><span class="lbl">Radarr</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/plex.svg" alt=""></span><span class="lbl">Plex</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/traefik.svg" alt=""></span><span class="lbl">Traefik</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/adguard-home.svg" alt=""></span><span class="lbl">AdGuard</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/proxmox.svg" alt=""></span><span class="lbl">Proxmox</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/frigate.svg" alt=""></span><span class="lbl">Frigate</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/n8n.svg" alt=""></span><span class="lbl">n8n</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/audiobookshelf.svg" alt=""></span><span class="lbl">Audiobookshelf</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/freshrss.svg" alt=""></span><span class="lbl">FreshRSS</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/caddy.svg" alt=""></span><span class="lbl">Caddy</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/prometheus.svg" alt=""></span><span class="lbl">Prometheus</span></span>
+          <span class="tile icon"><span class="logo"><img src="assets/icons/bookstack.svg" alt=""></span><span class="lbl">BookStack</span></span>
         </div>
       </div></div>
       <figcaption>iPhone 横屏 · 8 列 × 4 行横向滑动，不占顶栏</figcaption>
@@ -391,7 +399,7 @@
     <div class="sec-visual">
       <div class="terminal"><span class="ps">$</span> <span class="cmd">claude mcp add hearth</span> <span class="flag">-- ~/.local/bin/hearth mcp</span></div>
       <ul class="prompts">
-        <li><span class="who">你</span>「给相册服务做一张 S 号卡片，显示照片总数和本周新增。」</li>
+        <li><span class="who">你</span>「给 Immich 做一张 S 号卡片，显示照片总数和本周新增。」</li>
         <li><span class="who">你</span>「写一个证书到期巡检页，发布到 Hearth，到期前 7 天提醒我。」</li>
         <li><span class="who">你</span>「把主屏换成青瓷配色，圆角调大一点。」</li>
       </ul>
@@ -411,9 +419,9 @@
     <div class="sec-visual">
       <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一份自动快照可预览和还原">
         <div class="ch-head">变更记录</div>
-        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">相册改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">Immich 改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
         <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除「记账小工具」</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
         <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟后自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
       </div>
     </div>
@@ -567,14 +575,23 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
 </template>
 <template data-ql="backup">
   <div class="ql-pills" role="group" aria-label="分组">
-    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 3</span></button>
-    <button type="button" class="ql-pill" aria-pressed="false" data-show="ok"><span>已校验 2</span></button>
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 4</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="sync"><span>已上传 2</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="skip"><span>无变化 2</span></button>
+  </div>
+  <div class="ql-stats">
+    <div class="ql-stat"><span>连续成功</span><b>18 天</b></div>
+    <div class="ql-stat"><span>本次耗时</span><b>3 分 12 秒</b></div>
+    <div class="ql-stat"><span>新增归档</span><b>3.3 GB</b></div>
+    <div class="ql-stat"><span>上次运行</span><b>今日 03:00</b></div>
   </div>
   <ul class="ql-rows">
-    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>照片库 · 3.2 GB</span><em>今日 03:00 · 校验通过</em></li>
-    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>配置库 · 86 MB</span><em>今日 03:02 · 校验通过</em></li>
-    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>音乐库 · 412 GB</span><em>今日 03:03 · 无变化跳过</em></li>
+    <li data-g="sync"><i class="dot ok" aria-hidden="true"></i><span>照片库 · Immich 原图 <small class="ql-sub">3.2 GB</small></span><em>2 分 18 秒 · 校验通过</em></li>
+    <li data-g="sync"><i class="dot ok" aria-hidden="true"></i><span>配置库 · Docker 与 Nextcloud <small class="ql-sub">86 MB</small></span><em>34 秒 · 校验通过</em></li>
+    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>代码库 · Gitea 镜像 <small class="ql-sub">1.4 GB</small></span><em>12 秒 · 无变化跳过</em></li>
+    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>音乐库 · FLAC 归档 <small class="ql-sub">412 GB</small></span><em>8 秒 · 无变化跳过</em></li>
   </ul>
+  <p class="ql-foot">最近运行：今日 03:03 完成（restic 校验 0 错误）· 由 Agent 生成的交互预览页</p>
 </template>
 <template data-ql="power">
   <div class="ql-pills" role="group" aria-label="周期">
