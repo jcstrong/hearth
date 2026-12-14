@@ -423,10 +423,15 @@ func TestPreviewAllowsScrollbarAndUsesPreviewCanvas(t *testing.T) {
 	if len(portrait) != 1 || portrait[0].Code != CodeOversizeWidth {
 		t.Fatalf("portrait preview findings = %s, want 1 oversize_width", show(portrait))
 	}
-	// Landscape preview (900x464): scrollbar skipped, width 500 <= 900 ok, height 600 > 464 flagged.
+	// Landscape preview (1160x720): scrollbar skipped, width 500 <= 1160 ok, height 600 <= 720 ok.
 	landscape := HTML("index.html", []byte(src), Options{Preview: true, PreviewOrientation: "landscape"})
-	if len(landscape) != 1 || landscape[0].Code != CodeOversizeHeight {
-		t.Fatalf("landscape preview findings = %s, want 1 oversize_height", show(landscape))
+	if len(landscape) != 0 {
+		t.Fatalf("landscape preview findings = %s, want 0", show(landscape))
+	}
+	tall := `<style>.scroller{overflow-y:auto}.box{width:500px;height:800px}</style>`
+	landscapeTall := HTML("index.html", []byte(tall), Options{Preview: true, PreviewOrientation: "landscape"})
+	if len(landscapeTall) != 1 || landscapeTall[0].Code != CodeOversizeHeight {
+		t.Fatalf("tall landscape preview findings = %s, want 1 oversize_height", show(landscapeTall))
 	}
 }
 

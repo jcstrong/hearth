@@ -304,24 +304,83 @@ export const PREVIEW_BAR_NARROW = 72
 /** Below this width the bar wraps. */
 export const PREVIEW_NARROW = 520
 /** Width of the portrait and the landscape shape, and how tall their page is at most. */
-export const PREVIEW_SHAPE = { portrait: { width: 420, page: 712 }, landscape: { width: 900, page: 464 } } as const
+export const PREVIEW_SHAPE = { portrait: { width: 420, page: 712 }, landscape: { width: 1160, page: 720 } } as const
 /** What is left around the preview on a desktop: 32 on either side, 48 above and below. */
 const DESKTOP_MARGIN = 64
 const DESKTOP_MARGIN_V = 96
+const EXPANDED_MARGIN = 48
+const EXPANDED_MARGIN_V = 48
+
+const PREVIEW_EXPANDED_KEY = 'hearth.preview.expanded.v1'
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+function readExpandedSet(): string[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(PREVIEW_EXPANDED_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Whether the user last left this app's desktop preview expanded. */
+export function readPreviewExpanded(appId: string): boolean {
+  return readExpandedSet().includes(appId)
+}
+
+/** Remember or clear this app's desktop preview expanded state in localStorage. */
+export function writePreviewExpanded(appId: string, expanded: boolean): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const next = new Set(readExpandedSet())
+    if (expanded) next.add(appId)
+    else next.delete(appId)
+    if (next.size === 0) localStorage.removeItem(PREVIEW_EXPANDED_KEY)
+    else localStorage.setItem(PREVIEW_EXPANDED_KEY, JSON.stringify([...next]))
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+}
 
 /**
  * Where the preview goes and how it is shaped. On a phone (`room`) it fills
  * the home screen's content, and the scrim stays off the column of shortcut
  * buttons and the side the cut-out is on. Else it stands in the middle of the
  * viewport: tall and narrow for a portrait page, wide and low for a landscape
- * one, leaving a margin. The bar wraps when the preview is too narrow for it.
+ * one, leaving a margin (or expanded near-fullscreen when `expanded` is true).
+ * The bar wraps when the preview is too narrow for it.
  */
-export function popupShape(aspect: Aspect, viewport: { width: number; height: number }, room: PhoneRoom | null): PopupShape {
+export function popupShape(
+  aspect: Aspect,
+  viewport: { width: number; height: number },
+  room: PhoneRoom | null,
+  expanded = false,
+): PopupShape {
   if (room) {
     const narrow = room.box.width < PREVIEW_NARROW
     return { box: room.box, scrim: room.scrim, bar: narrow ? PREVIEW_BAR_NARROW : PREVIEW_BAR, narrow, full: true }
+  }
+  if (expanded) {
+    const width = Math.min(viewport.width, Math.max(240, viewport.width - EXPANDED_MARGIN))
+    const narrow = width < PREVIEW_NARROW
+    const bar = narrow ? PREVIEW_BAR_NARROW : PREVIEW_BAR
+    const page = Math.max(120, viewport.height - EXPANDED_MARGIN_V - bar)
+    return {
+      box: {
+        left: Math.round((viewport.width - width) / 2),
+        top: Math.round((viewport.height - page - bar) / 2),
+        width,
+        height: page + bar,
+      },
+      scrim: { left: 0, top: 0, width: viewport.width, height: viewport.height },
+      bar,
+      narrow,
+      full: false,
+    }
   }
   const form = PREVIEW_SHAPE[aspect]
   const width = Math.min(form.width, viewport.width - DESKTOP_MARGIN)

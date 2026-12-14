@@ -331,7 +331,7 @@ func (s *UIService) WidgetShoot(ctx context.Context, opt WidgetShootOptions) (*W
 	if previewOnly {
 		w, h := 420, 712
 		if orient == "landscape" {
-			w, h = 900, 464
+			w, h = 1160, 720
 		}
 		for _, m := range modes {
 			jobs = append(jobs, shootJob{sizeTag: "preview", w: w, h: h, mode: m})

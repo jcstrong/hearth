@@ -191,7 +191,7 @@ func herrNewInvalidSize(size uikit.Size) error {
 func taskCanvas(task string, size uikit.Size, preview PreviewState) (int, int) {
 	if task == TaskPreview {
 		if preview.Orientation == "landscape" {
-			return 900, 464
+			return 1160, 720
 		}
 		return 420, 712
 	}
@@ -301,7 +301,7 @@ func renderTaskOpen(in taskOpenInput) string {
 	switch in.task {
 	case TaskPreview:
 		b.WriteString("- 能力边界：只读 GET/HEAD ｜ 允许新窗口外链跳转 ｜ 允许内部滚动\n")
-		b.WriteString("- 预览画幅：桌面竖向 420×712、横向 900×464（另带标题栏）；默认按竖向 420×712 设计，高度自适应\n")
+		b.WriteString("- 预览画幅：桌面竖向 420×712、横向 1160×720（另带标题栏）；默认按竖向 420×712 设计，高度自适应\n")
 	case TaskWidget:
 		b.WriteString("- 能力边界：只读 GET/HEAD ｜ 卡片不可点击 ｜ 禁止滚动条\n")
 	}

@@ -107,7 +107,7 @@ type widgetShootIn struct {
 	Modes   []string `json:"modes,omitempty" jsonschema:"theme modes to render: light, dark or both (defaults to light and dark)"`
 	File    string   `json:"file,omitempty" jsonschema:"render and lint a local HTML file without registering it"`
 	HTML    string   `json:"html,omitempty" jsonschema:"render and lint inline draft HTML without registering it"`
-	Preview bool     `json:"preview,omitempty" jsonschema:"with file/html: render as a preview page (420x712 or 900x464, scrollbars allowed)"`
+	Preview bool     `json:"preview,omitempty" jsonschema:"with file/html: render as a preview page (420x712 or 1160x720, scrollbars allowed)"`
 	OutDir  string   `json:"out_dir,omitempty" jsonschema:"optional directory for screenshots (defaults to <DataDir>/shots)"`
 }
 

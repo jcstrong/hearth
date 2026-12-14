@@ -350,7 +350,7 @@ load();
 func PreviewScaffold(orientation, appID, integration string) string {
 	w, h, orient := 420, 712, "portrait"
 	if orientation == "landscape" {
-		w, h, orient = 900, 464, "landscape"
+		w, h, orient = 1160, 720, "landscape"
 	}
 	note := "// 路径已按这个应用和它的集成填好；换集成时只改 <name> 一段。"
 	if appID == "" || integration == "" {

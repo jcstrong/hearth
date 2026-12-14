@@ -173,7 +173,7 @@ func TestWidgetScaffoldTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.IsError || !strings.Contains(text(t, res), "900×464") {
+	if res.IsError || !strings.Contains(text(t, res), "1160×720") {
 		t.Fatalf("preview scaffold = %s", text(t, res))
 	}
 }

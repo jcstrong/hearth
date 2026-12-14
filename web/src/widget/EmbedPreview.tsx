@@ -12,6 +12,8 @@ import {
   previewAspect,
   previewTarget,
   previewWidget,
+  readPreviewExpanded,
+  writePreviewExpanded,
   type PhoneRoom,
   type Place,
 } from '../lib/widget'
@@ -88,6 +90,10 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     })()
   const lookAt = isHostedSelfW ? null : rawLookAt
   const [picking, setPicking] = useState<WidgetSize | null>(null)
+  const [expanded, setExpanded] = useState(() => readPreviewExpanded(app.id))
+  useEffect(() => {
+    setExpanded(readPreviewExpanded(app.id))
+  }, [app.id])
   const pickerRef = useRef<PickerHandle | null>(null)
   // Which load of the page is under way, and which one arrived.
   const [attempt, setAttempt] = useState(0)
@@ -98,7 +104,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   // A new attempt has the page looked at again, after what was seen of it was dropped (重试).
   const verdict = useEmbedVerdict(app.id, region?.name ?? '', lookAt, true, attempt)
 
-  const shape = popupShape(previewAspect(app.preview_orientation, held), { width: viewportWidth, height: viewportHeight }, room)
+  const shape = popupShape(previewAspect(app.preview_orientation, held), { width: viewportWidth, height: viewportHeight }, room, expanded)
   const currentAnchor = (closing ? measureTileRect(tileKey) : null) ?? anchor
   const box: Place = shape.box
   const motion = anchorMotion(box, currentAnchor, 1)
@@ -199,6 +205,11 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   const open = (): void => {
     openApp(app, (m) => void showToast(m))
     closePreview()
+  }
+  const toggleExpanded = (): void => {
+    const next = !expanded
+    setExpanded(next)
+    writePreviewExpanded(app.id, next)
   }
   const onSaved = async ({ size: framed, crop }: PickerSave): Promise<void> => {
     if (await saveRegion(app, framed, crop, hostname, pickerSecure, pageOrigin)) closePreview()
@@ -304,7 +315,9 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     )
   }
 
-  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : '', closing ? 'is-closing' : ''].filter(Boolean).join(' ')
+  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : '', expanded && !shape.full ? 'is-expanded' : '', closing ? 'is-closing' : '']
+    .filter(Boolean)
+    .join(' ')
   return (
     <>
       <div
@@ -353,6 +366,11 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                 onClick={() => setPicking(startOn ?? null)}
               >
                 为主屏卡片框选区域
+              </button>
+            )}
+            {!shape.full && (
+              <button type="button" className="btn" aria-pressed={expanded} onClick={toggleExpanded}>
+                {expanded ? '还原' : '放大'}
               </button>
             )}
             <button type="button" className="btn pri" onClick={open}>

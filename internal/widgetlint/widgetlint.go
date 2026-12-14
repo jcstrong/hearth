@@ -70,7 +70,7 @@ type Options struct {
 	// xl, the widest canvas there is.
 	Sizes []uikit.Size
 	// Preview marks a preview-only page: scrollbars (overflow: auto/scroll)
-	// are allowed, and the canvas defaults to 420x712 (or 900x464 when
+	// are allowed, and the canvas defaults to 420x712 (or 1160x720 when
 	// PreviewOrientation is "landscape").
 	Preview            bool
 	PreviewOrientation string
@@ -104,7 +104,7 @@ func Canvas(size uikit.Size) (width, height int) {
 func (o Options) canvas() (size uikit.Size, width, height int) {
 	if o.Preview {
 		if o.PreviewOrientation == "landscape" {
-			return uikit.Size("preview"), 900, 464
+			return uikit.Size("preview"), 1160, 720
 		}
 		return uikit.Size("preview"), 420, 712
 	}

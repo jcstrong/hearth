@@ -125,8 +125,8 @@ func TestPreviewScaffoldPassesLint(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(PreviewScaffold("landscape", "", ""), "画幅 900×464") {
-		t.Fatal("landscape preview scaffold should note 900×464")
+	if !strings.Contains(PreviewScaffold("landscape", "", ""), "画幅 1160×720") {
+		t.Fatal("landscape preview scaffold should note 1160×720")
 	}
 }
 

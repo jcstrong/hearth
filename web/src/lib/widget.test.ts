@@ -18,10 +18,12 @@ import {
   previewStateOf,
   previewTarget,
   previewWidget,
+  readPreviewExpanded,
   resolveMode,
   servesSize,
   stripTime,
   widgetFor,
+  writePreviewExpanded,
 } from './widget'
 
 const status: WidgetDecl = { name: 'status', sizes: ['s', 'm'], refresh: 600 }
@@ -356,7 +358,7 @@ test('popupShape: in the middle of a desktop viewport, tall or wide by the aspec
   assert.equal(portrait.box.height - portrait.bar, 712)
 
   const landscape = popupShape('landscape', { width: 1440, height: 900 }, null)
-  assert.deepEqual(landscape.box, { left: 270, top: 194, width: 900, height: 512 })
+  assert.deepEqual(landscape.box, { left: 140, top: 66, width: 1160, height: 768 })
   assert.equal(landscape.narrow, false)
 
   // An iPad held upright: 820 wide leaves 420, the page is cut to what the height has room for.
@@ -371,8 +373,8 @@ test('popupShape: a viewport with no room makes the preview smaller and its bar 
   assert.equal(narrow.box.width, 436)
   assert.equal(narrow.narrow, true)
   assert.equal(narrow.bar, PREVIEW_BAR_NARROW)
-  // The short page keeps at least 120.
-  assert.equal(narrow.box.height - narrow.bar, 464)
+  // The page fills what room is left under the landscape cap (720).
+  assert.equal(narrow.box.height - narrow.bar, 656)
   // Shorter than the page wants: the page gives way, and never under 120.
   const short = popupShape('portrait', { width: 1440, height: 240 }, null)
   assert.equal(short.bar, PREVIEW_BAR_NARROW)
@@ -408,6 +410,74 @@ test('popupShape: on a phone the preview fills the home screen and the scrim lea
   assert.equal(upright.narrow, true)
   assert.equal(upright.bar, PREVIEW_BAR_NARROW)
   assert.deepEqual(upright.box, { left: 0, top: 47, width: 390, height: 763 })
+})
+
+test('popupShape: expanded mode enlarges desktop previews near-fullscreen and is ignored on a phone', () => {
+  for (const aspect of ['portrait', 'landscape'] as const) {
+    const expanded = popupShape(aspect, { width: 1440, height: 900 }, null, true)
+    assert.deepEqual(expanded.box, { left: 24, top: 24, width: 1392, height: 852 })
+    assert.deepEqual(expanded.scrim, { left: 0, top: 0, width: 1440, height: 900 })
+    assert.equal(expanded.bar, PREVIEW_BAR)
+    assert.equal(expanded.narrow, false)
+    assert.equal(expanded.full, false)
+  }
+
+  const narrowExpanded = popupShape('landscape', { width: 500, height: 800 }, null, true)
+  assert.deepEqual(narrowExpanded.box, { left: 24, top: 24, width: 452, height: 752 })
+  assert.equal(narrowExpanded.narrow, true)
+  assert.equal(narrowExpanded.bar, PREVIEW_BAR_NARROW)
+
+  const room = {
+    scrim: { left: 97, top: 0, width: 700, height: 390 },
+    box: { left: 97, top: 21, width: 700, height: 369 },
+  }
+  const phoneExpanded = popupShape('landscape', { width: 844, height: 390 }, room, true)
+  assert.deepEqual(phoneExpanded.box, room.box)
+  assert.equal(phoneExpanded.full, true)
+})
+
+test('readPreviewExpanded / writePreviewExpanded: persists per-app expanded state in localStorage', () => {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const mem = new Map<string, string>()
+  const fakeStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      mem.set(k, v)
+    },
+    removeItem: (k: string) => {
+      mem.delete(k)
+    },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: fakeStorage, configurable: true, writable: true })
+  try {
+    assert.equal(readPreviewExpanded('immich'), false)
+    writePreviewExpanded('immich', true)
+    assert.equal(readPreviewExpanded('immich'), true)
+    assert.equal(readPreviewExpanded('grafana'), false)
+
+    writePreviewExpanded('grafana', true)
+    assert.equal(readPreviewExpanded('immich'), true)
+    assert.equal(readPreviewExpanded('grafana'), true)
+
+    writePreviewExpanded('immich', false)
+    assert.equal(readPreviewExpanded('immich'), false)
+    assert.equal(readPreviewExpanded('grafana'), true)
+
+    writePreviewExpanded('grafana', false)
+    assert.equal(mem.has('hearth.preview.expanded.v1'), false)
+
+    // Invalid JSON never throws and falls back to false.
+    mem.set('hearth.preview.expanded.v1', '{broken')
+    assert.equal(readPreviewExpanded('immich'), false)
+
+    // Missing localStorage never throws.
+    Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true, writable: true })
+    assert.equal(readPreviewExpanded('immich'), false)
+    writePreviewExpanded('immich', true)
+  } finally {
+    if (prevDescriptor) Object.defineProperty(globalThis, 'localStorage', prevDescriptor)
+    else delete (globalThis as { localStorage?: unknown }).localStorage
+  }
 })
 
 test('stripTime: the time of the strip by how the page stands', () => {
