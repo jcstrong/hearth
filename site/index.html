@@ -68,104 +68,192 @@
 
   <figure class="hero-screen" id="screen">
     <div class="screen screen-desk" data-cols="12">
-      <div class="topbar">
-        <div class="tb-name">客厅主机</div>
-        <div class="tb-actions" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-          <span class="bell"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i class="dot"></i></span>
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
+      <div class="hs-top">
+        <div class="hs-brand">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+          </svg>
+          <span class="hs-host">Jun's Hearth</span>
+          <button type="button" class="hs-hp" data-hs-health aria-label="健康状态：一切正常" title="一切正常">
+            <span class="dot"></span>
+          </button>
+        </div>
+        <div class="hs-tb">
+          <button type="button" class="hs-ib" data-hs-bell aria-label="通知" title="通知" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+            <span class="n">2</span>
+          </button>
+          <button type="button" class="hs-ib" data-hs-settings aria-label="设置" title="设置" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </button>
+          <button type="button" class="hs-ib" data-hs-appearance aria-label="编辑主屏与外观" title="外观与主屏" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14.5l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z"/></svg>
+          </button>
         </div>
       </div>
 
-      <div class="board" role="group" aria-label="Hearth 主屏示意">
-        <!-- XL 6×4 · 官方应用「机器状态」 -->
-        <article class="tile widget w-xl" data-ql="system" data-name="机器状态" aria-label="机器状态组件">
-          <header class="w-head">
-            <span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span>
-            <span class="w-title">机器状态</span>
-            <span class="w-time">刚刚</span>
-          </header>
+      <div class="hs-scroll-wrap">
+        <div class="hs-scroller" id="hs-scroller" data-fade-right>
+          <div class="hs-track" role="group" aria-label="Hearth 主屏示意">
+            <!-- Band 1 · 12 列 × 5 行 -->
+            <div class="board hs-band hs-band-1">
+              <!-- XL 6×4 · 官方应用「机器状态」 -->
+              <article class="tile widget w-xl hs-slot-sys" data-app="system" data-ql="system" data-size="xl" data-name="机器状态" aria-label="机器状态组件">
+                <header class="w-head">
+                  <span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span>
+                  <span class="w-title">机器状态</span>
+                  <span class="w-time">刚刚</span>
+                </header>
+                <div class="chart" aria-hidden="true"><i class="" style="height:22%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:28%"></i><i class="" style="height:24%"></i><i class="" style="height:32%"></i><i class="" style="height:38%"></i><i class="" style="height:44%"></i><i class="" style="height:52%"></i><i class="" style="height:48%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:42%"></i><i class="" style="height:50%"></i><i class="" style="height:58%"></i><i class="" style="height:46%"></i><i class="" style="height:38%"></i><i class="now" style="height:23%"></i></div>
+                <div class="metrics">
+                  <div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div>
+                  <div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> / 16 GB</i></span><span class="bar"><i style="width:36%"></i></span></div>
+                  <div class="metric"><span class="m-l">负载</span><span class="m-v">0.84</span><span class="bar"><i style="width:21%"></i></span></div>
+                  <div class="metric"><span class="m-l">磁盘</span><span class="m-v">38<i>%</i></span><span class="bar"><i style="width:38%"></i></span></div>
+                </div>
+              </article>
 
-          <div class="chart" aria-hidden="true"><i class="" style="height:22%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:28%"></i><i class="" style="height:24%"></i><i class="" style="height:32%"></i><i class="" style="height:38%"></i><i class="" style="height:44%"></i><i class="" style="height:52%"></i><i class="" style="height:48%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:42%"></i><i class="" style="height:50%"></i><i class="" style="height:58%"></i><i class="" style="height:46%"></i><i class="" style="height:38%"></i><i class="now" style="height:23%"></i></div>
-          <div class="metrics">
-            <div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div>
-            <div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> / 16 GB</i></span><span class="bar"><i style="width:36%"></i></span></div>
-            <div class="metric"><span class="m-l">负载</span><span class="m-v">0.84</span><span class="bar"><i style="width:21%"></i></span></div>
-            <div class="metric"><span class="m-l">磁盘</span><span class="m-v">38<i>%</i></span><span class="bar"><i style="width:38%"></i></span></div>
+              <!-- M 4×2 · 官方应用「容器」 -->
+              <article class="tile widget w-m hs-slot-cnt" data-app="containers" data-ql="containers" data-size="m" data-name="容器" aria-label="容器组件">
+                <header class="w-head">
+                  <span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
+                  <span class="w-title">容器</span>
+                  <span class="w-time">14 个</span>
+                </header>
+                <ul class="rows">
+                  <li><i class="dot ok"></i><span>jellyfin</span><em>运行中</em></li>
+                  <li><i class="dot ok"></i><span>immich-server</span><em>运行中</em></li>
+                  <li><i class="dot exited"></i><span>frigate</span><em>已退出</em></li>
+                </ul>
+              </article>
+
+              <!-- S 2×2 · Agent 写的小工具「证书到期提醒」 -->
+              <article class="tile w-s is-agent hs-slot-crt" data-app="certs" data-ql="certs" data-size="s" data-name="证书到期提醒" aria-label="证书到期提醒，Agent 添加的小工具">
+                <span class="s-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span>
+                  <span class="s-title">证书到期提醒</span>
+                </span>
+                <span class="m-v">23<i> 天</i></span>
+                <span class="s-foot"><i class="dot warn" aria-hidden="true"></i>1 张将到期<span class="s-more"> · 共 3 张</span></span>
+                <span class="src">Agent 添加</span>
+              </article>
+
+              <!-- M 4×2 · Agent 写的小工具「每日备份巡检」 -->
+              <article class="tile widget w-m is-agent hs-slot-bak" data-app="backup" data-ql="backup" data-size="m" data-name="每日备份巡检" aria-label="每日备份巡检，Agent 添加的小工具">
+                <header class="w-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF" aria-hidden="true"><b>备</b></span>
+                  <span class="w-title">每日备份巡检</span>
+                  <span class="src">Agent 添加</span>
+                  <span class="w-time">连续 18 天成功</span>
+                </header>
+                <ul class="rows">
+                  <li><i class="dot ok"></i><span>照片库<i class="sz"> · 3.2 GB</i></span><em>校验通过</em></li>
+                  <li><i class="dot ok"></i><span>配置库<i class="sz"> · 86 MB</i></span><em>校验通过</em></li>
+                  <li><i class="dot ok"></i><span>音乐库<i class="sz"> · 412 GB</i></span><em>无变化，跳过</em></li>
+                </ul>
+              </article>
+
+              <!-- S 2×2 · Agent 写的小工具「家庭用电」 -->
+              <article class="tile w-s is-agent hs-slot-pwr" data-app="power" data-ql="power" data-size="s" data-name="家庭用电" aria-label="家庭用电，Agent 添加的小工具">
+                <span class="s-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>电</b></span>
+                  <span class="s-title">家庭用电</span>
+                </span>
+                <span class="m-v">128<i> 度</i></span>
+                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>本月 · 较上月 -8%</span>
+                <span class="src">Agent 添加</span>
+              </article>
+
+              <!-- icon 1×1 × 12 -->
+              <span class="tile icon" data-app="jellyfin" data-size="icon" data-name="Jellyfin"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+              <span class="tile icon" data-app="immich" data-size="icon" data-name="Immich"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+              <span class="tile icon" data-app="qbittorrent" data-size="icon" data-name="qBittorrent"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
+              <span class="tile icon" data-app="home-assistant" data-size="icon" data-name="Home Assistant"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+              <span class="tile icon" data-app="nextcloud" data-size="icon" data-name="Nextcloud"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+              <span class="tile icon" data-app="portainer" data-size="icon" data-name="Portainer"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+              <span class="tile icon" data-app="grafana" data-size="icon" data-name="Grafana"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+              <span class="tile icon" data-app="pi-hole" data-size="icon" data-name="Pi-hole"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+              <span class="tile icon" data-app="tailscale" data-size="icon" data-name="Tailscale"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+              <span class="tile icon" data-app="syncthing" data-size="icon" data-name="Syncthing"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+              <span class="tile icon" data-app="sonarr" data-size="icon" data-name="Sonarr"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
+              <span class="tile icon" data-app="navidrome" data-size="icon" data-name="Navidrome"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
+            </div>
+
+            <!-- Band 2 · 横向延展第二带（6 列 × 5 行） -->
+            <div class="board hs-band hs-band-2">
+              <!-- M 4×2 · 通知中心 -->
+              <article class="tile widget w-m hs-slot-ntf" data-app="notify" data-ql="notify" data-size="m" data-name="通知" aria-label="通知组件">
+                <header class="w-head">
+                  <span class="builtin"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+                  <span class="w-title">通知</span>
+                  <span class="w-time">2 条未读</span>
+                </header>
+                <ul class="rows">
+                  <li class="unread"><span class="nt">备份完成</span><em>耗时 3 分钟</em></li>
+                  <li class="unread"><span class="nt">SSL 证书到期提醒</span><em>剩余 23 天</em></li>
+                </ul>
+              </article>
+
+              <!-- S 2×2 · Agent 写的小工具「UPS 供电」 -->
+              <article class="tile w-s is-agent hs-slot-ups" data-app="ups" data-ql="ups" data-size="s" data-name="UPS 供电" aria-label="UPS 供电，Agent 添加的小工具">
+                <span class="s-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#D8F3E1;--mg-fg-l:#126133;--mg-bg-d:#133522;--mg-fg-d:#87E0A7" aria-hidden="true"><b>U</b></span>
+                  <span class="s-title">UPS 供电</span>
+                </span>
+                <span class="m-v">100<i>%</i></span>
+                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>在线 · 续航 42 分</span>
+                <span class="src">Agent 添加</span>
+              </article>
+
+              <!-- M 4×2 · Agent 写的小工具「下载队列」 -->
+              <article class="tile widget w-m is-agent hs-slot-dl" data-app="downloads" data-ql="downloads" data-size="m" data-name="下载队列" aria-label="下载队列，Agent 添加的小工具">
+                <header class="w-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#DCEAFF;--mg-fg-l:#1D4F9C;--mg-bg-d:#182B4D;--mg-fg-d:#9BC2FF" aria-hidden="true"><b>下</b></span>
+                  <span class="w-title">下载队列</span>
+                  <span class="src">Agent 添加</span>
+                  <span class="w-time">42.6 MB/s</span>
+                </header>
+                <ul class="rows">
+                  <li><i class="dot ok"></i><span>Ubuntu-24.04.iso</span><em>68%</em></li>
+                  <li><i class="dot ok"></i><span>纪录片 4K 归档</span><em>做种中</em></li>
+                  <li><i class="dot ok"></i><span>家庭相册增量包</span><em>已完成</em></li>
+                </ul>
+              </article>
+
+              <!-- S 2×2 · Agent 写的小工具「宽带测速」 -->
+              <article class="tile w-s is-agent hs-slot-net" data-app="speedtest" data-ql="speedtest" data-size="s" data-name="宽带测速" aria-label="宽带测速，Agent 添加的小工具">
+                <span class="s-head">
+                  <span class="builtin glyph" style="--mg-bg-l:#F9DFE7;--mg-fg-l:#8A264A;--mg-bg-d:#3F1A28;--mg-fg-d:#F59EB9" aria-hidden="true"><b>速</b></span>
+                  <span class="s-title">宽带测速</span>
+                </span>
+                <span class="m-v">942<i> M</i></span>
+                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>延迟 6 ms</span>
+                <span class="src">Agent 添加</span>
+              </article>
+
+              <!-- Band 2 icons -->
+              <span class="tile icon" data-app="gitea" data-size="icon" data-name="Gitea"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
+              <span class="tile icon" data-app="paperless" data-size="icon" data-name="Paperless"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span><span class="lbl">Paperless</span></span>
+              <span class="tile icon" data-app="vaultwarden" data-size="icon" data-name="Vaultwarden"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+            </div>
           </div>
-        </article>
+        </div>
 
-        <!-- M 4×2 · 官方应用「容器」 -->
-        <article class="tile widget w-m" data-ql="containers" data-name="容器" aria-label="容器组件">
-          <header class="w-head">
-            <span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
-            <span class="w-title">容器</span>
-            <span class="w-time">14 个</span>
-          </header>
-          <ul class="rows">
-            <li><i class="dot ok"></i><span>jellyfin</span><em>运行中</em></li>
-            <li><i class="dot ok"></i><span>immich-server</span><em>运行中</em></li>
-            <li><i class="dot exited"></i><span>frigate</span><em>已退出</em></li>
-          </ul>
-        </article>
-
-        <!-- M 4×2 · 通知中心 -->
-        <article class="tile widget w-m" aria-label="通知组件">
-          <header class="w-head">
-            <span class="builtin"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
-            <span class="w-title">通知</span>
-            <span class="w-time">2 条未读</span>
-          </header>
-          <ul class="rows">
-            <li class="unread"><span class="nt">备份完成</span><em>耗时 3 分钟</em></li>
-            <li class="unread"><span class="nt">SSL 证书到期提醒</span><em>剩余 23 天</em></li>
-          </ul>
-        </article>
-
-        <!-- M 4×2 · Agent 写的小工具「每日备份巡检」：首字图标与来源标签，都是产品自己的画法 -->
-        <article class="tile widget w-m is-agent" aria-label="每日备份巡检，Agent 添加的小工具">
-          <header class="w-head">
-            <span class="builtin glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF" aria-hidden="true"><b>备</b></span>
-            <span class="w-title">每日备份巡检</span>
-            <span class="src">Agent 添加</span>
-            <span class="w-time">连续 18 天成功</span>
-          </header>
-          <ul class="rows">
-            <li><i class="dot ok"></i><span>照片库<i class="sz"> · 3.2 GB</i></span><em>校验通过</em></li>
-            <li><i class="dot ok"></i><span>配置库<i class="sz"> · 86 MB</i></span><em>校验通过</em></li>
-            <li><i class="dot ok"></i><span>音乐库<i class="sz"> · 412 GB</i></span><em>无变化，跳过</em></li>
-          </ul>
-        </article>
-
-        <!-- S 2×2 · Agent 写的小工具「证书到期提醒」 -->
-        <article class="tile w-s is-agent" data-ql="certs" data-name="证书到期提醒" aria-label="证书到期提醒，Agent 添加的小工具">
-          <span class="s-head">
-            <span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span>
-            <span class="s-title">证书到期提醒</span>
-          </span>
-          <span class="m-v">23<i> 天</i></span>
-          <span class="s-foot"><i class="dot warn" aria-hidden="true"></i>1 张将到期<span class="s-more"> · 共 3 张</span></span>
-          <span class="src">Agent 添加</span>
-        </article>
-
-        <!-- icon 1×1 × 12 -->
-        <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
-        <span class="tile icon"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
+        <button type="button" class="hs-scroll-cue is-left" id="hs-cue-left" aria-label="向左滑动主屏" title="向左滑动" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="hs-scroll-cue" id="hs-cue-right" aria-label="向右滑动查看更多卡片" title="向右滑动">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+        </button>
+        <div class="hs-pos" id="hs-pos" role="presentation" aria-hidden="true">
+          <span class="thumb" id="hs-pos-thumb"></span>
+        </div>
       </div>
     </div>
     <figcaption class="screen-cap">
       <span class="cap-text">主屏示意 · <b data-scheme-name>纸墨</b>配色。右上角切换亮、暗与纯黑夜间。</span>
-      <span class="cap-hint">点一张卡片，或选中后按空格，看看预览页。</span>
+      <span class="cap-hint">悬停卡片按空格预览，右键打开菜单，或左右滑动主屏。</span>
       <div class="schemes" role="group" aria-label="配色">
         <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
         <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
@@ -477,6 +565,166 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
     <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>git.example.com</span><em>118 天</em></li>
   </ul>
 </template>
+<template data-ql="backup">
+  <div class="ql-pills" role="group" aria-label="分组">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 3</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="ok"><span>已校验 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>照片库 · 3.2 GB</span><em>今日 03:00 · 校验通过</em></li>
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>配置库 · 86 MB</span><em>今日 03:02 · 校验通过</em></li>
+    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>音乐库 · 412 GB</span><em>今日 03:03 · 无变化跳过</em></li>
+  </ul>
+</template>
+<template data-ql="power">
+  <div class="ql-pills" role="group" aria-label="周期">
+    <button type="button" class="ql-pill" aria-pressed="true" data-chart="38,42,35,48,52,44,40,46,54,49,43,39,45,41" data-cap="最近 14 天 · 日均 8.9 度"><span>近 14 天</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-chart="62,58,51,47,44,42,48,55,61,50,45,41" data-cap="最近 12 个月 · 本月 128 度（较上月 -8%）"><span>近 12 个月</span></button>
+  </div>
+  <div class="ql-chart" aria-hidden="true"></div>
+  <p class="ql-cap" data-ql-cap>最近 14 天 · 日均 8.9 度</p>
+</template>
+<template data-ql="notify">
+  <div class="ql-pills" role="group" aria-label="筛选">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 3</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="unread"><span>未读 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="unread"><i class="dot ok" aria-hidden="true"></i><span>备份完成 · 照片库与配置库校验通过</span><em>3 分钟前</em></li>
+    <li data-g="unread"><i class="dot warn" aria-hidden="true"></i><span>SSL 证书到期提醒 · nas.example.com</span><em>今天 09:00</em></li>
+    <li data-g="read"><i class="dot exited" aria-hidden="true"></i><span>容器 frigate 已退出</span><em>3 小时前</em></li>
+  </ul>
+</template>
+<template data-ql="ups">
+  <div class="metrics">
+    <div class="metric"><span class="m-l">电量</span><span class="m-v">100<i>%</i></span><span class="bar"><i style="width:100%"></i></span></div>
+    <div class="metric"><span class="m-l">负载</span><span class="m-v">18<i>%</i></span><span class="bar"><i style="width:18%"></i></span></div>
+    <div class="metric"><span class="m-l">功率</span><span class="m-v">64<i> W</i></span><span class="bar"><i style="width:22%"></i></span></div>
+    <div class="metric"><span class="m-l">续航</span><span class="m-v">42<i> 分</i></span><span class="bar"><i style="width:70%"></i></span></div>
+  </div>
+</template>
+<template data-ql="downloads">
+  <div class="ql-pills" role="group" aria-label="状态">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 3</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="active"><span>进行中 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="active"><i class="dot ok" aria-hidden="true"></i><span>Ubuntu-24.04.iso</span><em>68% · 42.6 MB/s</em></li>
+    <li data-g="active"><i class="dot ok" aria-hidden="true"></i><span>纪录片 4K 归档</span><em>做种中 · 6.4 MB/s</em></li>
+    <li data-g="done"><i class="dot ok" aria-hidden="true"></i><span>家庭相册增量包</span><em>已完成</em></li>
+  </ul>
+</template>
+<template data-ql="speedtest">
+  <div class="metrics">
+    <div class="metric"><span class="m-l">下行</span><span class="m-v">942<i> Mbps</i></span><span class="bar"><i style="width:94%"></i></span></div>
+    <div class="metric"><span class="m-l">上行</span><span class="m-v">118<i> Mbps</i></span><span class="bar"><i style="width:59%"></i></span></div>
+    <div class="metric"><span class="m-l">延迟</span><span class="m-v">6<i> ms</i></span><span class="bar"><i style="width:12%"></i></span></div>
+    <div class="metric"><span class="m-l">抖动</span><span class="m-v">1.2<i> ms</i></span><span class="bar"><i style="width:8%"></i></span></div>
+  </div>
+</template>
+
+<!-- Hero board popovers, context menu and read-only settings shell (mirrors web/src/) -->
+<div class="hs-pop-scrim" id="hs-pop-scrim" hidden></div>
+<div class="hs-bell" id="hs-bell" role="dialog" aria-label="通知" hidden>
+  <div class="hs-bell-head">
+    <b>通知</b>
+    <button type="button" data-hs-open-settings="notify">通知设置</button>
+  </div>
+  <ul class="hs-bell-list">
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="备份完成">
+      <span class="hs-bell-ic glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF">备</span>
+      <div>
+        <div class="hs-bell-t"><i class="new" aria-hidden="true"></i><span>备份完成</span></div>
+        <div class="hs-bell-b">照片库（3.2 GB）与配置库校验通过，耗时 3 分钟。</div>
+        <div class="hs-bell-m">每日备份巡检 · 3 分钟前 · Web Push + Bark</div>
+      </div>
+    </li>
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="SSL 证书到期提醒">
+      <span class="hs-bell-ic glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF">证</span>
+      <div>
+        <div class="hs-bell-t"><i class="new" aria-hidden="true"></i><span>SSL 证书到期提醒</span></div>
+        <div class="hs-bell-b">nas.example.com 证书剩余 23 天，将在到期前 7 天再次提醒。</div>
+        <div class="hs-bell-m">证书到期提醒 · 今天 09:00 · Bark</div>
+      </div>
+    </li>
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="容器 frigate 已退出">
+      <span class="hs-bell-ic"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
+      <div>
+        <div class="hs-bell-t"><span>容器 frigate 已退出</span></div>
+        <div class="hs-bell-b">退出码 0，可点击打开容器面板查看日志。</div>
+        <div class="hs-bell-m">容器 · 3 小时前 · 通知中心</div>
+      </div>
+    </li>
+  </ul>
+</div>
+
+<div class="hs-drawer" id="hs-drawer" role="dialog" aria-label="外观与主屏" hidden>
+  <div class="hs-dr-head">
+    <span class="hs-dr-title">外观与主屏</span>
+    <button type="button" class="hs-dr-close" data-hs-close-drawer aria-label="关闭">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+    </button>
+  </div>
+  <div class="hs-dr-body">
+    <div>
+      <div class="hs-pn-label">模式</div>
+      <div class="hs-pn-seg" role="radiogroup" aria-label="外观模式">
+        <button type="button" role="radio" data-hs-mode="light" aria-checked="false">亮色</button>
+        <button type="button" role="radio" data-hs-mode="dark" aria-checked="false">暗色</button>
+        <button type="button" role="radio" data-hs-mode="night" aria-checked="false">夜间</button>
+      </div>
+      <p class="hs-pn-note">夜间是纯黑画布，手动选择，不随系统切换。</p>
+    </div>
+    <div>
+      <div class="hs-pn-label">配色</div>
+      <div class="hs-pn-sw" role="radiogroup" aria-label="配色">
+        <button type="button" role="radio" data-hs-scheme="ink" aria-checked="true"><i aria-hidden="true"><b style="background:#23211E"></b><b style="background:#EAE7E3"></b></i>纸墨</button>
+        <button type="button" role="radio" data-hs-scheme="celadon" aria-checked="false"><i aria-hidden="true"><b style="background:#2E715E"></b><b style="background:#91D4BF"></b></i>青瓷</button>
+        <button type="button" role="radio" data-hs-scheme="ultramarine" aria-checked="false"><i aria-hidden="true"><b style="background:#284CC3"></b><b style="background:#8AACFA"></b></i>群青</button>
+        <button type="button" role="radio" data-hs-scheme="dusk" aria-checked="false"><i aria-hidden="true"><b style="background:#6B4E9A"></b><b style="background:#BDA7E6"></b></i>暮紫</button>
+      </div>
+    </div>
+    <div>
+      <div class="hs-pn-label">卡片形态</div>
+      <div class="hs-pn-seg" role="radiogroup" aria-label="卡片形态（只读示意）">
+        <button type="button" role="radio" aria-checked="true" disabled>色阶</button>
+        <button type="button" role="radio" aria-checked="false" disabled>浮起</button>
+        <button type="button" role="radio" aria-checked="false" disabled>描边</button>
+      </div>
+    </div>
+    <div>
+      <div class="hs-pn-label">桌面流向</div>
+      <div class="hs-pn-seg" role="radiogroup" aria-label="桌面流向（只读示意）">
+        <button type="button" role="radio" aria-checked="true" disabled>横向滚动</button>
+        <button type="button" role="radio" aria-checked="false" disabled>纵向滚动</button>
+      </div>
+      <p class="hs-pn-note">圆角 12px · 间距 12px · 完整编辑与快照回滚可在正式应用中体验。</p>
+    </div>
+    <div class="hs-dr-foot">
+      <button type="button" class="st-btn" data-hs-open-settings="general">打开设置窗口</button>
+    </div>
+  </div>
+</div>
+
+<div class="hs-menu" id="hs-menu" role="menu" aria-label="应用菜单" tabindex="-1" hidden></div>
+
+<div class="st-scrim" id="st-scrim" hidden></div>
+<div class="st" id="st-dialog" data-view="detail" role="dialog" aria-modal="true" aria-label="设置" tabindex="-1" hidden>
+  <nav class="st-side" id="st-side" aria-label="设置目录"></nav>
+  <div class="st-main">
+    <header class="st-head">
+      <button type="button" class="st-hbtn st-back" id="st-back" aria-label="返回">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+      </button>
+      <h2 id="st-title">通用</h2>
+      <span class="st-demo-tag">只读示意</span>
+      <button type="button" class="st-hbtn" id="st-close" aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </header>
+    <div class="st-body" id="st-body"></div>
+  </div>
+</div>
 
 <div class="ql" id="quicklook" hidden>
   <div class="ql-box" role="dialog" aria-modal="true" aria-label="交互预览" tabindex="-1">
@@ -487,271 +735,10 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
     </div>
     <div class="ql-page"></div>
   </div>
-  <div class="ql-hint"><span class="with-keys"><kbd>Esc</kbd> 关闭 · <kbd>Enter</kbd> 打开应用</span><span class="no-keys">点空白处关闭</span></div>
+  <div class="ql-hint"><span class="with-keys"><kbd>Esc</kbd> / <kbd>空格</kbd> 关闭 · <kbd>Enter</kbd> 打开应用</span><span class="no-keys">点空白处关闭</span></div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script>
-(function () {
-  var root = document.documentElement;
-  var SCHEME_NAMES = { ink: '纸墨', celadon: '青瓷', ultramarine: '群青', dusk: '暮紫' };
-  var modeButtons = [].slice.call(document.querySelectorAll('[data-set-mode]'));
-  var schemeButtons = [].slice.call(document.querySelectorAll('[data-set-scheme]'));
-  var schemeName = document.querySelector('[data-scheme-name]');
-  var tints = [].slice.call(document.querySelectorAll('meta[name="theme-color"]'));
-
-  function systemDark() {
-    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  }
-  function effectiveMode() {
-    return root.getAttribute('data-mode') || (systemDark() ? 'dark' : 'light');
-  }
-  /* The browser's own chrome takes the colour of the canvas, as on the product's screen */
-  function tint() {
-    var c = getComputedStyle(root).getPropertyValue('--canvas').trim();
-    if (c) tints.forEach(function (m) { m.setAttribute('content', c); });
-  }
-  function sync() {
-    var mode = effectiveMode();
-    var scheme = root.getAttribute('data-scheme') || 'ink';
-    modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-mode') === mode ? 'true' : 'false'); });
-    schemeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-scheme') === scheme ? 'true' : 'false'); });
-    if (schemeName) schemeName.textContent = SCHEME_NAMES[scheme] || SCHEME_NAMES.ink;
-    tint();
-  }
-  /* A scheme or a mode chosen: every surface crosses over once, briefly */
-  var fadeTimer = 0;
-  function crossfade() {
-    root.classList.add('theming');
-    clearTimeout(fadeTimer);
-    fadeTimer = setTimeout(function () { root.classList.remove('theming'); }, 240);
-  }
-  function choose(attr, key, buttons) {
-    buttons.forEach(function (b) {
-      b.addEventListener('click', function () {
-        var v = b.getAttribute('data-set-' + key);
-        crossfade();
-        root.setAttribute(attr, v);
-        try { localStorage.setItem('hearth-' + key, v); } catch (e) {}
-        sync();
-      });
-    });
-  }
-  choose('data-mode', 'mode', modeButtons);
-  choose('data-scheme', 'scheme', schemeButtons);
-  if (window.matchMedia) {
-    var mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', sync);
-  }
-  sync();
-
-  /* Copy buttons: text becomes 已复制 for 1.4 s, the same dwell the product uses. */
-  [].slice.call(document.querySelectorAll('.copy')).forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var from = btn.getAttribute('data-copy-from');
-      var text = from ? (document.getElementById(from) || {}).textContent || '' : btn.getAttribute('data-copy') || '';
-      var label = btn.querySelector('span') || btn;
-      var old = label.textContent;
-      function done(ok) {
-        label.textContent = ok ? '已复制' : '复制失败，请手动复制';
-        btn.disabled = true;
-        setTimeout(function () { label.textContent = old; btn.disabled = false; }, 1400);
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text.trim()).then(function () { done(true); }, function () { done(false); });
-      } else {
-        done(false);
-      }
-    });
-  });
-
-  /* ---- Quick look ----
-   * Three cards of the board open the preview the space bar opens on the real
-   * one. Keys as the product has them: Esc and Space close, Enter stands for
-   * opening the app, Tab stays inside. The focus comes back to the card. */
-  var cards = [].slice.call(document.querySelectorAll('.tile[data-ql]'));
-  var ql = document.getElementById('quicklook');
-  var box = ql.querySelector('.ql-box');
-  var page = ql.querySelector('.ql-page');
-  var mini = ql.querySelector('.ql-mini');
-  var toast = document.getElementById('toast');
-  var around = [].slice.call(document.querySelectorAll('body > header, body > main, body > footer'));
-  var CLOSE_MS = 190;
-  var opener = null;
-  var closeTimer = 0;
-  var toastTimer = 0;
-
-  function nameOf(card) { return card.getAttribute('data-name'); }
-  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-
-  function lockScroll(on) {
-    if (on) {
-      /* The classic scrollbar that locking takes away is given back as padding, so nothing moves sideways */
-      var bar = window.innerWidth - root.clientWidth;
-      root.style.overflow = 'hidden';
-      if (bar > 0) root.style.paddingRight = bar + 'px';
-    } else {
-      root.style.overflow = '';
-      root.style.paddingRight = '';
-    }
-    around.forEach(function (el) { if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); });
-  }
-
-  /* The bars of the system card, as many as the series chosen holds; the last one in the accent */
-  function drawChart(series, cap) {
-    var chart = page.querySelector('.ql-chart');
-    if (!chart || !series) return;
-    chart.innerHTML = series.map(function (h, i) {
-      return '<i' + (i === series.length - 1 ? ' class="now"' : '') + ' style="height:' + Number(h) + '%"></i>';
-    }).join('');
-    var c = page.querySelector('[data-ql-cap]');
-    if (c && cap) c.textContent = cap;
-  }
-
-  function openQuickLook(card) {
-    var tpl = document.querySelector('template[data-ql="' + card.getAttribute('data-ql') + '"]');
-    if (!tpl) return;
-    clearTimeout(closeTimer);
-    ql.classList.remove('is-closing');
-    box.classList.remove('is-closing');
-    opener = card;
-    box.querySelector('.ql-name').textContent = nameOf(card);
-    var icon = card.querySelector('.builtin');
-    mini.className = icon && icon.classList.contains('glyph') ? 'ql-mini glyph' : 'ql-mini';
-    mini.removeAttribute('style');
-    if (icon) {
-      mini.innerHTML = icon.innerHTML;
-      if (icon.getAttribute('style')) mini.setAttribute('style', icon.getAttribute('style'));
-    } else {
-      mini.innerHTML = '';
-    }
-    page.innerHTML = '';
-    page.appendChild(tpl.content.cloneNode(true));
-    var on = page.querySelector('.ql-pill[aria-pressed="true"]');
-    if (on && on.getAttribute('data-chart')) drawChart(on.getAttribute('data-chart').split(','), on.getAttribute('data-cap'));
-    box.setAttribute('aria-label', '预览 ' + nameOf(card));
-    cards.forEach(function (c) { c.setAttribute('aria-expanded', c === card ? 'true' : 'false'); });
-
-    /* Measure the resting box without any leftover transform, then start the open animation from the pressed card */
-    box.style.removeProperty('--dx');
-    box.style.removeProperty('--dy');
-    box.style.removeProperty('--sx');
-    box.style.removeProperty('--sy');
-    ql.style.animation = 'none';
-    box.style.animation = 'none';
-    ql.hidden = false;
-    var a = card.getBoundingClientRect();
-    var b = box.getBoundingClientRect();
-    if (a.width > 0 && b.width > 0) {
-      box.style.setProperty('--dx', Math.round(a.left + a.width / 2 - (b.left + b.width / 2)) + 'px');
-      box.style.setProperty('--dy', Math.round(a.top + a.height / 2 - (b.top + b.height / 2)) + 'px');
-      box.style.setProperty('--sx', clamp(a.width / b.width, 0.06, 1));
-      box.style.setProperty('--sy', clamp(a.height / b.height, 0.06, 1));
-    }
-    void box.offsetWidth;
-    ql.style.animation = '';
-    box.style.animation = '';
-    lockScroll(true);
-    box.focus({ preventScroll: true });
-  }
-
-  function closeQuickLook() {
-    if (ql.hidden || ql.classList.contains('is-closing')) return;
-    ql.classList.add('is-closing');
-    box.classList.add('is-closing');
-    var done = false;
-    function end(e) {
-      if (e && e.target !== box) return;
-      if (done) return;
-      done = true;
-      clearTimeout(closeTimer);
-      box.removeEventListener('animationend', end);
-      ql.hidden = true;
-      ql.classList.remove('is-closing');
-      box.classList.remove('is-closing');
-      lockScroll(false);
-      if (opener) {
-        opener.setAttribute('aria-expanded', 'false');
-        opener.focus({ preventScroll: true });
-      }
-    }
-    box.addEventListener('animationend', end);
-    closeTimer = setTimeout(end, CLOSE_MS + 60);
-  }
-
-  function showToast(text) {
-    toast.textContent = text;
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.hidden = true; }, 2800);
-  }
-  /* This page has no app behind the card: the button says what it does on the real one */
-  function openApp() { showToast('示意：在 Hearth 里，这一步会在新标签页打开应用'); }
-
-  [].slice.call(document.querySelectorAll('.hero-screen .tile.icon')).forEach(function (tile) {
-    tile.addEventListener('click', openApp);
-  });
-
-  cards.forEach(function (card) {
-    card.classList.add('look');
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.setAttribute('aria-haspopup', 'dialog');
-    card.setAttribute('aria-expanded', 'false');
-    card.setAttribute('aria-label', nameOf(card) + '，交互快览');
-    card.addEventListener('click', function () { openQuickLook(card); });
-    card.addEventListener('keydown', function (e) {
-      if (e.key !== ' ' && e.key !== 'Enter') return;
-      e.preventDefault();
-      /* The same key must not reach the keys of the preview that has just opened */
-      e.stopPropagation();
-      if (!e.repeat) openQuickLook(card);
-    });
-  });
-
-  box.querySelectorAll('.ql-bar button').forEach(function (b, i) {
-    b.addEventListener('click', i === 0 ? openApp : closeQuickLook);
-  });
-  /* A press on the scrim closes; the hint over it lets the press through */
-  ql.addEventListener('click', function (e) { if (e.target === ql) closeQuickLook(); });
-
-  /* The pills of a page: one of a group on at a time. A group of rows shows the rows of that pill; a time range redraws the chart */
-  page.addEventListener('click', function (e) {
-    var pill = e.target.closest('.ql-pill');
-    if (!pill) return;
-    [].forEach.call(pill.parentNode.querySelectorAll('.ql-pill'), function (b) { b.setAttribute('aria-pressed', b === pill ? 'true' : 'false'); });
-    var show = pill.getAttribute('data-show');
-    if (show) {
-      [].forEach.call(page.querySelectorAll('.ql-rows > li'), function (li) {
-        li.hidden = show !== 'all' && li.getAttribute('data-g') !== show;
-      });
-    }
-    if (pill.getAttribute('data-chart')) drawChart(pill.getAttribute('data-chart').split(','), pill.getAttribute('data-cap'));
-  });
-
-  document.addEventListener('keydown', function (e) {
-    if (ql.hidden) return;
-    var onButton = e.target instanceof Element && !!e.target.closest('button');
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeQuickLook();
-    } else if (e.key === ' ' && !onButton) {
-      e.preventDefault();
-      closeQuickLook();
-    } else if (e.key === 'Enter' && !onButton) {
-      e.preventDefault();
-      openApp();
-    } else if (e.key === 'Tab') {
-      /* The focus stays inside: the pills, then the two buttons, then back */
-      var stops = box.querySelectorAll('button:not(:disabled)');
-      var first = stops[0];
-      var last = stops[stops.length - 1];
-      var active = document.activeElement;
-      if (e.shiftKey && (active === first || active === box)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && (active === last || active === box)) { e.preventDefault(); first.focus(); }
-    }
-  });
-})();
-</script>
+<script src="demo.js"></script>
 </body>
 </html>
