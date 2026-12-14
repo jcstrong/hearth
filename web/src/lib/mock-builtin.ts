@@ -263,7 +263,7 @@ const SYSTEM_WIDGET_CSS = `.ms{color:var(--t1);font-variant-numeric:tabular-nums
 .sect{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t3);height:16px;margin-top:10px;white-space:nowrap}
 .sect .r{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
 .drow{display:flex;align-items:center;gap:8px;height:24px;font-size:12px}
-.dn{flex:0 1 auto;min-width:44px;max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn{flex:none;width:clamp(56px,26%,96px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .db{flex:1;min-width:24px;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
 .db b{display:block;height:100%;background:var(--accent)}
 .db b.warn{background:var(--warn-dot)}

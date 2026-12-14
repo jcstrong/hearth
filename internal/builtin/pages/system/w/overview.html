@@ -203,7 +203,7 @@
 .ms[data-v=compact] .statrow,.ms[data-v=compact] .xrow{margin-top:10px}
 .ms[data-v=compact] .sect{margin-top:10px;height:14px;font-size:10px}
 .ms .drow{display:flex;align-items:center;gap:9px;height:32px;font-size:13px}
-.ms .dn{flex:0 1 auto;min-width:44px;max-width:42%;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms .dn{flex:none;width:clamp(56px,26%,96px);color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms .db{flex:1;min-width:24px;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
 .ms .db b{display:block;height:100%;background:var(--accent)}
 .ms .db b.warn{background:var(--warn-dot)}
@@ -491,11 +491,60 @@ function cellStat(cons, iw, small){
   while(size > 6 && sorted.length * size + (sorted.length - 1) * gap > iw) size--;
   return {size, gap, cells: sorted.slice(0, Math.max(1, Math.floor((iw + gap) / (size + gap))))};
 }
-/* 磁盘列表的一行：挂载点 · 4px 条 · 百分比 · 已用 / 总量（窄卡不写最后一格） */
+/* 挂载点分类：物理磁盘、引导分区、网络存储、虚拟/合并挂载 */
+const NET_FS = new Set(['nfs', 'nfs4', 'cifs', 'smb', 'smb3', 'smbfs', 'davfs', 'webdav', 'sshfs', '9p', 'virtiofs', 'ceph', 'glusterfs', 'lustre', 'afpfs', 'ncpfs', 'ocfs2']);
+const VIRT_FS = new Set(['fuse', 'mergerfs', 'unionfs', 'aufs', 'overlay', 'overlayfs']);
+function mountKind(mt){
+  const m = mt.mount || '', dev = mt.device || '', fs = (mt.fstype || '').toLowerCase();
+  if(m === '/efi' || m.startsWith('/efi/') || m === '/boot' || m.startsWith('/boot/') || m === '/recovery' || m.startsWith('/recovery/')) return 'boot';
+  if(NET_FS.has(fs) || fs === 'fuse.sshfs' || fs === 'fuse.rclone' || fs === 'fuse.davfs') return 'network';
+  if(VIRT_FS.has(fs) || fs.startsWith('fuse.')) return 'virtual';
+  if(dev === '/dev/fuse' || /^\/dev\/(loop|zram|ram)\d/.test(dev)) return 'virtual';
+  if(dev && fs !== 'zfs' && !dev.startsWith('/dev/') && !/^(UUID|PARTUUID|LABEL)=/i.test(dev)){
+    return /^(\/\/|[^/]+:\/)/.test(dev) || dev.endsWith(':') ? 'network' : 'virtual';
+  }
+  return 'physical';
+}
+/* 磁盘展示名美化：系统盘、Home、EFI 引导及尾部目录名提取 */
+function diskLabel(mt){
+  const m = mt.mount || '';
+  if(m === '/') return '系统盘';
+  if(m.toLowerCase() === '/home') return 'Home';
+  if(m === '/efi' || m === '/boot/efi') return 'EFI 引导';
+  if(m === '/boot') return '系统引导';
+  const clean = m.replace(/\/+$/, '');
+  const stripped = clean.replace(/^\/(?:mnt|media|run\/media\/[^/]+|Volumes)\//, '');
+  const parts = (stripped || clean).split('/').filter(Boolean);
+  let seg = parts.length ? parts[parts.length - 1] : m;
+  if(stripped === clean && parts.length >= 2) seg = parts.slice(-2).join('/');
+  seg = seg.replace(/_/g, ' ').trim();
+  if(/^[a-z]/.test(seg) && !seg.includes('/')) seg = seg[0].toUpperCase() + seg.slice(1);
+  return seg || m || '—';
+}
+/* 排序：物理磁盘优先，Home（无则系统盘）置顶，之后按容量降序；非物理挂载排在最后 */
+function sortMounts(mounts){
+  const items = mounts.map(m => Object.assign({}, m, {kind: mountKind(m)}));
+  const hasHome = items.some(m => m.kind === 'physical' && m.mount.toLowerCase() === '/home');
+  const pinned = m => m.kind === 'physical' && (hasHome ? m.mount.toLowerCase() === '/home' : m.mount === '/');
+  const totalOf = m => m.usage && m.usage.total != null ? m.usage.total : -1;
+  return items.sort((a, b) => {
+    const ga = a.kind === 'physical' ? 0 : 1, gb = b.kind === 'physical' ? 0 : 1;
+    if(ga !== gb) return ga - gb;
+    if(ga === 0){
+      const pa = pinned(a) ? 0 : 1, pb = pinned(b) ? 0 : 1;
+      if(pa !== pb) return pa - pb;
+    }
+    const ta = totalOf(a), tb = totalOf(b);
+    if(tb !== ta) return tb - ta;
+    return a.mount < b.mount ? -1 : a.mount > b.mount ? 1 : 0;
+  });
+}
+const physicalMounts = mounts => sortMounts(mounts).filter(m => m.kind === 'physical');
+/* 磁盘列表的一行：名称 · 4px 条 · 百分比 · 已用 / 总量（窄卡不写最后一格） */
 function diskRow(mt, rowH, slim){
-  const u = mt.usage;
+  const u = mt.usage, tip = [mt.mount, mt.device, mt.fstype].filter(Boolean).join(' · ');
   return h('div', {class: 'drow', style: {height: rowH + 'px'}},
-    h('span', {class: 'dn', title: mt.mount}, mt.mount),
+    h('span', {class: 'dn', title: tip}, diskLabel(mt)),
     h('span', {class: 'db'}, barInner(u && u.percent, hotAt(u && u.percent))),
     h('span', {class: 'dp n'}, pctNode(u && u.percent), u && u.percent != null ? '%' : null),
     slim ? null : h('span', {class: 'du'}, u ? pair(u.used, u.total) : '读不到'),
@@ -674,7 +723,7 @@ function cardM(w, h0, tier, v, ds){
       h('div', {class: 'skel-grid2'}, skCard(), skCard(), V === 'nano' ? null : ds.io1 ? skCard('skel-io') : [skCard(), skCard()]),
     )];
   }
-  const F = v.F, root = F.disks.mounts.find(x => x.mount === '/') || F.disks.mounts[0], rp = root && root.usage ? root.usage.percent : null;
+  const F = v.F, phys = physicalMounts(F.disks.mounts), root = phys[0] || null, rp = root && root.usage ? root.usage.percent : null;
   const mem = F.memory, mp = mem && mem.percent;
   const memSub = iw < 310 ? (fmtBytes(mem && mem.used) ?? '—') : pair(mem && mem.used, mem && mem.total);
   const netIf = F.net.interfaces[0] || '';
@@ -688,10 +737,10 @@ function cardM(w, h0, tier, v, ds){
       mCard('内存', memSub,
         h('div', {class: 'mc-v'}, h('strong', {class: 'n'}, pctNode(mp), h('small', null, '%')), barEl(mp, hotAt(mp), true))),
       V === 'nano' ? null : ds.io1 ? h('div', {class: 'mcard mio'},
-        ioLine('磁盘', rp == null ? null : `/ ${Math.round(rp)}%`, ['读', F.disks.read], ['写', F.disks.write]),
+        ioLine('磁盘', rp == null ? null : `${diskLabel(root)} ${Math.round(rp)}%`, ['读', F.disks.read], ['写', F.disks.write]),
         ioLine('网络', netIf || null, ['↓', F.net.rx], ['↑', F.net.tx]),
       ) : [
-        mCard('磁盘', rp == null ? null : `/ ${Math.round(rp)}%`,
+        mCard('磁盘', rp == null ? null : `${diskLabel(root)} ${Math.round(rp)}%`,
           h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('读', F.disks.read), rateB('写', F.disks.write)))),
         mCard('网络', netIf || null,
           h('div', {class: 'mc-rates'}, h('div', {class: 'netline'}, rateB('↓', F.net.rx), rateB('↑', F.net.tx)))),
@@ -727,7 +776,7 @@ function cardL(w, h0, tier, v, ds){
     h('i', {style: {width: '100%'}}),
     h('i', {style: {width: '100%'}}),
   )];
-  const F = v.F, mounts = F.disks.mounts, mem = F.memory, mp = mem && mem.percent;
+  const F = v.F, mounts = physicalMounts(F.disks.mounts), mem = F.memory, mp = mem && mem.percent;
   const full = V === 'full', nano = V === 'nano';
   /* 各块的高度与样式逐项对应（完整 / 紧凑 / 极简）。以前按偏小的估值算（极简档的 KPI 面板按 54 算、实际 62；
      磁盘区标题按 24 算、实际 34–42），放不下时也排得下一行磁盘，曲线卡被压得比内容还矮。 */
@@ -777,7 +826,7 @@ function cardL(w, h0, tier, v, ds){
   ));
   if(rows.length){
     out.push(h('div', {class: 'ldisks'},
-      h('div', {class: 'sect'}, '磁盘', h('span', {class: 'r'}, `${mounts.length} 个挂载点${hasMore ? ` · 显示 ${rows.length} 个` : ''}`)),
+      h('div', {class: 'sect'}, '磁盘', h('span', {class: 'r'}, `${mounts.length} 块磁盘${hasMore ? ` · 显示 ${rows.length} 块` : ''}`)),
       h('div', {class: 'list'}, rows.map(x => diskRow(x, rowH, iw < 250))),
     ));
   }
@@ -797,7 +846,7 @@ function cardXL(w, h0, tier, v, ds){
   if(!v.F) return nano
     ? [h('div', {class: 'skel'}, h('i', {style: {width: '34%'}}), h('div', {class: 'skel-c', style: {marginTop: '6px'}}, h('div', null, h('i', {style: {width: '60%'}}), h('i', {class: 'b', style: {width: '50%'}})), h('div', null, h('i', {style: {width: '60%'}}), h('i', {class: 'b', style: {width: '50%'}}))), h('div', {class: 'skel-c', style: {marginTop: '6px'}}, h('div', null, h('i', {style: {width: '100%'}}), h('i', {style: {width: '100%'}})), h('div', null, h('i', {style: {width: '100%'}}), h('i', {style: {width: '100%'}}))))]
     : [h('div', {class: 'skel'}, h('i', {style: {width: '34%'}}), h('div', {class: 'skel-c', style: {marginTop: '10px'}}, h('div', null, h('i', {style: {width: '40%'}}), h('i', {style: {width: '70%', height: '8px'}}), h('i', {style: {width: '50%'}})), h('div', null, h('i', {style: {width: '40%'}}), h('i', {style: {width: '70%', height: '8px'}}), h('i', {style: {width: '60%'}})), h('div', null, h('i', {style: {width: '50%'}}), h('i', {style: {width: '84%'}})), h('div', null, h('i', {style: {width: '50%'}}), h('i', {style: {width: '84%'}}))), h('i', {style: {width: '30%', marginTop: '8px'}}), h('div', {class: 'skel-big', style: {marginTop: '4px'}}), h('div', {class: 'skel-c'}, h('div', null, h('i', {style: {width: '100%'}}), h('i', {style: {width: '100%'}})), h('div', null, h('i', {style: {width: '100%'}}), h('i', {style: {width: '100%'}}))))];
-  const F = v.F, mounts = F.disks.mounts, mem = F.memory, sys = F.system, mp = mem && mem.percent;
+  const F = v.F, mounts = physicalMounts(F.disks.mounts), mem = F.memory, sys = F.system, mp = mem && mem.percent;
   const cons = F.containers && F.containers.list.length ? F.containers : null, twoCol = !!cons;
   const V = ih < TH.xFull ? 'compact' : 'full';
   ds.v = nano ? 'nano' : V;
@@ -807,7 +856,7 @@ function cardXL(w, h0, tier, v, ds){
   else if(!twoCol){ const fixed = V === 'compact' ? 150.2 : 183.4;   // 抬头、第一行、趋势标题、磁盘标题、脚注
     n = clamp(Math.floor((ih - fixed - (V === 'compact' ? 36 : 62)) / rowH), 3, 5); }
   const rows = mounts.slice(0, n), hasMore = rows.length < mounts.length, tops = cons ? topMem(cons, 3) : [];
-  const diskMeta = [hasMore ? `共 ${mounts.length} 个挂载点 · 显示 ${rows.length} 个` : '', nano ? '' : `读 ${fmtRate(F.disks.read) ?? '—'} · 写 ${fmtRate(F.disks.write) ?? '—'}`].filter(Boolean).join(' · ');
+  const diskMeta = [hasMore ? `共 ${mounts.length} 块磁盘 · 显示 ${rows.length} 块` : '', nano ? '' : `读 ${fmtRate(F.disks.read) ?? '—'} · 写 ${fmtRate(F.disks.write) ?? '—'}`].filter(Boolean).join(' · ');
   const crow = c => h('div', {class: 'crow'}, h('span', {class: 'cd ' + ccls(c.state)}), h('span', {class: 'cn', title: c.name}, c.name), h('span', {class: 'cm n'}, memNode(c)));
   const top = [
     hdr(v, titled(F, sys.kernel), '系统'),

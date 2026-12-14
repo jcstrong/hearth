@@ -252,13 +252,18 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 .m-row{display:flex;flex-direction:column;justify-content:center;gap:5px;height:var(--rh,42px);border-top:1px solid var(--line-2);flex:none}
 .m-row:first-child{border-top:0}
 .m-top{display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
-.m-name{font-weight:600;color:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.m-dev{font-size:11px;color:var(--t3);max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-title{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.m-name{font-weight:600;color:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-tag{font-size:10px;line-height:1.2;padding:1px 5px;border-radius:4px;background:var(--track);color:var(--t3);font-weight:500;flex:none;white-space:nowrap}
+.m-dev{font-size:11px;color:var(--t3);max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 .m-cap{font-size:11px;color:var(--t2);white-space:nowrap;flex:none}
 .m-pct{font-size:12px;font-weight:600;color:var(--t1);width:36px;text-align:right;flex:none}
 .m-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden}
 .m-bar b{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s ease-out}
 .m-bar b.warn{background:var(--warn-dot)}
+.m-row.m-aux .m-name,.m-row.m-aux .m-pct{color:var(--t2);font-weight:500}
+.m-row.m-aux .m-bar b:not(.warn){background:var(--t3)}
+.m-row.m-aux-first{border-top:1px dashed var(--line)}
 
 .p-row{display:flex;align-items:center;gap:8px;height:var(--prh,34px);border-top:1px solid var(--line-2);font-size:12px;flex:none;min-width:0}
 .p-row:first-child{border-top:0}
@@ -573,11 +578,60 @@ function cellStat(cons, iw, small){
   while(size > 6 && sorted.length * size + (sorted.length - 1) * gap > iw) size--;
   return {size, gap, cells: sorted.slice(0, Math.max(1, Math.floor((iw + gap) / (size + gap))))};
 }
-/* 磁盘列表的一行：挂载点 · 4px 条 · 百分比 · 已用 / 总量（窄卡不写最后一格） */
+/* 挂载点分类：物理磁盘、引导分区、网络存储、虚拟/合并挂载 */
+const NET_FS = new Set(['nfs', 'nfs4', 'cifs', 'smb', 'smb3', 'smbfs', 'davfs', 'webdav', 'sshfs', '9p', 'virtiofs', 'ceph', 'glusterfs', 'lustre', 'afpfs', 'ncpfs', 'ocfs2']);
+const VIRT_FS = new Set(['fuse', 'mergerfs', 'unionfs', 'aufs', 'overlay', 'overlayfs']);
+function mountKind(mt){
+  const m = mt.mount || '', dev = mt.device || '', fs = (mt.fstype || '').toLowerCase();
+  if(m === '/efi' || m.startsWith('/efi/') || m === '/boot' || m.startsWith('/boot/') || m === '/recovery' || m.startsWith('/recovery/')) return 'boot';
+  if(NET_FS.has(fs) || fs === 'fuse.sshfs' || fs === 'fuse.rclone' || fs === 'fuse.davfs') return 'network';
+  if(VIRT_FS.has(fs) || fs.startsWith('fuse.')) return 'virtual';
+  if(dev === '/dev/fuse' || /^\/dev\/(loop|zram|ram)\d/.test(dev)) return 'virtual';
+  if(dev && fs !== 'zfs' && !dev.startsWith('/dev/') && !/^(UUID|PARTUUID|LABEL)=/i.test(dev)){
+    return /^(\/\/|[^/]+:\/)/.test(dev) || dev.endsWith(':') ? 'network' : 'virtual';
+  }
+  return 'physical';
+}
+/* 磁盘展示名美化：系统盘、Home、EFI 引导及尾部目录名提取 */
+function diskLabel(mt){
+  const m = mt.mount || '';
+  if(m === '/') return '系统盘';
+  if(m.toLowerCase() === '/home') return 'Home';
+  if(m === '/efi' || m === '/boot/efi') return 'EFI 引导';
+  if(m === '/boot') return '系统引导';
+  const clean = m.replace(/\/+$/, '');
+  const stripped = clean.replace(/^\/(?:mnt|media|run\/media\/[^/]+|Volumes)\//, '');
+  const parts = (stripped || clean).split('/').filter(Boolean);
+  let seg = parts.length ? parts[parts.length - 1] : m;
+  if(stripped === clean && parts.length >= 2) seg = parts.slice(-2).join('/');
+  seg = seg.replace(/_/g, ' ').trim();
+  if(/^[a-z]/.test(seg) && !seg.includes('/')) seg = seg[0].toUpperCase() + seg.slice(1);
+  return seg || m || '—';
+}
+/* 排序：物理磁盘优先，Home（无则系统盘）置顶，之后按容量降序；非物理挂载排在最后 */
+function sortMounts(mounts){
+  const items = mounts.map(m => Object.assign({}, m, {kind: mountKind(m)}));
+  const hasHome = items.some(m => m.kind === 'physical' && m.mount.toLowerCase() === '/home');
+  const pinned = m => m.kind === 'physical' && (hasHome ? m.mount.toLowerCase() === '/home' : m.mount === '/');
+  const totalOf = m => m.usage && m.usage.total != null ? m.usage.total : -1;
+  return items.sort((a, b) => {
+    const ga = a.kind === 'physical' ? 0 : 1, gb = b.kind === 'physical' ? 0 : 1;
+    if(ga !== gb) return ga - gb;
+    if(ga === 0){
+      const pa = pinned(a) ? 0 : 1, pb = pinned(b) ? 0 : 1;
+      if(pa !== pb) return pa - pb;
+    }
+    const ta = totalOf(a), tb = totalOf(b);
+    if(tb !== ta) return tb - ta;
+    return a.mount < b.mount ? -1 : a.mount > b.mount ? 1 : 0;
+  });
+}
+const physicalMounts = mounts => sortMounts(mounts).filter(m => m.kind === 'physical');
+/* 磁盘列表的一行：名称 · 4px 条 · 百分比 · 已用 / 总量（窄卡不写最后一格） */
 function diskRow(mt, rowH, slim){
-  const u = mt.usage;
+  const u = mt.usage, tip = [mt.mount, mt.device, mt.fstype].filter(Boolean).join(' · ');
   return h('div', {class: 'drow', style: {height: rowH + 'px'}},
-    h('span', {class: 'dn', title: mt.mount}, mt.mount),
+    h('span', {class: 'dn', title: tip}, diskLabel(mt)),
     h('span', {class: 'db'}, barInner(u && u.percent, hotAt(u && u.percent))),
     h('span', {class: 'dp n'}, pctNode(u && u.percent), u && u.percent != null ? '%' : null),
     slim ? null : h('span', {class: 'du'}, u ? pair(u.used, u.total) : '读不到'),
@@ -919,7 +973,7 @@ function buildBody(v, tier, state){
   const F = v.F, soon = v.first ? '约 5 秒后才有' : '', mem = F.memory, sys = F.system, mp = mem && mem.percent, load = F.load;
   const ld = k => load && load[k] != null ? load[k].toFixed(2) : '—';
   const loadStr = `${ld('load1')} / ${ld('load5')} / ${ld('load15')}`;
-  const mounts = F.disks.mounts, procs = F.top && F.top.length ? F.top : null;
+  const mounts = sortMounts(F.disks.mounts), physMounts = mounts.filter(m => m.kind === 'physical'), procs = F.top && F.top.length ? F.top : null;
   const emptyBox = txt => h('div', {class: 'xempty'}, v.first ? '约 5 秒后才有' : txt);
 
   /* KPI 卡 1：CPU */
@@ -956,13 +1010,13 @@ function buildBody(v, tier, state){
     ),
   );
 
-  /* KPI 卡 3：磁盘吞吐 + 根分区迷你条 */
-  const rootM = mounts.find(m => m.mount === '/') || mounts[0];
+  /* KPI 卡 3：磁盘吞吐 + 置顶物理盘迷你条 */
+  const rootM = physMounts[0] || mounts[0];
   const rootPct = rootM && rootM.usage ? rootM.usage.percent : null;
   const kpiDisk = h('section', {class: 'pc kpi-card k-dsk'},
     h('div', {class: 'kpi-top'},
       h('span', {class: 'kpi-lb muted'}, icoDisk(), '磁盘 I/O'),
-      h('span', {class: 'kpi-tag mono'}, `${mounts.length} 挂载点`),
+      h('span', {class: 'kpi-tag mono'}, physMounts.length ? `${physMounts.length} 块磁盘` : `${mounts.length} 挂载点`),
     ),
     h('div', {class: 'rate-grid'},
       h('div', {class: 'rate-cell'},
@@ -975,7 +1029,7 @@ function buildBody(v, tier, state){
       ),
     ),
     h('div', {class: 'kpi-foot mono'},
-      h('span', null, rootM ? `${rootM.mount} ${rootPct != null ? Math.round(rootPct) + '%' : '—'}` : (soon || '全部整盘')),
+      h('span', null, rootM ? `${diskLabel(rootM)} ${rootPct != null ? Math.round(rootPct) + '%' : '—'}` : (soon || '全部整盘')),
       rootPct != null ? h('div', {class: 'mini-bar'}, h('b', {class: hotAt(rootPct) ? 'warn' : '', style: {width: clamp(rootPct, 0, 100).toFixed(1) + '%'}})) : null,
     ),
   );
@@ -1087,12 +1141,19 @@ function buildBody(v, tier, state){
     const slice = mounts.slice(state.mountPage * per, (state.mountPage + 1) * per);
     const actualH = Math.floor(h0 / Math.max(1, slice.length));
     mountSlot.style.setProperty('--rh', Math.min(50, Math.max(28, actualH)) + 'px');
-    mountSlot.replaceChildren(...slice.map(mt => {
+    mountSlot.replaceChildren(...slice.map((mt, idx) => {
       const u = mt.usage, pct = u && u.percent;
-      return h('div', {class: 'm-row'},
+      const aux = mt.kind !== 'physical';
+      const auxFirst = aux && idx > 0 && slice[idx - 1].kind === 'physical';
+      const tag = mt.kind === 'boot' ? '引导' : mt.kind === 'network' ? '网络' : mt.kind === 'virtual' ? '挂载' : '';
+      const tip = [mt.mount, mt.device, mt.fstype].filter(Boolean).join(' · ');
+      return h('div', {class: 'm-row' + (aux ? ' m-aux' : '') + (auxFirst ? ' m-aux-first' : '')},
         h('div', {class: 'm-top'},
-          h('span', {class: 'm-name mono', title: `${mt.mount} (${mt.device || '—'} · ${mt.fstype || '—'})`}, mt.mount),
-          mt.device ? h('span', {class: 'm-dev mono', title: mt.device}, mt.device) : null,
+          h('span', {class: 'm-title', title: tip},
+            h('span', {class: 'm-name'}, diskLabel(mt)),
+            tag ? h('span', {class: 'm-tag'}, tag) : null,
+          ),
+          h('span', {class: 'm-dev mono', title: tip}, mt.mount),
           h('span', {class: 'm-cap mono'}, u ? pair(u.used, u.total) : '读不到'),
           h('span', {class: 'm-pct mono n'}, pctNode(pct), pct != null ? '%' : null),
         ),
