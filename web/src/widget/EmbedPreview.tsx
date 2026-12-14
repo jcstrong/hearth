@@ -25,6 +25,18 @@ import { forgetEmbedVerdict, useEmbedVerdict } from './embedCheck'
 import { Picker, type PickerHandle, type PickerSave } from './Picker'
 import { pickableSizes, saveRegion } from './regionSave'
 import { useRegionParams } from './RegionFrame'
+import {
+  computeMoreMenuPosition,
+  estimateSysActionsWidth,
+  parsePreviewActionsMessage,
+  PREVIEW_AGENT_BTN_MAX,
+  PREVIEW_AGENT_BTN_MAX_NARROW,
+  PREVIEW_AGENT_BTN_MIN,
+  PREVIEW_AGENT_GAP,
+  PREVIEW_BAR_PADDING_X,
+  type PreviewBarAction,
+  shouldCollapseBuiltins,
+} from './previewBar'
 import '../styles/preview.css'
 
 // The interactive preview of an app's page: the whole page, to click and
@@ -95,6 +107,19 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     setExpanded(readPreviewExpanded(app.id))
   }, [app.id])
   const pickerRef = useRef<PickerHandle | null>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const titleNameRef = useRef<HTMLSpanElement>(null)
+  const titleTagRef = useRef<HTMLSpanElement>(null)
+  const agentRef = useRef<HTMLDivElement>(null)
+  const sysRef = useRef<HTMLDivElement>(null)
+  const sysWidthCacheRef = useRef<{ key: string; width: number } | null>(null)
+  const moreBtnRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [agentActions, setAgentActions] = useState<PreviewBarAction[]>([])
+  const [builtinsCollapsed, setBuiltinsCollapsed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState<{ right: number; bottom: number } | null>(null)
   // Which load of the page is under way, and which one arrived.
   const [attempt, setAttempt] = useState(0)
   const [arrivedKey, setArrivedKey] = useState<string | null>(null)
@@ -180,15 +205,27 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   }, [picking])
 
   // Clicking the Hearth brand icon inside a builtin full page closes the preview instead of nesting Hearth.
+  // Also receives optional global action buttons from hosted preview pages (window.hearth.previewBar).
   useEffect(() => {
     const onMessage = (e: MessageEvent): void => {
       if (e.data && typeof e.data === 'object' && (e.data as { type?: unknown }).type === 'hearth:close-preview') {
         closePreview()
+        return
       }
+      if (shown !== null) return
+      const win = frameRef.current?.contentWindow
+      if (!win || e.source !== win) return
+      const parsed = parsePreviewActionsMessage(e.data)
+      if (parsed !== null) setAgentActions(parsed)
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [])
+  }, [shown])
+
+  useEffect(() => {
+    setAgentActions([])
+    setMenuOpen(false)
+  }, [app.id, pageUrl, attempt, shown])
 
   // Every load of the page is given its time: the first, and one after 重试.
   useEffect(() => {
@@ -213,6 +250,91 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   }
   const onSaved = async ({ size: framed, crop }: PickerSave): Promise<void> => {
     if (await saveRegion(app, framed, crop, hostname, pickerSecure, pageOrigin)) closePreview()
+  }
+  const triggerAgentAction = (id: string): void => {
+    frameRef.current?.contentWindow?.postMessage({ type: 'hearth:preview-action', id }, '*')
+  }
+
+  useLayoutEffect(() => {
+    const sysKey = `${phone ? 1 : 0}:${shape.full ? 1 : 0}`
+    if (sysRef.current) {
+      sysWidthCacheRef.current = { key: sysKey, width: sysRef.current.offsetWidth }
+    }
+    if (agentActions.length === 0) {
+      setBuiltinsCollapsed(false)
+      return
+    }
+    const availableWidth = Math.max(0, (barRef.current?.clientWidth || shape.box.width) - PREVIEW_BAR_PADDING_X)
+    const maxBtn = shape.narrow ? PREVIEW_AGENT_BTN_MAX_NARROW : PREVIEW_AGENT_BTN_MAX
+    const padX = shape.narrow ? 18 : 22
+    const lbls = agentRef.current?.querySelectorAll<HTMLElement>('.pvx-agent-lbl')
+    let agentWidth = 0
+    if (lbls && lbls.length > 0) {
+      for (const lbl of lbls) {
+        agentWidth += Math.min(maxBtn, Math.max(PREVIEW_AGENT_BTN_MIN, Math.ceil(lbl.scrollWidth) + padX))
+      }
+      agentWidth += (lbls.length - 1) * PREVIEW_AGENT_GAP
+    }
+    const titleWidth =
+      18 +
+      6 +
+      Math.ceil(titleNameRef.current?.scrollWidth ?? 0) +
+      6 +
+      Math.ceil(titleTagRef.current?.offsetWidth ?? 0)
+    const sysWidth =
+      sysWidthCacheRef.current?.key === sysKey
+        ? sysWidthCacheRef.current.width
+        : estimateSysActionsWidth(phone, shape.full)
+    setBuiltinsCollapsed(
+      shouldCollapseBuiltins({
+        availableWidth,
+        narrow: shape.narrow,
+        titleWidth,
+        agentWidth,
+        sysWidth,
+      }),
+    )
+  }, [agentActions, shape.box.width, shape.narrow, shape.full, phone, expanded, app.name, builtinsCollapsed])
+
+  useEffect(() => {
+    if (!builtinsCollapsed || closing || picking !== null) setMenuOpen(false)
+  }, [builtinsCollapsed, closing, picking, viewportWidth, viewportHeight])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setMenuOpen(false)
+      moreBtnRef.current?.focus()
+    }
+    const onOutside = (e: PointerEvent): void => {
+      const t = e.target
+      if (!(t instanceof Node)) return
+      if (menuRef.current?.contains(t) || moreBtnRef.current?.contains(t)) return
+      setMenuOpen(false)
+    }
+    const onBlur = (): void => setMenuOpen(false)
+    window.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onOutside, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onOutside, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [menuOpen])
+
+  const toggleMoreMenu = (): void => {
+    if (menuOpen) {
+      setMenuOpen(false)
+      return
+    }
+    const rect = moreBtnRef.current?.getBoundingClientRect()
+    if (!rect) return
+    setMenuPos(computeMoreMenuPosition(rect, { width: window.innerWidth, height: window.innerHeight }))
+    setMenuOpen(true)
   }
 
   // In mock mode the page is the one the mock writes into the frame in place of a real one.
@@ -271,6 +393,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     page = (
       <>
         <iframe
+          ref={frameRef}
           key={attempt}
           className={isArrived ? 'pvx-frame loaded' : 'pvx-frame'}
           style={{ colorScheme: regionParams.mode === 'light' ? 'light' : 'dark' }}
@@ -348,38 +471,147 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           <div className="pvx-page" data-embed={shown ?? 'page'}>
             {page}
           </div>
-          <div className="pvx-bar" style={{ height: shape.bar }}>
+          <div ref={barRef} className="pvx-bar" style={{ height: shape.bar }}>
             <span className="pvx-ttl">
               <span className="pvx-mini" aria-hidden="true">
                 {appMark(app)}
               </span>
-              <span className="pvx-name">{app.name}</span>
-              <span className="pvx-tag">交互预览</span>
+              <span ref={titleNameRef} className="pvx-name">
+                {app.name}
+              </span>
+              <span ref={titleTagRef} className="pvx-tag">
+                交互预览
+              </span>
             </span>
-            {/* Not on a phone: framing a region is left to the app's page in Settings there, and the bar keeps to the preview. */}
-            {!phone && (
+            <div className={['pvx-controls', agentActions.length > 0 ? 'has-agent' : '', builtinsCollapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
+              {agentActions.length > 0 && (
+                <>
+                  <div ref={agentRef} className="pvx-agent-actions" role="group" aria-label="预览页操作">
+                    {agentActions.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        className={act.active ? 'btn pvx-agent-btn is-active' : 'btn pvx-agent-btn'}
+                        aria-pressed={act.active ? true : undefined}
+                        disabled={act.disabled}
+                        title={act.title}
+                        onClick={() => triggerAgentAction(act.id)}
+                      >
+                        <span className="pvx-agent-lbl">{act.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="pvx-sep" aria-hidden="true" />
+                </>
+              )}
+              {builtinsCollapsed ? (
+                <button
+                  ref={moreBtnRef}
+                  type="button"
+                  className={menuOpen ? 'btn pvx-more is-open' : 'btn pvx-more'}
+                  aria-label="更多预览操作"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={toggleMoreMenu}
+                >
+                  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <circle cx="3.2" cy="8" r="1.35" />
+                    <circle cx="8" cy="8" r="1.35" />
+                    <circle cx="12.8" cy="8" r="1.35" />
+                  </svg>
+                </button>
+              ) : (
+                <div ref={sysRef} className="pvx-sys-actions">
+                  {/* Not on a phone: framing a region is left to the app's page in Settings there, and the bar keeps to the preview. */}
+                  {!phone && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={startOn === undefined}
+                      title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
+                      onClick={() => setPicking(startOn ?? null)}
+                    >
+                      为主屏卡片框选区域
+                    </button>
+                  )}
+                  {!shape.full && (
+                    <button type="button" className="btn" aria-pressed={expanded} onClick={toggleExpanded}>
+                      {expanded ? '还原' : '放大'}
+                    </button>
+                  )}
+                  <button type="button" className="btn pri" onClick={open}>
+                    打开应用{!phone && <kbd>Enter</kbd>}
+                  </button>
+                  <button type="button" className="btn" onClick={closePreview}>
+                    关闭{!phone && <kbd>Esc</kbd>}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          {builtinsCollapsed && menuOpen && menuPos !== null && (
+            <div
+              ref={menuRef}
+              className="pvx-more-menu"
+              role="menu"
+              aria-label="更多预览操作"
+              style={{ right: menuPos.right, bottom: menuPos.bottom }}
+            >
+              {!phone && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pvx-more-item"
+                  disabled={startOn === undefined}
+                  title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setPicking(startOn ?? null)
+                  }}
+                >
+                  <span>为主屏卡片框选区域</span>
+                </button>
+              )}
+              {!shape.full && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="pvx-more-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    toggleExpanded()
+                  }}
+                >
+                  <span>{expanded ? '还原' : '放大'}</span>
+                </button>
+              )}
               <button
                 type="button"
-                className="btn"
-                disabled={startOn === undefined}
-                title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
-                onClick={() => setPicking(startOn ?? null)}
+                role="menuitem"
+                className="pvx-more-item pri"
+                onClick={() => {
+                  setMenuOpen(false)
+                  open()
+                }}
               >
-                为主屏卡片框选区域
+                <span>打开应用</span>
+                {!phone && <kbd className="pvx-more-key">Enter</kbd>}
               </button>
-            )}
-            {!shape.full && (
-              <button type="button" className="btn" aria-pressed={expanded} onClick={toggleExpanded}>
-                {expanded ? '还原' : '放大'}
+              <hr className="pvx-more-sep" />
+              <button
+                type="button"
+                role="menuitem"
+                className="pvx-more-item"
+                onClick={() => {
+                  setMenuOpen(false)
+                  closePreview()
+                }}
+              >
+                <span>关闭</span>
+                {!phone && <kbd className="pvx-more-key">Esc</kbd>}
               </button>
-            )}
-            <button type="button" className="btn pri" onClick={open}>
-              打开应用{!phone && <kbd>Enter</kbd>}
-            </button>
-            <button type="button" className="btn" onClick={closePreview}>
-              关闭{!phone && <kbd>Esc</kbd>}
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
       {picking !== null && (

@@ -549,6 +549,7 @@ func TestKitJSHandler(t *testing.T) {
 		"hearth:widget-report", "overflow_x", "overflow_y", "empty",
 		"postMessage", "ResizeObserver", "MutationObserver", "hasVisibleSkeleton",
 		"measureInnerOverflowY", "data-clip", "webkitLineClamp", "unhandledrejection", "runtime_error",
+		"previewBar", "hearth:preview-actions", "hearth:preview-action",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("kit.js missing %q", want)

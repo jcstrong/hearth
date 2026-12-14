@@ -42,15 +42,37 @@
 
 /* ---- the bar under the page: whose page it is, and the three ways out ---- */
 
-.pvx-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;border-top:1px solid var(--line-2);background:var(--menu);font-size:12px;color:var(--t1)}
+.pvx-bar{flex:none;display:flex;align-items:center;flex-wrap:nowrap;gap:6px 8px;padding:8px 12px;border-top:1px solid var(--line-2);background:var(--menu);font-size:12px;color:var(--t1)}
+.pvx.is-narrow .pvx-bar{flex-wrap:wrap}
 .pvx-ttl{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;white-space:nowrap;color:var(--t2)}
 /* Too narrow for all on one row: the name above, the buttons below. */
 .pvx.is-narrow .pvx-ttl{flex-basis:100%;margin-right:0}
 .pvx-mini{width:18px;height:18px;border-radius:5px;background:var(--card-2);display:grid;place-items:center;font-size:11px;flex:none}
 .pvx-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.pvx-tag{font-size:11px;color:var(--t3)}
+.pvx-tag{font-size:11px;color:var(--t3);flex:none}
 .pvx-bar .btn{height:32px;padding:0 11px;border-radius:8px;font-size:12px;white-space:nowrap}
 .pvx-bar kbd{font:inherit;font-size:11px;font-weight:400;opacity:.65}
+.pvx-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.pvx.is-narrow .pvx-controls{flex:1 0 100%;justify-content:flex-start}
+.pvx.is-narrow .pvx-controls.has-agent{justify-content:space-between}
+.pvx-agent-actions{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
+.pvx-bar .pvx-agent-btn{height:32px;min-width:32px;max-width:112px;padding:0 10px;flex:none;justify-content:center;overflow:hidden;background:var(--card-2)}
+.pvx-controls.is-collapsed .pvx-agent-btn{flex:0 1 auto}
+.pvx.is-narrow .pvx-bar .pvx-agent-btn{max-width:88px;padding:0 8px}
+.pvx-bar .pvx-agent-btn.is-active{background:var(--accent-soft);border-color:var(--accent);color:var(--t1)}
+.pvx-agent-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvx-sep{width:1px;height:18px;background:var(--line-2);flex:none}
+.pvx-sys-actions{display:inline-flex;align-items:center;gap:8px;flex:none}
+.pvx-bar .pvx-more{width:32px;height:32px;padding:0;justify-content:center;flex:none}
+.pvx-bar .pvx-more svg{width:16px;height:16px;display:block}
+.pvx-bar .pvx-more.is-open{background:var(--card-2);border-color:var(--accent)}
+.pvx-more-menu{position:fixed;z-index:26;min-width:196px;max-width:calc(100vw - 16px);padding:5px;border-radius:12px;background:var(--menu);border:1px solid var(--line-2);box-shadow:var(--shadow-lift);display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--t1)}
+.pvx-more-item{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--t1);font:inherit;text-align:left;cursor:pointer;white-space:nowrap}
+.pvx-more-item:hover,.pvx-more-item:focus-visible{background:var(--card-2);outline:none}
+.pvx-more-item.pri{color:var(--accent);font-weight:500}
+.pvx-more-item:disabled{opacity:.45;cursor:default}
+.pvx-more-key{font:inherit;font-size:11px;color:var(--t3)}
+.pvx-more-sep{border:0;border-top:1px solid var(--line);margin:3px 4px}
 
 /* ---- the page of a widget, magnified (Preview) ---- */
 

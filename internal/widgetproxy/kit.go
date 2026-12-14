@@ -261,6 +261,55 @@ const kitJS = `(function () {
     }
   });
 
+  var actionListeners = [];
+  window.addEventListener('message', function (e) {
+    if (!e || e.source !== window.parent) return;
+    var d = e.data;
+    if (!d || typeof d !== 'object' || d.type !== 'hearth:preview-action' || typeof d.id !== 'string') return;
+    var list = actionListeners.slice();
+    for (var i = 0; i < list.length; i++) {
+      try {
+        list[i](d.id);
+      } catch (err) {
+        recordRuntimeError((err && err.message) ? err.message : err);
+      }
+    }
+  });
+
+  function setPreviewActions(actions) {
+    if (!window.parent || window.parent === window) return;
+    var list = [];
+    if (Array.isArray(actions)) {
+      for (var i = 0; i < actions.length && list.length < 4; i++) {
+        var a = actions[i];
+        if (!a || typeof a !== 'object') continue;
+        var item = {
+          id: typeof a.id === 'string' ? a.id : '',
+          label: typeof a.label === 'string' ? a.label : '',
+          active: a.active === true,
+          disabled: a.disabled === true
+        };
+        if (typeof a.title === 'string') item.title = a.title;
+        list.push(item);
+      }
+    }
+    window.parent.postMessage({ type: 'hearth:preview-actions', actions: list }, '*');
+  }
+
+  window.hearth = window.hearth || {};
+  window.hearth.previewBar = {
+    set: setPreviewActions,
+    clear: function () { setPreviewActions([]); },
+    onAction: function (fn) {
+      if (typeof fn !== 'function') return function () {};
+      actionListeners.push(fn);
+      return function () {
+        var idx = actionListeners.indexOf(fn);
+        if (idx >= 0) actionListeners.splice(idx, 1);
+      };
+    }
+  };
+
   if (document.readyState === 'complete') {
     start();
   } else {

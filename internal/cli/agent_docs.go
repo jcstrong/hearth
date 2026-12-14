@@ -226,6 +226,7 @@ Hearth 会自动向 /w/ 下的 HTML 响应（Hearth 托管页、应用自托管�
   preview.orientation 取 auto | portrait | landscape。注意区分两个同名字段：widget_set 返回结果里的 preview_url 是刚安装的组件页路径（由 task_check 自动核验）；应用级交互预览地址是 app.preview_url（即 app_context.preview）。
 - 嵌入可行性预检：调用 app_preview_check（hearth app preview-check <id> [--from <origin>] [--json]）请求目标页响应头判断能否嵌入（未设预览地址时默认检测应用自身页面，用于决定是直接指向原页面还是托管同源预览页）。返回 reason 取 ok | x_frame_options | frame_ancestors | unreachable | invalid_url | missing | no_address；其中 unreachable 不代表禁止嵌入（仅表示宿主机当前未连上或发生跨主机跳转）。若目标页 frame-ancestors 指定了白名单域名，可通过 --from / from 传入主屏实际打开的源地址（如 http://<host>:<port>，可重复；可从 settings_get 查看）。注意：通过 HTTPS 打开主屏时，浏览器会拦截任何 HTTP 预览页（混合内容），此时须使用 HTTPS 地址或同源托管预览页。
 - 配置预览：通过 app_set_meta 的 preview_url 与 preview_orientation（hearth app meta <id> --preview-url <url> --preview-orientation auto|portrait|landscape）设置；传空串 "" 恢复默认预览。对于 Hearth 托管的本机服务或静态应用，preview_url 必须填本机回环地址 local_url（http://127.0.0.1:<port>/ 或子路径），严禁写死 lan_url 或 remote_url（Hearth 会动态重写适配局域网 HTTP 与 Tailscale HTTPS）；若应用启用了 --no-expose，请改用 widget_set 传入 as_preview=true 一步完成同源预览页托管与绑定（/w/<app_id>/preview）。若服务端探测确认目标页拒绝被嵌入，写入会被拦截并返回 preview_not_embeddable（附 fix_hint；带 frame-ancestors 白名单时同样支持传入 preview_from / --preview-from <origin>）。
+- 宿主底栏扩展区（按需克制使用）：不要每次做预览页都使用，默认留空。仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才通过 kit.js 提供的 window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])、clear()、onAction(id => ...) 将少量全局操作放到宿主底栏（普通列表/看板放页面内，勿重复放「打开应用」「放大/还原」「关闭」）。最多 4 个按钮、纯文本文案 ≤ 12 字（固定高度 32px、宽度受限，空间不足时宿主自动将系统按钮折叠为 ⋯ 菜单）。
 
 `,
 	},

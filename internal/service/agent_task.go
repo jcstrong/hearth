@@ -755,6 +755,7 @@ func taskRules(in taskOpenInput) string {
 		b.WriteString("- 排版规范 1（层次克制与滚动分区）：顶部固定简明摘要栏（`flex: none`），主体列表或详情放入独立的 `overflow-y: auto` 容器（`flex: 1; min-height: 0`），避免整页嵌套滚动或信息堆砌。\n")
 		b.WriteString("- 排版规范 2（防横向溢出与等宽数字）：单行标题与 flex 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，数字与时间加 `font-variant-numeric: tabular-nums`。\n")
 		b.WriteString("- 排版规范 3（兜底态与交互边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态；可使用筛选、切换或新窗口外链等只读交互控件，写操作做成 `target=\"_blank\"` 的「打开应用」链接。\n")
+		b.WriteString("- 排版规范 4（宿主底栏扩展区，按需克制使用）：**不要每次做预览页都使用，默认留空。** 仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才把少量全局高频操作（如「上一张 / 下一张 / 幻灯片 / 信息」）放到宿主底栏；普通列表、摘要、看板或详情页请把筛选/刷新控件放在页面内部，勿占宿主底栏，也不要重复放置「打开应用」「放大/还原」「关闭」。数量与尺寸限制：最多 4 个按钮、纯文本文案 ≤ 12 字（建议 2–4 字或 `‹`/`›` 短符号，固定高度 32px、宽度受限；空间不足时宿主自动将系统按钮折叠为 `⋯` 菜单）。通过 `kit.js` 提供的 `window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])`、`clear()`、`onAction(id => ...)` 通信。\n")
 	case TaskWidget:
 		b.WriteString("- 排版规范 1（Bento 分区与尺寸构图）：避免裸文字单列堆叠，利用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）划分层次——S 为「主焦点 + 底部双列微指标或进度条」；M 严禁通栏单列竖排纯文本，须横向展开（`.split` 左主焦点 + 右 2×2 `.kpis`，或横向矩阵）；L/XL 采用多模块组合（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。\n")
 		b.WriteString("- 排版规范 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字、比值或百分比（如 `45/58`、`23%`、`68ms`），节点名或英文状态词改用 `.lead`（`18–22px`）或胶囊标签（`.chip`）；`--bad` / `--warn` 仅点缀具体异常项（状态圆点、胶囊或单项异常值），避免整行文字刷红，顶栏状态点须与正文状态一致。\n")
