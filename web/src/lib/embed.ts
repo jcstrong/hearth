@@ -85,12 +85,14 @@ export function resolveEmbed(
   // Official builtin pages (/apps/<id>/) always live on Hearth's own origin;
   // rewrite any stored host/port so frame-ancestors 'self' always matches.
   if (app.kind === 'builtin' && app.id) {
-    const prefix = `/apps/${encodeURIComponent(app.id)}/`
-    if (u.pathname === prefix || u.pathname.startsWith(prefix)) {
+    const bare = `/apps/${encodeURIComponent(app.id)}`
+    const prefix = `${bare}/`
+    if (u.pathname === bare || u.pathname === prefix || u.pathname.startsWith(prefix)) {
       const open = resolveOpenTarget(app, pageHostname, secure, pageOrigin)
       if ('url' in open) {
         const base = new URL(open.url)
-        const target = new URL(`${u.pathname}${u.search}${u.hash}`, base.origin)
+        const path = u.pathname === bare ? prefix : u.pathname
+        const target = new URL(`${path}${u.search}${u.hash}`, base.origin)
         if (secure && target.protocol === 'http:') return { kind: 'mixed', url: target.href }
         const via = target.origin === u.origin ? 'declared' : secure ? 'remote' : 'lan'
         return { kind: 'url', url: target.href, via }
@@ -137,24 +139,43 @@ export const PREVIEW_MODALS = 'allow-modals'
 export const PREVIEW_SANDBOX_EXTRAS = `${PREVIEW_MODALS} allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation`
 
 /**
- * The sandbox of a frame that shows `target`, on a page at `pageOrigin`.
- * Another origin keeps its own; the same origin loses it. A frame that is
- * not an address (one written straight into the frame) is the page's own.
+ * Official builtin full pages (`/apps/<id>/`) shipped inside Hearth's binary
+ * (`internal/api/builtin.go` serves only embedded first-party HTML there and
+ * 404 JSON for every other `/apps/*` path). They enforce `default-src 'self'`
+ * and `connect-src 'self'` CSP and sync theme via `/api/theme`, so sandboxing
+ * them without `allow-same-origin` leaves Safari/WebKit with an opaque origin
+ * where `'self'` matches nothing (blocking `kit.css`, `/api/theme`, and
+ * `/apps/<id>/api/metrics`), while same-origin `allow-scripts allow-same-origin`
+ * provides no isolation and triggers browser warnings. Omit `sandbox` for these
+ * first-party pages instead.
  */
-export function embedSandbox(target: string | null | undefined, pageOrigin: string): string {
+const BUILTIN_FULL_PAGE_PATH = /^\/apps\/[a-z0-9][a-z0-9-]*\/?$/
+
+/**
+ * The sandbox of a frame that shows `target`, on a page at `pageOrigin`.
+ * Another origin keeps its own; Hearth's own origin loses it so hosted `/w/`
+ * pages or the SPA cannot act as the user — except Hearth's own builtin full
+ * pages (`/apps/<id>/`), which are trusted first-party binary assets and omit
+ * `sandbox` (`undefined`) so their strict `'self'` CSP works in Safari/WebKit
+ * without same-origin sandbox-escape warnings in Chromium. A frame that is not
+ * an address (one written straight into the frame) is the page's own.
+ */
+export function embedSandbox(target: string | null | undefined, pageOrigin: string): string | undefined {
   if (!target || !/^[a-z][a-z0-9+.-]*:/i.test(target) || /^(about|data|javascript):/i.test(target)) return OWN_SANDBOX
-  let origin: string
+  let u: URL
   try {
-    origin = new URL(target).origin
+    u = new URL(target)
   } catch {
     return OWN_SANDBOX
   }
-  return origin === pageOrigin ? OWN_SANDBOX : EMBED_SANDBOX
+  if (u.origin !== pageOrigin) return EMBED_SANDBOX
+  return BUILTIN_FULL_PAGE_PATH.test(u.pathname) ? undefined : OWN_SANDBOX
 }
 
 /** The sandbox of the interactive preview's frame: the rule above, plus dialogs and external app/link handoff (PREVIEW_SANDBOX_EXTRAS). */
-export function previewSandbox(target: string | null | undefined, pageOrigin: string): string {
-  return `${embedSandbox(target, pageOrigin)} ${PREVIEW_SANDBOX_EXTRAS}`
+export function previewSandbox(target: string | null | undefined, pageOrigin: string): string | undefined {
+  const base = embedSandbox(target, pageOrigin)
+  return base === undefined ? undefined : `${base} ${PREVIEW_SANDBOX_EXTRAS}`
 }
 
 // ---- the server's look at the page ----

@@ -216,7 +216,7 @@ function FramePage({
   name: string
   refWidth: number
   src: string
-  sandbox: string
+  sandbox?: string
   title: string
   style: CSSProperties
   interactive: boolean

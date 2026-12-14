@@ -116,14 +116,18 @@ test('resolveEmbed: builtin app own page rewrites to the current Hearth pageOrig
     resolveEmbed(builtin, `http://${LAN}:7700/apps/containers/`, LAN, false, undefined, `http://${LAN}:7700`),
     { kind: 'url', url: `http://${LAN}:7700/apps/containers/`, via: 'declared' },
   )
+  assert.deepEqual(
+    resolveEmbed(builtin, `https://${TAILNET}:8445/apps/containers`, LAN, false, undefined, `http://${LAN}:7700`),
+    { kind: 'url', url: `http://${LAN}:7700/apps/containers/`, via: 'lan' },
+  )
 })
 
-test('embedSandbox: another origin keeps its own, the same origin loses it', () => {
+test('embedSandbox: another origin keeps its own, the same origin loses it except official builtin full pages', () => {
   // The rule, written out once: these two strings are what every embedded page runs under.
   assert.equal(EMBED_SANDBOX, 'allow-scripts allow-same-origin allow-forms allow-popups')
   assert.equal(OWN_SANDBOX, 'allow-scripts allow-forms allow-popups')
   assert.ok(EMBED_SANDBOX.split(' ').includes('allow-same-origin'))
-  assert.ok(!OWN_SANDBOX.split(' ').includes('allow-same-origin'), 'a page of Hearth itself never keeps its origin')
+  assert.ok(!OWN_SANDBOX.split(' ').includes('allow-same-origin'), 'untrusted pages on Hearth origin never keep allow-same-origin')
   assert.deepEqual(EMBED_SANDBOX.split(' ').filter((f) => f !== 'allow-same-origin'), OWN_SANDBOX.split(' '))
 
   const PAGE = 'http://192.168.1.20:7700'
@@ -132,11 +136,22 @@ test('embedSandbox: another origin keeps its own, the same origin loses it', () 
   assert.equal(embedSandbox('https://192.168.1.20:7700/', PAGE), EMBED_SANDBOX)
   assert.equal(embedSandbox('https://example.org/', PAGE), EMBED_SANDBOX)
   assert.equal(embedSandbox('https://box.tailnet-name.ts.net:8443/', `https://${TAILNET}:7700`), EMBED_SANDBOX)
-  // The page's own origin.
+  // Official builtin full pages on Hearth's own origin omit sandbox so Safari's CSP 'self' matches without warnings.
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/system/', PAGE), undefined)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/containers/', PAGE), undefined)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/system', PAGE), undefined)
+  assert.equal(embedSandbox(`https://${TAILNET}:8445/apps/system/?v=1`, `https://${TAILNET}:8445`), undefined)
+  // Other paths on the page's own origin — hosted widgets, the SPA, traversal, deeper /apps/ paths — still lose it.
   assert.equal(embedSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/w/system/overview', PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox('http://192.168.1.20:7700/', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/system/api/metrics', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/../w/weather/overview', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('http://192.168.1.20:7700/apps/%2e%2e/w/weather/overview', PAGE), OWN_SANDBOX)
   // Not an address at all: a page written straight into the frame, which would otherwise be the page itself.
   assert.equal(embedSandbox('/w/weather/overview', PAGE), OWN_SANDBOX)
+  assert.equal(embedSandbox('/apps/system/', PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox('', PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox(null, PAGE), OWN_SANDBOX)
   assert.equal(embedSandbox(undefined, PAGE), OWN_SANDBOX)
@@ -147,15 +162,16 @@ test('embedSandbox: another origin keeps its own, the same origin loses it', () 
 test('previewSandbox: the interactive preview shows the page\'s own dialogs and allows external app handoff, nothing else does', () => {
   const PAGE = 'http://192.168.1.20:7700'
   const EXTRAS = 'allow-modals allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation'
-  // Either rule of embedSandbox, plus dialogs and external app/link handoff.
+  // Either rule of embedSandbox, plus dialogs and external app/link handoff; builtin full pages omit sandbox.
   assert.equal(previewSandbox('https://example.org/', PAGE), `${EMBED_SANDBOX} ${EXTRAS}`)
+  assert.equal(previewSandbox('http://192.168.1.20:7700/apps/system/', PAGE), undefined)
   assert.equal(previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE), `${OWN_SANDBOX} ${EXTRAS}`)
   assert.equal(previewSandbox(null, PAGE), `${OWN_SANDBOX} ${EXTRAS}`)
-  // The page's own origin is still not kept there.
-  assert.ok(!previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE).split(' ').includes('allow-same-origin'))
+  // Untrusted hosted pages on Hearth's own origin still lose allow-same-origin.
+  assert.ok(!previewSandbox('http://192.168.1.20:7700/w/weather/overview', PAGE)!.split(' ').includes('allow-same-origin'))
   // A card on the board and the picker's view stay without: a page asking on every refresh would hold the home screen up.
   for (const target of ['https://example.org/', 'http://192.168.1.20:7700/w/weather/overview', null]) {
-    const sb = embedSandbox(target, PAGE)
+    const sb = embedSandbox(target, PAGE)!
     assert.ok(!sb.includes('allow-modals'))
     assert.ok(!sb.includes('allow-popups-to-escape-sandbox'))
     assert.ok(!sb.includes('allow-top-navigation-by-user-activation'))
