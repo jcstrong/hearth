@@ -6,6 +6,15 @@
 <title>主屏与布局 — Hearth 文档</title>
 <meta name="description" content="Hearth 主屏：本机服务发现、五种尺寸、四套多端布局、外观与撤销快照。">
 <link rel="canonical" href="https://gethearth.pages.dev/docs/board.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/docs/board.html">
+<meta property="og:title" content="主屏与布局 — Hearth 文档">
+<meta property="og:description" content="Hearth 主屏：本机服务发现、五种尺寸、四套多端布局、外观与撤销快照。">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -75,7 +84,7 @@
     <ul>
       <li><strong>什么时候扫</strong>：启动十秒后扫一次，之后每六小时一次；两次之间每分钟比对监听端口，有变化就补扫。也可以随时手动执行 <code>hearth discover scan</code>。</li>
       <li><strong>怎么扫</strong>：对本机监听端口发一个只读的 <code>http://127.0.0.1:&lt;端口&gt;/</code> 请求，读 Docker 容器信息（有权限时），再按内置指纹认出 120 多种常见自托管服务的名字和图标。同一个容器的多个端口会合并成一个。</li>
-      <li><strong>放不放由你</strong>：扫到的服务只进「添加应用」面板，不会自己上屏。认不出的归在「发现 · 未采纳」，可以手动添加，也可以让 Agent 帮你登记。</li>
+      <li><strong>放不放由你</strong>：扫到的服务只进「添加应用」面板，不会自己上屏。不返回网页（比如纯接口）或没有可识别名称的端口，会收进「发现 · 未采纳」，可以手动添加，也可以让 Agent 帮你登记。</li>
     </ul>
     <p>目前只探测 <code>http://</code> 根路径，自签名 HTTPS 端口（比如 Proxmox VE 的 8006）和 <code>/admin/</code> 这类子路径还认不出，需要手动添加。</p>
 
@@ -100,8 +109,8 @@
       <table class="doc-table">
         <thead><tr><th>设备</th><th>网格</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>桌面、iPad 横屏</td><td>12 列，按行分带</td><td>默认横向翻页，也可以切成纵向滚动</td></tr>
-          <tr><td>iPad 竖屏</td><td>8 列</td><td>装成 PWA 并关闭自动锁定，可以挂墙常亮</td></tr>
+          <tr><td>桌面横向、iPad 横屏</td><td>12 列，按行分带</td><td>默认横向翻页</td></tr>
+          <tr><td>桌面纵向、iPad 竖屏</td><td>桌面 12 列 / iPad 竖屏 8 列</td><td>共用一份纵向滚动布局；iPad 装成 PWA 并关闭自动锁定可挂墙常亮</td></tr>
           <tr><td>手机竖屏</td><td>4 列</td><td>纵向滚动</td></tr>
           <tr><td>手机横屏</td><td>8 列 × 4 行</td><td>顶栏收进侧边，整屏留给卡片，适合放在支架上</td></tr>
         </tbody>
@@ -111,7 +120,7 @@
     <h2 id="edit">编辑</h2>
     <ul>
       <li>点「编辑主屏」后拖动卡片，位置可以自由摆放，空出来的格子点「补空」一次整理。</li>
-      <li>右键卡片可以「预览」「显示为」「应用设置…」或「从主屏移除」。移除的服务在「发现 · 未采纳」里找得回来。</li>
+      <li>右键卡片可以「预览」「显示为」「应用设置…」或「从主屏移除」。从主屏移除只是撤下卡片，应用仍留在「添加应用」里；只有执行「删除应用」后才会进「发现 · 未采纳」。</li>
       <li>编辑时 <code>⌘Z</code> / <code>Ctrl+Z</code> 撤销上一步。</li>
     </ul>
 

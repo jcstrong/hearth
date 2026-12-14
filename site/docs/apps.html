@@ -6,6 +6,15 @@
 <title>发布小应用 — Hearth 文档</title>
 <meta name="description" content="把 Agent 写的静态页或本地服务发布到 Hearth：端口、地址、应用档案与密钥。">
 <link rel="canonical" href="https://gethearth.pages.dev/docs/apps.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/docs/apps.html">
+<meta property="og:title" content="发布小应用 — Hearth 文档">
+<meta property="og:description" content="把 Agent 写的静态页或本地服务发布到 Hearth：端口、地址、应用档案与密钥。">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -91,13 +100,13 @@
     <h3>自己用命令发布</h3>
     <div class="code">
       <pre id="publish-cmd"><code># 静态页：目录里要有 index.html
-hearth app publish --static ~/apps/ssl-watch --name "证书巡检"
+hearth app publish --static ~/apps/ssl-watch --id ssl-watch --name "证书巡检"
 
 # 本地服务：先让它以 systemd 用户服务常驻、只监听 127.0.0.1
-hearth app publish --port 9301 --name "磁盘监控" --service-unit disk-watch.service
+hearth app publish --port 9301 --id disk-watch --name "磁盘监控" --service-unit disk-watch.service
 
 # 只留在本机，不分配局域网和远程地址
-hearth app publish --port 9301 --name "磁盘监控" --no-expose</code></pre>
+hearth app publish --port 9301 --id disk-watch --name "磁盘监控" --no-expose</code></pre>
       <button type="button" class="copy" data-copy-from="publish-cmd"><span>复制</span></button>
     </div>
 

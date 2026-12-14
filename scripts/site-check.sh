@@ -111,6 +111,10 @@ archive_ok() {
   echo "site-check: $OUT 不应包含 embed.go" >&2
   exit 1
 }
+if find "$OUT" -name '* [0-9].*' | grep -q .; then
+  echo "site-check: $OUT 包含 iCloud 冲突副本（* [0-9].*）" >&2
+  exit 1
+fi
 
 same install.sh install.sh
 # The installer is fetched by curl, which does not look at the type; what

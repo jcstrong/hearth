@@ -280,21 +280,20 @@
     scroller.addEventListener('dragstart', function (e) { e.preventDefault(); });
     window.addEventListener('resize', updateScrollUI);
 
-    /* Horizontal wheel & Shift+wheel inside the board without trapping normal vertical page scroll */
+    /* Horizontal wheel & Shift+wheel inside the board without trapping native trackpad momentum or normal vertical page scroll */
     scroller.addEventListener('wheel', function (e) {
       if (e.ctrlKey) return;
       var max = scroller.scrollWidth - scroller.clientWidth;
       if (max <= 4) return;
-      var hx = e.deltaX !== 0 ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-      if (hx === 0) return;
-      if (Math.abs(hx) < Math.abs(e.deltaY) && !e.shiftKey) return;
-      var next = clamp(scroller.scrollLeft + hx, 0, max);
-      if (next !== scroller.scrollLeft) {
+      if (e.deltaX !== 0) {
+        if (Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+        var atEdge = (e.deltaX > 0 && scroller.scrollLeft >= max - 1) || (e.deltaX < 0 && scroller.scrollLeft <= 1);
+        if (atEdge) e.preventDefault();
+        return;
+      }
+      if (e.shiftKey && e.deltaY !== 0) {
         e.preventDefault();
-        scroller.scrollLeft = next;
-      } else {
-        /* Swallow overscroll at the board edge so macOS trackpad swipe does not trigger browser back/forward */
-        e.preventDefault();
+        scroller.scrollLeft = clamp(scroller.scrollLeft + e.deltaY, 0, max);
       }
     }, { passive: false });
 
@@ -541,6 +540,9 @@
   });
 
   [].slice.call(document.querySelectorAll('.hero-screen .tile.icon')).forEach(function (tile) {
+    tile.setAttribute('role', 'button');
+    tile.setAttribute('tabindex', '0');
+    tile.setAttribute('aria-label', tileName(tile) + '，空格预览，回车打开');
     tile.addEventListener('click', function () {
       if (dragJustEnded) return;
       openApp(tileApp(tile));
@@ -603,11 +605,11 @@
   function tileAtPointer() {
     var cssHover = document.querySelector('.hero-screen .tile[data-app]:hover');
     if (cssHover) return cssHover;
-    if (hoveredTile && hoveredTile.isConnected) return hoveredTile;
     if (pointerX !== null && pointerY !== null) {
       var el = document.elementFromPoint(pointerX, pointerY);
       return el ? el.closest('.hero-screen .tile[data-app]') : null;
     }
+    if (hoveredTile && hoveredTile.isConnected) return hoveredTile;
     return null;
   }
 
@@ -743,7 +745,7 @@
       '<button type="button" role="menuitem" class="hs-mi" data-m-act="open">打开应用<span class="r">↗</span></button>' +
       '<button type="button" role="menuitem" class="hs-mi" data-m-act="preview">预览<span class="r">空格</span></button>' +
       '<button type="button" role="menuitem" class="hs-mi" data-m-act="copy-id">复制 App ID<span class="r">' + esc(app.id) + '</span></button>' +
-      '<button type="button" role="menuitem" class="hs-mi" data-m-act="agent">让 Agent 做组件</button>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="agent">复制给 Agent 的提示词</button>' +
       '<hr>' +
       '<div class="hs-sz-label">显示为</div>' +
       '<div class="hs-m-sizes" role="group" aria-label="显示为">' + sizesHtml + '</div>' +
@@ -831,8 +833,14 @@
     }
   }, true);
   window.addEventListener('scroll', function (e) {
+    hoveredTile = null;
     if (!menuEl.hidden && menuScrollSettled && !(e.target instanceof Node && menuEl.contains(e.target))) {
       closeContextMenu(false);
+    }
+    if (activePop) {
+      var insideBell = bellPanel && e.target instanceof Node && bellPanel.contains(e.target);
+      var insideDrawer = drawerPanel && e.target instanceof Node && drawerPanel.contains(e.target);
+      if (!insideBell && !insideDrawer) closeTopPopovers();
     }
   }, true);
   window.addEventListener('resize', function () {
@@ -1239,12 +1247,18 @@
       return;
     }
 
-    /* Enter on a focused tile opens its preview (matching earlier card accessibility) */
+    /* Enter on a focused tile opens its preview (cards) or app toast (icons) */
     if (e.key === 'Enter' && !e.repeat && e.target instanceof Element) {
       var focusedCard = e.target.closest('.hero-screen .tile[data-ql]');
       if (focusedCard) {
         e.preventDefault();
         openQuickLook(focusedCard);
+        return;
+      }
+      var focusedIcon = e.target.closest('.hero-screen .tile.icon[data-app]');
+      if (focusedIcon) {
+        e.preventDefault();
+        openApp(tileApp(focusedIcon));
       }
     }
   });

@@ -1,0 +1,280 @@
+<!doctype html>
+<!-- Source of site/assets/og-cover.png (1200x630). Re-render via Playwright:
+     NODE_PATH=... node -e '...' scripts/og-cover.html site/assets/og-cover.png -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background: #ECE9E5;
+    color: #211F1C;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .page {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 56px;
+    padding: 0 68px;
+  }
+
+  /* ---- left column ---- */
+  .left { flex: 1; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; color: #211F1C; }
+  .brand svg { width: 28px; height: 28px; display: block; flex: none; }
+  .badge {
+    margin-left: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(217, 88, 26, 0.11);
+    color: #B8440E;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  h1 {
+    margin-top: 28px;
+    font-size: 54px;
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #211F1C;
+  }
+  h1 em { font-style: normal; color: #D9581A; }
+  .lede {
+    margin-top: 20px;
+    font-size: 19px;
+    line-height: 1.65;
+    color: #605D5A;
+    max-width: 520px;
+  }
+  .meta {
+    margin-top: 28px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    font-size: 14px;
+    color: #82807C;
+  }
+  .meta span { display: inline-flex; align-items: center; gap: 8px; }
+  .meta span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #D9581A; opacity: 0.85; }
+  .meta span:first-child::before { display: none; }
+  .foot {
+    margin-top: 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .url {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: #23211E;
+    color: #FCFCFC;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .url i { font-style: normal; opacity: 0.65; }
+  .lic { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; color: #82807C; }
+
+  /* ---- right miniature Hearth board (6×4 exact grid, zero gaps) ---- */
+  .screen {
+    flex: 0 0 472px;
+    background: #E5E1DC;
+    border: 1px solid rgba(37, 33, 27, 0.10);
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 2px 4px rgba(27, 21, 12, 0.05), 0 24px 48px -16px rgba(27, 21, 12, 0.24);
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    margin-bottom: 12px;
+    padding: 0 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #211F1C;
+  }
+  .topbar svg.mark { width: 17px; height: 17px; display: block; }
+  .topbar .hp { width: 7px; height: 7px; border-radius: 50%; background: #21914E; margin-left: 2px; }
+  .topbar .tb-r { margin-left: auto; display: flex; align-items: center; gap: 10px; color: #605D5A; }
+  .topbar .tb-r svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .bell-w { position: relative; display: block; }
+  .bell-w i { position: absolute; top: -2px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: #D9581A; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(6, 65px);
+    grid-template-rows: repeat(4, 65px);
+    gap: 10px;
+  }
+  .card {
+    background: #FDFBFA;
+    border-radius: 12px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .wide { grid-column: 1 / span 4; grid-row: 1 / span 3; gap: 8px; }
+  .tall { grid-column: 5 / span 2; grid-row: 1 / span 2; justify-content: space-between; padding: 12px; }
+  .mini-card { grid-column: 5 / span 2; grid-row: 3 / span 1; justify-content: center; gap: 3px; padding: 10px 12px; }
+
+  .hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .gl {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .gl.teal { background: #C6F2F4; color: #00656A; }
+  .gl.flame { background: #D9581A; color: #FDFBFA; width: 20px; height: 20px; font-size: 11px; border-radius: 6px; }
+  .hd b { font-size: 13px; font-weight: 600; color: #211F1C; white-space: nowrap; }
+  .pill {
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(35, 33, 30, 0.08);
+    color: #211F1C;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .hd .tm { margin-left: auto; font-size: 11px; color: #82807C; white-space: nowrap; }
+
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px; }
+  .nums div { display: flex; flex-direction: column; gap: 1px; }
+  .nums small { font-size: 10.5px; color: #82807C; }
+  .nums b { font-size: 18px; font-weight: 600; color: #211F1C; letter-spacing: -0.01em; }
+  .nums b i { font-style: normal; font-size: 10.5px; font-weight: 500; color: #82807C; margin-left: 2px; }
+
+  .rows { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 0; margin-top: 2px; }
+  .row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #211F1C; padding-top: 5px; border-top: 1px solid rgba(37, 33, 27, 0.08); white-space: nowrap; }
+  .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .row small { color: #82807C; font-size: 10px; margin-left: 4px; }
+  .row em { font-style: normal; font-size: 10.5px; color: #605D5A; }
+
+  .ft { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #605D5A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: #21914E; flex: none; }
+  .dot.w { background: #E5A323; }
+
+  .tall .s-hd { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #211F1C; }
+  .tall .big { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; color: #211F1C; }
+  .tall .big i { font-style: normal; font-size: 12px; font-weight: 500; color: #82807C; margin-left: 2px; }
+  .mini-card .row-top { display: flex; align-items: baseline; justify-content: space-between; }
+  .mini-card b { font-size: 17px; font-weight: 600; color: #211F1C; }
+  .mini-card b i { font-style: normal; font-size: 10px; font-weight: 500; color: #82807C; margin-left: 2px; }
+
+  .icon-tile {
+    background: #FDFBFA;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 4px;
+  }
+  .icon-tile img { width: 30px; height: 30px; object-fit: contain; display: block; }
+  .icon-tile span { font-size: 9.5px; font-weight: 500; color: #211F1C; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92%; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="#211F1C" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+      </svg>
+      <span>Hearth</span>
+      <span class="badge">开源 · 自托管</span>
+    </div>
+    <h1>AI 写的小工具，<br>别再<em>丢在临时端口上</em>。</h1>
+    <p class="lede">给它们固定的地址、主屏位置和推到手机的通知；家里的 Immich、Jellyfin、Nextcloud 也排在同一块屏幕上。</p>
+    <div class="meta">
+      <span>Linux 单二进制</span>
+      <span>无需 root</span>
+      <span>MCP / CLI 接入你自己的 Agent</span>
+    </div>
+    <div class="foot">
+      <span class="url">gethearth.pages.dev <i>↗</i></span>
+      <span class="lic">Apache-2.0</span>
+    </div>
+  </div>
+
+  <div class="screen" aria-hidden="true">
+    <div class="topbar">
+      <svg class="mark" viewBox="0 0 24 24">
+        <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="#211F1C" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+      </svg>
+      <span>Jun's Hearth</span>
+      <i class="hp"></i>
+      <span class="tb-r">
+        <span class="bell-w"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i></i></span>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14.5l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z"/></svg>
+      </span>
+    </div>
+
+    <div class="board">
+      <div class="card wide">
+        <div class="hd">
+          <span class="gl teal">备</span>
+          <b>每日备份巡检</b>
+          <span class="pill">Agent</span>
+          <span class="tm">18 天</span>
+        </div>
+        <div class="nums">
+          <div><small>本次耗时</small><b>3<i>分 12 秒</i></b></div>
+          <div><small>新增归档</small><b>3.3<i>GB</i></b></div>
+          <div><small>校验结果</small><b>0<i>错误</i></b></div>
+        </div>
+        <div class="rows">
+          <div class="row"><i class="dot"></i><span>照片库<small>· 3.2 GB</small></span><em>校验通过</em></div>
+          <div class="row"><i class="dot"></i><span>配置库<small>· 86 MB</small></span><em>校验通过</em></div>
+          <div class="row"><i class="dot"></i><span>音乐库<small>· 412 GB</small></span><em>无变化</em></div>
+        </div>
+      </div>
+
+      <div class="card tall">
+        <div class="s-hd"><span class="gl flame">证</span><span>证书到期</span></div>
+        <div class="big">23<i>天</i></div>
+        <div class="ft"><i class="dot w"></i>1 张将到期</div>
+      </div>
+
+      <div class="card mini-card">
+        <div class="row-top"><b>100<i>%</i></b><i class="dot"></i></div>
+        <div class="ft">UPS 在线供电</div>
+      </div>
+
+      <div class="icon-tile"><img src="../site/assets/icons/immich.svg" alt=""><span>Immich</span></div>
+      <div class="icon-tile"><img src="../site/assets/icons/jellyfin.svg" alt=""><span>Jellyfin</span></div>
+      <div class="icon-tile"><img src="../site/assets/icons/nextcloud.svg" alt=""><span>Nextcloud</span></div>
+      <div class="icon-tile"><img src="../site/assets/icons/gitea.svg" alt=""><span>Gitea</span></div>
+      <div class="icon-tile"><img src="../site/assets/icons/grafana.svg" alt=""><span>Grafana</span></div>
+      <div class="icon-tile"><img src="../site/assets/icons/portainer.svg" alt=""><span>Portainer</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
