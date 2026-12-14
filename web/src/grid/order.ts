@@ -183,6 +183,8 @@ const rectsOverlap = (a: Rect, b: Rect): boolean =>
 
 const yOverlaps = (a: Rect, b: Rect): boolean => a.y < b.y + b.h && a.y + a.h > b.y
 
+const xOverlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x
+
 /** True when at least one item carries explicit (x, y) coordinates. */
 export function hasPinnedCoords(items: readonly LayoutItem[]): boolean {
   return items.some((it) => it.x !== undefined && it.y !== undefined)
@@ -439,39 +441,440 @@ export function removeCompact(items: readonly LayoutItem[], key: string, grid: G
   return remItems.map((it, i) => ({ ...it, x: remRects[i].x, y: remRects[i].y }))
 }
 
-/**
- * One-click compaction: sorts items by their current on-screen visual reading
- * order and strips pinned coordinates so `pack` fills every hole, blank row,
- * and cross-row pocket densely. Returns `null` when every item already sits at
- * the exact same visual coordinates.
- */
-export function compactFill(items: readonly LayoutItem[], grid: Grid, phone: boolean): LayoutItem[] | null {
-  if (items.length === 0) return null
+function compactRectsUp(rects: Rect[], indices: readonly number[]): void {
+  const order = [...indices].sort((a, b) => rects[a].y - rects[b].y || rects[a].x - rects[b].x || a - b)
+  const placed: Rect[] = []
+  for (const idx of order) {
+    const r = rects[idx]
+    let minY = 0
+    for (const p of placed) {
+      if (xOverlaps(p, r) && p.y + p.h > minY) minY = p.y + p.h
+    }
+    r.y = minY
+    placed.push(r)
+  }
+}
+
+function compact2DGravity(rects: Rect[]): void {
+  const all = rects.map((_, i) => i)
+  const maxRounds = rects.length * 2 + 4
+  for (let round = 0; round < maxRounds; round++) {
+    const prevX = rects.map((r) => r.x)
+    const prevY = rects.map((r) => r.y)
+    compactRectsLeft(rects, all)
+    compactRectsUp(rects, all)
+    let changed = false
+    for (let i = 0; i < rects.length; i++) {
+      if (rects[i].x !== prevX[i] || rects[i].y !== prevY[i]) {
+        changed = true
+        break
+      }
+    }
+    if (!changed) break
+  }
+}
+
+export type CompactMode = 'gentle' | 'tight'
+
+const COMPACT_LOOKAHEAD = 8
+const COMPACT_ROW_STRIDE = 1048576
+
+function compactCellKey(x: number, y: number): number {
+  return y * COMPACT_ROW_STRIDE + x
+}
+
+function compactFits(occupied: Set<number>, x: number, y: number, w: number, h: number): boolean {
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      if (occupied.has(compactCellKey(x + dx, y + dy))) return false
+    }
+  }
+  return true
+}
+
+function scoreRects(rects: readonly Rect[], cols: number, bandRows: number): number {
+  if (rects.length === 0) return 0
+  let maxX = 0
+  let maxY = 0
+  for (const r of rects) {
+    if (r.x + r.w > maxX) maxX = r.x + r.w
+    if (r.y + r.h > maxY) maxY = r.y + r.h
+  }
+  const horizontal = bandRows > 0
+  const span = horizontal ? maxX : maxY
+  const boxW = horizontal ? maxX : cols
+  const boxH = horizontal ? bandRows : maxY
+  if (boxW <= 0 || boxH <= 0) return 0
+
+  const occ = new Uint8Array(boxW * boxH)
+  const rowEnd = new Int32Array(boxH)
+  const colEnd = new Int32Array(boxW)
+
+  for (const r of rects) {
+    const x0 = Math.max(0, r.x)
+    const y0 = Math.max(0, r.y)
+    const x1 = Math.min(boxW, r.x + r.w)
+    const y1 = Math.min(boxH, r.y + r.h)
+    for (let y = y0; y < y1; y++) {
+      if (x1 > rowEnd[y]) rowEnd[y] = x1
+      for (let x = x0; x < x1; x++) {
+        occ[y * boxW + x] = 1
+        if (y1 > colEnd[x]) colEnd[x] = y1
+      }
+    }
+  }
+
+  const isEmpty = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < boxW && y < boxH && occ[y * boxW + x] === 0
+
+  let interiorHoles = 0
+  let oddSliverHoles = 0
+  for (let y = 0; y < boxH; y++) {
+    for (let x = 0; x < boxW; x++) {
+      if (occ[y * boxW + x] !== 0) continue
+      const isInterior = horizontal ? x < rowEnd[y] : y < colEnd[x] || x < rowEnd[y]
+      if (!isInterior) continue
+      interiorHoles++
+      let fits2x2 = false
+      for (let sy = y - 1; sy <= y && !fits2x2; sy++) {
+        for (let sx = x - 1; sx <= x && !fits2x2; sx++) {
+          if (isEmpty(sx, sy) && isEmpty(sx + 1, sy) && isEmpty(sx, sy + 1) && isEmpty(sx + 1, sy + 1)) {
+            fits2x2 = true
+          }
+        }
+      }
+      if (!fits2x2) oddSliverHoles++
+    }
+  }
+
+  let raggedEdge = 0
+  if (horizontal) {
+    for (let y = 0; y < boxH; y++) raggedEdge += maxX - rowEnd[y]
+  } else {
+    for (let x = 0; x < boxW; x++) raggedEdge += maxY - colEnd[x]
+  }
+
+  return span * 1000 + interiorHoles * 80 + oddSliverHoles * 120 + raggedEdge * 10
+}
+
+/** Pure geometric compactness score of the packed layout (lower is better). */
+export function layoutCompactScore(items: readonly LayoutItem[], grid: Grid, phone: boolean): number {
   const cols = grid.cols < 1 ? 1 : grid.cols
   const cur = pack(items, grid, phone)
-  const order = items.map((_, i) => i).sort((a, b) => {
+  const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  return scoreRects(rects, cols, grid.band_rows)
+}
+
+function itemDims(it: LayoutItem, cols: number, bandRows: number, phone: boolean): [number, number] {
+  let [w, h] = dims(it.size, phone)
+  if (w > cols) w = cols
+  if (bandRows > 0 && h > bandRows) h = bandRows
+  return [w, h]
+}
+
+function buildEvenIconCandidate(
+  visualOrder: readonly number[],
+  items: readonly LayoutItem[],
+  cols: number,
+  bandRows: number,
+  phone: boolean,
+): number[] {
+  const n = visualOrder.length
+  const used = new Array<boolean>(n).fill(false)
+  const out: number[] = []
+  const isIcon = (pos: number): boolean => {
+    const it = items[visualOrder[pos]]
+    if (it.kind === 'spacer') return false
+    const [w, h] = itemDims(it, cols, bandRows, phone)
+    return w === 1 && h === 1
+  }
+
+  let p = 0
+  while (p < n) {
+    if (used[p]) {
+      p++
+      continue
+    }
+    if (!isIcon(p)) {
+      used[p] = true
+      out.push(visualOrder[p])
+      p++
+      continue
+    }
+
+    // Gather nearby icons within COMPACT_LOOKAHEAD to form an even group (2 or 4).
+    const iconPositions: number[] = [p]
+    let scanned = 0
+    for (let q = p + 1; q < n && scanned < COMPACT_LOOKAHEAD && iconPositions.length < 4; q++) {
+      if (used[q]) continue
+      scanned++
+      if (isIcon(q)) iconPositions.push(q)
+    }
+
+    if (iconPositions.length >= 2) {
+      const takeCount = iconPositions.length >= 4 ? 4 : 2
+      for (let k = 0; k < takeCount; k++) {
+        const idx = iconPositions[k]
+        used[idx] = true
+        out.push(visualOrder[idx])
+      }
+      continue
+    }
+
+    // Lone 1x1 icon: if the immediately next unused item is a non-icon widget, emit it first.
+    let nextPos = -1
+    for (let q = p + 1; q < n; q++) {
+      if (!used[q]) {
+        nextPos = q
+        break
+      }
+    }
+    if (nextPos >= 0 && items[visualOrder[nextPos]].kind !== 'spacer' && !isIcon(nextPos)) {
+      used[nextPos] = true
+      out.push(visualOrder[nextPos])
+      continue
+    }
+
+    used[p] = true
+    out.push(visualOrder[p])
+    p++
+  }
+  return out
+}
+
+function buildLocalAreaCandidate(
+  visualOrder: readonly number[],
+  items: readonly LayoutItem[],
+  cols: number,
+  bandRows: number,
+  phone: boolean,
+): number[] {
+  const out: number[] = []
+  for (let start = 0; start < visualOrder.length; start += COMPACT_LOOKAHEAD) {
+    const chunk = visualOrder.slice(start, start + COMPACT_LOOKAHEAD)
+    chunk.sort((a, b) => {
+      const [wa, ha] = itemDims(items[a], cols, bandRows, phone)
+      const [wb, hb] = itemDims(items[b], cols, bandRows, phone)
+      const areaDiff = wb * hb - wa * ha
+      if (areaDiff !== 0) return areaDiff
+      return hb - ha
+    })
+    out.push(...chunk)
+  }
+  return out
+}
+
+function packBestFitCandidate(
+  orderIndices: readonly number[],
+  items: readonly LayoutItem[],
+  grid: Grid,
+  phone: boolean,
+): { items: LayoutItem[]; rects: Rect[] } {
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const bandRows = grid.band_rows
+  const horizontal = bandRows > 0
+
+  type RemEntry = { origIdx: number; w: number; h: number }
+  const rem: RemEntry[] = orderIndices.map((origIdx) => {
+    const [w, h] = itemDims(items[origIdx], cols, bandRows, phone)
+    return { origIdx, w, h }
+  })
+
+  const occupied = new Set<number>()
+  const placed: { origIdx: number; rect: Rect }[] = []
+
+  const canPlaceAt = (x: number, y: number, w: number, h: number): boolean => {
+    if (horizontal) {
+      if (y + h > bandRows) return false
+    } else {
+      if (x + w > cols) return false
+    }
+    return compactFits(occupied, x, y, w, h)
+  }
+
+  while (rem.length > 0) {
+    const winLen = Math.min(COMPACT_LOOKAHEAD, rem.length)
+    let cx = 0
+    let cy = 0
+    let foundCell = false
+
+    if (horizontal) {
+      for (let x = 0; !foundCell; x++) {
+        for (let y = 0; y < bandRows; y++) {
+          if (occupied.has(compactCellKey(x, y))) continue
+          for (let i = 0; i < winLen; i++) {
+            if (canPlaceAt(x, y, rem[i].w, rem[i].h)) {
+              cx = x
+              cy = y
+              foundCell = true
+              break
+            }
+          }
+          if (foundCell) break
+        }
+      }
+    } else {
+      for (let y = 0; !foundCell; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (occupied.has(compactCellKey(x, y))) continue
+          for (let i = 0; i < winLen; i++) {
+            if (canPlaceAt(x, y, rem[i].w, rem[i].h)) {
+              cx = x
+              cy = y
+              foundCell = true
+              break
+            }
+          }
+          if (foundCell) break
+        }
+      }
+    }
+
+    const maxAvailW = horizontal ? 6 : cols - cx
+    const maxAvailH = horizontal ? bandRows - cy : 4
+    let availW = 0
+    while (availW < maxAvailW && !occupied.has(compactCellKey(cx + availW, cy))) availW++
+    let availH = 0
+    while (availH < maxAvailH && !occupied.has(compactCellKey(cx, cy + availH))) availH++
+
+    let bestI = -1
+    let bestFitScore = -Infinity
+    for (let i = 0; i < winLen; i++) {
+      const { w, h } = rem[i]
+      if (!canPlaceAt(cx, cy, w, h)) continue
+      let s = 0
+      const crossExact = horizontal ? h === availH : w === availW
+      if (crossExact) s += 40
+      if (w === availW && h === availH) s += 30
+      if (w > 1 || h > 1) {
+        if (cx % 2 === 0 && cy % 2 === 0) s += 20
+      } else {
+        if (cx % 2 === 1 || cy % 2 === 1 || availW === 1 || availH === 1) s += 25
+      }
+      const crossRemEven = horizontal ? (availH - h) % 2 === 0 : (availW - w) % 2 === 0
+      if (crossRemEven) s += 15
+      s += w * h * 2
+      s -= i * 3
+      if (s > bestFitScore) {
+        bestFitScore = s
+        bestI = i
+      }
+    }
+
+    const chosen = rem.splice(bestI, 1)[0]
+    for (let dy = 0; dy < chosen.h; dy++) {
+      for (let dx = 0; dx < chosen.w; dx++) {
+        occupied.add(compactCellKey(cx + dx, cy + dy))
+      }
+    }
+    placed.push({ origIdx: chosen.origIdx, rect: { x: cx, y: cy, w: chosen.w, h: chosen.h } })
+  }
+
+  if (horizontal) {
+    const rects = placed.map((p) => p.rect)
+    compact2DGravity(rects)
+    const order = placed.map((_, i) => i).sort((a, b) => rects[a].y - rects[b].y || rects[a].x - rects[b].x || placed[a].origIdx - placed[b].origIdx)
+    const outItems = order.map((i) => ({ ...items[placed[i].origIdx], x: rects[i].x, y: rects[i].y }))
+    const outRects = order.map((i) => rects[i])
+    return { items: outItems, rects: outRects }
+  }
+
+  placed.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.origIdx - b.origIdx)
+  const outItems = placed.map((p) => stripXY(items[p.origIdx]))
+  const verifiedPack = pack(outItems, grid, phone)
+  const outRects: Rect[] = verifiedPack.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  return { items: outItems, rects: outRects }
+}
+
+/**
+ * One-click compaction:
+ *  - 'gentle' (default): shape-preserving 2D gravity on horizontal layouts (keeping
+ *    explicit (x, y) on a continuous canvas without 12-col band breaks) and
+ *    legacy coordinate normalization on vertical layouts.
+ *  - 'tight': bounded-window Best-Fit with icon even-alignment across 3
+ *    deterministic candidates, keeping the strictly lowest geometric score.
+ * Returns `null` when nothing moves or (in tight mode) no strictly better
+ * geometric score is found.
+ */
+export function compactFill(
+  items: readonly LayoutItem[],
+  grid: Grid,
+  phone: boolean,
+  mode: CompactMode = 'gentle',
+): LayoutItem[] | null {
+  if (items.length === 0) return null
+  const cols = grid.cols < 1 ? 1 : grid.cols
+  const bandRows = grid.band_rows
+  const cur = pack(items, grid, phone)
+
+  if (mode === 'gentle') {
+    if (bandRows === 0) {
+      if (!hasPinnedCoords(items)) return null
+      const order = items.map((_, i) => i).sort((a, b) => cur[a].y - cur[b].y || cur[a].x - cur[b].x || a - b)
+      const next = order.map((i) => stripXY(items[i]))
+      const nextPack = pack(next, grid, phone)
+      const beforeByKey = new Map(cur.map((p) => [p.key, p]))
+      const moved = nextPack.some((p) => {
+        const prev = beforeByKey.get(p.key)
+        return !prev || prev.x !== p.x || prev.y !== p.y
+      })
+      return moved ? next : null
+    }
+
+    const rects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+    compact2DGravity(rects)
+    let moved = false
+    for (let i = 0; i < rects.length; i++) {
+      if (rects[i].x !== cur[i].x || rects[i].y !== cur[i].y) {
+        moved = true
+        break
+      }
+    }
+    if (!moved) return null
+    const order = items.map((_, i) => i).sort((a, b) => rects[a].y - rects[b].y || rects[a].x - rects[b].x || a - b)
+    return order.map((i) => ({ ...items[i], x: rects[i].x, y: rects[i].y }))
+  }
+
+  // mode === 'tight'
+  const origByKey = new Map(cur.map((p) => [p.key, p]))
+  const curRects: Rect[] = cur.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }))
+  const baseGeo = scoreRects(curRects, cols, bandRows)
+
+  const visualOrder = items.map((_, i) => i).sort((a, b) => {
     const pa = cur[a]
     const pb = cur[b]
-    if (grid.band_rows > 0) {
-      const ba = Math.floor(pa.x / cols)
-      const bb = Math.floor(pb.x / cols)
-      if (ba !== bb) return ba - bb
-      if (pa.y !== pb.y) return pa.y - pb.y
-      const xa = pa.x % cols
-      const xb = pb.x % cols
-      if (xa !== xb) return xa - xb
-      return a - b
-    }
+    if (bandRows > 0) return pa.x - pb.x || pa.y - pb.y || a - b
     return pa.y - pb.y || pa.x - pb.x || a - b
   })
-  const next = order.map((i) => stripXY(items[i]))
-  const nextPack = pack(next, grid, phone)
-  const beforeByKey = new Map(cur.map((p) => [p.key, p]))
-  const moved = nextPack.some((p) => {
-    const prev = beforeByKey.get(p.key)
-    return !prev || prev.x !== p.x || prev.y !== p.y
-  })
-  return moved ? next : null
+
+  const candidatesOrder = [
+    visualOrder,
+    buildEvenIconCandidate(visualOrder, items, cols, bandRows, phone),
+    buildLocalAreaCandidate(visualOrder, items, cols, bandRows, phone),
+  ]
+
+  let bestItems: LayoutItem[] | null = null
+  let bestGeo = baseGeo
+  let bestDisp = Infinity
+
+  for (const candOrder of candidatesOrder) {
+    const cand = packBestFitCandidate(candOrder, items, grid, phone)
+    const candGeo = scoreRects(cand.rects, cols, bandRows)
+    if (candGeo >= baseGeo) continue
+    let disp = 0
+    for (let i = 0; i < cand.items.length; i++) {
+      const prev = origByKey.get(cand.items[i].key)
+      if (prev) {
+        disp += Math.abs(cand.rects[i].x - prev.x) + Math.abs(cand.rects[i].y - prev.y)
+      }
+    }
+    if (candGeo < bestGeo || (candGeo === bestGeo && disp < bestDisp)) {
+      bestGeo = candGeo
+      bestDisp = disp
+      bestItems = cand.items
+    }
+  }
+
+  return bestItems
 }
 
 export type NudgeDir = 'left' | 'right' | 'up' | 'down'

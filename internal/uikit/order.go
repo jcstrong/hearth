@@ -20,6 +20,12 @@ const (
 	ArrangeByName       = "by_name"
 )
 
+// Compaction modes.
+const (
+	CompactGentle = "gentle"
+	CompactTight  = "tight"
+)
+
 // AppKey is the Item key of an app.
 func AppKey(appID string) string { return "app:" + appID }
 
@@ -288,6 +294,10 @@ func rectsOverlap(a, b rect) bool {
 
 func yOverlaps(a, b rect) bool {
 	return a.y < b.y+b.h && a.y+a.h > b.y
+}
+
+func xOverlaps(a, b rect) bool {
+	return a.x < b.x+b.w && a.x+a.w > b.x
 }
 
 // HasPinnedCoords reports whether at least one item carries explicit (X, Y) coordinates.
@@ -583,10 +593,494 @@ func RemoveCompact(items []Item, key string, g Grid, phone bool) []Item {
 	return out
 }
 
-// CompactFill sorts items by their current on-screen visual reading order and
-// strips pinned coordinates so Pack fills every hole, blank row, and cross-row
-// pocket densely. The boolean reports whether any block moved visually.
+const compactLookahead = 8
+
+func compactRectsUp(rects []rect, indices []int) {
+	order := make([]int, len(indices))
+	copy(order, indices)
+	sort.SliceStable(order, func(a, b int) bool {
+		ra, rb := rects[order[a]], rects[order[b]]
+		if ra.y != rb.y {
+			return ra.y < rb.y
+		}
+		if ra.x != rb.x {
+			return ra.x < rb.x
+		}
+		return order[a] < order[b]
+	})
+	placed := make([]rect, 0, len(order))
+	for _, idx := range order {
+		r := rects[idx]
+		minY := 0
+		for _, p := range placed {
+			if xOverlaps(p, r) && p.y+p.h > minY {
+				minY = p.y + p.h
+			}
+		}
+		r.y = minY
+		rects[idx] = r
+		placed = append(placed, r)
+	}
+}
+
+func compact2DGravity(rects []rect) {
+	all := make([]int, len(rects))
+	for i := range all {
+		all[i] = i
+	}
+	prevX := make([]int, len(rects))
+	prevY := make([]int, len(rects))
+	maxRounds := len(rects)*2 + 4
+	for round := 0; round < maxRounds; round++ {
+		for i, r := range rects {
+			prevX[i], prevY[i] = r.x, r.y
+		}
+		compactRectsLeft(rects, all)
+		compactRectsUp(rects, all)
+		changed := false
+		for i, r := range rects {
+			if r.x != prevX[i] || r.y != prevY[i] {
+				changed = true
+				break
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+}
+
+func scoreRects(rects []rect, cols, bandRows int) int {
+	if len(rects) == 0 {
+		return 0
+	}
+	maxX, maxY := 0, 0
+	for _, r := range rects {
+		if r.x+r.w > maxX {
+			maxX = r.x + r.w
+		}
+		if r.y+r.h > maxY {
+			maxY = r.y + r.h
+		}
+	}
+	horizontal := bandRows > 0
+	span := maxY
+	boxW, boxH := cols, maxY
+	if horizontal {
+		span = maxX
+		boxW, boxH = maxX, bandRows
+	}
+	if boxW <= 0 || boxH <= 0 {
+		return 0
+	}
+
+	occ := make([]bool, boxW*boxH)
+	rowEnd := make([]int, boxH)
+	colEnd := make([]int, boxW)
+	for _, r := range rects {
+		x0 := max(0, r.x)
+		y0 := max(0, r.y)
+		x1 := min(boxW, r.x+r.w)
+		y1 := min(boxH, r.y+r.h)
+		for y := y0; y < y1; y++ {
+			if x1 > rowEnd[y] {
+				rowEnd[y] = x1
+			}
+			for x := x0; x < x1; x++ {
+				occ[y*boxW+x] = true
+				if y1 > colEnd[x] {
+					colEnd[x] = y1
+				}
+			}
+		}
+	}
+
+	isEmpty := func(x, y int) bool {
+		return x >= 0 && y >= 0 && x < boxW && y < boxH && !occ[y*boxW+x]
+	}
+
+	interiorHoles := 0
+	oddSliverHoles := 0
+	for y := 0; y < boxH; y++ {
+		for x := 0; x < boxW; x++ {
+			if occ[y*boxW+x] {
+				continue
+			}
+			isInterior := x < rowEnd[y]
+			if !horizontal {
+				isInterior = y < colEnd[x] || x < rowEnd[y]
+			}
+			if !isInterior {
+				continue
+			}
+			interiorHoles++
+			fits2x2 := false
+			for sy := y - 1; sy <= y && !fits2x2; sy++ {
+				for sx := x - 1; sx <= x && !fits2x2; sx++ {
+					if isEmpty(sx, sy) && isEmpty(sx+1, sy) && isEmpty(sx, sy+1) && isEmpty(sx+1, sy+1) {
+						fits2x2 = true
+					}
+				}
+			}
+			if !fits2x2 {
+				oddSliverHoles++
+			}
+		}
+	}
+
+	raggedEdge := 0
+	if horizontal {
+		for y := 0; y < boxH; y++ {
+			raggedEdge += maxX - rowEnd[y]
+		}
+	} else {
+		for x := 0; x < boxW; x++ {
+			raggedEdge += maxY - colEnd[x]
+		}
+	}
+
+	return span*1000 + interiorHoles*80 + oddSliverHoles*120 + raggedEdge*10
+}
+
+// LayoutCompactScore returns the pure geometric compactness score of the packed
+// layout (lower is better).
+func LayoutCompactScore(items []Item, g Grid, phone bool) int {
+	cols := g.Cols
+	if cols < 1 {
+		cols = 1
+	}
+	cur := Pack(items, g, phone)
+	rects := make([]rect, len(cur))
+	for i, p := range cur {
+		rects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+	}
+	return scoreRects(rects, cols, g.BandRows)
+}
+
+func itemDims(it Item, cols, bandRows int, phone bool) (int, int) {
+	w, h := Dims(it.Size, phone)
+	if w > cols {
+		w = cols
+	}
+	if bandRows > 0 && h > bandRows {
+		h = bandRows
+	}
+	return w, h
+}
+
+func buildEvenIconCandidate(visualOrder []int, items []Item, cols, bandRows int, phone bool) []int {
+	n := len(visualOrder)
+	used := make([]bool, n)
+	out := make([]int, 0, n)
+	isIcon := func(pos int) bool {
+		it := items[visualOrder[pos]]
+		if it.Kind == KindSpacer {
+			return false
+		}
+		w, h := itemDims(it, cols, bandRows, phone)
+		return w == 1 && h == 1
+	}
+
+	p := 0
+	for p < n {
+		if used[p] {
+			p++
+			continue
+		}
+		if !isIcon(p) {
+			used[p] = true
+			out = append(out, visualOrder[p])
+			p++
+			continue
+		}
+
+		iconPositions := []int{p}
+		scanned := 0
+		for q := p + 1; q < n && scanned < compactLookahead && len(iconPositions) < 4; q++ {
+			if used[q] {
+				continue
+			}
+			scanned++
+			if isIcon(q) {
+				iconPositions = append(iconPositions, q)
+			}
+		}
+
+		if len(iconPositions) >= 2 {
+			takeCount := 2
+			if len(iconPositions) >= 4 {
+				takeCount = 4
+			}
+			for k := 0; k < takeCount; k++ {
+				idx := iconPositions[k]
+				used[idx] = true
+				out = append(out, visualOrder[idx])
+			}
+			continue
+		}
+
+		nextPos := -1
+		for q := p + 1; q < n; q++ {
+			if !used[q] {
+				nextPos = q
+				break
+			}
+		}
+		if nextPos >= 0 && items[visualOrder[nextPos]].Kind != KindSpacer && !isIcon(nextPos) {
+			used[nextPos] = true
+			out = append(out, visualOrder[nextPos])
+			continue
+		}
+
+		used[p] = true
+		out = append(out, visualOrder[p])
+		p++
+	}
+	return out
+}
+
+func buildLocalAreaCandidate(visualOrder []int, items []Item, cols, bandRows int, phone bool) []int {
+	out := make([]int, 0, len(visualOrder))
+	for start := 0; start < len(visualOrder); start += compactLookahead {
+		end := min(start+compactLookahead, len(visualOrder))
+		chunk := make([]int, end-start)
+		copy(chunk, visualOrder[start:end])
+		sort.SliceStable(chunk, func(a, b int) bool {
+			wa, ha := itemDims(items[chunk[a]], cols, bandRows, phone)
+			wb, hb := itemDims(items[chunk[b]], cols, bandRows, phone)
+			if wa*ha != wb*hb {
+				return wa*ha > wb*hb
+			}
+			return ha > hb
+		})
+		out = append(out, chunk...)
+	}
+	return out
+}
+
+func packBestFitCandidate(orderIndices []int, items []Item, g Grid, phone bool) ([]Item, []rect) {
+	cols := g.Cols
+	if cols < 1 {
+		cols = 1
+	}
+	bandRows := g.BandRows
+	horizontal := bandRows > 0
+
+	type remEntry struct {
+		origIdx int
+		w, h    int
+	}
+	rem := make([]remEntry, len(orderIndices))
+	for i, origIdx := range orderIndices {
+		w, h := itemDims(items[origIdx], cols, bandRows, phone)
+		rem[i] = remEntry{origIdx: origIdx, w: w, h: h}
+	}
+
+	type cell struct{ x, y int }
+	occupied := make(map[cell]bool, len(items)*4)
+	type placedEntry struct {
+		origIdx int
+		r       rect
+	}
+	placed := make([]placedEntry, 0, len(items))
+
+	fits := func(x, y, w, h int) bool {
+		if horizontal {
+			if y+h > bandRows {
+				return false
+			}
+		} else {
+			if x+w > cols {
+				return false
+			}
+		}
+		for dy := 0; dy < h; dy++ {
+			for dx := 0; dx < w; dx++ {
+				if occupied[cell{x + dx, y + dy}] {
+					return false
+				}
+			}
+		}
+		return true
+	}
+
+	for len(rem) > 0 {
+		winLen := min(compactLookahead, len(rem))
+		cx, cy := 0, 0
+		foundCell := false
+		if horizontal {
+			for x := 0; !foundCell; x++ {
+				for y := 0; y < bandRows; y++ {
+					if occupied[cell{x, y}] {
+						continue
+					}
+					for i := 0; i < winLen; i++ {
+						if fits(x, y, rem[i].w, rem[i].h) {
+							cx, cy = x, y
+							foundCell = true
+							break
+						}
+					}
+					if foundCell {
+						break
+					}
+				}
+			}
+		} else {
+			for y := 0; !foundCell; y++ {
+				for x := 0; x < cols; x++ {
+					if occupied[cell{x, y}] {
+						continue
+					}
+					for i := 0; i < winLen; i++ {
+						if fits(x, y, rem[i].w, rem[i].h) {
+							cx, cy = x, y
+							foundCell = true
+							break
+						}
+					}
+					if foundCell {
+						break
+					}
+				}
+			}
+		}
+
+		maxAvailW := cols - cx
+		if horizontal {
+			maxAvailW = 6
+		}
+		maxAvailH := 4
+		if horizontal {
+			maxAvailH = bandRows - cy
+		}
+		availW := 0
+		for availW < maxAvailW && !occupied[cell{cx + availW, cy}] {
+			availW++
+		}
+		availH := 0
+		for availH < maxAvailH && !occupied[cell{cx, cy + availH}] {
+			availH++
+		}
+
+		bestI := -1
+		bestFitScore := -1 << 30
+		for i := 0; i < winLen; i++ {
+			w, h := rem[i].w, rem[i].h
+			if !fits(cx, cy, w, h) {
+				continue
+			}
+			s := 0
+			crossExact := w == availW
+			if horizontal {
+				crossExact = h == availH
+			}
+			if crossExact {
+				s += 40
+			}
+			if w == availW && h == availH {
+				s += 30
+			}
+			if w > 1 || h > 1 {
+				if cx%2 == 0 && cy%2 == 0 {
+					s += 20
+				}
+			} else {
+				if cx%2 == 1 || cy%2 == 1 || availW == 1 || availH == 1 {
+					s += 25
+				}
+			}
+			crossRemEven := (availW-w)%2 == 0
+			if horizontal {
+				crossRemEven = (availH-h)%2 == 0
+			}
+			if crossRemEven {
+				s += 15
+			}
+			s += w*h*2 - i*3
+			if s > bestFitScore {
+				bestFitScore = s
+				bestI = i
+			}
+		}
+
+		chosen := rem[bestI]
+		rem = append(rem[:bestI], rem[bestI+1:]...)
+		for dy := 0; dy < chosen.h; dy++ {
+			for dx := 0; dx < chosen.w; dx++ {
+				occupied[cell{cx + dx, cy + dy}] = true
+			}
+		}
+		placed = append(placed, placedEntry{
+			origIdx: chosen.origIdx,
+			r:       rect{x: cx, y: cy, w: chosen.w, h: chosen.h},
+		})
+	}
+
+	if horizontal {
+		rects := make([]rect, len(placed))
+		order := make([]int, len(placed))
+		for i, p := range placed {
+			rects[i] = p.r
+			order[i] = i
+		}
+		compact2DGravity(rects)
+		sort.SliceStable(order, func(a, b int) bool {
+			ra, rb := rects[order[a]], rects[order[b]]
+			if ra.y != rb.y {
+				return ra.y < rb.y
+			}
+			if ra.x != rb.x {
+				return ra.x < rb.x
+			}
+			return placed[order[a]].origIdx < placed[order[b]].origIdx
+		})
+		outItems := make([]Item, len(placed))
+		outRects := make([]rect, len(placed))
+		for i, idx := range order {
+			it := items[placed[idx].origIdx]
+			it.X = IntPtr(rects[idx].x)
+			it.Y = IntPtr(rects[idx].y)
+			outItems[i] = it
+			outRects[i] = rects[idx]
+		}
+		return outItems, outRects
+	}
+
+	sort.SliceStable(placed, func(a, b int) bool {
+		ra, rb := placed[a].r, placed[b].r
+		if ra.y != rb.y {
+			return ra.y < rb.y
+		}
+		if ra.x != rb.x {
+			return ra.x < rb.x
+		}
+		return placed[a].origIdx < placed[b].origIdx
+	})
+	outItems := make([]Item, len(placed))
+	for i, p := range placed {
+		it := items[p.origIdx]
+		it.X, it.Y = nil, nil
+		outItems[i] = it
+	}
+	verifiedPack := Pack(outItems, g, phone)
+	outRects := make([]rect, len(verifiedPack))
+	for i, p := range verifiedPack {
+		outRects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+	}
+	return outItems, outRects
+}
+
+// CompactFill runs conservative shape-preserving compaction (CompactGentle).
+// The boolean reports whether any block moved visually.
 func CompactFill(items []Item, g Grid, phone bool) ([]Item, bool) {
+	return CompactFillMode(items, g, phone, CompactGentle)
+}
+
+// CompactFillMode runs one-click compaction in CompactGentle or CompactTight
+// mode. The boolean reports whether any block moved (and in tight mode,
+// strictly improved the geometric compactness score).
+func CompactFillMode(items []Item, g Grid, phone bool, mode string) ([]Item, bool) {
 	if len(items) == 0 {
 		return clone(items), false
 	}
@@ -594,26 +1088,111 @@ func CompactFill(items []Item, g Grid, phone bool) ([]Item, bool) {
 	if cols < 1 {
 		cols = 1
 	}
+	bandRows := g.BandRows
 	cur := Pack(items, g, phone)
-	order := make([]int, len(items))
-	for i := range order {
-		order[i] = i
+
+	if mode != CompactTight {
+		if bandRows == 0 {
+			if !HasPinnedCoords(items) {
+				return clone(items), false
+			}
+			order := make([]int, len(items))
+			for i := range order {
+				order[i] = i
+			}
+			sort.SliceStable(order, func(a, b int) bool {
+				pa, pb := cur[order[a]], cur[order[b]]
+				if pa.Y != pb.Y {
+					return pa.Y < pb.Y
+				}
+				if pa.X != pb.X {
+					return pa.X < pb.X
+				}
+				return order[a] < order[b]
+			})
+			next := make([]Item, len(items))
+			for i, idx := range order {
+				it := items[idx]
+				it.X, it.Y = nil, nil
+				next[i] = it
+			}
+			nextPack := Pack(next, g, phone)
+			beforeByKey := make(map[string]Placement, len(cur))
+			for _, p := range cur {
+				beforeByKey[p.Key] = p
+			}
+			moved := false
+			for _, p := range nextPack {
+				prev, ok := beforeByKey[p.Key]
+				if !ok || prev.X != p.X || prev.Y != p.Y {
+					moved = true
+					break
+				}
+			}
+			if !moved {
+				return clone(items), false
+			}
+			return next, true
+		}
+
+		rects := make([]rect, len(cur))
+		order := make([]int, len(cur))
+		for i, p := range cur {
+			rects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+			order[i] = i
+		}
+		compact2DGravity(rects)
+		moved := false
+		for i, r := range rects {
+			if r.x != cur[i].X || r.y != cur[i].Y {
+				moved = true
+				break
+			}
+		}
+		if !moved {
+			return clone(items), false
+		}
+		sort.SliceStable(order, func(a, b int) bool {
+			ra, rb := rects[order[a]], rects[order[b]]
+			if ra.y != rb.y {
+				return ra.y < rb.y
+			}
+			if ra.x != rb.x {
+				return ra.x < rb.x
+			}
+			return order[a] < order[b]
+		})
+		out := make([]Item, len(items))
+		for i, idx := range order {
+			it := items[idx]
+			it.X = IntPtr(rects[idx].x)
+			it.Y = IntPtr(rects[idx].y)
+			out[i] = it
+		}
+		return out, true
 	}
-	sort.SliceStable(order, func(a, b int) bool {
-		pa, pb := cur[order[a]], cur[order[b]]
-		if g.BandRows > 0 {
-			ba, bb := pa.X/cols, pb.X/cols
-			if ba != bb {
-				return ba < bb
+
+	// CompactTight
+	origByKey := make(map[string]Placement, len(cur))
+	curRects := make([]rect, len(cur))
+	visualOrder := make([]int, len(cur))
+	for i, p := range cur {
+		origByKey[p.Key] = p
+		curRects[i] = rect{x: p.X, y: p.Y, w: p.W, h: p.H}
+		visualOrder[i] = i
+	}
+	baseGeo := scoreRects(curRects, cols, bandRows)
+
+	sort.SliceStable(visualOrder, func(a, b int) bool {
+		pa, pb := cur[visualOrder[a]], cur[visualOrder[b]]
+		if bandRows > 0 {
+			if pa.X != pb.X {
+				return pa.X < pb.X
 			}
 			if pa.Y != pb.Y {
 				return pa.Y < pb.Y
 			}
-			xa, xb := pa.X%cols, pb.X%cols
-			if xa != xb {
-				return xa < xb
-			}
-			return order[a] < order[b]
+			return visualOrder[a] < visualOrder[b]
 		}
 		if pa.Y != pb.Y {
 			return pa.Y < pb.Y
@@ -621,31 +1200,50 @@ func CompactFill(items []Item, g Grid, phone bool) ([]Item, bool) {
 		if pa.X != pb.X {
 			return pa.X < pb.X
 		}
-		return order[a] < order[b]
+		return visualOrder[a] < visualOrder[b]
 	})
-	next := make([]Item, len(items))
-	for i, idx := range order {
-		it := items[idx]
-		it.X, it.Y = nil, nil
-		next[i] = it
+
+	candidatesOrder := [][]int{
+		visualOrder,
+		buildEvenIconCandidate(visualOrder, items, cols, bandRows, phone),
+		buildLocalAreaCandidate(visualOrder, items, cols, bandRows, phone),
 	}
-	nextPack := Pack(next, g, phone)
-	beforeByKey := make(map[string]Placement, len(cur))
-	for _, p := range cur {
-		beforeByKey[p.Key] = p
-	}
-	moved := false
-	for _, p := range nextPack {
-		prev, ok := beforeByKey[p.Key]
-		if !ok || prev.X != p.X || prev.Y != p.Y {
-			moved = true
-			break
+
+	var bestItems []Item
+	bestGeo := baseGeo
+	bestDisp := 1 << 30
+
+	for _, candOrder := range candidatesOrder {
+		candItems, candRects := packBestFitCandidate(candOrder, items, g, phone)
+		candGeo := scoreRects(candRects, cols, bandRows)
+		if candGeo >= baseGeo {
+			continue
+		}
+		disp := 0
+		for i, it := range candItems {
+			if prev, ok := origByKey[it.Key]; ok {
+				dx := candRects[i].x - prev.X
+				if dx < 0 {
+					dx = -dx
+				}
+				dy := candRects[i].y - prev.Y
+				if dy < 0 {
+					dy = -dy
+				}
+				disp += dx + dy
+			}
+		}
+		if candGeo < bestGeo || (candGeo == bestGeo && disp < bestDisp) {
+			bestGeo = candGeo
+			bestDisp = disp
+			bestItems = candItems
 		}
 	}
-	if !moved {
+
+	if bestItems == nil {
 		return clone(items), false
 	}
-	return next, true
+	return bestItems, true
 }
 
 // Arrange reorders a layout. names maps app id to display name and is only read

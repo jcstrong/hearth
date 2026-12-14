@@ -763,9 +763,20 @@ describe('edit session runtime', () => {
       ],
     )
 
-    // compactBoard closes blank rows as one undo step; calling again when already compact toasts without pushing undo.
+    // compactBoard closes blank rows with explicit (x, y) and offers 深度拼紧 when tighter packing exists;
+    // once tight-packed, calling compactBoard again toasts without pushing undo.
     compactBoard()
-    assert.ok(getState().edit!.draft.items.every((it) => it.x === undefined && it.y === undefined))
+    assert.deepEqual(
+      getState().edit!.draft.items.map((it) => [it.key.replace('app:', ''), it.x, it.y]),
+      [
+        ['a', 0, 0],
+        ['b', 1, 0],
+        ['c', 0, 1],
+      ],
+    )
+    assert.equal(getState().ui.toast?.actionLabel, '深度拼紧')
+    getState().ui.toast?.onAction?.()
+    assert.equal(getState().ui.toast?.message, '已深度拼紧布局')
     const canUndoBeforeNoop = getSession().canUndo
     const draftAfterCompact = getState().edit!.draft
     compactBoard()
@@ -773,6 +784,27 @@ describe('edit session runtime', () => {
     assert.equal(getState().edit!.draft, draftAfterCompact)
     assert.equal(getSession().canUndo, canUndoBeforeNoop)
     undo()
+    undo()
     assert.equal(getState().edit!.draft.items[2].y, 4)
+  })
+
+  test('compactBoard offers 深度拼紧 toast action when tight mode improves compactness', () => {
+    setState({
+      layout: {
+        ...layout(1),
+        items: [at('xl', 0, 0, 'xl'), at('l1', 6, 0, 'l'), at('m1', 10, 0, 'm'), at('s1', 14, 0, 's')],
+      },
+    })
+    enterEdit()
+
+    compactBoard()
+    const toast = getState().ui.toast
+    assert.equal(toast?.message, '已无空隙可收')
+    assert.equal(toast?.actionLabel, '深度拼紧')
+    toast?.onAction?.()
+    assert.equal(getState().ui.toast?.message, '已深度拼紧布局')
+    assert.equal(getSession().canUndo, true)
+    undo()
+    assert.equal(getState().edit!.draft.items[2].x, 10)
   })
 })

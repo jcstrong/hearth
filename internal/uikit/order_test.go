@@ -321,3 +321,87 @@ func TestPlaceCompactHorizontalAndCompaction(t *testing.T) {
 		t.Fatalf("NormalizeVerticalFlow = %+v", norm)
 	}
 }
+
+func TestCompactFillGentleAndTight(t *testing.T) {
+	hGrid := Grid{Cols: 12, BandRows: 6}
+	vGrid := Grid{Cols: 12, BandRows: 0}
+
+	// 1. Horizontal gentle 2D gravity: closes gaps without crossing 12-col virtual band cut, idempotent.
+	hGapped := []Item{
+		pinnedItem("a", SizeL, 1, 1),
+		pinnedItem("b", SizeM, 10, 2),
+		pinnedItem("c", SizeS, 15, 4),
+	}
+	hGentle, changed := CompactFillMode(hGapped, hGrid, false, CompactGentle)
+	if !changed || *hGentle[0].X != 0 || *hGentle[0].Y != 0 || *hGentle[1].X != 4 || *hGentle[1].Y != 0 || *hGentle[2].X != 4 || *hGentle[2].Y != 2 {
+		t.Fatalf("gentle = %v, %+v", changed, hGentle)
+	}
+	if _, again := CompactFillMode(hGentle, hGrid, false, CompactGentle); again {
+		t.Fatalf("second gentle CompactFillMode should be unchanged")
+	}
+
+	// 2. Vertical tight Best-Fit: reorders [s, l, m, xl] so xl doesn't wrap to y=4 (maxY 8 -> 6).
+	vGap := []Item{
+		{Key: "app:s", Kind: KindApp, AppID: "s", Size: SizeS},
+		{Key: "app:l", Kind: KindApp, AppID: "l", Size: SizeL},
+		{Key: "app:m", Kind: KindApp, AppID: "m", Size: SizeM},
+		{Key: "app:xl", Kind: KindApp, AppID: "xl", Size: SizeXL},
+	}
+	if _, ch := CompactFillMode(vGap, vGrid, false, CompactGentle); ch {
+		t.Fatalf("unpinned vertical gentle should report unchanged")
+	}
+	vTight, ch := CompactFillMode(vGap, vGrid, false, CompactTight)
+	if !ch || HasPinnedCoords(vTight) {
+		t.Fatalf("vTight = %v, pinned=%v", ch, HasPinnedCoords(vTight))
+	}
+	if LayoutCompactScore(vTight, vGrid, false) >= LayoutCompactScore(vGap, vGrid, false) {
+		t.Fatalf("vTight did not improve score: %d vs %d", LayoutCompactScore(vTight, vGrid, false), LayoutCompactScore(vGap, vGrid, false))
+	}
+	if _, again := CompactFillMode(vTight, vGrid, false, CompactTight); again {
+		t.Fatalf("second tight CompactFillMode should be unchanged")
+	}
+
+	// 3. Lone 1x1 icon before widgets: tight mode defers lone icon so widgets stay even-aligned.
+	loneIcon := []Item{
+		{Key: "app:i1", Kind: KindApp, AppID: "i1", Size: SizeIcon},
+		{Key: "app:w1", Kind: KindApp, AppID: "w1", Size: SizeXL},
+		{Key: "app:w2", Kind: KindApp, AppID: "w2", Size: SizeXL},
+		{Key: "app:i2", Kind: KindApp, AppID: "i2", Size: SizeIcon},
+	}
+	loneTight, ch := CompactFillMode(loneIcon, vGrid, false, CompactTight)
+	if !ch || LayoutCompactScore(loneTight, vGrid, false) >= LayoutCompactScore(loneIcon, vGrid, false) {
+		t.Fatalf("loneTight = %v, score %d vs %d", ch, LayoutCompactScore(loneTight, vGrid, false), LayoutCompactScore(loneIcon, vGrid, false))
+	}
+	if _, again := CompactFillMode(loneTight, vGrid, false, CompactTight); again {
+		t.Fatalf("second loneTight should be unchanged")
+	}
+
+	// 4. Horizontal tight continuous canvas across column 12.
+	hAcross12 := []Item{
+		pinnedItem("xl", SizeXL, 0, 0),
+		pinnedItem("l1", SizeL, 6, 0),
+		pinnedItem("m1", SizeM, 10, 0),
+		pinnedItem("s1", SizeS, 14, 0),
+	}
+	hTight, ch := CompactFillMode(hAcross12, hGrid, false, CompactTight)
+	if !ch || LayoutCompactScore(hTight, hGrid, false) >= LayoutCompactScore(hAcross12, hGrid, false) {
+		t.Fatalf("hTight = %v, score %d vs %d", ch, LayoutCompactScore(hTight, hGrid, false), LayoutCompactScore(hAcross12, hGrid, false))
+	}
+	if _, again := CompactFillMode(hTight, hGrid, false, CompactTight); again {
+		t.Fatalf("second hTight should be unchanged")
+	}
+
+	// 5. Spacers preserved.
+	withSpacer := []Item{
+		pinnedItem("a", SizeM, 2, 0),
+		{Key: "spacer:1", Kind: KindSpacer, Size: SizeS, X: IntPtr(8), Y: IntPtr(2)},
+		pinnedItem("b", SizeL, 12, 0),
+	}
+	spGentle, ch := CompactFillMode(withSpacer, hGrid, false, CompactGentle)
+	if !ch || indexOf(spGentle, "spacer:1") < 0 {
+		t.Fatalf("spGentle lost spacer or did not change: %v", ch)
+	}
+	if spTight, chT := CompactFillMode(withSpacer, hGrid, false, CompactTight); chT && indexOf(spTight, "spacer:1") < 0 {
+		t.Fatalf("spTight lost spacer")
+	}
+}

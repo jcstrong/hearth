@@ -12,6 +12,7 @@ import {
   insertIndexAt,
   insertRightHorizontal,
   instanceKey,
+  layoutCompactScore,
   move,
   newSpacerKey,
   normalizeVerticalFlow,
@@ -419,11 +420,17 @@ test('compactLeft, removeCompact, resizeSafe, normalizeVerticalFlow, compactFill
   assert.deepEqual(keys(norm), ['app:top', 'app:mid', 'app:bottom'])
   assert.ok(norm.every((it) => it.x === undefined && it.y === undefined))
 
-  // compactFill closes blank rows and returns null once already compact.
+  // compactFill closes blank rows with explicit (x, y) in horizontal mode and returns null once already compact.
   const filled = compactFill(gapped, hGrid, false)
   assert.ok(filled)
-  assert.deepEqual(keys(filled), ['app:a', 'app:b', 'app:c'])
-  assert.ok(filled.every((it) => it.x === undefined && it.y === undefined))
+  assert.deepEqual(
+    filled.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:b', 4, 0],
+      ['app:c', 0, 2],
+    ],
+  )
   assert.equal(compactFill(filled, hGrid, false), null)
 
   // nudge in horizontal flow: right/left swap with neighbor, down/up change row.
@@ -462,4 +469,80 @@ test('compactLeft, removeCompact, resizeSafe, normalizeVerticalFlow, compactFill
   const nV = nudge(legacyV, 'app:mid', 'left', vGrid, true)
   assert.ok(nV)
   assert.deepEqual(keys(nV), ['app:mid', 'app:top', 'app:bottom'])
+})
+
+test('compactFill gentle and tight modes', () => {
+  const hGrid: Grid = { cols: 12, band_rows: 6 }
+  const vGrid: Grid = { cols: 12, band_rows: 0 }
+
+  // 1. Horizontal gentle 2D gravity: closes gaps without crossing 12-col virtual band cut, idempotent.
+  const hGapped: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'l', x: 1, y: 1 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'm', x: 10, y: 2 },
+    { key: 'app:c', kind: 'app', app_id: 'c', size: 's', x: 15, y: 4 },
+  ]
+  const hGentle = compactFill(hGapped, hGrid, false, 'gentle')
+  assert.ok(hGentle)
+  assert.deepEqual(
+    hGentle.map((it) => [it.key, it.x, it.y]),
+    [
+      ['app:a', 0, 0],
+      ['app:b', 4, 0],
+      ['app:c', 4, 2],
+    ],
+  )
+  assert.equal(compactFill(hGentle, hGrid, false, 'gentle'), null)
+
+  // 2. Vertical tight Best-Fit: reorders [s, l, m, xl] so xl doesn't wrap to y=4 (maxY 8 -> 6),
+  //    strictly lowers layoutCompactScore, keeps unpinned, and is idempotent.
+  const vGap: LayoutItem[] = [
+    { key: 'app:s', kind: 'app', app_id: 's', size: 's' },
+    { key: 'app:l', kind: 'app', app_id: 'l', size: 'l' },
+    { key: 'app:m', kind: 'app', app_id: 'm', size: 'm' },
+    { key: 'app:xl', kind: 'app', app_id: 'xl', size: 'xl' },
+  ]
+  assert.equal(compactFill(vGap, vGrid, false, 'gentle'), null)
+  const vTight = compactFill(vGap, vGrid, false, 'tight')
+  assert.ok(vTight)
+  assert.ok(vTight.every((it) => it.x === undefined && it.y === undefined))
+  assert.ok(layoutCompactScore(vTight, vGrid, false) < layoutCompactScore(vGap, vGrid, false))
+  assert.equal(compactFill(vTight, vGrid, false, 'tight'), null)
+
+  // 3. Lone 1x1 icon before widgets: tight mode defers lone icon so widgets stay even-aligned.
+  const loneIcon: LayoutItem[] = [
+    { key: 'app:i1', kind: 'app', app_id: 'i1', size: 'icon' },
+    { key: 'app:w1', kind: 'app', app_id: 'w1', size: 'xl' },
+    { key: 'app:w2', kind: 'app', app_id: 'w2', size: 'xl' },
+    { key: 'app:i2', kind: 'app', app_id: 'i2', size: 'icon' },
+  ]
+  const loneTight = compactFill(loneIcon, vGrid, false, 'tight')
+  assert.ok(loneTight)
+  assert.ok(layoutCompactScore(loneTight, vGrid, false) < layoutCompactScore(loneIcon, vGrid, false))
+  assert.equal(compactFill(loneTight, vGrid, false, 'tight'), null)
+
+  // 4. Horizontal tight continuous canvas: no 12-col band break; improves score across col 12.
+  const hAcross12: LayoutItem[] = [
+    { key: 'app:xl', kind: 'app', app_id: 'xl', size: 'xl', x: 0, y: 0 },
+    { key: 'app:l1', kind: 'app', app_id: 'l1', size: 'l', x: 6, y: 0 },
+    { key: 'app:m1', kind: 'app', app_id: 'm1', size: 'm', x: 10, y: 0 },
+    { key: 'app:s1', kind: 'app', app_id: 's1', size: 's', x: 14, y: 0 },
+  ]
+  const hTight = compactFill(hAcross12, hGrid, false, 'tight')
+  assert.ok(hTight)
+  assert.ok(layoutCompactScore(hTight, hGrid, false) < layoutCompactScore(hAcross12, hGrid, false))
+  assert.equal(compactFill(hTight, hGrid, false, 'tight'), null)
+
+  // 5. Spacers are preserved in both gentle and tight modes.
+  const withSpacer: LayoutItem[] = [
+    { key: 'app:a', kind: 'app', app_id: 'a', size: 'm', x: 2, y: 0 },
+    { key: 'spacer:1', kind: 'spacer', size: 's', x: 8, y: 2 },
+    { key: 'app:b', kind: 'app', app_id: 'b', size: 'l', x: 12, y: 0 },
+  ]
+  const spGentle = compactFill(withSpacer, hGrid, false, 'gentle')
+  assert.ok(spGentle)
+  assert.ok(spGentle.some((it) => it.key === 'spacer:1'))
+  const spTight = compactFill(withSpacer, hGrid, false, 'tight')
+  if (spTight) {
+    assert.ok(spTight.some((it) => it.key === 'spacer:1'))
+  }
 })

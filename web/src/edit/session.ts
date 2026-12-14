@@ -5,6 +5,7 @@ import {
   hasPinnedCoords,
   insertRightHorizontal,
   instanceKey,
+  layoutCompactScore,
   newSpacerKey,
   normalizeVerticalFlow,
   removeCompact,
@@ -702,17 +703,49 @@ export function resizeBlock(key: string, size: Size): void {
   }))
 }
 
-/** One-click compaction (工具栏「补空」): packs items densely in current visual reading order. */
+/** One-click compaction (工具栏「补空」): defaults to shape-preserving compaction,
+ *  offering a Toast 「深度拼紧」 action when tight packing yields a strictly
+ *  better geometric score. */
 export function compactBoard(): void {
   const { edit, layout } = getState()
   if (!edit || !layout || session.saving || session.dialog) return
-  const next = compactFill(edit.draft.items, boardGrid(layout), layout.device === 'phone')
-  if (!next) {
-    showToast('布局已经很紧凑了')
+  const grid = boardGrid(layout)
+  const phone = layout.device === 'phone'
+  const gentle = compactFill(edit.draft.items, grid, phone, 'gentle')
+  const afterGentle = gentle ?? edit.draft.items
+  const tight = compactFill(afterGentle, grid, phone, 'tight')
+  const hasTight =
+    tight !== null && layoutCompactScore(tight, grid, phone) < layoutCompactScore(afterGentle, grid, phone)
+  const expectedAfterGentle = { ...edit.draft, items: afterGentle }
+
+  const applyTight = (): void => {
+    const { edit: curEdit, layout: curLayout } = getState()
+    if (!curEdit || !curLayout || session.saving || session.dialog) return
+    const nextTight = sameDraft(curEdit.draft, expectedAfterGentle)
+      ? tight
+      : compactFill(curEdit.draft.items, boardGrid(curLayout), curLayout.device === 'phone', 'tight')
+    if (!nextTight) {
+      showToast('布局已经很紧凑了')
+      return
+    }
+    updateDraft((d) => ({ ...d, items: nextTight }))
+    announce('已深度拼紧布局')
+    showToast('已深度拼紧布局')
+  }
+
+  if (gentle) {
+    updateDraft((d) => ({ ...d, items: gentle }))
+    announce('已补空整理布局')
+    if (hasTight) {
+      showToast('已收紧空隙', { actionLabel: '深度拼紧', timeout: UNDO_TOAST_MS, onAction: applyTight })
+    }
     return
   }
-  updateDraft((d) => ({ ...d, items: next }))
-  announce('已补空整理布局')
+  if (hasTight) {
+    showToast('已无空隙可收', { actionLabel: '深度拼紧', timeout: UNDO_TOAST_MS, onAction: applyTight })
+    return
+  }
+  showToast('布局已经很紧凑了')
 }
 
 export type LibraryEntry = { kind: 'app'; appId: string } | { kind: 'spacer'; size: Extract<Size, 'icon' | 's'> }
