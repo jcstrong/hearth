@@ -107,6 +107,10 @@ archive_ok() {
   echo "site-check: $OUT 里没有 install.sh、skill.md 或 docs/agent.md，它不是 site-snapshot.sh 做的快照" >&2
   exit 1
 }
+[ ! -e "$OUT/embed.go" ] || {
+  echo "site-check: $OUT 不应包含 embed.go" >&2
+  exit 1
+}
 
 same install.sh install.sh
 # The installer is fetched by curl, which does not look at the type; what
@@ -145,6 +149,7 @@ if [ "$WITH_FUNCTIONS" = functions ]; then
   fi
 fi
 
+expected 404 embed.go
 expected 404 no-such-page-check
 expected 200 ""
 

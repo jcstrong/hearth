@@ -295,6 +295,21 @@
   scroll-margin-top: 24px;
 }
 
+.doc-main a.doc-src {
+  margin-left: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--t3);
+  text-decoration-color: var(--line-2);
+  white-space: nowrap;
+}
+
+.doc-main a.doc-src:hover {
+  color: var(--t1);
+  text-decoration-color: var(--accent);
+}
+
 @media (max-width: 860px) {
   .doc-shell {
     grid-template-columns: 1fr;

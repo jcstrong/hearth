@@ -92,6 +92,7 @@
     color-scheme: dark;
   }
 }
+:root:not([data-scheme])[data-mode="dark"],
 :root[data-scheme="ink"][data-mode="dark"] {
   --canvas: #12100E;
   --card: #211F1C;
@@ -117,6 +118,7 @@
   --scrim: rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
+:root:not([data-scheme])[data-mode="night"],
 :root[data-scheme="ink"][data-mode="night"] {
   --canvas: #000000;
   --card: #110F0D;
@@ -488,14 +490,13 @@ img { max-width: 100%; }
 .nav a:hover { color: var(--t1); background: var(--card); }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 
-/* 亮 / 暗 / 夜间: each button is a 44px target; the thumb it shows is 38px (as tall as the pill looks). */
-.mode { position: relative; display: inline-flex; border-radius: 999px; background: var(--card-2); }
-.mode button { position: relative; height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; color: var(--t2); transition: color 0.15s ease; }
-.mode button::before { content: ""; position: absolute; inset: 3px 0; border-radius: 999px; transition: background-color 0.15s ease; }
-.mode button > span { position: relative; }
+/* 亮 / 暗 / 夜间: compact icon pill; each button keeps a 44px vertical hit area via ::after. */
+.mode { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); }
+.mode button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border-radius: 999px; color: var(--t2); transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+.mode button::after { content: ""; position: absolute; inset: -8px -2px; }
+.mode button svg { width: 15px; height: 15px; display: block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .mode button:hover { color: var(--t1); }
-.mode button[aria-pressed="true"] { color: var(--t1); }
-.mode button[aria-pressed="true"]::before { background: var(--card); box-shadow: var(--shadow); }
+.mode button[aria-pressed="true"] { background: var(--card); color: var(--t1); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 14.5px; font-weight: 500; color: var(--t1); background: var(--card); border: 1px solid var(--line-2); cursor: pointer; transition: background-color 0.15s ease, transform 0.12s ease; }
 .btn:hover { background: var(--card-2); }
@@ -587,7 +588,6 @@ h1 { font-size: clamp(32px, 2.4vw + 24px, 56px); line-height: 1.12; font-weight:
 .dot.warn { background: var(--warn-dot); }
 .dot.exited { background: var(--exited); }
 .rows li.unread .nt::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; position: relative; top: -1px; }
-.sub { font-size: 12px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* S 2×2 · an agent-made mini app: its name, the number, a status line, and where it came from */
 .tile.w-s { padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
 .s-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -660,13 +660,18 @@ h1 { font-size: clamp(32px, 2.4vw + 24px, 56px); line-height: 1.12; font-weight:
   .is-agent .w-head .w-time { display: none; }
 }
 
+.js .hero-screen .tile.icon { cursor: pointer; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (hover: hover) {
+  .js .hero-screen .tile.icon:hover { transform: translateY(-1px); }
+}
+
 /* 窄屏：主屏示意改用手机竖屏的 4 列布局（产品自己的规则），只留前 8 个图标 */
 @container (max-width: 640px) {
   .hero-screen .board { --cols: 4; }
   .hero-screen .w-xl { grid-column: span 4; grid-row: span 2; }
   .hero-screen .w-m, .hero-screen .w-s { grid-column: span 2; grid-row: span 2; }
   .hero-screen .w-xl .metrics { grid-template-columns: 1fr 1fr; }
-  .hero-screen a.tile.icon:nth-of-type(n+9) { display: none; }
+  .hero-screen .board > span.tile.icon:nth-of-type(n+9) { display: none; }
 }
 
 /* ---------- Under the board: what it is, the schemes to try, the hint ---------- */
@@ -741,11 +746,6 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
 .prompts { list-style: none; margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
 .prompts li { font-size: 15px; line-height: 1.6; color: var(--t1); display: flex; gap: 10px; align-items: baseline; }
 .prompts .who { font-family: var(--mono); font-size: 11.5px; color: var(--t3); flex: none; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--card-2); }
-.bounds { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
-.bounds > div { padding: 22px 32px 22px 0; border-bottom: 1px solid var(--line); }
-.bounds > div:nth-child(even) { padding-left: 32px; padding-right: 0; border-left: 1px solid var(--line); }
-.bounds dt { font-size: 14.5px; font-weight: 600; color: var(--t1); margin-bottom: 6px; }
-.bounds dd { font-size: 14.5px; color: var(--t2); line-height: 1.7; }
 
 /* changes */
 .changes { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
@@ -770,12 +770,13 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
 .path:first-child { margin-top: 0; }
 .path-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 0 4px; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--t1); }
 .path-no { font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; color: var(--t3); }
+.path-src { margin-left: auto; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--t3); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; white-space: nowrap; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
+.path-src:hover { color: var(--t1); text-decoration-color: var(--accent); }
 .path-note { margin-top: 4px; padding: 0 4px; font-size: 13.5px; line-height: 1.65; color: var(--t2); text-wrap: pretty; }
 /* The code and its copy button sit side by side, so nothing is ever covered */
 .code { display: flex; align-items: flex-start; gap: 8px; position: relative; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); margin-top: 16px; }
 .code pre { flex: 1; min-width: 0; padding: 14px 4px 14px 16px; overflow: auto; font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--t1); }
-.code.wrap pre { padding-right: 16px; white-space: pre-wrap; overflow-wrap: break-word; }
-.code .c { color: var(--t3); }
+.code.is-wrap pre { padding-right: 16px; white-space: pre-wrap; overflow-wrap: break-word; }
 /* 44px target, 28px pill */
 .copy { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 56px; min-height: 44px; margin: 4px 4px 0 0; padding: 0 12px; border-radius: 999px; font-size: 12px; color: var(--t2); transition: color 0.15s ease; }
 .copy::before { content: ""; position: absolute; inset: 8px 0; border-radius: 999px; background: var(--card-2); transition: background-color 0.15s ease; }
@@ -862,15 +863,16 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
   .sec { padding: 64px 0; }
 }
 @media (max-width: 720px) {
-  .nav { display: none; }
-  .top-row { gap: 12px; }
+  /* The nav stays, with the one link that leaves the page; the in-page link goes */
+  .nav .nav-opt { display: none; }
+  .nav a { padding: 0 8px; }
+  .top-row { gap: 10px; }
+  .top-right { gap: 8px; }
   .wrap { width: min(100% - 40px, 1120px); }
   .hero { padding: 24px 0 64px; }
   .hero-screen { margin-top: 44px; }
   .cap-hint { order: 2; }
   .schemes { order: 3; margin-left: 0; }
-  .bounds { grid-template-columns: 1fr; }
-  .bounds > div, .bounds > div:nth-child(even) { padding: 18px 0; border-left: 0; }
   .feats > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .devices { gap: 28px; }
   .device.ipad, .device.landscape { width: 100%; }
@@ -885,10 +887,16 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
   .screen-rail { --rail: 30px; gap: 6px; }
   .screen-rail .rail { width: 24px; }
 }
-/* A very narrow phone: the bar keeps the word GitHub only while it fits, the arrow always */
-@media (max-width: 360px) {
-  .top-right .btn-sm { padding: 0 12px; }
-  .top-right .btn-sm .gh { display: none; }
+/* A very narrow phone: the bar keeps the word GitHub for screen readers only, the arrow shows; 44px targets all */
+@media (max-width: 374px) {
+  .top-right .btn-sm { position: relative; padding: 0 12px; }
+  .top-right .btn-sm .gh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 340px) {
+  .wrap { width: min(100% - 28px, 1120px); }
+  .top-row { gap: 6px; }
+  .nav a { padding: 0 6px; }
+  .mode { border-color: transparent; background: none; padding: 0; }
 }
 /* No keyboard to be had (a touch screen): the keys are not named, and the hint says the other way out */
 @media (hover: none) {

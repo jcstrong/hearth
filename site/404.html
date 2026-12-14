@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
 <title>没有这个页面 — Hearth</title>
 <!--
   Cloudflare Pages answers any unknown address with the landing page and a
@@ -11,11 +14,62 @@
   handed out as if it were the installer. This file stands there as itself:
   it carries no stylesheet and no image, because on GitHub Pages it is shown
   under paths of any depth, where a relative address would not resolve.
+  The colours are the ink 纸墨 tokens of ../style.css for each mode, written
+  out here for the same reason; it follows the system, and the mode chosen on
+  the main pages when there is one.
 -->
+<script>
+(function () {
+  var m = '';
+  try { m = localStorage.getItem('hearth-mode'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') document.documentElement.setAttribute('data-mode', m);
+})();
+</script>
 <style>
-  body { margin: 0; padding: 12vh 24px; font: 16px/1.7 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  :root {
+    --canvas: #ECE9E5;
+    --t1: #211F1C;
+    --t2: #605D5A;
+    --t3: #82807C;
+    --accent: #23211E;
+    --line-2: rgba(37, 33, 27, 0.15);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-mode]) {
+      --canvas: #12100E;
+      --t1: #F1EEEA;
+      --t2: #ADAAA7;
+      --t3: #82807C;
+      --accent: #EAE7E3;
+      --line-2: rgba(255, 255, 255, 0.13);
+      color-scheme: dark;
+    }
+  }
+  :root[data-mode="dark"] {
+    --canvas: #12100E;
+    --t1: #F1EEEA;
+    --t2: #ADAAA7;
+    --t3: #82807C;
+    --accent: #EAE7E3;
+    --line-2: rgba(255, 255, 255, 0.13);
+    color-scheme: dark;
+  }
+  :root[data-mode="night"] {
+    --canvas: #000000;
+    --t1: #E7E4E0;
+    --t2: #A7A4A0;
+    --t3: #82807C;
+    --accent: #EAE7E3;
+    --line-2: rgba(255, 255, 255, 0.13);
+    color-scheme: dark;
+  }
+  html { background: var(--canvas); }
+  body { margin: 0; padding: 12vh 24px; background: var(--canvas); color: var(--t2); font: 16px/1.7 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
   main { max-width: 34em; }
-  h1 { font-size: 24px; line-height: 1.4; margin: 8px 0; }
+  h1 { font-size: 24px; line-height: 1.4; margin: 8px 0; color: var(--t1); }
+  a { color: var(--t1); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
 </style>
 </head>
 <body>

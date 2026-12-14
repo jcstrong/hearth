@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-scheme="ink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>快速开始 — Hearth 文档</title>
 <meta name="description" content="安装 Hearth、让它常驻，并在十分钟内摆好第一屏。">
+<link rel="canonical" href="https://gethearth.pages.dev/docs/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -31,14 +32,14 @@
       <span>Hearth</span>
     </a>
     <nav class="nav" aria-label="站点导航">
-      <a href="../#features">功能</a>
+      <a class="nav-opt" href="../#features">功能</a>
       <a href="./" aria-current="page">文档</a>
     </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="外观模式">
-        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
-        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
-        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="亮色模式" title="亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="暗色模式" title="暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="纯黑夜间模式" title="夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
       </div>
       <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
     </div>
@@ -77,7 +78,7 @@
     </ul>
 
     <h2 id="install">安装</h2>
-    <h3>方式一：交给 Agent 装（推荐）</h3>
+    <h3>方式一：交给 Agent 装（推荐）<a class="doc-src" href="../skill.md" target="_blank" rel="noopener">查看 skill.md <span aria-hidden="true">↗</span></a></h3>
     <p>把下面这句话发给 Claude Code、Codex 等你在用的 Agent。它会读完 Skill，判断是本机还是 SSH 远程，装好后顺便接上 MCP。</p>
     <div class="code">
       <pre id="skill-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
@@ -86,7 +87,7 @@ Skill 地址：https://gethearth.pages.dev/skill.md</code></pre>
     </div>
     <p>还没配免密登录时，Agent 会生成密钥、在 <code>~/.ssh/config</code> 里加一个 <code>Host hearth</code>，然后只给你一行 <code>ssh-copy-id</code> 在自己的终端执行。它不会向你要服务器密码，也不会调用 <code>sudo</code>。</p>
 
-    <h3>方式二：一行命令</h3>
+    <h3>方式二：一行命令<a class="doc-src" href="../install.sh" target="_blank" rel="noopener">查看 install.sh <span aria-hidden="true">↗</span></a></h3>
     <p>在 Linux 主机上，以普通用户执行：</p>
     <div class="code">
       <pre id="install-cmd"><code>curl -fsSL https://gethearth.pages.dev/install.sh | sh</code></pre>

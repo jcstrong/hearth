@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-scheme="ink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>发布小应用 — Hearth 文档</title>
 <meta name="description" content="把 Agent 写的静态页或本地服务发布到 Hearth：端口、地址、应用档案与密钥。">
+<link rel="canonical" href="https://gethearth.pages.dev/docs/apps.html">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -31,14 +32,14 @@
       <span>Hearth</span>
     </a>
     <nav class="nav" aria-label="站点导航">
-      <a href="../#features">功能</a>
+      <a class="nav-opt" href="../#features">功能</a>
       <a href="./" aria-current="page">文档</a>
     </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="外观模式">
-        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
-        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
-        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="亮色模式" title="亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="暗色模式" title="暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="纯黑夜间模式" title="夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
       </div>
       <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
     </div>

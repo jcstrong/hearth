@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-scheme="ink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hearth — AI 写的小工具，别再丢在临时端口上</title>
 <meta name="description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知；家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。开源，跑在 Linux 小主机上，单个二进制，无需 root。">
+<link rel="canonical" href="https://gethearth.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Hearth — AI 写的小工具，别再丢在临时端口上">
 <meta property="og:description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知。家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。">
@@ -38,14 +39,14 @@
       <span>Hearth</span>
     </a>
     <nav class="nav" aria-label="站点导航">
-      <a href="#features">功能</a>
+      <a class="nav-opt" href="#features">功能</a>
       <a href="docs/">文档</a>
     </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="外观模式">
-        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
-        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
-        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="亮色模式" title="亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="暗色模式" title="暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="纯黑夜间模式" title="夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
       </div>
       <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
     </div>
@@ -148,18 +149,18 @@
         </article>
 
         <!-- icon 1×1 × 12 -->
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></a>
-        <a class="tile icon" href="#screen" tabindex="-1" aria-hidden="true"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></a>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
+        <span class="tile icon"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
       </div>
     </div>
     <figcaption class="screen-cap">
@@ -377,8 +378,8 @@
     </div>
     <div class="sec-visual">
       <div class="path">
-        <div class="path-head"><span class="path-no">方式一</span><span>交给 Agent 装，顺便接好 MCP（推荐）</span></div>
-        <div class="code wrap">
+        <div class="path-head"><span class="path-no">方式一</span><span>交给 Agent 装，顺便接好 MCP（推荐）</span><a class="path-src" href="skill.md" target="_blank" rel="noopener">查看 skill.md <span aria-hidden="true">↗</span></a></div>
+        <div class="code is-wrap">
 <pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
 Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
           <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
@@ -387,7 +388,7 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
       </div>
 
       <div class="path">
-        <div class="path-head"><span class="path-no">方式二</span><span>在主机上执行一行命令</span></div>
+        <div class="path-head"><span class="path-no">方式二</span><span>在主机上执行一行命令</span><a class="path-src" href="install.sh" target="_blank" rel="noopener">查看 install.sh <span aria-hidden="true">↗</span></a></div>
         <div class="code">
 <pre><code>curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh</code></pre>
           <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>复制</span></button>
@@ -617,6 +618,7 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
     box.querySelector('.ql-name').textContent = nameOf(card);
     var icon = card.querySelector('.builtin');
     mini.className = icon && icon.classList.contains('glyph') ? 'ql-mini glyph' : 'ql-mini';
+    mini.removeAttribute('style');
     if (icon) {
       mini.innerHTML = icon.innerHTML;
       if (icon.getAttribute('style')) mini.setAttribute('style', icon.getAttribute('style'));
@@ -630,7 +632,13 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
     box.setAttribute('aria-label', '预览 ' + nameOf(card));
     cards.forEach(function (c) { c.setAttribute('aria-expanded', c === card ? 'true' : 'false'); });
 
-    /* It opens out of the card that was pressed */
+    /* Measure the resting box without any leftover transform, then start the open animation from the pressed card */
+    box.style.removeProperty('--dx');
+    box.style.removeProperty('--dy');
+    box.style.removeProperty('--sx');
+    box.style.removeProperty('--sy');
+    ql.style.animation = 'none';
+    box.style.animation = 'none';
     ql.hidden = false;
     var a = card.getBoundingClientRect();
     var b = box.getBoundingClientRect();
@@ -640,6 +648,9 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
       box.style.setProperty('--sx', clamp(a.width / b.width, 0.06, 1));
       box.style.setProperty('--sy', clamp(a.height / b.height, 0.06, 1));
     }
+    void box.offsetWidth;
+    ql.style.animation = '';
+    box.style.animation = '';
     lockScroll(true);
     box.focus({ preventScroll: true });
   }
@@ -648,14 +659,17 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
     if (ql.hidden || ql.classList.contains('is-closing')) return;
     ql.classList.add('is-closing');
     box.classList.add('is-closing');
-    lockScroll(false);
     var done = false;
-    function end() {
+    function end(e) {
+      if (e && e.target !== box) return;
       if (done) return;
       done = true;
       clearTimeout(closeTimer);
       box.removeEventListener('animationend', end);
       ql.hidden = true;
+      ql.classList.remove('is-closing');
+      box.classList.remove('is-closing');
+      lockScroll(false);
       if (opener) {
         opener.setAttribute('aria-expanded', 'false');
         opener.focus({ preventScroll: true });
@@ -673,6 +687,10 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
   }
   /* This page has no app behind the card: the button says what it does on the real one */
   function openApp() { showToast('示意：在 Hearth 里，这一步会在新标签页打开应用'); }
+
+  [].slice.call(document.querySelectorAll('.hero-screen .tile.icon')).forEach(function (tile) {
+    tile.addEventListener('click', openApp);
+  });
 
   cards.forEach(function (card) {
     card.classList.add('look');
