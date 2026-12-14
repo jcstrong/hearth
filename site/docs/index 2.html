@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速开始 — Hearth 文档</title>
+<meta name="description" content="安装 Hearth、让它常驻，并在十分钟内摆好第一屏。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="docs.css">
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="站点导航">
+      <a href="../#features">功能</a>
+      <a href="./" aria-current="page">文档</a>
+    </nav>
+    <div class="top-right">
+      <div class="mode" role="group" aria-label="外观模式">
+        <button type="button" data-set-mode="light" aria-pressed="false"><span>亮</span></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false"><span>暗</span></button>
+        <button type="button" data-set-mode="night" aria-pressed="false"><span>夜间</span></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="文档目录">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">开始</span>
+      <a href="./" aria-current="page">快速开始</a>
+      <span class="doc-nav-label">使用指南</span>
+      <a href="board.html">主屏与布局</a>
+      <a href="widgets.html">卡片与预览页</a>
+      <a href="apps.html">发布小应用</a>
+      <a href="notifications.html">通知</a>
+      <a href="network.html">远程访问</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">接入 Agent</a>
+      <a href="agent.md">Agent 手册（Markdown） <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">参考</span>
+      <a href="faq.html">安全、边界与常见问题</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">开始</p>
+    <h1>快速开始</h1>
+    <p class="doc-lede">装好 Hearth，让它常驻，然后摆好第一屏。整个过程大约十分钟。</p>
+
+    <h2 id="requirements">准备</h2>
+    <ul>
+      <li>一台 24 小时开机的 Linux 主机，<code>amd64</code> 或 <code>arm64</code>，有 <code>systemd --user</code>。</li>
+      <li>不需要 root，也不需要装 Go、Node 或 Docker。Hearth 是单个二进制，SQLite 和前端都编进去了。</li>
+      <li>可选：Tailscale（远程 HTTPS）、Docker（容器发现与状态）、Chrome 或 Chromium（Agent 做卡片时的渲染检查）。</li>
+    </ul>
+
+    <h2 id="install">安装</h2>
+    <h3>方式一：交给 Agent 装（推荐）</h3>
+    <p>把下面这句话发给 Claude Code、Codex 等你在用的 Agent。它会读完 Skill，判断是本机还是 SSH 远程，装好后顺便接上 MCP。</p>
+    <div class="code">
+      <pre id="skill-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
+Skill 地址：https://gethearth.pages.dev/skill.md</code></pre>
+      <button type="button" class="copy" data-copy-from="skill-prompt"><span>复制</span></button>
+    </div>
+    <p>还没配免密登录时，Agent 会生成密钥、在 <code>~/.ssh/config</code> 里加一个 <code>Host hearth</code>，然后只给你一行 <code>ssh-copy-id</code> 在自己的终端执行。它不会向你要服务器密码，也不会调用 <code>sudo</code>。</p>
+
+    <h3>方式二：一行命令</h3>
+    <p>在 Linux 主机上，以普通用户执行：</p>
+    <div class="code">
+      <pre id="install-cmd"><code>curl -fsSL https://gethearth.pages.dev/install.sh | sh</code></pre>
+      <button type="button" class="copy" data-copy-from="install-cmd"><span>复制</span></button>
+    </div>
+    <p>脚本会下载最新正式版并核对 <code>sha256</code>，把二进制放到 <code>~/.local/bin/hearth</code>，注册成 <code>systemd --user</code> 服务并启动。默认监听 <code>0.0.0.0:7700</code>，数据在 <code>~/.local/share/hearth</code>。</p>
+
+    <div class="doc-callout warn">
+      <b>只通过 SSH 管理的主机，多做一步</b>
+      <p>用户服务默认会在最后一个 SSH 会话退出时停止，开机也不会自启。安装结束时如果提示 <code>linger</code> 未开启，执行一次 <code>sudo loginctl enable-linger $USER</code>。</p>
+    </div>
+
+    <h2 id="first-screen">摆好第一屏</h2>
+    <p>在浏览器打开 <code>http://&lt;主机 IP&gt;:7700</code>。</p>
+    <ol>
+      <li><strong>添加服务</strong>：Hearth 启动十秒后会扫描一次本机。点「添加应用」，在「发现 · 端口」和「发现 · Docker」里把常用服务采纳上屏。详见 <a href="board.html">主屏与布局</a>。</li>
+      <li><strong>做一张卡片</strong>：右键一个服务 ›「复制给 Agent 的提示词」，补上你想看什么，发给 Agent。做好后选中卡片按空格，或在触屏上长按，打开预览页。详见 <a href="widgets.html">卡片与预览页</a>。</li>
+      <li><strong>发布一个小网页</strong>：在「添加应用」里点「让 Agent 创建」，把提示词发给 Agent。详见 <a href="apps.html">发布小应用</a>。</li>
+      <li><strong>放到手机上</strong>：iPhone、iPad 用 Safari 打开主屏，「分享 › 添加到主屏幕」。通知和远程访问见 <a href="notifications.html">通知</a> 与 <a href="network.html">远程访问</a>。</li>
+    </ol>
+
+    <div class="doc-callout warn">
+      <b>V0.1 没有登录和访问口令</b>
+      <p>能访问到端口的设备都有完整的控制权。请只在可信的局域网或 Tailscale 私网里使用，不要暴露到公网。详见 <a href="faq.html">安全、边界与常见问题</a>。</p>
+    </div>
+
+    <h2 id="doctor">自检</h2>
+    <p>哪里不对劲时，先跑一次自检。它会检查服务与 linger、通知出口、Tailscale、Docker、端口扫描等，并给出修复提示。</p>
+    <div class="code">
+      <pre id="doctor-cmd"><code>~/.local/bin/hearth doctor</code></pre>
+      <button type="button" class="copy" data-copy-from="doctor-cmd"><span>复制</span></button>
+    </div>
+
+    <h2 id="upgrade">升级与卸载</h2>
+    <ul>
+      <li><strong>升级</strong>：重新运行安装脚本。数据和设置都会保留。</li>
+      <li><strong>卸载</strong>：如果开过远程访问，先对相应应用执行 <code>hearth app unexpose &lt;id&gt;</code>，再执行 <code>~/.local/bin/hearth service uninstall</code>。数据目录 <code>~/.local/share/hearth</code> 和二进制默认保留，按需手动删除。</li>
+    </ul>
+    <nav class="doc-pager" aria-label="上一篇与下一篇">
+      <span></span>
+      <a class="pg next" href="board.html"><span>下一篇</span><b>主屏与布局</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>文档有误或说得不清楚，欢迎在 <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a> 告诉我们。</p>
+</footer>
+
+<script src="docs.js"></script>
+</body>
+</html>

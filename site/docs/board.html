@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>多端主屏与回溯 — Hearth 文档</title>
-<meta name="description" content="Hearth 多端主屏与历史回溯：五档卡片尺寸、四套设备独立布局、OKLCH 主题与纯黑夜间档、内置官方应用、500 条变更撤销与 10 份自动快照。">
+<title>主屏与布局 — Hearth 文档</title>
+<meta name="description" content="Hearth 主屏：本机服务发现、五种尺寸、四套多端布局、外观与撤销快照。">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -30,10 +30,8 @@
       <img src="../assets/logo.svg" width="22" height="22" alt="">
       <span>Hearth</span>
     </a>
-    <nav class="nav" aria-label="页面导航">
-      <a href="../#screen">主屏</a>
-      <a href="../#devices">多端</a>
-      <a href="../#agent">Agent</a>
+    <nav class="nav" aria-label="站点导航">
+      <a href="../#features">功能</a>
       <a href="./" aria-current="page">文档</a>
     </nav>
     <div class="top-right">
@@ -48,80 +46,95 @@
 </header>
 
 <main class="wrap doc-shell">
-  <aside class="doc-side" aria-label="文档导航">
+  <aside class="doc-side" aria-label="文档目录">
     <nav class="doc-nav">
-      <span class="doc-nav-label">起步</span>
+      <span class="doc-nav-label">开始</span>
       <a href="./">快速开始</a>
-      <span class="doc-nav-label">核心功能</span>
-      <a href="apps.html">应用托管与发现</a>
-      <a href="widgets.html">组件与空格快览</a>
-      <a href="board.html" aria-current="page">多端主屏与回溯</a>
-      <a href="notifications.html">统一通知中心</a>
-      <a href="network.html">局域网与远程访问</a>
-      <span class="doc-nav-label">参考与协作</span>
-      <a href="agent.html">Agent 指南</a>
-      <a href="faq.html">边界与 FAQ</a>
+      <span class="doc-nav-label">使用指南</span>
+      <a href="board.html" aria-current="page">主屏与布局</a>
+      <a href="widgets.html">卡片与预览页</a>
+      <a href="apps.html">发布小应用</a>
+      <a href="notifications.html">通知</a>
+      <a href="network.html">远程访问</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">接入 Agent</a>
+      <a href="agent.md">Agent 手册（Markdown） <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">参考</span>
+      <a href="faq.html">安全、边界与常见问题</a>
     </nav>
-    <div class="doc-schemes">
-      <span class="doc-nav-label">配色</span>
-      <div class="schemes" role="group" aria-label="配色">
-        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
-        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
-        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
-        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
-      </div>
-    </div>
   </aside>
 
   <article class="doc-main">
-    <p class="kicker">核心功能 · 03</p>
-    <h1>多端主屏、主题与历史回溯</h1>
-    <p class="doc-lede">面向 24 小时常亮陈列的 Bento 卡片网格：为桌面、挂墙 iPad 与横屏床头 iPhone 分别维护独立布局，并内置单步撤销与自动快照回溯。</p>
+    <p class="kicker">使用指南</p>
+    <h1>主屏与布局</h1>
+    <p class="doc-lede">主屏是 Hearth 的门面：本机服务、内置应用和 Agent 做的卡片都排在这里。这一页讲怎么把服务放上来、怎么排，以及改乱了怎么退回。</p>
 
-    <div class="doc-actions">
-      <a class="btn btn-sm btn-primary" href="board.md">查看 Markdown 原文（供 Agent 查阅）</a>
-      <a class="btn btn-sm" href="index.md">文档目录索引（index.md）</a>
-    </div>
+    <h2 id="discover">把服务放上来</h2>
+    <p>Hearth 会只读扫描本机，找出能在浏览器里打开的服务：</p>
+    <ul>
+      <li><strong>什么时候扫</strong>：启动十秒后扫一次，之后每六小时一次；两次之间每分钟比对监听端口，有变化就补扫。也可以随时手动执行 <code>hearth discover scan</code>。</li>
+      <li><strong>怎么扫</strong>：对本机监听端口发一个只读的 <code>http://127.0.0.1:&lt;端口&gt;/</code> 请求，读 Docker 容器信息（有权限时），再按内置指纹认出 120 多种常见自托管服务的名字和图标。同一个容器的多个端口会合并成一个。</li>
+      <li><strong>放不放由你</strong>：扫到的服务只进「添加应用」面板，不会自己上屏。认不出的归在「发现 · 未采纳」，可以手动添加，也可以让 Agent 帮你登记。</li>
+    </ul>
+    <p>目前只探测 <code>http://</code> 根路径，自签名 HTTPS 端口（比如 Proxmox VE 的 8006）和 <code>/admin/</code> 这类子路径还认不出，需要手动添加。</p>
 
-    <h2>1. 五档卡片尺寸与四套设备独立布局</h2>
-    <p>主屏支持 <code>icon</code>（1×1）、<code>s</code>（2×2）、<code>m</code>（4×2）、<code>l</code>（4×4）与 <code>xl</code>（6×4，手机端自动降级为 <code>l</code>）五档尺寸混排；同一应用可放多份，右键「显示为」随时切换。</p>
+    <h2 id="sizes">五种尺寸</h2>
     <div class="doc-table-wrap">
       <table class="doc-table">
-        <thead>
-          <tr><th>布局 ID</th><th>适用场景</th><th>网格规格与交互特性</th></tr>
-        </thead>
+        <thead><tr><th>尺寸</th><th>格数</th><th>适合</th></tr></thead>
         <tbody>
-          <tr><td><code>desktop-horizontal</code></td><td>桌面浏览器（默认横向流）、iPad 横屏</td><td>12 列 × 自适应 4–8 行分带横向滚动（可手动锁定行数）</td></tr>
-          <tr><td><code>desktop-vertical</code></td><td>桌面纵向流、iPad 竖屏</td><td>桌面 12 列纵向滚动；<strong>iPad 竖屏自动按 8 列装箱</strong>，旧 iPad 装成 PWA + 永不锁屏即可挂墙常亮</td></tr>
-          <tr><td><code>phone-vertical</code></td><td>iPhone / 手机竖屏</td><td>4 列纵向滚动，间距自动收敛为桌面值的 0.75 倍</td></tr>
-          <tr><td><code>phone-horizontal</code></td><td>iPhone / 手机横屏支架</td><td><strong>8 列 × 4 行横向分带滑动，彻底隐藏顶栏</strong>，将搜索、通知、编辑与设置收纳进安全区竖向侧栏（<code>EdgeRail</code>）</td></tr>
+          <tr><td>图标</td><td>1×1</td><td>只需要一个入口</td></tr>
+          <tr><td>S</td><td>2×2</td><td>一个数字或一个状态</td></tr>
+          <tr><td>M</td><td>4×2</td><td>一行指标，或三五行列表</td></tr>
+          <tr><td>L</td><td>4×4</td><td>图表加明细</td></tr>
+          <tr><td>XL</td><td>6×4</td><td>完整的小面板；手机上按 L 显示</td></tr>
         </tbody>
       </table>
     </div>
-    <p>支持 2D 自由拖拽与非破坏性窄窗重排；桌面、iPad 与手机横屏下打开编辑、外观或快照面板时，面板并排停靠侧边，不遮挡正在排布的卡片。</p>
+    <p>右键卡片 ›「显示为」切换尺寸。同一个应用可以在主屏上放好几份，比如一个 S 号放数字，一个 L 号放趋势。</p>
 
-    <h2>2. 外观主题与 <code>#000000</code> 纯黑夜间档</h2>
+    <h2 id="layouts">四套布局</h2>
+    <p>Hearth 按设备类型和方向，各存一份独立布局。在桌面上调整，不会打乱手机上的排法。</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th>设备</th><th>网格</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>桌面、iPad 横屏</td><td>12 列，按行分带</td><td>默认横向翻页，也可以切成纵向滚动</td></tr>
+          <tr><td>iPad 竖屏</td><td>8 列</td><td>装成 PWA 并关闭自动锁定，可以挂墙常亮</td></tr>
+          <tr><td>手机竖屏</td><td>4 列</td><td>纵向滚动</td></tr>
+          <tr><td>手机横屏</td><td>8 列 × 4 行</td><td>顶栏收进侧边，整屏留给卡片，适合放在支架上</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="edit">编辑</h2>
     <ul>
-      <li><strong>克制的视觉原则</strong>：不做毛玻璃，不铺大面积高饱和色块，零空闲装饰动画，确保五颜六色的自建图标摆在一起依然协调。</li>
-      <li><strong>三档外观模式</strong>：亮色（<code>light</code>）、暗色（<code>dark</code>，可跟随系统）以及专为 OLED 常亮屏设计的 <code>#000000</code> 纯黑夜间档（<code>night</code>，手动切换，系统模式不会误入）。</li>
-      <li><strong>四套内置配色与 OKLCH 自定义</strong>：内置纸墨（<code>ink</code>）、青瓷（<code>celadon</code>）、群青（<code>ultramarine</code>）、暮紫（<code>dusk</code>），支持按 OKLCH 空间新增自定义配色并由服务端校验对比度；另可调中性色倾向（<code>auto</code> / <code>warm</code> / <code>pure</code> / <code>cool</code>）、卡片形态（<code>tonal</code> / <code>raised</code> / <code>outline</code>）、圆角（<code>8–32px</code>）与间距（<code>8–24px</code>）。</li>
+      <li>点「编辑主屏」后拖动卡片，位置可以自由摆放，空出来的格子点「补空」一次整理。</li>
+      <li>右键卡片可以「预览」「显示为」「应用设置…」或「从主屏移除」。移除的服务在「发现 · 未采纳」里找得回来。</li>
+      <li>编辑时 <code>⌘Z</code> / <code>Ctrl+Z</code> 撤销上一步。</li>
     </ul>
 
-    <h2>3. 开箱内置官方应用</h2>
+    <h2 id="appearance">外观</h2>
     <ul>
-      <li><strong>机器状态</strong>（默认 <code>L</code>，全页 <code>/apps/system/</code>）：CPU、内存、磁盘挂载点、网络速率、5 分钟趋势与容器摘要；全页另含逐核占用、Top 5 进程与 1 小时网络曲线。</li>
-      <li><strong>容器</strong>（默认 <code>M</code>，全页 <code>/apps/containers/</code>）：Docker 容器运行状态矩阵与内存排行；无 Docker 权限时平滑显示「未配置」引导。</li>
+      <li><strong>三档模式</strong>：亮、暗（可跟随系统），以及给常亮屏准备的纯黑夜间档。夜间档只能手动切换，跟随系统时不会进入。</li>
+      <li><strong>四套配色</strong>：纸墨、青瓷、群青、暮紫。也可以按 OKLCH 自定义配色，服务端会检查文字对比度。</li>
+      <li><strong>卡片形态、圆角、间距</strong>都可以调。也可以直接让 Agent 改，比如「换成青瓷配色，圆角调大一点」。</li>
     </ul>
 
-    <h2>4. 变更记录与自动快照回溯</h2>
+    <h2 id="builtin">内置应用</h2>
     <ul>
-      <li><strong>500 条单步变更记录</strong>：每一次布局、主题、配色、应用元数据与组件改动都会记录前后状态，支持单步撤销（还原本身也是一条变更，可再次撤销即重做）。</li>
-      <li><strong>10 份自动全屏快照</strong>：主屏停止变动满 <strong>10 分钟</strong>后自动按内容 SHA-256 去重保存快照；还原前支持全屏预览，还原瞬间自动留存 <code>pre-restore</code> 保护快照。</li>
+      <li><strong>机器状态</strong>：CPU、内存、磁盘、网络与负载。点开是完整页面 <code>/apps/system/</code>，有逐核占用和占用最高的进程。</li>
+      <li><strong>容器</strong>：Docker 容器的运行状态和内存排行，完整页面在 <code>/apps/containers/</code>。没有 Docker 权限时会提示怎么配置。</li>
     </ul>
 
-    <nav class="doc-pager" aria-label="上下篇">
-      <a class="btn btn-sm" href="widgets.html">← 组件与空格快览</a>
-      <a class="btn btn-sm btn-primary" href="notifications.html">下一篇：统一通知中心 →</a>
+    <h2 id="history">撤销与快照</h2>
+    <ul>
+      <li><strong>变更记录</strong>：你和 Agent 对布局、主题、应用信息和卡片的改动都会记一条，保留最近 500 条，可以逐条撤销。撤销本身也是一条记录，可以再撤销回来。</li>
+      <li><strong>自动快照</strong>：主屏停止变动 10 分钟后自动存一份，内容相同的不重复存，最多保留 10 份。在「设置 › 通用 › 布局快照」里可以先预览再还原；还原前会自动再存一份当前状态。</li>
+    </ul>
+    <nav class="doc-pager" aria-label="上一篇与下一篇">
+      <a class="pg prev" href="./"><span>上一篇</span><b>快速开始</b></a>
+      <a class="pg next" href="widgets.html"><span>下一篇</span><b>卡片与预览页</b></a>
     </nav>
   </article>
 </main>
@@ -131,18 +144,7 @@
     <img src="../assets/logo.svg" width="20" height="20" alt="">
     <span>Hearth · Apache-2.0</span>
   </div>
-  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
-  <nav aria-label="文档">
-    <a href="./">快速开始</a>
-    <a href="apps.html">应用托管与发现</a>
-    <a href="widgets.html">组件与空格快览</a>
-    <a href="board.html">多端主屏与回溯</a>
-    <a href="notifications.html">统一通知中心</a>
-    <a href="network.html">局域网与远程访问</a>
-    <a href="agent.html">Agent 指南</a>
-    <a href="faq.html">边界与 FAQ</a>
-    <a href="https://github.com/jcstrong/hearth">GitHub</a>
-  </nav>
+  <p>文档有误或说得不清楚，欢迎在 <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a> 告诉我们。</p>
 </footer>
 
 <script src="docs.js"></script>

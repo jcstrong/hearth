@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>统一通知中心 — Hearth 文档</title>
-<meta name="description" content="Hearth 统一通知中心：/api/notify 与 Bark 兼容路由、Web Push 与 Bark 双出口、国内网络本地代理自愈、多时段免打扰、按应用静音与幂等去重。">
+<title>通知 — Hearth 文档</title>
+<meta name="description" content="一个通知入口：Hearth 把脚本和自建网页的提醒通过 Web Push 或 Bark 推到手机。">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -30,10 +30,8 @@
       <img src="../assets/logo.svg" width="22" height="22" alt="">
       <span>Hearth</span>
     </a>
-    <nav class="nav" aria-label="页面导航">
-      <a href="../#screen">主屏</a>
-      <a href="../#devices">多端</a>
-      <a href="../#agent">Agent</a>
+    <nav class="nav" aria-label="站点导航">
+      <a href="../#features">功能</a>
       <a href="./" aria-current="page">文档</a>
     </nav>
     <div class="top-right">
@@ -48,65 +46,59 @@
 </header>
 
 <main class="wrap doc-shell">
-  <aside class="doc-side" aria-label="文档导航">
+  <aside class="doc-side" aria-label="文档目录">
     <nav class="doc-nav">
-      <span class="doc-nav-label">起步</span>
+      <span class="doc-nav-label">开始</span>
       <a href="./">快速开始</a>
-      <span class="doc-nav-label">核心功能</span>
-      <a href="apps.html">应用托管与发现</a>
-      <a href="widgets.html">组件与空格快览</a>
-      <a href="board.html">多端主屏与回溯</a>
-      <a href="notifications.html" aria-current="page">统一通知中心</a>
-      <a href="network.html">局域网与远程访问</a>
-      <span class="doc-nav-label">参考与协作</span>
-      <a href="agent.html">Agent 指南</a>
-      <a href="faq.html">边界与 FAQ</a>
+      <span class="doc-nav-label">使用指南</span>
+      <a href="board.html">主屏与布局</a>
+      <a href="widgets.html">卡片与预览页</a>
+      <a href="apps.html">发布小应用</a>
+      <a href="notifications.html" aria-current="page">通知</a>
+      <a href="network.html">远程访问</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">接入 Agent</a>
+      <a href="agent.md">Agent 手册（Markdown） <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">参考</span>
+      <a href="faq.html">安全、边界与常见问题</a>
     </nav>
-    <div class="doc-schemes">
-      <span class="doc-nav-label">配色</span>
-      <div class="schemes" role="group" aria-label="配色">
-        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
-        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
-        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
-        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
-      </div>
-    </div>
   </aside>
 
   <article class="doc-main">
-    <p class="kicker">核心功能 · 04</p>
-    <h1>统一通知中心与双出口推送</h1>
-    <p class="doc-lede">把所有自建工具、巡检脚本与 Vibe Coding 微应用的提醒统一收口到 Hearth，在一处管理免打扰、静音、幂等去重与双出口手机送达。</p>
+    <p class="kicker">使用指南</p>
+    <h1>通知</h1>
+    <p class="doc-lede">脚本、巡检任务和自建网页的提醒，都发给 Hearth 这一个入口。由它决定什么时候推、推到哪，你只在一处管理免打扰和静音。</p>
 
-    <div class="doc-actions">
-      <a class="btn btn-sm btn-primary" href="notifications.md">查看 Markdown 原文（供 Agent 查阅）</a>
-      <a class="btn btn-sm" href="index.md">文档目录索引（index.md）</a>
+    <h2 id="send">怎么发</h2>
+    <ul>
+      <li><strong>在主机上</strong>：直接用命令，不需要密钥。
+    <div class="code">
+      <pre id="notify-cmd"><code>hearth notify send --app ssl-watch --title "证书即将到期" --body "example.com 剩余 7 天" --url "/?renew=1"</code></pre>
+      <button type="button" class="copy" data-copy-from="notify-cmd"><span>复制</span></button>
     </div>
-
-    <h2>1. 三种发信入口（含 Bark 兼容）</h2>
-    <ul>
-      <li><strong>宿主机 CLI / MCP（优先）</strong>：本机免密钥直接发信：<code>hearth notify send --app &lt;id&gt; --title "备份完成" --body "耗时 3 分钟" --dedupe-key backup-20261211 --url "/?tab=logs"</code>，或调用 MCP <code>notify</code> 工具。</li>
-      <li><strong>HTTP API（<code>POST /api/notify</code>）</strong>：跨机脚本与容器服务携带 <code>Authorization: Bearer &lt;notify_key&gt;</code> 发送 JSON。</li>
-      <li><strong>Bark 兼容路由</strong>：把存量脚本的 Bark 地址指向 <code>/bark/&lt;notify_key&gt;/&lt;title&gt;/&lt;body&gt;</code> 即可零代码迁移；可用 <code>hearth bark scan</code> 只读扫描宿主机现有 Bark 直连调用。</li>
+      </li>
+      <li><strong>通过 HTTP</strong>：<code>POST /api/notify</code>，用应用自己的 <code>notify_key</code> 作 Bearer 令牌，适合别的机器或容器里的脚本。</li>
+      <li><strong>兼容 Bark</strong>：把已有脚本里的 Bark 地址换成 <code>http://&lt;主机&gt;:7700/bark/&lt;notify_key&gt;/&lt;标题&gt;/&lt;内容&gt;</code>，不用改代码。<code>hearth bark scan</code> 可以找出主机上还在直连 Bark 的脚本。</li>
     </ul>
 
-    <h2>2. 双出口送达与国内网络自愈</h2>
+    <h2 id="deliver">推到哪里</h2>
     <ul>
-      <li><strong>PWA Web Push + Bark 双出口</strong>：Web Push 需通过 HTTPS 访问主屏（如配合 Tailscale）；纯局域网无 HTTPS 时可用 Bark 直达 iPhone；无推送设备时保留在右上角铃铛通知中心并通过 SSE 实时同步未读。</li>
-      <li><strong>国内网络本地代理自愈</strong>：Apple / Mozilla 推送通常可直连，针对 Google FCM 在中国大陆直连易超时的问题，Hearth 在直连超时（3.5 秒）后自动探测宿主机常见本地代理端口并缓存可用路线，亦可在「设置 › 诊断」一键探测固化。</li>
-      <li><strong>持久化指数退避重试</strong>：遇到 429 / 403 / 5xx 或网络抖动进入持久化重试队列（30 秒起至 15 分钟，最长 24 小时）；404 / 410 失效订阅自动清理。</li>
+      <li><strong>Bark</strong>：在「设置 › 通知」里填上设备，纯局域网下就能推到 iPhone。</li>
+      <li><strong>Web Push</strong>：浏览器原生推送，要求用 HTTPS 打开主屏（比如通过 Tailscale）。iPhone 和 iPad 上需要先「添加到主屏幕」。</li>
+      <li><strong>通知中心</strong>：所有消息都留在主屏右上角的铃铛里，实时同步未读。</li>
     </ul>
+    <p>推送失败时会自动重试，间隔从 30 秒逐步拉长到 15 分钟，最长重试 24 小时；已失效的订阅会被清理。在中国大陆直连 Google 推送服务容易超时，Hearth 会尝试主机上常见的本地代理端口，找到可用的就记住。在「设置 › 诊断」里可以手动探测。</p>
 
-    <h2>3. 统一治理与有状态提醒范式</h2>
+    <h2 id="manage">免打扰、静音和去重</h2>
     <ul>
-      <li><strong>多时段免打扰与早间汇总</strong>：支持 1–12 个免打扰时段（可跨午夜，默认 <code>00:30–07:30</code>），时段内静默入库，结束时自动推送合并汇总。</li>
-      <li><strong>静音、去重与深链</strong>：支持按应用一键静音；<code>dedupe_key</code> 默认 86400 秒（可配 60 秒–7 天）幂等去重，投递全败或静音时不占去重坑位；传入相对路径 <code>url</code>（如 <code>/?renew=1</code>）点击后按局域网或 Tailscale 自动拼接跳转。</li>
-      <li><strong>有状态提醒微应用范式</strong>：跨端提醒状态必须落盘在宿主机 <code>127.0.0.1</code> 守护进程的本地文件/SQLite 中（严禁用浏览器 <code>localStorage</code> 或客户端定时任务），在 <code>notify_note</code> 写明触发规则，状态变化后调用 <code>hearth app widget refresh &lt;id&gt;</code> 刷新卡片。</li>
+      <li><strong>免打扰</strong>：最多 12 个时段，可以跨午夜，默认 00:30–07:30。时段内的消息只进通知中心，结束时推一条汇总。</li>
+      <li><strong>按应用静音</strong>：某个应用太吵，可以静音 1 小时、8 小时或一直静音。</li>
+      <li><strong>去重</strong>：发送时带上 <code>dedupe_key</code>，同一个键在窗口内只推一次。窗口默认一天，可以设为 60 秒到 7 天。</li>
+      <li><strong>点开跳转</strong>：<code>url</code> 写相对路径，点开通知时 Hearth 按你当前在局域网还是 Tailscale，拼出能打开的地址。</li>
     </ul>
-
-    <nav class="doc-pager" aria-label="上下篇">
-      <a class="btn btn-sm" href="board.html">← 多端主屏与回溯</a>
-      <a class="btn btn-sm btn-primary" href="network.html">下一篇：局域网与远程访问 →</a>
+    <nav class="doc-pager" aria-label="上一篇与下一篇">
+      <a class="pg prev" href="apps.html"><span>上一篇</span><b>发布小应用</b></a>
+      <a class="pg next" href="network.html"><span>下一篇</span><b>远程访问</b></a>
     </nav>
   </article>
 </main>
@@ -116,18 +108,7 @@
     <img src="../assets/logo.svg" width="20" height="20" alt="">
     <span>Hearth · Apache-2.0</span>
   </div>
-  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
-  <nav aria-label="文档">
-    <a href="./">快速开始</a>
-    <a href="apps.html">应用托管与发现</a>
-    <a href="widgets.html">组件与空格快览</a>
-    <a href="board.html">多端主屏与回溯</a>
-    <a href="notifications.html">统一通知中心</a>
-    <a href="network.html">局域网与远程访问</a>
-    <a href="agent.html">Agent 指南</a>
-    <a href="faq.html">边界与 FAQ</a>
-    <a href="https://github.com/jcstrong/hearth">GitHub</a>
-  </nav>
+  <p>文档有误或说得不清楚，欢迎在 <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a> 告诉我们。</p>
 </footer>
 
 <script src="docs.js"></script>

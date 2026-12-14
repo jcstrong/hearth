@@ -901,3 +901,44 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- Landing additions (2026-12 restructure). Tokens only. ---------- */
+.hero-meta { margin-top: 20px; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.02em; color: var(--t3); }
+h3 { font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--t1); }
+
+/* a second beat inside one section */
+.sub-head { margin-top: 72px; max-width: 760px; }
+.sec-grid.guard { margin-top: 72px; align-items: start; }
+
+.guard-list { margin-top: 20px; border-top: 1px solid var(--line); }
+.guard-list > div { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.guard-list dt { font-size: 15px; font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+.guard-list dd { font-size: 14.5px; line-height: 1.7; color: var(--t2); text-wrap: pretty; }
+
+/* comparison */
+.compare-wrap { margin-top: 40px; overflow-x: auto; max-width: 960px; }
+.compare { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.65; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 18px 20px 18px 0; border-bottom: 1px solid var(--line); }
+.compare thead th { font-size: 13px; font-weight: 500; color: var(--t3); padding-top: 0; }
+.compare tbody th { font-weight: 600; color: var(--t1); width: 22%; }
+.compare td { color: var(--t2); }
+.compare td:last-child { color: var(--t1); }
+.compare thead th:last-child { color: var(--t1); font-weight: 600; }
+
+/* footer columns */
+.foot-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.foot-about p { margin-top: 4px; }
+.foot .foot-cols nav { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.foot-label { display: flex; align-items: center; min-height: 44px; font-size: 12.5px; font-weight: 600; color: var(--t1); }
+.foot .foot-cols nav a { min-height: 36px; }
+
+@media (max-width: 720px) {
+  .sub-head, .sec-grid.guard { margin-top: 48px; }
+  .compare { font-size: 14px; }
+  .compare th, .compare td { padding: 14px 14px 14px 0; }
+  .compare tbody th { width: auto; min-width: 88px; }
+  .foot-cols { grid-template-columns: 1fr 1fr; }
+  .foot-about { grid-column: 1 / -1; }
+}
+/* the five sizes in one row beside the text: a smaller unit so XL does not wrap */
+.sec-visual .sizes .mini { --u: 22px; border-radius: 7px; }

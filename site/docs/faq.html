@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>安全边界、常见问题与路线图 — Hearth 文档</title>
-<meta name="description" content="Hearth V0.1 安全边界、systemd linger、嵌入限制、无 Chrome 实测退化与 V0.2 路线图。">
+<title>安全、边界与常见问题 — Hearth 文档</title>
+<meta name="description" content="Hearth V0.1 的安全边界、平台限制、常见问题与 V0.2 计划。">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
@@ -30,10 +30,8 @@
       <img src="../assets/logo.svg" width="22" height="22" alt="">
       <span>Hearth</span>
     </a>
-    <nav class="nav" aria-label="页面导航">
-      <a href="../#screen">主屏</a>
-      <a href="../#devices">多端</a>
-      <a href="../#agent">Agent</a>
+    <nav class="nav" aria-label="站点导航">
+      <a href="../#features">功能</a>
       <a href="./" aria-current="page">文档</a>
     </nav>
     <div class="top-right">
@@ -48,66 +46,74 @@
 </header>
 
 <main class="wrap doc-shell">
-  <aside class="doc-side" aria-label="文档导航">
+  <aside class="doc-side" aria-label="文档目录">
     <nav class="doc-nav">
-      <span class="doc-nav-label">起步</span>
+      <span class="doc-nav-label">开始</span>
       <a href="./">快速开始</a>
-      <span class="doc-nav-label">核心功能</span>
-      <a href="apps.html">应用托管与发现</a>
-      <a href="widgets.html">组件与空格快览</a>
-      <a href="board.html">多端主屏与回溯</a>
-      <a href="notifications.html">统一通知中心</a>
-      <a href="network.html">局域网与远程访问</a>
-      <span class="doc-nav-label">参考与协作</span>
-      <a href="agent.html">Agent 指南</a>
-      <a href="faq.html" aria-current="page">边界与 FAQ</a>
+      <span class="doc-nav-label">使用指南</span>
+      <a href="board.html">主屏与布局</a>
+      <a href="widgets.html">卡片与预览页</a>
+      <a href="apps.html">发布小应用</a>
+      <a href="notifications.html">通知</a>
+      <a href="network.html">远程访问</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">接入 Agent</a>
+      <a href="agent.md">Agent 手册（Markdown） <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">参考</span>
+      <a href="faq.html" aria-current="page">安全、边界与常见问题</a>
     </nav>
-    <div class="doc-schemes">
-      <span class="doc-nav-label">配色</span>
-      <div class="schemes" role="group" aria-label="配色">
-        <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
-        <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
-        <button type="button" class="scheme" data-set-scheme="ultramarine" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>群青</span></button>
-        <button type="button" class="scheme" data-set-scheme="dusk" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>暮紫</span></button>
-      </div>
-    </div>
   </aside>
 
   <article class="doc-main">
-    <p class="kicker">文档 · 04</p>
-    <h1>安全边界、常见问题与路线图</h1>
-    <p class="doc-lede">清晰说明 Hearth V0.1 的运行前提、平台边界与常见问题的处理方式。</p>
+    <p class="kicker">参考</p>
+    <h1>安全、边界与常见问题</h1>
+    <p class="doc-lede">Hearth V0.1 能做什么、不能做什么，这里尽量说清楚。</p>
 
-    <div class="doc-callout warn">
-      <b>安全边界：Hearth V0.1 没有内置登录与访问口令</b>
-      <p>任何能访问监听端口的设备都拥有完整控制权。请<strong>仅在可信局域网或 Tailscale 等私有网络中使用</strong>，严禁通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网。数据库 <code>~/.local/share/hearth/hearth.db</code> 由 <code>0700</code> 目录权限保护。</p>
-    </div>
-
-    <h2>常见问题</h2>
-
-    <h3>为什么 SSH 断开后服务停了？</h3>
-    <p>Linux 的 <code>systemd --user</code> 实例默认会在最后一个登录会话退出时停止。执行一次 <code>sudo loginctl enable-linger $USER</code> 即可常驻并随系统开机自启。</p>
-
-    <h3>为什么某些服务的「框选区域 / 交互预览」提示无法嵌入？</h3>
-    <p>部分服务通过 <code>X-Frame-Options</code> 或 <code>Content-Security-Policy: frame-ancestors</code> 禁止被 iframe 嵌入；或在 HTTPS 主屏下尝试加载 HTTP 页面被浏览器混合内容拦截。遇到此类服务时，直接让 Agent 用 <code>template</code> 或 <code>page</code> 制作同源卡片与预览页即可。</p>
-
-    <h3>宿主机没有安装 Chrome / Chromium 怎么办？</h3>
-    <p><code>widget_shoot</code> 会自动返回 <code>pending_browser</code> 而不阻塞流程；当你在自己的浏览器打开一次主屏时，卡片内自动注入的 <code>kit.js</code> 会在首帧渲染后静默把溢出测量结果回写给服务端。</p>
-
-    <h3>为什么要避开 root 和 sudo 运行安装脚本？</h3>
-    <p>Hearth 以非特权用户服务运行，所有配置、数据库与托管静态页面均存放在当前用户的 <code>~/.local/share/hearth</code>，最小权限且无需管理员特权。</p>
-
-    <h2>V0.2 路线图</h2>
+    <h2 id="security">安全边界</h2>
     <ul>
-      <li><strong>访问口令与会话保护</strong>：引入可选 PIN / 访问口令与常亮设备长效会话保护。</li>
-      <li><strong>官方 Docker / Compose 镜像</strong>：覆盖群晖 DSM、飞牛 fnOS、威联通、Unraid 等 NAS 系统。</li>
-      <li><strong>服务发现增强</strong>：支持自签名 <code>https://</code> 端口（如 Proxmox VE <code>8006</code>）回退与常见子路径识别。</li>
-      <li><strong>macOS 常驻与多语言</strong>：补齐面向 Mac mini 的 <code>launchd</code> 服务、原生指标及英文界面（English i18n）。</li>
+      <li><strong>没有登录和访问口令</strong>：能访问到 Hearth 端口或它的应用端口的设备，都有完整的读写权限，包括发布页面、删除应用、修改设置和读取通知。「可信局域网」的意思是，你信任这个网段里的每一台设备。</li>
+      <li><strong>只在私网里用</strong>：可信局域网或 Tailscale tailnet。不要用端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网。</li>
+      <li><strong>跨站防护</strong>：来自浏览器的写请求必须同源，且是 JSON 请求，否则拒绝。这能挡住恶意网页借你的浏览器改 Hearth，但挡不住局域网里直接发请求的程序，也还没有防 DNS 重绑定。</li>
+      <li><strong>密钥</strong>：外部 API 密钥在所有接口上只写不读；数据库文件本身没有加密，靠数据目录的 <code>0700</code> 权限保护。同一系统用户下的进程能读到它。</li>
+      <li><strong>服务沙箱</strong>：安装成服务时启用了 <code>NoNewPrivileges</code>、<code>PrivateTmp</code> 和 <code>ProtectSystem=strict</code>，除数据目录外不能写系统路径。</li>
+    </ul>
+    <p>完整说明和漏洞报告方式见 <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+
+    <h2 id="limits">平台限制</h2>
+    <ul>
+      <li>只支持 Linux（<code>amd64</code> / <code>arm64</code>）的 <code>systemd --user</code>。群晖、威联通等裁掉了用户级 systemd 的 NAS 系统，目前只能手动运行 <code>hearth serve</code>。</li>
+      <li>服务发现只探测 <code>http://</code> 根路径，自签名 HTTPS 和子路径需要手动添加。</li>
+      <li>Web Push 需要 HTTPS；纯局域网下请用 Bark。</li>
     </ul>
 
-    <nav class="doc-pager" aria-label="上下篇">
-      <a class="btn btn-sm" href="agent.html">← Agent 指南</a>
-      <a class="btn btn-sm btn-primary" href="../">返回首页 →</a>
+    <h2 id="faq">常见问题</h2>
+
+    <h3>SSH 断开后，服务就停了？</h3>
+    <p><code>systemd --user</code> 默认会在最后一个登录会话退出时停止。执行一次 <code>sudo loginctl enable-linger $USER</code>，服务就会常驻并开机自启。</p>
+
+    <h3>为什么安装不让用 root 或 sudo？</h3>
+    <p>Hearth 以普通用户的服务运行，配置、数据库和托管的页面都在 <code>~/.local/share/hearth</code>，用不到管理员权限。少一份权限，出问题时影响也小一些。</p>
+
+    <h3>为什么有的服务没法用「网页框选」做卡片？</h3>
+    <p>很多服务通过 <code>X-Frame-Options</code> 或 CSP 禁止被嵌入；另外，用 HTTPS 打开主屏时，浏览器会拦下嵌入的 <code>http://</code> 页面。这时让 Agent 用模板卡片或自由页面来做。</p>
+
+    <h3>主机上没有 Chrome，卡片还能检查吗？</h3>
+    <p>能。渲染检查会标记为等待，不会卡住流程；你下次在浏览器打开主屏时，卡片会在后台把测量结果交回给 Hearth。</p>
+
+    <h3>Hearth 会调用大模型、上传我的数据吗？</h3>
+    <p>不会。Hearth 不内置也不调用任何大模型。和模型打交道的是你自己的 Agent，它能看到什么，取决于你给它的权限。</p>
+
+    <h2 id="roadmap">V0.2 计划</h2>
+    <ul>
+      <li>可选的访问口令或 PIN，以及给常亮设备的长效会话。</li>
+      <li>官方 Docker 镜像和 Compose 配置，照顾群晖、飞牛、威联通、Unraid 用户。</li>
+      <li>服务发现支持自签名 HTTPS 端口和常见子路径。</li>
+      <li>macOS 常驻（<code>launchd</code>）和英文界面。</li>
+    </ul>
+    <p>详细说明见 <a href="https://github.com/jcstrong/hearth/blob/main/docs/roadmap.md">路线图</a>。最想要哪一项，欢迎在 <a href="https://github.com/jcstrong/hearth/issues">Issues</a> 里告诉我们。</p>
+    <nav class="doc-pager" aria-label="上一篇与下一篇">
+      <a class="pg prev" href="agent.html"><span>上一篇</span><b>接入 Agent</b></a>
+      <a class="pg next" href="../"><span>回到</span><b>首页</b></a>
     </nav>
   </article>
 </main>
@@ -117,18 +123,7 @@
     <img src="../assets/logo.svg" width="20" height="20" alt="">
     <span>Hearth · Apache-2.0</span>
   </div>
-  <p>面向 NAS、Homelab 与迷你主机的开源个人主屏与运行底座。</p>
-  <nav aria-label="文档">
-    <a href="./">快速开始</a>
-    <a href="apps.html">应用托管与发现</a>
-    <a href="widgets.html">组件与空格快览</a>
-    <a href="board.html">多端主屏与回溯</a>
-    <a href="notifications.html">统一通知中心</a>
-    <a href="network.html">局域网与远程访问</a>
-    <a href="agent.html">Agent 指南</a>
-    <a href="faq.html">边界与 FAQ</a>
-    <a href="https://github.com/jcstrong/hearth">GitHub</a>
-  </nav>
+  <p>文档有误或说得不清楚，欢迎在 <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a> 告诉我们。</p>
 </footer>
 
 <script src="docs.js"></script>

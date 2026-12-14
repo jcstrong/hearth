@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth — 把自建服务和 AI 写的小工具，收进同一块主屏</title>
-<meta name="description" content="面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。整个项目编译成单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖；局域网打开即用，配了 Tailscale 也能从外面连回来。">
+<title>Hearth — AI 写的小工具，别再丢在临时端口上</title>
+<meta name="description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知；家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。开源，跑在 Linux 小主机上，单个二进制，无需 root。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Hearth — 把自建服务和 AI 写的小工具，收进同一块主屏">
-<meta property="og:description" content="面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。单个二进制，内嵌 SQLite 与前端；局域网打开即用，Tailscale 打通远程。">
-<meta property="og:image" content="assets/icon-512.png">
+<meta property="og:title" content="Hearth — AI 写的小工具，别再丢在临时端口上">
+<meta property="og:description" content="Hearth 给 AI 写的小工具固定的地址、主屏上的位置，和推到手机的通知。家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/icon-512.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
-<link rel="favicon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
@@ -37,8 +37,8 @@
       <img src="assets/logo.svg" width="22" height="22" alt="">
       <span>Hearth</span>
     </a>
-    <nav class="nav" aria-label="页面导航">
-      <a href="docs/">快速开始</a>
+    <nav class="nav" aria-label="站点导航">
+      <a href="#features">功能</a>
       <a href="docs/">文档</a>
     </nav>
     <div class="top-right">
@@ -56,13 +56,14 @@
 
 <!-- ============================== Hero ============================== -->
 <section class="wrap hero">
-  <p class="eyebrow">开源 · Apache-2.0 · Linux</p>
-  <h1>把自建服务和 AI 写的小工具，<br>收进同一块主屏。</h1>
-  <p class="lede">家里那台 24 小时开机的机器上，服务越装越多——Jellyfin、Immich、qBittorrent、Home Assistant，还有你让 AI 写出来的小网页：想用的时候早忘了端口，回头想改还得翻聊天记录。Hearth 把它们收进一块主屏：单个二进制，内嵌 SQLite 与前端界面，没有外部运行时依赖。局域网打开即用，配了 Tailscale 也能从外面连回来。</p>
+  <p class="eyebrow">开源 · 自托管 · Linux</p>
+  <h1>AI 写的小工具，<br>别再丢在临时端口上。</h1>
+  <p class="lede">Hearth 给它们固定的地址、主屏上的位置，和推到手机的通知。家里服务器上用 Docker 跑的那些网站，也排在同一块屏幕上。</p>
   <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/jcstrong/hearth">在 GitHub 查看</a>
-    <a class="btn" href="#quickstart">一行安装</a>
+    <a class="btn btn-primary" href="#install">快速开始</a>
+    <a class="btn" href="docs/">阅读文档</a>
   </div>
+  <p class="hero-meta">单个二进制 · amd64 / arm64 · 无需 root · Apache-2.0</p>
 
   <figure class="hero-screen" id="screen">
     <div class="screen screen-desk" data-cols="12">
@@ -162,8 +163,8 @@
       </div>
     </div>
     <figcaption class="screen-cap">
-      <span class="cap-text">主屏示意 · <b data-scheme-name>纸墨</b>配色 · 色阶卡片 · 桌面 12 列网格，iPad 竖屏 8 列、手机 4 列（右上角可切换亮 / 暗 / 夜间）</span>
-      <span class="cap-hint">提示：点击卡片或选中后按空格键，体验交互快览抽屉</span>
+      <span class="cap-text">主屏示意 · <b data-scheme-name>纸墨</b>配色。右上角切换亮、暗与纯黑夜间。</span>
+      <span class="cap-hint">点一张卡片，或选中后按空格，看看预览页。</span>
       <div class="schemes" role="group" aria-label="配色">
         <button type="button" class="scheme" data-set-scheme="ink" aria-pressed="true"><i aria-hidden="true"><b></b><b></b></i><span>纸墨</span></button>
         <button type="button" class="scheme" data-set-scheme="celadon" aria-pressed="false"><i aria-hidden="true"><b></b><b></b></i><span>青瓷</span></button>
@@ -175,32 +176,28 @@
 </section>
 
 <!-- ============================== 01 主屏 ============================== -->
-<section class="wrap sec">
+<section class="wrap sec" id="features">
   <div class="sec-grid">
     <div class="sec-text">
-      <p class="kicker">01 · 一块主屏</p>
-      <h2>服务越装越多，入口只有一处</h2>
-      <p>入口散落在书签、便签和聊天记录里，通知也各发各的。Hearth 自动<b>只读</b>扫描本机端口与 Docker 容器，发现的服务进入「添加应用」面板，上不上屏由你决定。</p>
-      <p>图标与 S / M / L / XL 多尺寸卡片混排在同一张网格上，拖拽编辑，同一个应用也可以放多份。</p>
+      <p class="kicker">01 · 主屏</p>
+      <h2>服务越装越多，入口只留一处</h2>
+      <p>Hearth 启动后只读扫描本机端口和 Docker 容器，认出 120 多种常见自托管服务的名字和图标。扫到的先放进「添加应用」，上不上屏由你决定。</p>
+      <p>图标和 S、M、L、XL 四种卡片混排在同一张网格上，拖动排布，同一个应用也可以放好几份。</p>
     </div>
     <div class="sec-visual">
-      <div class="sizes" role="img" aria-label="五种卡片尺寸：icon 1×1、s 2×2、m 4×2、l 4×4、xl 6×4">
-        <figure><div class="mini" style="--c:1"></div><figcaption>icon<br>1×1</figcaption></figure>
-        <figure><div class="mini" style="--c:2"></div><figcaption>s<br>2×2</figcaption></figure>
-        <figure><div class="mini" style="--c:4;--r:2"></div><figcaption>m<br>4×2</figcaption></figure>
-        <figure><div class="mini" style="--c:4;--r:4"></div><figcaption>l<br>4×4</figcaption></figure>
-        <figure><div class="mini" style="--c:6;--r:4"></div><figcaption>xl<br>6×4</figcaption></figure>
+      <div class="sizes" role="img" aria-label="五种尺寸：图标 1×1、S 2×2、M 4×2、L 4×4、XL 6×4">
+        <figure><div class="mini" style="--c:1;--r:1"></div><figcaption>图标<br>1×1</figcaption></figure>
+        <figure><div class="mini" style="--c:2;--r:2"></div><figcaption>S<br>2×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:2"></div><figcaption>M<br>4×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:4"></div><figcaption>L<br>4×4</figcaption></figure>
+        <figure><div class="mini" style="--c:6;--r:4"></div><figcaption>XL<br>6×4</figcaption></figure>
       </div>
     </div>
   </div>
-</section>
 
-<!-- ============================== 02 多端 ============================== -->
-<section class="wrap sec" id="devices">
-  <div class="sec-text">
-    <p class="kicker">02 · 多端布局</p>
-    <h2>桌面、iPad、iPhone 各有专属布局</h2>
-    <p>按「触屏 + 方向 + 屏幕短边」自动切换<b>四份独立布局</b>：iPad 横屏沿用桌面布局、竖屏排成 8 列；iPhone 竖屏 4 列、横屏 8 列横向滑动且不占顶栏。安装成 PWA 后，把旧 iPad 设成「自动锁定：永不」就能挂墙常亮。</p>
+  <div class="sec-text sub-head">
+    <h3>每块屏幕，各排各的</h3>
+    <p>桌面、竖放的 iPad、手机竖屏和横屏各存一份布局，在一处调整不会打乱另一处。装成 PWA 后，旧 iPad 可以挂在墙上常亮；iPhone 横放时顶栏收进侧边，整屏都留给卡片。</p>
   </div>
   <div class="devices">
     <figure class="device ipad">
@@ -293,133 +290,147 @@
   </div>
 </section>
 
-<!-- ============================== 03 Agent ============================== -->
+<!-- ============================== 02 Agent ============================== -->
 <section class="wrap sec" id="agent">
   <div class="sec-grid">
     <div class="sec-text">
-      <p class="kicker">03 · Agent 接入</p>
-      <h2>让你的 AI Agent 替你装修与挂组件</h2>
-      <p>Hearth <b>不内置大模型</b>，也不用填任何模型 API Key：通过 MCP / CLI 让你手头的 Agent（如 Claude Code、Cursor）直接调用 Hearth 能力。在主屏右键任意服务，复制提示词给 Agent，就能挂上 S / M / L / XL 实时数据卡片，或者做一个按空格键（触屏长按）弹出的快速预览页。</p>
-      <p>Agent 发布的小网页会自动托管并摆上主屏，用到的 CLI / API 来源和端口也记在应用设置页里，以后想接着改，不用再翻旧聊天记录；端口绑定、地址回填、通知投递这些确定性流程全部由代码包办。</p>
+      <p class="kicker">02 · Agent</p>
+      <h2>卡片和小网页，交给你自己的 Agent</h2>
+      <p>Hearth 不内置大模型，也不要你填模型 API Key。通过 MCP 或 CLI，接上你已经在用的 Claude Code、Codex 等 Agent。</p>
+      <p>在主屏右键一个服务，复制提示词发过去，它就能给这个服务做一张实时卡片，或一个按空格弹出的预览页。想要一个新工具也一样：Agent 写完直接发布到 Hearth，自动摆上主屏。</p>
     </div>
     <div class="sec-visual">
       <div class="terminal"><span class="ps">$</span> <span class="cmd">claude mcp add hearth</span> <span class="flag">-- ~/.local/bin/hearth mcp</span></div>
       <ul class="prompts">
-        <li><span class="who">你</span>「帮我做一个 SSL 证书到期提醒页面，发布到 Hearth 上。」</li>
-        <li><span class="who">你</span>「给 NAS 挂一张磁盘用量卡，放到 Jellyfin 前面。」</li>
+        <li><span class="who">你</span>「给相册服务做一张 S 号卡片，显示照片总数和本周新增。」</li>
+        <li><span class="who">你</span>「写一个证书到期巡检页，发布到 Hearth，到期前 7 天提醒我。」</li>
         <li><span class="who">你</span>「把主屏换成青瓷配色，圆角调大一点。」</li>
       </ul>
     </div>
   </div>
-  <dl class="bounds">
-    <div><dt>规则一次说清</dt><dd><code>hearth agent-docs</code> 与 <code>hearth ui spec</code> 提供完整约定与尺寸范围，减少试错。</dd></div>
-    <div><dt>只读优先</dt><dd>端口、Docker 与系统指标只读探测，仅管理 Hearth 自己创建的托管条目。</dd></div>
-    <div><dt>密钥隔离</dt><dd>外部集成密钥在服务端独立表中保存，经 CLI、REST、MCP 与界面一律只写不读，仅露掩码；不落日志，不进变更快照与提示词。</dd></div>
-    <div><dt>改动可回溯</dt><dd>每次装修类写入生成一条变更记录，支持随时撤销或回滚快照。</dd></div>
-  </dl>
-</section>
 
-<!-- ============================== 04 回溯 ============================== -->
-<section class="wrap sec">
-  <div class="sec-grid">
+  <div class="sec-grid guard">
     <div class="sec-text">
-      <p class="kicker">04 · 可回溯</p>
-      <h2>改坏了，一键回去</h2>
-      <p>你和 Agent 对主屏的每一次装修类改动都会记入变更记录，支持单步撤销；主屏停稳 10 分钟后自动保存快照（最多 10 份），还原前可先预览——不会把主屏改乱后无路可退。</p>
-      <p>还原本身也是一条变更，可以再还原，也就是重做。</p>
+      <h3>AI 写的东西，要能兜得住</h3>
+      <dl class="guard-list">
+        <div><dt>先读规范再动手</dt><dd>每个任务带一张任务单，Agent 先拿到尺寸、配色变量和数据接口的规则，不靠猜。</dd></div>
+        <div><dt>写完自己验收</dt><dd>静态检查标出外链资源和写死的颜色；无头 Chrome 实际渲染一遍，查溢出和空白。</dd></div>
+        <div><dt>一张卡坏了，不拖累整屏</dt><dd>每张卡片单独隔离，出错只影响它自己。</dd></div>
+        <div><dt>改坏了能退回</dt><dd>你和 Agent 的每次改动都能逐条撤销；主屏停稳 10 分钟自动存快照，保留 10 份。</dd></div>
+      </dl>
     </div>
     <div class="sec-visual">
-      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一条自动快照可预览与还原">
+      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一份自动快照可预览和还原">
         <div class="ch-head">变更记录</div>
-        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">把 demo-a 改为 m</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">相册改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
         <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟 · 自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
+        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除「记账小工具」</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟后自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============================== 还有 ============================== -->
+<!-- ============================== 03 托管与送达 ============================== -->
 <section class="wrap sec">
   <div class="sec-text">
-    <p class="kicker">还有</p>
-    <h2>克制，但该有的都有</h2>
+    <p class="kicker">03 · 托管与送达</p>
+    <h2>写完的东西，能一直用下去</h2>
   </div>
   <dl class="feats">
-    <div><dt>统一通知中心</dt><dd>所有脚本与网页往同一个 <code>/api/notify</code> 发消息（也兼容 Bark 请求格式）。免打扰（支持多时段）、按应用静音与历史记录统一管理，再经 PWA Web Push 与 Bark 双出口送达。</dd></div>
-    <div><dt>局域网即用，Tailscale 打通远程</dt><dd>没有 Tailscale 就在局域网内使用；接上 Tailscale、开启 MagicDNS 与 HTTPS 证书、并把运行 Hearth 的用户设为 operator 后，Hearth 连同它上面托管的网页一起获得远程 HTTPS 访问地址，且只管理自己创建的条目，不擅动你原有的系统配置。</dd></div>
-    <div><dt>开箱内置应用与克制外观</dt><dd>内置「机器状态」与「容器」官方应用。界面采用现代 Bento 网格，不做毛玻璃也不铺大面积色块，提供亮、暗与纯黑夜间三档模式，内置纸墨、青瓷、群青、暮紫四套配色，也支持按 OKLCH 微调并由服务端校验对比度。本页主屏下方就能切换四套配色，右上角切换三档模式。</dd></div>
+    <div><dt>发布即有地址</dt><dd>静态页由 Hearth 直接托管，保留最近 3 个版本；带后端的服务只监听本机，Hearth 为它分配局域网端口并转发。源码目录、systemd 单元和用到的 API、CLI 都记在应用档案里，下次换个会话也能接着改。</dd></div>
+    <div><dt>密钥只写不读</dt><dd>外部服务的 API 密钥交给 Hearth 保存，页面通过同源只读代理取数据，密钥不进页面代码、日志和提示词。</dd></div>
+    <div><dt>一个通知入口</dt><dd>脚本和网页都往 <code>/api/notify</code> 发消息，也兼容 Bark 的请求格式。Hearth 通过 Web Push 或 Bark 推到手机，统一管理免打扰时段、按应用静音和重复消息合并。</dd></div>
+    <div><dt>在外面也打得开</dt><dd>主机接上 Tailscale 后，主屏和发布的应用各得到一个 <code>https://</code> 地址。Hearth 只管理自己创建的条目，不碰你手写的 <code>tailscale serve</code> 规则，也不会写进开了 Funnel 的公网端口。</dd></div>
   </dl>
 </section>
 
+<!-- ============================== 04 对比 ============================== -->
+<section class="wrap sec">
+  <div class="sec-text">
+    <p class="kicker">04 · 区别</p>
+    <h2>和导航页有什么不同</h2>
+    <p>Homepage、Homarr 这类导航页，擅长把已有服务的入口和预置集成排整齐。Hearth 在几处做了不同的选择。</p>
+  </div>
+  <div class="compare-wrap">
+    <table class="compare">
+      <thead><tr><th scope="col"></th><th scope="col">常见的导航页</th><th scope="col">Hearth</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">卡片里的数据</th><td>来自预置集成，或手写配置</td><td>由你的 Agent 针对任意服务现写，Hearth 负责规范、检查和回退</td></tr>
+        <tr><th scope="row">你自己写的小工具</th><td>放一个链接</td><td>托管运行：分配端口、生成局域网地址，可选 Tailscale HTTPS</td></tr>
+        <tr><th scope="row">应用的来龙去脉</th><td>不记录</td><td>源码目录、数据来源和 systemd 单元记在应用档案里</td></tr>
+        <tr><th scope="row">部署方式</th><td>通常是 Docker 容器</td><td>单个二进制，装成 systemd 用户服务，不需要 root（V0.1 暂无 Docker 镜像）</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <!-- ============================== 快速开始 ============================== -->
-<section class="wrap sec" id="quickstart">
+<section class="wrap sec" id="install">
   <div class="sec-grid">
     <div class="sec-text">
       <p class="kicker">快速开始</p>
-      <h2>两种方式，在局域网里跑起来</h2>
-      <p>Linux（amd64 / arm64），不需要 root，也不需要在机器上装 Go 或 Node。</p>
-      <p>脚本下载最新正式版、核对 sha256 通过后装成 systemd 用户服务并启动（默认监听 <code>0.0.0.0:7700</code>，数据保存在 <code>~/.local/share/hearth</code>），再用 <code>hearth doctor</code> 一键自检通知出口、Tailscale、Docker、端口扫描、静态托管、应用健康、组件与预览、主机指标、systemd 服务与 linger。无桌面或只通过 SSH 管理的机器，装完执行一次 <code>loginctl enable-linger $USER</code>（需要时加 sudo）让它常驻。想从源码构建，见仓库 CONTRIBUTING.md。</p>
-      <p>在 iPhone 或 iPad 上用 Safari「添加到主屏幕」即可安装为 PWA；若需 Web Push 推送，请通过 HTTPS（例如经 Tailscale）访问。</p>
+      <h2>五分钟，在局域网里跑起来</h2>
+      <p>需要一台 Linux 主机（amd64 或 arm64）和 <code>systemd --user</code>。不需要 root，也不需要装 Go、Node 或 Docker。</p>
+      <p>装好后在浏览器打开 <code>http://&lt;主机 IP&gt;:7700</code>。iPhone 和 iPad 上用 Safari「添加到主屏幕」，就能当 App 用。</p>
+      <p><a href="docs/">完整的安装说明和上手指南 →</a></p>
     </div>
     <div class="sec-visual">
       <div class="path">
-        <div class="path-head"><span class="path-no">方式一</span><span>交给 AI Agent 自动安装并接好 MCP（推荐）</span></div>
-        <p class="path-note">Agent 读完技能规范后自己探测本机或 SSH 环境；还没配免密登录时，它只给你一行 <code>ssh-copy-id</code> 让你在自己的终端执行，不会在对话里索要服务器密码。</p>
+        <div class="path-head"><span class="path-no">方式一</span><span>交给 Agent 装，顺便接好 MCP（推荐）</span></div>
         <div class="code wrap">
 <pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
 Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
           <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
         </div>
+        <p class="path-note">没配免密登录时，Agent 只会给你一行 <code>ssh-copy-id</code> 在自己的终端执行，不会向你要服务器密码。</p>
       </div>
 
       <div class="path">
-        <div class="path-head"><span class="path-no">方式二</span><span>一行命令安装</span></div>
+        <div class="path-head"><span class="path-no">方式二</span><span>在主机上执行一行命令</span></div>
         <div class="code">
-<pre><code><span class="c"># 没有 Agent 也可以自己装：下载、校验、装成 systemd 用户服务并启动</span>
-curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh
-
-<span class="c"># 无桌面或只通过 SSH 管理的机器：让它常驻、开机自启</span>
-loginctl enable-linger $USER</code></pre>
+<pre><code>curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh</code></pre>
           <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>复制</span></button>
         </div>
-        <div class="code">
-<pre><code><span class="c"># 装好后把 Agent 接进来（以 Claude Code 为例，~ 要加引号）</span>
-claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
-          <button type="button" class="copy" data-copy="claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp"><span>复制</span></button>
-        </div>
+        <p class="path-note">下载最新正式版，核对 sha256，装成用户服务并启动。只通过 SSH 管理的主机，装完再执行一次 <code>sudo loginctl enable-linger $USER</code>，退出登录后服务才会继续运行。</p>
       </div>
     </div>
   </div>
 
   <aside class="notice" role="note">
-    <b>安全边界</b>
-    <p>Hearth V0.1 目前没有内置登录与访问口令。请仅在可信局域网或 Tailscale 等私有网络中使用，<b>切勿将端口直接暴露到公网</b>。详见仓库中的 <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+    <b>使用前请知道</b>
+    <p>V0.1 没有登录和访问口令，能访问到端口的设备都有完整的控制权。请只在可信的局域网或 Tailscale 私网里使用，不要通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网。详见 <a href="docs/faq.html">安全与边界</a>。</p>
   </aside>
 </section>
 
 </main>
 
 <footer class="wrap foot">
-  <div class="foot-brand">
-    <img src="assets/logo.svg" width="20" height="20" alt="">
-    <span>Hearth · Apache-2.0</span>
+  <div class="foot-cols">
+    <div class="foot-about">
+      <div class="foot-brand">
+        <img src="assets/logo.svg" width="20" height="20" alt="">
+        <span>Hearth</span>
+      </div>
+      <p>给 AI 写的小工具和家里的自托管服务用的主屏。Apache-2.0 开源。</p>
+      <p>应用图标来自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
+    </div>
+    <nav aria-label="文档">
+      <span class="foot-label">文档</span>
+      <a href="docs/">快速开始</a>
+      <a href="docs/board.html">主屏与布局</a>
+      <a href="docs/widgets.html">卡片与预览页</a>
+      <a href="docs/apps.html">发布小应用</a>
+      <a href="docs/agent.html">接入 Agent</a>
+    </nav>
+    <nav aria-label="项目">
+      <span class="foot-label">项目</span>
+      <a href="https://github.com/jcstrong/hearth">GitHub</a>
+      <a href="https://github.com/jcstrong/hearth/releases">版本发布</a>
+      <a href="https://github.com/jcstrong/hearth/blob/main/docs/roadmap.md">路线图</a>
+      <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">安全策略</a>
+    </nav>
   </div>
-  <p>面向 Linux 小主机、Homelab 与 AI Agent 玩家的开源个人主屏与微应用运行底座。应用图标源自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
-  <nav aria-label="文档">
-    <a href="docs/">快速开始</a>
-    <a href="docs/apps.html">应用托管与发现</a>
-    <a href="docs/widgets.html">组件与空格快览</a>
-    <a href="docs/board.html">多端主屏与回溯</a>
-    <a href="docs/notifications.html">统一通知中心</a>
-    <a href="docs/network.html">局域网与远程访问</a>
-    <a href="docs/agent.html">Agent 指南</a>
-    <a href="docs/faq.html">边界与 FAQ</a>
-    <a href="https://github.com/jcstrong/hearth">GitHub</a>
-    <a href="https://github.com/jcstrong/hearth#readme">README</a>
-    <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">安全策略</a>
-  </nav>
 </footer>
 
 <!-- ============================== 快览（示意） ==============================
