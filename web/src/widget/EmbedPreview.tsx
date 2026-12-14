@@ -27,16 +27,9 @@ import { pickableSizes, saveRegion } from './regionSave'
 import { useRegionParams } from './RegionFrame'
 import {
   computeMoreMenuPosition,
-  estimateSysActionsWidth,
   parsePreviewActionsMessage,
   parsePreviewAspectMessage,
-  PREVIEW_AGENT_BTN_MAX,
-  PREVIEW_AGENT_BTN_MAX_NARROW,
-  PREVIEW_AGENT_BTN_MIN,
-  PREVIEW_AGENT_GAP,
-  PREVIEW_BAR_PADDING_X,
   type PreviewBarAction,
-  shouldCollapseBuiltins,
 } from './previewBar'
 import '../styles/preview.css'
 
@@ -109,19 +102,13 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   }, [app.id])
   const pickerRef = useRef<PickerHandle | null>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const barRef = useRef<HTMLDivElement>(null)
-  const titleNameRef = useRef<HTMLSpanElement>(null)
-  const titleTagRef = useRef<HTMLSpanElement>(null)
-  const agentRef = useRef<HTMLDivElement>(null)
-  const sysRef = useRef<HTMLDivElement>(null)
-  const sysWidthCacheRef = useRef<{ key: string; width: number } | null>(null)
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const [agentActions, setAgentActions] = useState<PreviewBarAction[]>([])
   const [contentAspect, setContentAspect] = useState<number | null>(null)
-  const [builtinsCollapsed, setBuiltinsCollapsed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<{ right: number; bottom: number } | null>(null)
+  const builtinsCollapsed = agentActions.length > 0
   // Which load of the page is under way, and which one arrived.
   const [attempt, setAttempt] = useState(0)
   const [arrivedKey, setArrivedKey] = useState<string | null>(null)
@@ -262,47 +249,6 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   const triggerAgentAction = (id: string): void => {
     frameRef.current?.contentWindow?.postMessage({ type: 'hearth:preview-action', id }, '*')
   }
-
-  useLayoutEffect(() => {
-    const sysKey = `${phone ? 1 : 0}:${shape.full ? 1 : 0}`
-    if (sysRef.current) {
-      sysWidthCacheRef.current = { key: sysKey, width: sysRef.current.offsetWidth }
-    }
-    if (agentActions.length === 0) {
-      setBuiltinsCollapsed(false)
-      return
-    }
-    const availableWidth = Math.max(0, (barRef.current?.clientWidth || shape.box.width) - PREVIEW_BAR_PADDING_X)
-    const maxBtn = shape.narrow ? PREVIEW_AGENT_BTN_MAX_NARROW : PREVIEW_AGENT_BTN_MAX
-    const padX = shape.narrow ? 18 : 22
-    const lbls = agentRef.current?.querySelectorAll<HTMLElement>('.pvx-agent-lbl')
-    let agentWidth = 0
-    if (lbls && lbls.length > 0) {
-      for (const lbl of lbls) {
-        agentWidth += Math.min(maxBtn, Math.max(PREVIEW_AGENT_BTN_MIN, Math.ceil(lbl.scrollWidth) + padX))
-      }
-      agentWidth += (lbls.length - 1) * PREVIEW_AGENT_GAP
-    }
-    const titleWidth =
-      18 +
-      6 +
-      Math.ceil(titleNameRef.current?.scrollWidth ?? 0) +
-      6 +
-      Math.ceil(titleTagRef.current?.offsetWidth ?? 0)
-    const sysWidth =
-      sysWidthCacheRef.current?.key === sysKey
-        ? sysWidthCacheRef.current.width
-        : estimateSysActionsWidth(phone, shape.full)
-    setBuiltinsCollapsed(
-      shouldCollapseBuiltins({
-        availableWidth,
-        narrow: shape.narrow,
-        titleWidth,
-        agentWidth,
-        sysWidth,
-      }),
-    )
-  }, [agentActions, shape.box.width, shape.narrow, shape.full, phone, expanded, app.name, builtinsCollapsed])
 
   useEffect(() => {
     if (!builtinsCollapsed || closing || picking !== null) setMenuOpen(false)
@@ -479,22 +425,18 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           <div className="pvx-page" data-embed={shown ?? 'page'}>
             {page}
           </div>
-          <div ref={barRef} className="pvx-bar" style={{ height: shape.bar }}>
+          <div className="pvx-bar" style={{ height: shape.bar }}>
             <span className="pvx-ttl">
               <span className="pvx-mini" aria-hidden="true">
                 {appMark(app)}
               </span>
-              <span ref={titleNameRef} className="pvx-name">
-                {app.name}
-              </span>
-              <span ref={titleTagRef} className="pvx-tag">
-                交互预览
-              </span>
+              <span className="pvx-name">{app.name}</span>
+              <span className="pvx-tag">交互预览</span>
             </span>
-            <div className={['pvx-controls', agentActions.length > 0 ? 'has-agent' : '', builtinsCollapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
-              {agentActions.length > 0 && (
+            <div className={['pvx-controls', builtinsCollapsed ? 'has-agent is-collapsed' : ''].filter(Boolean).join(' ')}>
+              {builtinsCollapsed && (
                 <>
-                  <div ref={agentRef} className="pvx-agent-actions" role="group" aria-label="预览页操作">
+                  <div className="pvx-agent-actions" role="group" aria-label="预览页操作">
                     {agentActions.map((act) => (
                       <button
                         key={act.id}
@@ -529,7 +471,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                   </svg>
                 </button>
               ) : (
-                <div ref={sysRef} className="pvx-sys-actions">
+                <div className="pvx-sys-actions">
                   {/* Not on a phone: framing a region is left to the app's page in Settings there, and the bar keeps to the preview. */}
                   {!phone && (
                     <button

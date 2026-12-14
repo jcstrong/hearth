@@ -13,16 +13,6 @@ export const MAX_PREVIEW_ACTION_ID = 40
 export const MAX_PREVIEW_ACTION_LABEL = 12
 export const MAX_PREVIEW_ACTION_TITLE = 60
 
-export const PREVIEW_BAR_PADDING_X = 24
-export const PREVIEW_TITLE_RESERVE_MAX = 168
-export const PREVIEW_AGENT_GAP = 6
-export const PREVIEW_CONTROLS_GAP = 8
-export const PREVIEW_SEP_WIDTH = 17
-export const PREVIEW_FIT_BUFFER = 4
-export const PREVIEW_AGENT_BTN_MIN = 32
-export const PREVIEW_AGENT_BTN_MAX = 112
-export const PREVIEW_AGENT_BTN_MAX_NARROW = 88
-
 function truncateCodePoints(text: string, max: number, ellipsis: boolean): { value: string; truncated: boolean } {
   const cps = Array.from(text)
   if (cps.length <= max) return { value: text, truncated: false }
@@ -79,39 +69,6 @@ export function parsePreviewActionsMessage(data: unknown): PreviewBarAction[] | 
   }
 
   return out
-}
-
-/**
- * Fallback width estimate for Hearth's built-in preview bar buttons when they
- * are currently collapsed and cannot be measured directly from the DOM.
- */
-export function estimateSysActionsWidth(phone: boolean, full: boolean): number {
-  if (!phone && !full) return 394
-  if (!phone && full) return 338
-  if (phone && !full) return 184
-  return 128
-}
-
-/**
- * Decides whether Hearth's built-in preview bar buttons should collapse into
- * the overflow `⋯` menu to make room for agent-provided preview actions.
- */
-export function shouldCollapseBuiltins(input: {
-  availableWidth: number
-  narrow: boolean
-  titleWidth: number
-  agentWidth: number
-  sysWidth: number
-}): boolean {
-  if (input.agentWidth <= 0) return false
-  const sep = PREVIEW_SEP_WIDTH
-  if (input.narrow) {
-    const needed = input.agentWidth + sep + input.sysWidth + PREVIEW_FIT_BUFFER
-    return needed > input.availableWidth
-  }
-  const titleReserve = input.titleWidth > 0 ? Math.min(input.titleWidth, PREVIEW_TITLE_RESERVE_MAX) : 140
-  const needed = titleReserve + PREVIEW_CONTROLS_GAP + input.agentWidth + sep + input.sysWidth + PREVIEW_FIT_BUFFER
-  return needed > input.availableWidth
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computeMoreMenuPosition, parsePreviewActionsMessage, parsePreviewAspectMessage, shouldCollapseBuiltins } from './previewBar'
+import { computeMoreMenuPosition, parsePreviewActionsMessage, parsePreviewAspectMessage } from './previewBar'
 
 test('parsePreviewActionsMessage ignores non-matching or malformed payloads', () => {
   assert.equal(parsePreviewActionsMessage(null), null)
@@ -41,47 +41,6 @@ test('parsePreviewActionsMessage enforces limits, deduplication, truncation, and
     actions: [{ id: 'info', label: '信息', title: longTitle }],
   })
   assert.equal(titleCapped?.[0].title, '标'.repeat(60))
-})
-
-test('shouldCollapseBuiltins preserves normal previews and collapses only when space is tight', () => {
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 320, narrow: true, titleWidth: 200, agentWidth: 0, sysWidth: 394 }),
-    false,
-  )
-
-  // Wide landscape desktop (1160px, available 1136px) with 4 agent actions (~260px) stays expanded.
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 1136, narrow: false, titleWidth: 140, agentWidth: 260, sysWidth: 394 }),
-    false,
-  )
-
-  // Medium desktop (720px, available 696px) with 3 agent actions (~200px) collapses.
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 696, narrow: false, titleWidth: 140, agentWidth: 200, sysWidth: 394 }),
-    true,
-  )
-
-  // Portrait desktop (420px, available 396px, narrow) with 1 agent action (~56px) collapses because sysWidth is 394px.
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 396, narrow: true, titleWidth: 120, agentWidth: 56, sysWidth: 394 }),
-    true,
-  )
-
-  // Phone (390px, available 366px, narrow, sysWidth 128px): 2 compact actions fit, 4 actions collapse.
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 366, narrow: true, titleWidth: 120, agentWidth: 120, sysWidth: 128 }),
-    false,
-  )
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 366, narrow: true, titleWidth: 120, agentWidth: 240, sysWidth: 128 }),
-    true,
-  )
-
-  // Huge titleWidth caps at PREVIEW_TITLE_RESERVE_MAX (168px) instead of collapsing a 1160px bar.
-  assert.equal(
-    shouldCollapseBuiltins({ availableWidth: 1136, narrow: false, titleWidth: 500, agentWidth: 260, sysWidth: 394 }),
-    false,
-  )
 })
 
 test('computeMoreMenuPosition clamps near viewport edges', () => {

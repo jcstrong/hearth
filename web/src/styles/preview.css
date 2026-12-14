@@ -56,8 +56,7 @@
 .pvx.is-narrow .pvx-controls{flex:1 0 100%;justify-content:flex-start}
 .pvx.is-narrow .pvx-controls.has-agent{justify-content:space-between}
 .pvx-agent-actions{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
-.pvx-bar .pvx-agent-btn{height:32px;min-width:32px;max-width:112px;padding:0 10px;flex:none;justify-content:center;overflow:hidden;background:var(--card-2)}
-.pvx-controls.is-collapsed .pvx-agent-btn{flex:0 1 auto}
+.pvx-bar .pvx-agent-btn{height:32px;min-width:32px;max-width:112px;padding:0 10px;flex:0 1 auto;justify-content:center;overflow:hidden;background:var(--card-2)}
 .pvx.is-narrow .pvx-bar .pvx-agent-btn{max-width:88px;padding:0 8px}
 .pvx-bar .pvx-agent-btn.is-active{background:var(--accent-soft);border-color:var(--accent);color:var(--t1)}
 .pvx-agent-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
