@@ -296,7 +296,34 @@ const kitJS = `(function () {
     window.parent.postMessage({ type: 'hearth:preview-actions', actions: list }, '*');
   }
 
+  function setPreviewAspect(wOrRatio, h) {
+    if (!window.parent || window.parent === window) return;
+    if (wOrRatio == null || wOrRatio === '' || wOrRatio === 'auto' || wOrRatio === 0) {
+      window.parent.postMessage({ type: 'hearth:preview-aspect', ratio: null }, '*');
+      return;
+    }
+    if (typeof wOrRatio === 'number' && typeof h === 'number') {
+      if (isFinite(wOrRatio) && isFinite(h) && wOrRatio > 0 && h > 0) {
+        window.parent.postMessage({ type: 'hearth:preview-aspect', ratio: wOrRatio / h }, '*');
+      }
+      return;
+    }
+    if (typeof wOrRatio === 'number') {
+      if (isFinite(wOrRatio) && wOrRatio > 0) {
+        window.parent.postMessage({ type: 'hearth:preview-aspect', ratio: wOrRatio }, '*');
+      }
+      return;
+    }
+    if (typeof wOrRatio === 'string') {
+      window.parent.postMessage({ type: 'hearth:preview-aspect', ratio: wOrRatio }, '*');
+    }
+  }
+
   window.hearth = window.hearth || {};
+  window.hearth.preview = {
+    setAspect: setPreviewAspect,
+    resetAspect: function () { setPreviewAspect(null); }
+  };
   window.hearth.previewBar = {
     set: setPreviewActions,
     clear: function () { setPreviewActions([]); },

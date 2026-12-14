@@ -4,6 +4,7 @@ import { pack } from '../grid/pack'
 import { openApp } from '../lib/open'
 import type { Placement } from '../lib/types'
 import { closeBoardMenu, closeLibraryMenu, closeSearch, enterEdit, getState, setUI, showToast } from '../state/store'
+import { reloadAppWidgets } from '../widget/frameState'
 import { navigate, type Direction } from './nav'
 
 // Global keyboard handling for the browsing state (B6): arrow navigation,
@@ -162,7 +163,12 @@ export function closePreview(): void {
 }
 
 export function openPreview(key: string, opts: { held?: boolean } = {}): void {
-  if (getState().edit) return
+  const { edit, ui } = getState()
+  if (edit) return
+  if (ui.preview?.key !== key) {
+    const app = appOfKey(key)
+    if (app) reloadAppWidgets(app.id)
+  }
   releasePending = opts.held === true
   setUI({ menu: null, preview: { key }, focusKey: key })
 }
@@ -254,6 +260,8 @@ function moveFocus(from: string | null, dir: Direction): boolean {
 function movePreview(from: string, dir: Direction): void {
   const next = navigate(focusablePlacements(), from, dir)
   if (!next) return
+  const app = appOfKey(next)
+  if (app) reloadAppWidgets(app.id)
   setUI({ preview: { key: next }, focusKey: next })
   tileElement(next)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }

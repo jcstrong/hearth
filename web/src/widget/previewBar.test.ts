@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computeMoreMenuPosition, parsePreviewActionsMessage, shouldCollapseBuiltins } from './previewBar'
+import { computeMoreMenuPosition, parsePreviewActionsMessage, parsePreviewAspectMessage, shouldCollapseBuiltins } from './previewBar'
 
 test('parsePreviewActionsMessage ignores non-matching or malformed payloads', () => {
   assert.equal(parsePreviewActionsMessage(null), null)
@@ -93,4 +93,28 @@ test('computeMoreMenuPosition clamps near viewport edges', () => {
     computeMoreMenuPosition({ right: 1198, top: 899 }, { width: 1200, height: 900 }),
     { right: 8, bottom: 8 },
   )
+})
+
+test('parsePreviewAspectMessage validates, clamps, and resets content aspect ratios', () => {
+  assert.equal(parsePreviewAspectMessage(null), null)
+  assert.equal(parsePreviewAspectMessage({ type: 'hearth:preview-actions', actions: [] }), null)
+  assert.equal(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: Number.NaN }), null)
+  assert.equal(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: -1 }), null)
+  assert.equal(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: '0:0' }), null)
+  assert.equal(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 'bad' }), null)
+
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: null }), { aspect: null })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: '' }), { aspect: null })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 'auto' }), { aspect: null })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 0 }), { aspect: null })
+
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 16 / 9 }), { aspect: 16 / 9 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: '16:9' }), { aspect: 16 / 9 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: '4/3' }), { aspect: 4 / 3 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: ' 3 : 2 ' }), { aspect: 1.5 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: '1.5' }), { aspect: 1.5 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', width: 1920, height: 1080 }), { aspect: 16 / 9 })
+
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 0.1 }), { aspect: 0.5 })
+  assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 10 }), { aspect: 2.4 })
 })

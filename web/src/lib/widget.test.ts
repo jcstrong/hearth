@@ -436,6 +436,65 @@ test('popupShape: expanded mode enlarges desktop previews near-fullscreen and is
   assert.equal(phoneExpanded.full, true)
 })
 
+test('popupShape: contentAspect fits exact ratio in normal and expanded desktop modes and is ignored on phone', () => {
+  // 16:9 on 1440x900 normal: width capped at 1160 -> page = round(1160 / (16/9)) = 653.
+  const desktop169 = popupShape('landscape', { width: 1440, height: 900 }, null, false, 16 / 9)
+  assert.equal(desktop169.box.width, 1160)
+  assert.equal(desktop169.bar, PREVIEW_BAR)
+  assert.equal(desktop169.box.height - desktop169.bar, 653)
+  assert.equal(desktop169.narrow, false)
+
+  // 16:9 on shorter laptop 1440x720 normal: maxPage = 720 - 96 - 48 = 576 -> width = 1024 (zero black bars).
+  const laptop169 = popupShape('landscape', { width: 1440, height: 720 }, null, false, 16 / 9)
+  assert.equal(laptop169.box.width, 1024)
+  assert.equal(laptop169.box.height - laptop169.bar, 576)
+  assert.equal(laptop169.narrow, false)
+
+  // 16:9 expanded on 1920x960: maxPage = 960 - 48 - 48 = 864 -> width = 1536.
+  const expanded169 = popupShape('landscape', { width: 1920, height: 960 }, null, true, 16 / 9)
+  assert.equal(expanded169.box.width, 1536)
+  assert.equal(expanded169.box.height - expanded169.bar, 864)
+  assert.equal(expanded169.narrow, false)
+
+  // 3:4 portrait on 1440x900 normal: maxPage = 720 -> width = 540, wide enough for single-row bar.
+  const portrait34 = popupShape('landscape', { width: 1440, height: 900 }, null, false, 3 / 4)
+  assert.equal(portrait34.box.width, 540)
+  assert.equal(portrait34.box.height - portrait34.bar, 720)
+  assert.equal(portrait34.narrow, false)
+
+  // 9:16 portrait on 1440x800 normal: narrow (<520) -> bar = 72, maxPage = 800 - 96 - 72 = 632 -> width = 356.
+  const portrait916 = popupShape('landscape', { width: 1440, height: 800 }, null, false, 9 / 16)
+  assert.equal(portrait916.narrow, true)
+  assert.equal(portrait916.bar, PREVIEW_BAR_NARROW)
+  assert.equal(portrait916.box.height - portrait916.bar, 632)
+  assert.equal(portrait916.box.width, 356)
+
+  // Extreme ratios clamp to [0.5, 2.4] and tiny viewports keep safe minimum width.
+  const ultraNarrow = popupShape('landscape', { width: 1440, height: 900 }, null, false, 0.1)
+  assert.equal(ultraNarrow.box.width, 360)
+  assert.equal(ultraNarrow.box.height - ultraNarrow.bar, 720)
+  const ultraWide = popupShape('landscape', { width: 1440, height: 900 }, null, false, 10)
+  assert.equal(ultraWide.box.width, 1160)
+  assert.equal(ultraWide.box.height - ultraWide.bar, 483)
+  const tiny = popupShape('landscape', { width: 500, height: 300 }, null, false, 0.5)
+  assert.equal(tiny.box.width, 280)
+
+  // Phone ignores contentAspect.
+  const room = {
+    scrim: { left: 97, top: 0, width: 700, height: 390 },
+    box: { left: 97, top: 21, width: 700, height: 369 },
+  }
+  const phone = popupShape('landscape', { width: 844, height: 390 }, room, false, 16 / 9)
+  assert.deepEqual(phone.box, room.box)
+  assert.equal(phone.full, true)
+
+  // Invalid contentAspect falls back to default popupShape.
+  const base = popupShape('landscape', { width: 1440, height: 900 }, null, false)
+  assert.deepEqual(popupShape('landscape', { width: 1440, height: 900 }, null, false, 0), base)
+  assert.deepEqual(popupShape('landscape', { width: 1440, height: 900 }, null, false, -1), base)
+  assert.deepEqual(popupShape('landscape', { width: 1440, height: 900 }, null, false, Number.NaN), base)
+})
+
 test('readPreviewExpanded / writePreviewExpanded: persists per-app expanded state in localStorage', () => {
   const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const mem = new Map<string, string>()

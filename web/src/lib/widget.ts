@@ -303,6 +303,9 @@ export const PREVIEW_BAR = 48
 export const PREVIEW_BAR_NARROW = 72
 /** Below this width the bar wraps. */
 export const PREVIEW_NARROW = 520
+/** Safe host bounds for an embedded preview's requested content aspect ratio (width / height). */
+export const MIN_PREVIEW_ASPECT = 0.5
+export const MAX_PREVIEW_ASPECT = 2.4
 /** Width of the portrait and the landscape shape, and how tall their page is at most. */
 export const PREVIEW_SHAPE = { portrait: { width: 420, page: 712 }, landscape: { width: 1160, page: 720 } } as const
 /** What is left around the preview on a desktop: 32 on either side, 48 above and below. */
@@ -314,6 +317,26 @@ const EXPANDED_MARGIN_V = 48
 const PREVIEW_EXPANDED_KEY = 'hearth.preview.expanded.v1'
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+function fitAspect(ratio: number, maxW: number, maxPage: number): { width: number; page: number } {
+  const safeMaxW = Math.max(240, maxW)
+  const safeMaxPage = Math.max(120, maxPage)
+  let width: number
+  let page: number
+  if (safeMaxW / safeMaxPage >= ratio) {
+    page = safeMaxPage
+    width = Math.round(page * ratio)
+  } else {
+    width = safeMaxW
+    page = Math.round(width / ratio)
+  }
+  const minW = Math.min(safeMaxW, 280)
+  const minPage = Math.min(safeMaxPage, 160)
+  return {
+    width: clamp(width, minW, safeMaxW),
+    page: clamp(page, minPage, safeMaxPage),
+  }
+}
 
 function readExpandedSet(): string[] {
   if (typeof localStorage === 'undefined') return []
@@ -359,10 +382,39 @@ export function popupShape(
   viewport: { width: number; height: number },
   room: PhoneRoom | null,
   expanded = false,
+  contentAspect: number | null = null,
 ): PopupShape {
   if (room) {
     const narrow = room.box.width < PREVIEW_NARROW
     return { box: room.box, scrim: room.scrim, bar: narrow ? PREVIEW_BAR_NARROW : PREVIEW_BAR, narrow, full: true }
+  }
+  if (contentAspect !== null && Number.isFinite(contentAspect) && contentAspect > 0) {
+    const ratio = clamp(contentAspect, MIN_PREVIEW_ASPECT, MAX_PREVIEW_ASPECT)
+    const maxW = expanded
+      ? Math.min(viewport.width, Math.max(240, viewport.width - EXPANDED_MARGIN))
+      : Math.min(PREVIEW_SHAPE.landscape.width, Math.max(240, viewport.width - DESKTOP_MARGIN))
+    const maxPageFor = (bar: number): number =>
+      expanded
+        ? Math.max(120, viewport.height - EXPANDED_MARGIN_V - bar)
+        : Math.max(120, Math.min(PREVIEW_SHAPE.landscape.page, viewport.height - DESKTOP_MARGIN_V - bar))
+    let fit = fitAspect(ratio, maxW, maxPageFor(PREVIEW_BAR))
+    const narrow = fit.width < PREVIEW_NARROW
+    const bar = narrow ? PREVIEW_BAR_NARROW : PREVIEW_BAR
+    if (narrow) {
+      fit = fitAspect(ratio, maxW, maxPageFor(PREVIEW_BAR_NARROW))
+    }
+    return {
+      box: {
+        left: Math.round((viewport.width - fit.width) / 2),
+        top: Math.round((viewport.height - fit.page - bar) / 2),
+        width: fit.width,
+        height: fit.page + bar,
+      },
+      scrim: { left: 0, top: 0, width: viewport.width, height: viewport.height },
+      bar,
+      narrow,
+      full: false,
+    }
   }
   if (expanded) {
     const width = Math.min(viewport.width, Math.max(240, viewport.width - EXPANDED_MARGIN))

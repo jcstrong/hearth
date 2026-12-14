@@ -6,7 +6,16 @@ import { computeBands, resolveCropScheme } from '../lib/cropColor'
 import { embedSandbox } from '../lib/embed'
 import type { CropColorMode, WidgetCrop, WidgetSize } from '../lib/types'
 import { FrameStrip } from './FrameStrip'
-import { refreshDelayMs } from './refresh'
+import {
+  frameKey,
+  getFrameState,
+  recordFrameLoaded,
+  reloadAppWidgets,
+  reloadWidget,
+  subscribeFrames,
+  type FrameState,
+} from './frameState'
+import { nextRefreshDelayMs, refreshDelayMs } from './refresh'
 import { useVisible } from './useVisible'
 import './crop-frame.css'
 
@@ -15,48 +24,11 @@ import './crop-frame.css'
 // last loaded. The home screen's embed cards and the picker's live view are
 // both this.
 
-// ---- what the frames did on this device ----
-// Kept in memory only and counted per device: when a frame last finished
-// loading, and when its page was last asked for again. Not stored anywhere —
-// each device says so for itself.
-
-interface FrameState {
-  /** When the frame last finished loading; undefined until the first time. */
-  loadedAt?: number
-  /** How many times the page was asked for again from outside (「立即刷新」). */
-  reloads: number
-}
-
-const NO_FRAME: FrameState = { reloads: 0 }
-const frames = new Map<string, FrameState>()
-const frameListeners = new Set<() => void>()
-
-function subscribeFrames(listener: () => void): () => void {
-  frameListeners.add(listener)
-  return () => {
-    frameListeners.delete(listener)
-  }
-}
-
-function changeFrame(key: string, change: (s: FrameState) => FrameState): void {
-  frames.set(key, change(frames.get(key) ?? NO_FRAME))
-  for (const l of frameListeners) l()
-}
-
-/** One frame for one app, widget and size; every frame like it on the page shares what it did. */
-export const frameKey = (appId: string, name: string, size: WidgetSize): string => `${appId}/${name}/${size}`
+export { frameKey, reloadAppWidgets, reloadWidget, type FrameState }
 
 /** What the frame did so far; the same object until it changes. */
 export function useFrame(key: string): FrameState {
-  return useSyncExternalStore(subscribeFrames, () => frames.get(key) ?? NO_FRAME)
-}
-
-/** Asks every frame of a widget to load its page again now. A frame that is not on screen loads fresh when it comes back. */
-export function reloadWidget(appId: string, name: string): void {
-  const prefix = `${appId}/${name}/`
-  for (const key of frames.keys()) {
-    if (key.startsWith(prefix)) changeFrame(key, (s) => ({ ...s, reloads: s.reloads + 1 }))
-  }
+  return useSyncExternalStore(subscribeFrames, () => getFrameState(key))
 }
 
 // ---- the frame ----
@@ -87,11 +59,12 @@ export interface CropFrameProps {
 /**
  * The page of `src` in a card. With a crop the page is laid out at the
  * reference viewport the region was framed on, then moved and scaled so the
- * region fills the card above the strip. The frame is not mounted while the
- * card is off-screen, and loads again every `refresh` seconds while it is
- * on-screen and the page is visible. Keeping it mounted across browser tab
- * switches avoids flashing the skeleton. In mock mode the page is the one the
- * mock writes into the frame in place of a real one.
+ * region fills the card above the strip. The frame mounts lazily once the card
+ * approaches the viewport and stays mounted when scrolled off-screen or while
+ * the browser tab is hidden, avoiding reloads on scroll or tab switch; timed
+ * refreshes run every `refresh` seconds while the card is on-screen and the
+ * page is visible, measured from the last completed load. In mock mode the
+ * page is the one the mock writes into the frame in place of a real one.
  */
 export function CropFrame({
   appId,
@@ -108,7 +81,7 @@ export function CropFrame({
 }: CropFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useContentBox(box)
-  const { inView, active } = useVisible(box)
+  const { seen, active } = useVisible(box)
   const key = frameKey(appId, name, size)
   const frame = useFrame(key)
   const mock = typeof window === 'undefined' ? undefined : window.__hearthMockEmbed
@@ -116,17 +89,21 @@ export function CropFrame({
   const [ticks, setTicks] = useState(0)
   // Which load the skeleton was cleared on; -1 is none.
   const [loadedTick, setLoadedTick] = useState(-1)
-
-  // Reloads on its own: every `refresh` seconds, and only while seen with the page in front.
-  useEffect(() => {
-    if (!active || delay === null) return
-    const id = window.setInterval(() => setTicks((t) => t + 1), delay)
-    return () => window.clearInterval(id)
-  }, [active, delay])
+  const [loadedAt, setLoadedAt] = useState<number | undefined>(undefined)
 
   const prefersDark = usePrefersDark()
   const colorMode: CropColorMode = prefersDark ? 'dark' : 'light'
   const tick = ticks + frame.reloads
+
+  // Reloads on its own every `refresh` seconds while seen and in front,
+  // preserving remaining time across off-screen scrolls and tab switches.
+  useEffect(() => {
+    if (!active || delay === null || loadedTick !== tick) return
+    const wait = nextRefreshDelayMs(delay, loadedAt, Date.now())
+    if (wait === null) return
+    const id = window.setTimeout(() => setTicks((t) => t + 1), wait)
+    return () => window.clearTimeout(id)
+  }, [active, delay, loadedTick, tick, loadedAt])
   const area = useMemo(() => ({ width: Math.max(0, width), height: Math.max(0, height - TIME_STRIP) }), [width, height])
   const engine = detectCropEngine()
   const effective = useMemo(() => resolveCropForEngine(crop, engine), [crop, engine])
@@ -145,7 +122,7 @@ export function CropFrame({
       : frameStyle(shown, cropFit(area, shown))
     : { width: area.width, height: area.height }
 
-  const framePage = inView ? (
+  const framePage = seen ? (
     <FramePage
       key={tick}
       appId={appId}
@@ -157,8 +134,10 @@ export function CropFrame({
       style={style}
       interactive={interactive}
       onLoad={() => {
+        const now = Date.now()
         setLoadedTick(tick)
-        changeFrame(key, (s) => ({ ...s, loadedAt: Date.now() }))
+        setLoadedAt(now)
+        recordFrameLoaded(appId, name, size, now)
         onLoaded?.()
       }}
     />
@@ -166,14 +145,14 @@ export function CropFrame({
 
   return (
     <div className="cf" ref={box}>
-      {inView && bands.length > 0 && (
+      {seen && bands.length > 0 && (
         <div className="cf-bands" aria-hidden="true">
           {bands.map((b) => (
             <i key={b.key} style={{ left: b.left, top: b.top, width: b.width, height: b.height, background: b.background }} />
           ))}
         </div>
       )}
-      {inView &&
+      {seen &&
         (contain !== null ? (
           <div className="cf-clip" style={{ left: contain.left, top: contain.top, width: contain.width, height: contain.height }}>
             {framePage}
@@ -182,7 +161,7 @@ export function CropFrame({
           framePage
         ))}
       {!interactive && <div className="cf-cover" aria-hidden="true" />}
-      {inView && loadedTick !== tick && (
+      {seen && loadedTick !== tick && (
         <div className="cf-skel" aria-hidden="true">
           <i />
           <i />

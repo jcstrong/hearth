@@ -317,7 +317,7 @@ html,body{height:100%}
 <script>
 // 数据只经 Hearth 只读代理（相对路径，页面内免密，密钥由服务端注入）；只能 GET。
 // 预览页外链优先使用应用的外网 HTTPS 地址（主屏可能经 Tailscale HTTPS 打开）。
-// 仅全幅媒体/画布等不宜在页内放底栏的预览页，才按需使用 window.hearth.previewBar.set/clear/onAction（≤4 个按钮，普通列表/看板留空）。
+// 仅全幅媒体/画布等不宜在页内放底栏或需贴合比例的预览页，才按需使用 window.hearth.previewBar 与 window.hearth.preview.setAspect/resetAspect（普通列表/看板留空）。
 __PROXY_NOTE__
 var PROXY = '/api/apps/__APP__/integrations/__INTEGRATION__/proxy/';
 function getJSON(path){

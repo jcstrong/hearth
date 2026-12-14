@@ -6,7 +6,7 @@ import { CropFrame, frameKey, reloadWidget, useFrame } from './CropFrame'
 import { EmbedNotice, NoticeButtons, type NoticeKind } from './EmbedNotice'
 import { forgetEmbedVerdict, useEmbedVerdict } from './embedCheck'
 import { FrameStrip } from './FrameStrip'
-import { refreshDelayMs } from './refresh'
+import { nextRefreshDelayMs, refreshDelayMs } from './refresh'
 import { useVisible } from './useVisible'
 import './embed-card.css'
 
@@ -42,7 +42,7 @@ export interface EmbedCardProps {
 
 export function EmbedCard({ app, decl, size, crop, blockKey, editing }: EmbedCardProps) {
   const box = useRef<HTMLDivElement>(null)
-  const { inView, active } = useVisible(box)
+  const { active } = useVisible(box)
   const [attempt, setAttempt] = useState(0)
   const url = decl.embed?.url ?? ''
   const target = resolveEmbed(app, url, window.location.hostname, pageSecure(), decl.embed?.remote_url, window.location.origin)
@@ -76,7 +76,6 @@ export function EmbedCard({ app, decl, size, crop, blockKey, editing }: EmbedCar
           size={size}
           crop={crop}
           src={pageUrl}
-          inView={inView}
           active={active}
           // The cover stays until the look is back with anything but a refusal.
           pending={verdict === undefined}
@@ -99,10 +98,10 @@ export function EmbedCard({ app, decl, size, crop, blockKey, editing }: EmbedCar
 
 /**
  * The page of a region in the card, above the strip, until it lets the card
- * down. Every load — the first one, one after a timed reload, one after the
- * card came back into view — is given its time; the one that follows a timed
- * reload is given the interval too. While the card is off screen or the page
- * is hidden nothing loads, so nothing is waited for.
+ * down. Every load — the first one, a timed reload, or an external reload
+ * (opening preview / 立即刷新) — is given its time; the one that follows a
+ * timed reload gets the remaining interval plus the timeout. Once mounted,
+ * scrolling off-screen keeps the frame alive without resetting load state.
  */
 function ShownPage({
   app,
@@ -110,7 +109,6 @@ function ShownPage({
   size,
   crop,
   src,
-  inView,
   active,
   pending,
   noticeActions,
@@ -120,7 +118,6 @@ function ShownPage({
   size: WidgetSize
   crop: WidgetCrop
   src: string
-  inView: boolean
   active: boolean
   /** The look at the page is still out. */
   pending: boolean
@@ -129,21 +126,25 @@ function ShownPage({
 }) {
   const frame = useFrame(frameKey(app.id, decl.name, size))
   const delay = refreshDelayMs(decl)
-  const [failed, setFailed] = useState(false)
-  const loadedRef = useRef(false)
+  const [failedAtReload, setFailedAtReload] = useState<number | null>(null)
+  const failed = failedAtReload === frame.reloads
+  const loadedAtRef = useRef<{ reloads: number; at: number } | null>(null)
   const timer = useRef(0)
 
   useEffect(() => {
-    if (!inView) loadedRef.current = false
-  }, [inView])
-
-  useEffect(() => {
     if (!active || failed) return
-    const ms = loadedRef.current ? (delay !== null ? delay + PAGE_LOAD_TIMEOUT : null) : PAGE_LOAD_TIMEOUT
+    const loadedAt = loadedAtRef.current?.reloads === frame.reloads ? loadedAtRef.current.at : undefined
+    const ms =
+      loadedAt !== undefined
+        ? delay !== null
+          ? (nextRefreshDelayMs(delay, loadedAt, Date.now()) ?? 0) + PAGE_LOAD_TIMEOUT
+          : null
+        : PAGE_LOAD_TIMEOUT
     if (ms === null) return
-    timer.current = window.setTimeout(() => setFailed(true), ms)
+    const reloads = frame.reloads
+    timer.current = window.setTimeout(() => setFailedAtReload(reloads), ms)
     return () => window.clearTimeout(timer.current)
-  }, [active, failed, delay])
+  }, [active, failed, delay, frame.reloads])
 
   if (failed) {
     return (
@@ -168,10 +169,14 @@ function ShownPage({
         appName={app.name}
         mark={appMark(app)}
         onLoaded={() => {
-          loadedRef.current = true
+          const now = Date.now()
+          const reloads = frame.reloads
+          loadedAtRef.current = { reloads, at: now }
           window.clearTimeout(timer.current)
           // The next load is the timed one, a whole interval away: it gets the interval too.
-          if (delay !== null && active) timer.current = window.setTimeout(() => setFailed(true), delay + PAGE_LOAD_TIMEOUT)
+          if (delay !== null && active) {
+            timer.current = window.setTimeout(() => setFailedAtReload(reloads), delay + PAGE_LOAD_TIMEOUT)
+          }
         }}
       />
       {pending && (

@@ -29,6 +29,7 @@ import {
   computeMoreMenuPosition,
   estimateSysActionsWidth,
   parsePreviewActionsMessage,
+  parsePreviewAspectMessage,
   PREVIEW_AGENT_BTN_MAX,
   PREVIEW_AGENT_BTN_MAX_NARROW,
   PREVIEW_AGENT_BTN_MIN,
@@ -117,6 +118,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const [agentActions, setAgentActions] = useState<PreviewBarAction[]>([])
+  const [contentAspect, setContentAspect] = useState<number | null>(null)
   const [builtinsCollapsed, setBuiltinsCollapsed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<{ right: number; bottom: number } | null>(null)
@@ -129,7 +131,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   // A new attempt has the page looked at again, after what was seen of it was dropped (重试).
   const verdict = useEmbedVerdict(app.id, region?.name ?? '', lookAt, true, attempt)
 
-  const shape = popupShape(previewAspect(app.preview_orientation, held), { width: viewportWidth, height: viewportHeight }, room, expanded)
+  const shape = popupShape(previewAspect(app.preview_orientation, held), { width: viewportWidth, height: viewportHeight }, room, expanded, contentAspect)
   const currentAnchor = (closing ? measureTileRect(tileKey) : null) ?? anchor
   const box: Place = shape.box
   const motion = anchorMotion(box, currentAnchor, 1)
@@ -215,6 +217,11 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
       if (shown !== null) return
       const win = frameRef.current?.contentWindow
       if (!win || e.source !== win) return
+      const parsedAspect = parsePreviewAspectMessage(e.data)
+      if (parsedAspect !== null) {
+        setContentAspect(parsedAspect.aspect)
+        return
+      }
       const parsed = parsePreviewActionsMessage(e.data)
       if (parsed !== null) setAgentActions(parsed)
     }
@@ -224,6 +231,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
 
   useEffect(() => {
     setAgentActions([])
+    setContentAspect(null)
     setMenuOpen(false)
   }, [app.id, pageUrl, attempt, shown])
 

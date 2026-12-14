@@ -1,3 +1,5 @@
+import { MAX_PREVIEW_ASPECT, MIN_PREVIEW_ASPECT } from '../lib/widget'
+
 export interface PreviewBarAction {
   id: string
   label: string
@@ -124,4 +126,55 @@ export function computeMoreMenuPosition(
     right: Math.max(8, Math.round(viewport.width - triggerRect.right)),
     bottom: Math.max(8, Math.round(viewport.height - triggerRect.top + 6)),
   }
+}
+
+export interface PreviewAspectMessage {
+  aspect: number | null
+}
+
+const ASPECT_PAIR_RE = /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/
+const ASPECT_NUM_RE = /^\s*(\d+(?:\.\d+)?)\s*$/
+
+const clampAspect = (ratio: number): number => Math.min(MAX_PREVIEW_ASPECT, Math.max(MIN_PREVIEW_ASPECT, ratio))
+
+/**
+ * Parses and validates a `hearth:preview-aspect` message from an embedded preview page.
+ * Returns null if the message is not a valid preview-aspect payload.
+ */
+export function parsePreviewAspectMessage(data: unknown): PreviewAspectMessage | null {
+  if (typeof data !== 'object' || data === null) return null
+  const msg = data as Record<string, unknown>
+  if (msg.type !== 'hearth:preview-aspect') return null
+
+  const ratio = msg.ratio
+  if (ratio === null || ratio === '' || ratio === 'auto' || ratio === 0) {
+    return { aspect: null }
+  }
+  if (typeof ratio === 'number') {
+    if (!Number.isFinite(ratio) || ratio <= 0) return null
+    return { aspect: clampAspect(ratio) }
+  }
+  if (typeof ratio === 'string') {
+    const pair = ASPECT_PAIR_RE.exec(ratio)
+    if (pair) {
+      const w = Number(pair[1])
+      const h = Number(pair[2])
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        return { aspect: clampAspect(w / h) }
+      }
+      return null
+    }
+    const single = ASPECT_NUM_RE.exec(ratio)
+    if (single) {
+      const n = Number(single[1])
+      if (Number.isFinite(n) && n > 0) return { aspect: clampAspect(n) }
+    }
+    return null
+  }
+  if (ratio === undefined && typeof msg.width === 'number' && typeof msg.height === 'number') {
+    if (Number.isFinite(msg.width) && Number.isFinite(msg.height) && msg.width > 0 && msg.height > 0) {
+      return { aspect: clampAspect(msg.width / msg.height) }
+    }
+  }
+  return null
 }
