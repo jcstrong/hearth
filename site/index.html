@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="is-landing" data-scheme="ink" data-mode="light">
+<html lang="zh-CN" class="is-landing" data-scheme="ink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,18 +25,17 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
-/* Apply stored site mode & product board appearance before first paint. */
+/* Apply stored site mode before first paint, synced to the product board. */
 (function () {
-  var root = document.documentElement, sm = '', m = '', s = '';
+  var root = document.documentElement, sm = '';
   root.className += ' js';
   try {
     sm = localStorage.getItem('hearth-site-mode');
-    m = localStorage.getItem('hearth-mode');
-    s = localStorage.getItem('hearth-scheme');
   } catch (e) {}
-  if (sm === 'light' || sm === 'dark') root.setAttribute('data-site-mode', sm);
-  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
-  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+  if (sm === 'light' || sm === 'dark') {
+    root.setAttribute('data-site-mode', sm);
+    root.setAttribute('data-mode', sm);
+  }
 })();
 </script>
 </head>
@@ -90,29 +89,6 @@
   </div>
 
   <figure class="hero-screen" id="screen">
-    <div class="hero-stage">
-      <div class="stage-win">
-        <div class="stage-chrome">
-          <div class="stage-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="stage-url" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
-            <span>hearth.local:7700</span>
-          </div>
-          <div class="stage-controls">
-            <div class="stage-swatches" role="group" aria-label="主屏配色">
-              <button type="button" class="stage-sw" data-set-scheme="ink" aria-pressed="true" title="纸墨"><i></i><span>纸墨</span></button>
-              <button type="button" class="stage-sw" data-set-scheme="celadon" aria-pressed="false" title="青瓷"><i></i><span>青瓷</span></button>
-              <button type="button" class="stage-sw" data-set-scheme="ultramarine" aria-pressed="false" title="群青"><i></i><span>群青</span></button>
-              <button type="button" class="stage-sw" data-set-scheme="dusk" aria-pressed="false" title="暮紫"><i></i><span>暮紫</span></button>
-            </div>
-            <span class="stage-sep" aria-hidden="true"></span>
-            <div class="stage-modes" role="group" aria-label="主屏明暗模式">
-              <button type="button" data-set-mode="light" aria-pressed="true" aria-label="主屏亮色" title="主屏亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
-              <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="主屏暗色" title="主屏暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
-              <button type="button" data-set-mode="night" aria-pressed="false" aria-label="主屏纯黑夜间" title="主屏纯黑夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
-            </div>
-          </div>
-        </div>
         <div class="screen screen-desk" data-cols="12">
       <div class="hs-top">
         <div class="hs-brand">
@@ -121,7 +97,7 @@
             <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
           </svg>
           <span class="hs-host">Jun's Hearth</span>
-          <button type="button" class="hs-hp" data-hs-health aria-label="健康状态：一切正常" title="一切正常">
+          <button type="button" class="hs-hp" data-hs-health aria-label="健康状态：一切正常" title="一切正常" aria-disabled="true">
             <span class="dot"></span>
           </button>
         </div>
@@ -130,10 +106,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
             <span class="n">2</span>
           </button>
-          <button type="button" class="hs-ib" data-hs-settings aria-label="设置" title="设置" aria-expanded="false">
+          <button type="button" class="hs-ib" data-hs-settings aria-label="设置" title="设置" aria-disabled="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           </button>
-          <button type="button" class="hs-ib" data-hs-appearance aria-label="编辑主屏与外观" title="外观与主屏" aria-expanded="false">
+          <button type="button" class="hs-ib" data-hs-appearance aria-label="编辑主屏与外观" title="外观与主屏" aria-disabled="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14.5l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z"/></svg>
           </button>
         </div>
@@ -297,10 +273,8 @@
         </div>
       </div>
         </div>
-      </div>
-    </div>
     <figcaption class="screen-cap">
-      <span class="cap-text">可交互主屏 · 悬停按空格预览，右键开菜单，支持横向拖拽，顶栏可实时切换配色与夜间模式。</span>
+      <span class="cap-text">可交互主屏 · 悬停按空格预览，右键开菜单，支持横向拖拽。</span>
     </figcaption>
   </figure>
 </section>
@@ -661,12 +635,12 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
   </div>
 </template>
 
-<!-- Hero board popovers, context menu and read-only settings shell (mirrors web/src/) -->
+<!-- Hero board notification popover and context menu (mirrors web/src/) -->
 <div class="hs-pop-scrim" id="hs-pop-scrim" hidden></div>
 <div class="hs-bell" id="hs-bell" role="dialog" aria-label="通知" hidden>
   <div class="hs-bell-head">
     <b>通知</b>
-    <button type="button" data-hs-open-settings="notify">通知设置</button>
+    <button type="button" data-hs-open-settings="notify" aria-disabled="true">通知设置</button>
   </div>
   <ul class="hs-bell-list">
     <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="备份完成">
@@ -696,73 +670,7 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
   </ul>
 </div>
 
-<div class="hs-drawer" id="hs-drawer" role="dialog" aria-label="外观与主屏" hidden>
-  <div class="hs-dr-head">
-    <span class="hs-dr-title">外观与主屏</span>
-    <button type="button" class="hs-dr-close" data-hs-close-drawer aria-label="关闭">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
-    </button>
-  </div>
-  <div class="hs-dr-body">
-    <div>
-      <div class="hs-pn-label">模式</div>
-      <div class="hs-pn-seg" role="radiogroup" aria-label="外观模式">
-        <button type="button" role="radio" data-hs-mode="light" aria-checked="false">亮色</button>
-        <button type="button" role="radio" data-hs-mode="dark" aria-checked="false">暗色</button>
-        <button type="button" role="radio" data-hs-mode="night" aria-checked="false">夜间</button>
-      </div>
-      <p class="hs-pn-note">夜间是纯黑画布，手动选择，不随系统切换。</p>
-    </div>
-    <div>
-      <div class="hs-pn-label">配色</div>
-      <div class="hs-pn-sw" role="radiogroup" aria-label="配色">
-        <button type="button" role="radio" data-hs-scheme="ink" aria-checked="true"><i aria-hidden="true"><b style="background:#23211E"></b><b style="background:#EAE7E3"></b></i>纸墨</button>
-        <button type="button" role="radio" data-hs-scheme="celadon" aria-checked="false"><i aria-hidden="true"><b style="background:#2E715E"></b><b style="background:#91D4BF"></b></i>青瓷</button>
-        <button type="button" role="radio" data-hs-scheme="ultramarine" aria-checked="false"><i aria-hidden="true"><b style="background:#284CC3"></b><b style="background:#8AACFA"></b></i>群青</button>
-        <button type="button" role="radio" data-hs-scheme="dusk" aria-checked="false"><i aria-hidden="true"><b style="background:#6B4E9A"></b><b style="background:#BDA7E6"></b></i>暮紫</button>
-      </div>
-    </div>
-    <div>
-      <div class="hs-pn-label">卡片形态</div>
-      <div class="hs-pn-seg" role="radiogroup" aria-label="卡片形态（只读示意）">
-        <button type="button" role="radio" aria-checked="true" disabled>色阶</button>
-        <button type="button" role="radio" aria-checked="false" disabled>浮起</button>
-        <button type="button" role="radio" aria-checked="false" disabled>描边</button>
-      </div>
-    </div>
-    <div>
-      <div class="hs-pn-label">桌面流向</div>
-      <div class="hs-pn-seg" role="radiogroup" aria-label="桌面流向（只读示意）">
-        <button type="button" role="radio" aria-checked="true" disabled>横向滚动</button>
-        <button type="button" role="radio" aria-checked="false" disabled>纵向滚动</button>
-      </div>
-      <p class="hs-pn-note">圆角 12px · 间距 12px · 完整编辑与快照回滚可在正式应用中体验。</p>
-    </div>
-    <div class="hs-dr-foot">
-      <button type="button" class="st-btn" data-hs-open-settings="general">打开设置窗口</button>
-    </div>
-  </div>
-</div>
-
 <div class="hs-menu" id="hs-menu" role="menu" aria-label="应用菜单" tabindex="-1" hidden></div>
-
-<div class="st-scrim" id="st-scrim" hidden></div>
-<div class="st" id="st-dialog" data-view="detail" role="dialog" aria-modal="true" aria-label="设置" tabindex="-1" hidden>
-  <nav class="st-side" id="st-side" aria-label="设置目录"></nav>
-  <div class="st-main">
-    <header class="st-head">
-      <button type="button" class="st-hbtn st-back" id="st-back" aria-label="返回">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
-      </button>
-      <h2 id="st-title">通用</h2>
-      <span class="st-demo-tag">只读示意</span>
-      <button type="button" class="st-hbtn" id="st-close" aria-label="关闭">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
-      </button>
-    </header>
-    <div class="st-body" id="st-body"></div>
-  </div>
-</div>
 
 <div class="ql" id="quicklook" hidden>
   <div class="ql-box" role="dialog" aria-modal="true" aria-label="交互预览" tabindex="-1">
