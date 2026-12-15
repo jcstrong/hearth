@@ -4,10 +4,10 @@
 
 # Hearth
 
-**为自托管与 Agent 而生的开源 Dashboard。**
+**尽管vibe，其他交给Hearth**
 
-自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用；<br>
-一句话让 Agent 给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。
+一句话让 Agent 给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。<br>
+自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用；
 
 ![License](https://img.shields.io/badge/License-Apache--2.0-211F1C) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%C2%B7%20%E5%8D%95%E4%BA%8C%E8%BF%9B%E5%88%B6-D9581A) ![网络](https://img.shields.io/badge/%E7%BD%91%E7%BB%9C-%E5%B1%80%E5%9F%9F%E7%BD%91%20%2F%20Tailscale-B7791F) ![Agent](https://img.shields.io/badge/Agent-MCP%20%2F%20CLI-2B6CB0)
 

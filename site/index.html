@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth — 为自托管与 Agent 而生的常亮 Dashboard</title>
-<meta name="description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。Linux 单二进制，免 root。">
+<title>Hearth — 尽管 Vibe，剩下的交给 Hearth</title>
+<meta name="description" content="接上你手头的 Agent，一句话给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。">
 <link rel="canonical" href="https://gethearth.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gethearth.pages.dev/">
-<meta property="og:title" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
-<meta property="og:description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。">
+<meta property="og:title" content="Hearth — 尽管 Vibe，剩下的交给 Hearth">
+<meta property="og:description" content="接上你手头的 Agent，一句话给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。">
 <meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
+<meta property="og:image:alt" content="Hearth — 尽管 Vibe，剩下的交给 Hearth">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
-<meta name="twitter:description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。">
+<meta name="twitter:title" content="Hearth — 尽管 Vibe，剩下的交给 Hearth">
+<meta name="twitter:description" content="接上你手头的 Agent，一句话给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。">
 <meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF">
@@ -50,12 +50,6 @@
       </svg>
       <span>Hearth</span>
     </a>
-    <nav class="nav" aria-label="站点导航">
-      <a class="nav-opt" href="#features">主屏</a>
-      <a class="nav-opt" href="#agent">Agent</a>
-      <a class="nav-opt" href="#install">安装</a>
-      <a href="docs/">文档</a>
-    </nav>
     <div class="top-right">
       <div class="mode" role="group" aria-label="网站明暗外观">
         <button type="button" data-set-site-mode="light" aria-pressed="false" aria-label="网站亮色" title="网站亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
@@ -72,9 +66,9 @@
 <div class="hero-band">
 <section class="wrap hero">
   <div class="hero-head">
-    <p class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>开源 · Linux 单二进制 · 免 root</p>
-    <h1>为自托管与 Agent 而生的<br>常亮 <em>Dashboard</em></h1>
-    <p class="lede">自动发现端口与 Docker 服务，集中托管你和 AI 写的小网页。<br>一句话让 Agent 做出实时卡片、空格预览与手机通知。</p>
+    <p class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>开源 · 自托管 · BYOA · 单二进制</p>
+    <h1>尽管 Vibe，<br>剩下的交给 <em>Hearth</em></h1>
+    <p class="lede">接上你手头的 Agent，一句话给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。</p>
     <div class="cta">
       <a class="btn btn-primary btn-hero" href="#install">
         <span>快速开始</span>
@@ -85,7 +79,6 @@
         <span>阅读文档</span>
       </a>
     </div>
-    <p class="hero-meta"><span>amd64 / arm64</span><span>MCP / CLI</span><span>Tailscale HTTPS</span><span>Apache-2.0</span></p>
   </div>
 
   <figure class="hero-screen" id="screen">
@@ -280,13 +273,62 @@
 </section>
 </div>
 
-<!-- ============================== 01 主屏 ============================== -->
+<!-- ============================== 01 Agent ============================== -->
+<section class="wrap sec" id="agent">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">01 / Agent</p>
+      <h2>让 Vibe Coding 的网页真正用得下去</h2>
+      <p>不内置大模型，也不填模型 API Key。通过 MCP / CLI 接入你手头的 Agent，把任何网页或小工具变成 Hearth 应用，一次获得托管、建档、实时组件、空格预览与手机通知。</p>
+    </div>
+    <div class="sec-visual">
+      <div class="agent-panel">
+        <div class="terminal"><span class="ps">MCP</span> <span class="cmd">~/.local/bin/hearth mcp</span> <span class="flag"># stdio · 任意客户端通用</span></div>
+        <ul class="prompts">
+          <li><span class="who">你</span>「写个域名证书巡检页发布到 Hearth，到期前 7 天推通知。」</li>
+          <li><span class="who">你</span>「给相册加张 S 号卡片，显示照片总数与本周新增，放第一排。」</li>
+          <li><span class="who">你</span>「给影音库做张 L 号卡片，配空格预览页，点条目直接续播。」</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <dl class="feats">
+    <div><span class="feat-idx">01</span><dt>集中托管与远程直达</dt><dd>静态页直管（留最近 3 版）；后端只听 <code>127.0.0.1</code>，由 Hearth 分配固定局域网端口转发（支持 WS / SSE）。接上 Tailscale 后自动获得 <code>https://</code> 远程地址，绝不碰你手写的 <code>tailscale serve</code> 规则。</dd></div>
+    <div><span class="feat-idx">02</span><dt>应用档案与密钥隔离</dt><dd>源码目录、systemd 与数据源集中建档，换新会话 Agent 读档就能接着改；外部密钥全接口只写不读，不进页面代码与提示词，经同源只读代理安全取数。</dd></div>
+    <div><span class="feat-idx">03</span><dt>实时组件与空格预览</dt><dd>支持接入 API、CLI 或本地文件作为数据源，一句话让 Agent 给应用长出 S / M / L / XL 主屏实时卡片与空格交互预览页。</dd></div>
+    <div><span class="feat-idx">04</span><dt>统一通知中心</dt><dd>一处接入（HTTP / <code>hearth notify send</code> / 兼容 Bark），有事同步推送到 Bark、PWA 与主屏通知中心，集中管免打扰、静音与去重。</dd></div>
+  </dl>
+
+  <div class="sec-grid guard">
+    <div class="sec-text">
+      <h3>AI 写的东西，Hearth 兜底</h3>
+      <dl class="guard-list">
+        <div><dt>先读规范再动手</dt><dd>任务单自带视觉令牌与尺寸约束，Agent 按规矩写，不靠猜。</dd></div>
+        <div><dt>静态与渲染检查</dt><dd>拦截外链与硬编码颜色；有 Chromium 时无头渲染查溢出。</dd></div>
+        <div><dt>单卡故障隔离</dt><dd>卡片独立沙箱运行，单卡异常不影响整块主屏。</dd></div>
+        <div><dt>撤销与快照回退</dt><dd>支持逐条撤销；主屏停稳 10 分钟自动留存快照。</dd></div>
+      </dl>
+    </div>
+    <div class="sec-visual">
+      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一份自动快照可预览和还原">
+        <div class="ch-head">变更记录</div>
+        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">Immich 改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
+        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟后自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 02 主屏与发现 ============================== -->
 <section class="wrap sec" id="features">
   <div class="sec-grid">
     <div class="sec-text">
-      <p class="kicker">01 / 主屏</p>
+      <p class="kicker">02 / 主屏与发现</p>
       <h2>服务越装越多，入口只留一处</h2>
-      <p>只读扫描本机端口与 Docker 容器，认出上百种常见服务，也能把任意网页收进主屏。图标与 S / M / L / XL 四档卡片自由混排，端口占用分区清晰。</p>
+      <p>只读扫描本机端口与 Docker 容器，认出上百种常见自托管服务；也能把任意网页变成 Hearth 应用，与你和 AI 写的小网页收进同一块主屏。图标与 S / M / L / XL 四档卡片自由混排，端口占用分区清晰。</p>
     </div>
     <div class="sec-visual">
       <div class="sizes" role="img" aria-label="五种尺寸：图标 1×1、S 2×2、M 4×2、L 4×4、XL 6×4">
@@ -396,91 +438,30 @@
   </div>
 </section>
 
-<!-- ============================== 02 Agent ============================== -->
-<section class="wrap sec" id="agent">
-  <div class="sec-grid">
-    <div class="sec-text">
-      <p class="kicker">02 / Agent</p>
-      <h2>尽管 Vibe，剩下的交给 Hearth</h2>
-      <p>不内置大模型，也不填模型 API Key。通过 MCP / CLI 接入你手头的 Agent，一句话完成小网页托管、实时卡片与空格预览页。</p>
-    </div>
-    <div class="sec-visual">
-      <div class="agent-panel">
-        <div class="terminal"><span class="ps">MCP</span> <span class="cmd">~/.local/bin/hearth mcp</span> <span class="flag"># stdio · 任意客户端通用</span></div>
-        <ul class="prompts">
-          <li><span class="who">你</span>「给相册加张 S 号卡片，显示照片总数与本周新增，放第一排。」</li>
-          <li><span class="who">你</span>「写个域名证书巡检页发布到 Hearth，到期前 7 天推通知。」</li>
-          <li><span class="who">你</span>「给影音库做张 L 号卡片，配空格预览页，点条目直接续播。」</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-
-  <div class="sec-grid guard">
-    <div class="sec-text">
-      <h3>AI 写的东西，Hearth 兜底</h3>
-      <dl class="guard-list">
-        <div><dt>先读规范再动手</dt><dd>任务单自带视觉令牌与尺寸约束，Agent 按规矩写，不靠猜。</dd></div>
-        <div><dt>静态与渲染检查</dt><dd>拦截外链与硬编码颜色；有 Chromium 时无头渲染查溢出。</dd></div>
-        <div><dt>单卡故障隔离</dt><dd>卡片独立沙箱运行，单卡异常不影响整块主屏。</dd></div>
-        <div><dt>撤销与快照回退</dt><dd>支持逐条撤销；主屏停稳 10 分钟自动留存快照。</dd></div>
-      </dl>
-    </div>
-    <div class="sec-visual">
-      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一份自动快照可预览和还原">
-        <div class="ch-head">变更记录</div>
-        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">Immich 改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟后自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============================== 03 托管与送达 ============================== -->
-<section class="wrap sec">
-  <div class="sec-text">
-    <p class="kicker">03 / 托管与送达</p>
-    <h2>写完的东西，真正用得下去</h2>
-  </div>
-  <dl class="feats">
-    <div><span class="feat-idx">01</span><dt>集中托管与端口分区</dt><dd>静态页直管（留最近 3 版）；后端只听 <code>127.0.0.1</code>，由 Hearth 分配固定局域网端口转发（支持 WS / SSE）。</dd></div>
-    <div><span class="feat-idx">02</span><dt>应用档案与密钥隔离</dt><dd>源码目录、systemd 与数据源集中建档，换会话也能接着改；外部密钥全接口只写不读，经同源只读代理取数。</dd></div>
-    <div><span class="feat-idx">03</span><dt>统一通知中心</dt><dd>一处接入（HTTP / <code>hearth notify send</code> / 兼容 Bark），同步推送 Bark、PWA 与主屏，集中管免打扰、静音与去重。</dd></div>
-    <div><span class="feat-idx">04</span><dt>Tailscale 远程直达</dt><dd>接入后自动获得 <code>https://</code> 远程地址；只管 Hearth 托管条目，绝不碰你手写的 <code>tailscale serve</code> 规则。</dd></div>
-  </dl>
-</section>
-
-<!-- ============================== 快速开始 ============================== -->
+<!-- ============================== 03 快速开始 ============================== -->
 <section class="wrap sec" id="install">
-  <div class="sec-grid">
-    <div class="sec-text">
-      <p class="kicker">04 / 快速开始</p>
-      <h2>一分钟跑起来</h2>
-      <p><strong>环境</strong>：Linux（<code>amd64</code> / <code>arm64</code>），需 <code>systemd --user</code>，免 root，无需 Go / Node / Docker。</p>
-      <p>装好后访问 <code>http://&lt;主机 IP&gt;:7700</code>。可在「设置 › 通用 › 连接 AI Agent」一键复制接入指令，或查阅 <a href="docs/agent.html">Agent 接入文档</a>。</p>
-      <p><a href="docs/">查看完整文档 →</a></p>
-    </div>
-    <div class="sec-visual">
-      <div class="path">
-        <div class="path-head"><span class="path-no">推荐</span><span>交给 Agent 安装</span><a class="path-src" href="skill.md" target="_blank" rel="noopener">skill.md <span aria-hidden="true">↗</span></a></div>
-        <div class="code is-wrap">
+  <div class="sec-text">
+    <p class="kicker">03 / 快速开始</p>
+    <h2>安装 Hearth 开始 Vibe</h2>
+  </div>
+  <div class="install-paths">
+    <div class="path">
+      <div class="path-head"><span class="path-no">推荐</span><span>复制给你的 Agent</span><a class="path-src" href="skill.md" target="_blank" rel="noopener">skill.md <span aria-hidden="true">↗</span></a></div>
+      <div class="code is-wrap">
 <pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
 Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
-          <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
-        </div>
-        <p class="path-note">自动判断本机或 SSH 远程；未配免密时仅给出 <code>ssh-copy-id</code>，不索要服务器密码。</p>
+        <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
       </div>
+      <p class="path-note">自动判断本机或 SSH 远程；未配免密时仅给出 <code>ssh-copy-id</code>，不索要服务器密码。</p>
+    </div>
 
-      <div class="path">
-        <div class="path-head"><span class="path-no">命令行</span><span>一行脚本安装</span><a class="path-src" href="install.sh" target="_blank" rel="noopener">install.sh <span aria-hidden="true">↗</span></a></div>
-        <div class="code">
+    <div class="path">
+      <div class="path-head"><span class="path-no">命令行</span><span>手动安装</span><a class="path-src" href="install.sh" target="_blank" rel="noopener">install.sh <span aria-hidden="true">↗</span></a></div>
+      <div class="code is-wrap">
 <pre><code>curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh</code></pre>
-          <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>复制</span></button>
-        </div>
-        <p class="path-note">核对 sha256 后装到 <code>~/.local/bin/hearth</code> 并启为用户服务（端口 <code>7700</code>）。无桌面 SSH 主机可按提示开启 <code>loginctl enable-linger</code>。</p>
+        <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>复制</span></button>
       </div>
+      <p class="path-note">Linux（<code>amd64</code> / <code>arm64</code>，需 <code>systemd --user</code>，免 root）：核对 sha256 后装到 <code>~/.local/bin/hearth</code> 并启为用户服务（端口 <code>7700</code>）。无桌面 SSH 主机可按提示开启 <code>loginctl enable-linger</code>。</p>
     </div>
   </div>
 
@@ -502,7 +483,7 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
         </svg>
         <span>Hearth</span>
       </div>
-      <p>为自托管与 Agent 而生的常亮开源 Dashboard（Apache-2.0）。</p>
+      <p>开源 · 自托管 · BYOA · 单二进制（Apache-2.0）。</p>
       <p>应用图标来自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>。</p>
     </div>
     <nav aria-label="文档">

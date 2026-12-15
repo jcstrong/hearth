@@ -1433,7 +1433,7 @@ body.landing .hero {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: 760px;
+  max-width: 800px;
   margin-inline: auto;
 }
 body.landing .eyebrow {
@@ -1466,8 +1466,9 @@ body.landing .lede {
   margin-top: 20px;
   color: var(--site-ink-2);
   font-size: clamp(16px, 0.7vw + 14px, 18px);
-  line-height: 1.7;
-  max-width: 36em;
+  line-height: 1.75;
+  max-width: 43em;
+  text-wrap: balance;
 }
 body.landing .cta {
   margin-top: 30px;
@@ -1741,7 +1742,27 @@ body.landing .feats dd {
   line-height: 1.7;
 }
 
-/* ---------- Section 04: Quick Start & Security Notice ---------- */
+body.landing #agent .feats { margin-top: 56px; }
+body.landing #agent .sec-grid.guard { margin-top: 56px; }
+
+/* ---------- Section 03: Quick Start & Security Notice ---------- */
+body.landing .install-paths {
+  margin-top: 36px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+body.landing .install-paths .path {
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px;
+  background: var(--site-bg-alt);
+  border: 1px solid var(--site-line);
+  border-radius: 14px;
+}
+body.landing .install-paths .code pre { font-size: 12.5px; }
 body.landing .path-head { color: var(--site-ink); }
 body.landing .path-no {
   color: var(--site-ember-ink);
@@ -1802,7 +1823,8 @@ body.landing .foot p a:hover { color: var(--site-ember-ink); }
 
 /* ---------- Landing Responsive Refinements ---------- */
 @media (max-width: 900px) {
-  body.landing .feats { grid-template-columns: minmax(0, 1fr); }
+  body.landing .feats,
+  body.landing .install-paths { grid-template-columns: minmax(0, 1fr); }
   .devices-stage { padding: 24px 20px 20px; }
 }
 @media (max-width: 720px) {
