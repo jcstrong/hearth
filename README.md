@@ -4,7 +4,7 @@
 
 # Hearth
 
-**一个可以交给 Agent 一起管理的开源 Dashboard。**
+**为自托管与 Agent 而生的开源 Dashboard。**
 
 自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用；<br>
 一句话让 Agent 给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。
