@@ -1,60 +1,66 @@
 <!doctype html>
-<html lang="zh-CN" data-scheme="ink">
+<html lang="zh-CN" class="is-landing" data-scheme="ink" data-mode="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth — 为自托管与 Agent 而生的开源 Dashboard</title>
-<meta name="description" content="为自托管与 Agent 而生的开源 Dashboard。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用；支持实时组件、空格预览与统一通知中心。Linux 单二进制，无需 root。">
+<title>Hearth — 为自托管与 Agent 而生的常亮 Dashboard</title>
+<meta name="description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。Linux 单二进制，免 root。">
 <link rel="canonical" href="https://gethearth.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gethearth.pages.dev/">
-<meta property="og:title" content="Hearth — 为自托管与 Agent 而生的开源 Dashboard">
-<meta property="og:description" content="自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。一句话让 Agent 长出实时组件、空格预览和手机通知，在家和在外都能一屏直达。">
+<meta property="og:title" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
+<meta property="og:description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。">
 <meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hearth — 为自托管与 Agent 而生的开源 Dashboard">
+<meta property="og:image:alt" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Hearth — 为自托管与 Agent 而生的开源 Dashboard">
-<meta name="twitter:description" content="自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。一句话让 Agent 长出实时组件、空格预览和手机通知，在家和在外都能一屏直达。">
+<meta name="twitter:title" content="Hearth — 为自托管与 Agent 而生的常亮 Dashboard">
+<meta name="twitter:description" content="自动发现本机端口与 Docker 服务，集中托管你和 AI 写的小网页。一句话让 Agent 做出实时卡片、空格预览与手机通知。">
 <meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#ECE9E5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0D11">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
-/* Apply the stored appearance before first paint; otherwise follow the system (纸墨, light or dark). */
+/* Apply stored site mode & product board appearance before first paint. */
 (function () {
-  var root = document.documentElement, m = '', s = '';
+  var root = document.documentElement, sm = '', m = '', s = '';
   root.className += ' js';
   try {
+    sm = localStorage.getItem('hearth-site-mode');
     m = localStorage.getItem('hearth-mode');
     s = localStorage.getItem('hearth-scheme');
   } catch (e) {}
+  if (sm === 'light' || sm === 'dark') root.setAttribute('data-site-mode', sm);
   if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
   if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
 })();
 </script>
 </head>
-<body>
+<body class="landing">
 
 <header class="top">
   <div class="wrap top-row">
     <a class="brand" href="./">
-      <img src="assets/logo.svg" width="22" height="22" alt="">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+      </svg>
       <span>Hearth</span>
     </a>
     <nav class="nav" aria-label="站点导航">
-      <a class="nav-opt" href="#features">功能</a>
+      <a class="nav-opt" href="#features">主屏</a>
+      <a class="nav-opt" href="#agent">Agent</a>
+      <a class="nav-opt" href="#install">安装</a>
       <a href="docs/">文档</a>
     </nav>
     <div class="top-right">
-      <div class="mode" role="group" aria-label="外观模式">
-        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="亮色模式" title="亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
-        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="暗色模式" title="暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
-        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="纯黑夜间模式" title="夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      <div class="mode" role="group" aria-label="网站明暗外观">
+        <button type="button" data-set-site-mode="light" aria-pressed="false" aria-label="网站亮色" title="网站亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-site-mode="dark" aria-pressed="false" aria-label="网站暗色" title="网站暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
       </div>
       <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
     </div>
@@ -64,24 +70,50 @@
 <main>
 
 <!-- ============================== Hero ============================== -->
+<div class="hero-band">
 <section class="wrap hero">
-  <p class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>开源 · 自托管 · Linux 单二进制 · 无需 root</p>
-  <h1>为自托管与 Agent 而生的<br>开源 <em>Dashboard</em>。</h1>
-  <p class="lede">自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。<br>一句话让 Agent 长出实时组件、空格预览和手机通知，在家和在外都能一屏直达。</p>
-  <div class="cta">
-    <a class="btn btn-primary btn-hero" href="#install">
-      <span>快速开始</span>
-      <svg class="ico-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </a>
-    <a class="btn btn-hero" href="docs/">
-      <svg class="ico-doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v17H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 18.5A2.5 2.5 0 0 1 7 16h11.5"/></svg>
-      <span>阅读文档</span>
-    </a>
+  <div class="hero-head">
+    <p class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>开源 · Linux 单二进制 · 免 root</p>
+    <h1>为自托管与 Agent 而生的<br>常亮 <em>Dashboard</em></h1>
+    <p class="lede">自动发现端口与 Docker 服务，集中托管你和 AI 写的小网页。<br>一句话让 Agent 做出实时卡片、空格预览与手机通知。</p>
+    <div class="cta">
+      <a class="btn btn-primary btn-hero" href="#install">
+        <span>快速开始</span>
+        <svg class="ico-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="btn btn-hero" href="docs/">
+        <svg class="ico-doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v17H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 18.5A2.5 2.5 0 0 1 7 16h11.5"/></svg>
+        <span>阅读文档</span>
+      </a>
+    </div>
+    <p class="hero-meta"><span>amd64 / arm64</span><span>MCP / CLI</span><span>Tailscale HTTPS</span><span>Apache-2.0</span></p>
   </div>
-  <p class="hero-meta"><span>amd64 / arm64</span><span>MCP / CLI</span><span>Tailscale HTTPS</span><span>Apache-2.0</span></p>
 
   <figure class="hero-screen" id="screen">
-    <div class="screen screen-desk" data-cols="12">
+    <div class="hero-stage">
+      <div class="stage-win">
+        <div class="stage-chrome">
+          <div class="stage-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="stage-url" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+            <span>hearth.local:7700</span>
+          </div>
+          <div class="stage-controls">
+            <div class="stage-swatches" role="group" aria-label="主屏配色">
+              <button type="button" class="stage-sw" data-set-scheme="ink" aria-pressed="true" title="纸墨"><i></i><span>纸墨</span></button>
+              <button type="button" class="stage-sw" data-set-scheme="celadon" aria-pressed="false" title="青瓷"><i></i><span>青瓷</span></button>
+              <button type="button" class="stage-sw" data-set-scheme="ultramarine" aria-pressed="false" title="群青"><i></i><span>群青</span></button>
+              <button type="button" class="stage-sw" data-set-scheme="dusk" aria-pressed="false" title="暮紫"><i></i><span>暮紫</span></button>
+            </div>
+            <span class="stage-sep" aria-hidden="true"></span>
+            <div class="stage-modes" role="group" aria-label="主屏明暗模式">
+              <button type="button" data-set-mode="light" aria-pressed="true" aria-label="主屏亮色" title="主屏亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+              <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="主屏暗色" title="主屏暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+              <button type="button" data-set-mode="night" aria-pressed="false" aria-label="主屏纯黑夜间" title="主屏纯黑夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="screen screen-desk" data-cols="12">
       <div class="hs-top">
         <div class="hs-brand">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -264,22 +296,23 @@
           <span class="thumb" id="hs-pos-thumb"></span>
         </div>
       </div>
+        </div>
+      </div>
     </div>
     <figcaption class="screen-cap">
-      <span class="cap-text">主屏示意 · 右上角切换亮、暗与纯黑夜间。</span>
-      <span class="cap-hint">悬停卡片按空格预览，右键打开菜单，或左右滑动主屏。</span>
+      <span class="cap-text">可交互主屏 · 悬停按空格预览，右键开菜单，支持横向拖拽，顶栏可实时切换配色与夜间模式。</span>
     </figcaption>
   </figure>
 </section>
+</div>
 
 <!-- ============================== 01 主屏 ============================== -->
 <section class="wrap sec" id="features">
   <div class="sec-grid">
     <div class="sec-text">
-      <p class="kicker">01 · 主屏</p>
+      <p class="kicker">01 / 主屏</p>
       <h2>服务越装越多，入口只留一处</h2>
-      <p>自动只读扫描本机端口与 Docker 容器，认出上百种自托管服务，上不上屏由你决定；也能手动或让 Agent 把任何网页变成 Hearth 应用，同样支持配组件、做预览和接通知。</p>
-      <p>图标与 S / M / L / XL 四档卡片自由混排，主机已有服务与托管端口分区管理，占用了哪些端口一目了然。</p>
+      <p>只读扫描本机端口与 Docker 容器，认出上百种常见服务，也能把任意网页收进主屏。图标与 S / M / L / XL 四档卡片自由混排，端口占用分区清晰。</p>
     </div>
     <div class="sec-visual">
       <div class="sizes" role="img" aria-label="五种尺寸：图标 1×1、S 2×2、M 4×2、L 4×4、XL 6×4">
@@ -293,9 +326,10 @@
   </div>
 
   <div class="sec-text sub-head">
-    <h3>多端独立布局，亮着就能用</h3>
-    <p>桌面横向、竖放 iPad（与桌面纵向共用）、手机竖屏和横屏各存一份布局，互不打乱。装成 PWA 并关闭自动锁定，旧 iPad 挂墙常亮，iPhone 横放支架自动收起顶栏。</p>
+    <h3>多端独立布局，挂墙即看板</h3>
+    <p>桌面、竖屏 iPad、手机竖屏与横屏各存一套布局，互不打乱。装成 PWA 后，旧 iPad 可挂墙常亮，iPhone 横放自动收起顶栏。</p>
   </div>
+  <div class="devices-stage">
   <div class="devices">
     <figure class="device ipad">
       <div class="frame">
@@ -382,8 +416,9 @@
           <span class="tile icon"><span class="logo"><img src="assets/icons/bookstack.svg" alt=""></span><span class="lbl">BookStack</span></span>
         </div>
       </div></div>
-      <figcaption>iPhone 横屏 · 8 列 × 4 行横向滑动，不占顶栏</figcaption>
+      <figcaption>iPhone 横屏 · 8 列 × 4 行，顶栏让位给侧栏</figcaption>
     </figure>
+  </div>
   </div>
 </section>
 
@@ -391,29 +426,30 @@
 <section class="wrap sec" id="agent">
   <div class="sec-grid">
     <div class="sec-text">
-      <p class="kicker">02 · Agent</p>
+      <p class="kicker">02 / Agent</p>
       <h2>尽管 Vibe，剩下的交给 Hearth</h2>
-      <p>不内置大模型，也不填模型 API Key。通过标准 MCP / CLI 接入你手头的 Agent，一句话把写完的小网页托管上屏，告别临时端口和旧聊天记录翻找。</p>
-      <p>无论是服务的 API、主机上的 CLI 还是本地文件，接入数据源后，Agent 就能给任意应用做出实时组件和按空格弹出的交互预览页。</p>
+      <p>不内置大模型，也不填模型 API Key。通过 MCP / CLI 接入你手头的 Agent，一句话完成小网页托管、实时卡片与空格预览页。</p>
     </div>
     <div class="sec-visual">
-      <div class="terminal"><span class="ps">MCP</span> <span class="cmd">~/.local/bin/hearth mcp</span> <span class="flag"># stdio · 任意客户端通用</span></div>
-      <ul class="prompts">
-        <li><span class="who">你</span>「给 Hearth 上的相册 App 做一张 S 号卡片，显示照片总数和本周新增，放到第一排。」</li>
-        <li><span class="who">你</span>「帮我写一个域名和 SSL 证书到期巡检页，发布到 Hearth，到期前 7 天给我发通知。」</li>
-        <li><span class="who">你</span>「给影音库做一张 L 号卡片，再配一个按空格弹出的预览页，点条目直接续播。」</li>
-      </ul>
+      <div class="agent-panel">
+        <div class="terminal"><span class="ps">MCP</span> <span class="cmd">~/.local/bin/hearth mcp</span> <span class="flag"># stdio · 任意客户端通用</span></div>
+        <ul class="prompts">
+          <li><span class="who">你</span>「给相册加张 S 号卡片，显示照片总数与本周新增，放第一排。」</li>
+          <li><span class="who">你</span>「写个域名证书巡检页发布到 Hearth，到期前 7 天推通知。」</li>
+          <li><span class="who">你</span>「给影音库做张 L 号卡片，配空格预览页，点条目直接续播。」</li>
+        </ul>
+      </div>
     </div>
   </div>
 
   <div class="sec-grid guard">
     <div class="sec-text">
-      <h3>AI 写的东西，Hearth 帮你兜底</h3>
+      <h3>AI 写的东西，Hearth 兜底</h3>
       <dl class="guard-list">
-        <div><dt>先读规范再动手</dt><dd>每个任务自带任务单，Agent 直接拿到尺寸、配色令牌和数据接口规则，不靠猜。</dd></div>
-        <div><dt>自动静态与渲染检查</dt><dd>拦截外链资源和写死颜色；主机有 Chrome / Chromium 时自动无头渲染查溢出，没装则在打开主屏时补测。</dd></div>
-        <div><dt>单卡故障隔离</dt><dd>每张卡片独立运行，一张出错不影响整块主屏。</dd></div>
-        <div><dt>随时撤销与快照回退</dt><dd>每次改动都能逐条撤销；主屏停稳 10 分钟自动保存快照，保留 10 份随时还原。</dd></div>
+        <div><dt>先读规范再动手</dt><dd>任务单自带视觉令牌与尺寸约束，Agent 按规矩写，不靠猜。</dd></div>
+        <div><dt>静态与渲染检查</dt><dd>拦截外链与硬编码颜色；有 Chromium 时无头渲染查溢出。</dd></div>
+        <div><dt>单卡故障隔离</dt><dd>卡片独立沙箱运行，单卡异常不影响整块主屏。</dd></div>
+        <div><dt>撤销与快照回退</dt><dd>支持逐条撤销；主屏停稳 10 分钟自动留存快照。</dd></div>
       </dl>
     </div>
     <div class="sec-visual">
@@ -431,14 +467,14 @@
 <!-- ============================== 03 托管与送达 ============================== -->
 <section class="wrap sec">
   <div class="sec-text">
-    <p class="kicker">03 · 托管与送达</p>
+    <p class="kicker">03 / 托管与送达</p>
     <h2>写完的东西，真正用得下去</h2>
   </div>
   <dl class="feats">
-    <div><dt>集中托管与端口管理</dt><dd>静态页由 Hearth 直接托管（保留最近 3 个版本）；带后端的服务只监听本机 <code>127.0.0.1</code>，由 Hearth 分配固定局域网端口并转发（支持 WebSocket / SSE）。静态页、局域网与远程端口分区管理，互不冲突。</dd></div>
-    <div><dt>应用档案与密钥隔离</dt><dd>源码目录、systemd 单元及用到的 API、CLI、本地文件都记在应用档案里，换会话也能接着改。外部 API 密钥在所有接口上只写不读，页面经同源只读代理安全取数。</dd></div>
-    <div><dt>统一通知中心</dt><dd>脚本、巡检与自建网页只需接入 Hearth 一个入口（HTTP API、<code>hearth notify send</code> 或兼容 Bark 地址），一条提醒同步送达 Bark（纯局域网可用）、PWA（Web Push）和主屏通知中心，统一管免打扰、静音与去重。</dd></div>
-    <div><dt>Tailscale 远程访问</dt><dd>主机接上 Tailscale 后，主屏与托管应用自动获得 <code>https://</code> 远程地址。Hearth 只管理自己创建的条目，绝不碰你手写的 <code>tailscale serve</code> 规则，也不会写入公网 Funnel 端口。</dd></div>
+    <div><span class="feat-idx">01</span><dt>集中托管与端口分区</dt><dd>静态页直管（留最近 3 版）；后端只听 <code>127.0.0.1</code>，由 Hearth 分配固定局域网端口转发（支持 WS / SSE）。</dd></div>
+    <div><span class="feat-idx">02</span><dt>应用档案与密钥隔离</dt><dd>源码目录、systemd 与数据源集中建档，换会话也能接着改；外部密钥全接口只写不读，经同源只读代理取数。</dd></div>
+    <div><span class="feat-idx">03</span><dt>统一通知中心</dt><dd>一处接入（HTTP / <code>hearth notify send</code> / 兼容 Bark），同步推送 Bark、PWA 与主屏，集中管免打扰、静音与去重。</dd></div>
+    <div><span class="feat-idx">04</span><dt>Tailscale 远程直达</dt><dd>接入后自动获得 <code>https://</code> 远程地址；只管 Hearth 托管条目，绝不碰你手写的 <code>tailscale serve</code> 规则。</dd></div>
   </dl>
 </section>
 
@@ -446,36 +482,37 @@
 <section class="wrap sec" id="install">
   <div class="sec-grid">
     <div class="sec-text">
-      <h2>快速开始</h2>
-      <p><strong>环境</strong>：Linux（<code>amd64</code> / <code>arm64</code>），有 <code>systemd --user</code>。不需要 root，也不需要装 Go、Node 或 Docker。</p>
-      <p>装好后在浏览器打开 <code>http://&lt;主机 IP&gt;:7700</code>。用方式二安装的，可在「设置 › 通用 › 连接 AI Agent」一键复制接入指令，或参考 <a href="docs/agent.html">接入 Agent 文档</a> 手动配置 MCP。</p>
-      <p><a href="docs/">查看完整文档与上手指南 →</a></p>
+      <p class="kicker">04 / 快速开始</p>
+      <h2>一分钟跑起来</h2>
+      <p><strong>环境</strong>：Linux（<code>amd64</code> / <code>arm64</code>），需 <code>systemd --user</code>，免 root，无需 Go / Node / Docker。</p>
+      <p>装好后访问 <code>http://&lt;主机 IP&gt;:7700</code>。可在「设置 › 通用 › 连接 AI Agent」一键复制接入指令，或查阅 <a href="docs/agent.html">Agent 接入文档</a>。</p>
+      <p><a href="docs/">查看完整文档 →</a></p>
     </div>
     <div class="sec-visual">
       <div class="path">
-        <div class="path-head"><span class="path-no">方式一</span><span>交给 Agent 装（推荐）</span><a class="path-src" href="skill.md" target="_blank" rel="noopener">查看 skill.md <span aria-hidden="true">↗</span></a></div>
+        <div class="path-head"><span class="path-no">推荐</span><span>交给 Agent 安装</span><a class="path-src" href="skill.md" target="_blank" rel="noopener">skill.md <span aria-hidden="true">↗</span></a></div>
         <div class="code is-wrap">
 <pre id="agent-prompt"><code>按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。
 Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
           <button type="button" class="copy" data-copy-from="agent-prompt"><span>复制</span></button>
         </div>
-        <p class="path-note">Agent 会自己判断是本机还是 SSH 远程。还没配免密登录时，它只会给你一行 <code>ssh-copy-id</code> 在自己的终端执行，不会向你要服务器密码。</p>
+        <p class="path-note">自动判断本机或 SSH 远程；未配免密时仅给出 <code>ssh-copy-id</code>，不索要服务器密码。</p>
       </div>
 
       <div class="path">
-        <div class="path-head"><span class="path-no">方式二</span><span>一行命令</span><a class="path-src" href="install.sh" target="_blank" rel="noopener">查看 install.sh <span aria-hidden="true">↗</span></a></div>
+        <div class="path-head"><span class="path-no">命令行</span><span>一行脚本安装</span><a class="path-src" href="install.sh" target="_blank" rel="noopener">install.sh <span aria-hidden="true">↗</span></a></div>
         <div class="code">
 <pre><code>curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh</code></pre>
           <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>复制</span></button>
         </div>
-        <p class="path-note">下载最新正式版，核对 sha256 后装到 <code>~/.local/bin/hearth</code>，注册为用户服务并启动（监听 <code>0.0.0.0:7700</code>，数据在 <code>~/.local/share/hearth</code>）。只通过 SSH 管理、无桌面登录的主机，如提示 <code>linger</code> 未开启，执行一次 <code>sudo loginctl enable-linger $USER</code>。</p>
+        <p class="path-note">核对 sha256 后装到 <code>~/.local/bin/hearth</code> 并启为用户服务（端口 <code>7700</code>）。无桌面 SSH 主机可按提示开启 <code>loginctl enable-linger</code>。</p>
       </div>
     </div>
   </div>
 
   <aside class="notice" role="note">
-    <b>V0.1 边界与安全说明</b>
-    <p>V0.1 没有登录和访问口令，能访问到端口的设备都有完整的控制权。请只在可信的局域网或 Tailscale 私网里使用，不要通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网。详见 <a href="docs/faq.html">安全与边界</a>。</p>
+    <b>V0.1 安全边界</b>
+    <p>当前版本无内置登录鉴权，可访问端口即拥有控制权。请仅在可信局域网或 Tailscale 私网使用，勿通过端口映射、Tunnel 或 Funnel 暴露公网。详见 <a href="docs/faq.html">安全与边界</a>。</p>
   </aside>
 </section>
 
@@ -485,11 +522,14 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
   <div class="foot-cols">
     <div class="foot-about">
       <div class="foot-brand">
-        <img src="assets/logo.svg" width="20" height="20" alt="">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+        </svg>
         <span>Hearth</span>
       </div>
-      <p>为自托管与 Agent 而生的开源 Dashboard。Apache-2.0 开源。</p>
-      <p>应用图标来自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>（Apache-2.0）。</p>
+      <p>为自托管与 Agent 而生的常亮开源 Dashboard（Apache-2.0）。</p>
+      <p>应用图标来自 <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>。</p>
     </div>
     <nav aria-label="文档">
       <span class="foot-label">文档</span>

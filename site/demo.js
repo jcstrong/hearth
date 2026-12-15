@@ -123,10 +123,14 @@
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
   /* ==================== 1. Theme & Scheme Sync ==================== */
+  /* Product board theme (data-mode / data-scheme) is decoupled from the
+   * landing page shell (data-site-mode) so playing with Hearth's 4 schemes
+   * and 3 modes only repaints the product demos, never the website itself. */
   var modeButtons = [].slice.call(document.querySelectorAll('[data-set-mode]'));
   var schemeButtons = [].slice.call(document.querySelectorAll('[data-set-scheme]'));
   var hsModeButtons = [].slice.call(document.querySelectorAll('[data-hs-mode]'));
   var hsSchemeButtons = [].slice.call(document.querySelectorAll('[data-hs-scheme]'));
+  var siteModeButtons = [].slice.call(document.querySelectorAll('[data-set-site-mode]'));
   var schemeName = document.querySelector('[data-scheme-name]');
   var tints = [].slice.call(document.querySelectorAll('meta[name="theme-color"]'));
   var fadeTimer = 0;
@@ -134,14 +138,18 @@
   function systemDark() {
     return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
+  function effectiveSiteMode() {
+    return root.getAttribute('data-site-mode') || (systemDark() ? 'dark' : 'light');
+  }
   function effectiveMode() {
-    return root.getAttribute('data-mode') || (systemDark() ? 'dark' : 'light');
+    return root.getAttribute('data-mode') || 'light';
   }
   function effectiveScheme() {
     return root.getAttribute('data-scheme') || 'ink';
   }
   function tint() {
-    var c = getComputedStyle(root).getPropertyValue('--canvas').trim();
+    var src = document.body && document.body.classList.contains('landing') ? document.body : root;
+    var c = getComputedStyle(src).getPropertyValue('--site-bg').trim() || getComputedStyle(root).getPropertyValue('--canvas').trim();
     if (c) tints.forEach(function (m) { m.setAttribute('content', c); });
   }
   function crossfade() {
@@ -150,8 +158,10 @@
     fadeTimer = setTimeout(function () { root.classList.remove('theming'); }, 240);
   }
   function syncTheme() {
+    var siteMode = effectiveSiteMode();
     var mode = effectiveMode();
     var scheme = effectiveScheme();
+    siteModeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-site-mode') === siteMode ? 'true' : 'false'); });
     modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-mode') === mode ? 'true' : 'false'); });
     schemeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-scheme') === scheme ? 'true' : 'false'); });
     hsModeButtons.forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-hs-mode') === mode ? 'true' : 'false'); });
@@ -159,6 +169,12 @@
     if (schemeName) schemeName.textContent = SCHEME_NAMES[scheme] || SCHEME_NAMES.ink;
     tint();
     if (!stDialog.hidden && stCurrentRoute === 'general') renderSettingsBody();
+  }
+  function setSiteMode(v) {
+    crossfade();
+    root.setAttribute('data-site-mode', v);
+    try { localStorage.setItem('hearth-site-mode', v); } catch (e) {}
+    syncTheme();
   }
   function setMode(v) {
     crossfade();
@@ -172,6 +188,7 @@
     try { localStorage.setItem('hearth-scheme', v); } catch (e) {}
     syncTheme();
   }
+  siteModeButtons.forEach(function (b) { b.addEventListener('click', function () { setSiteMode(b.getAttribute('data-set-site-mode')); }); });
   modeButtons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-set-mode')); }); });
   schemeButtons.forEach(function (b) { b.addEventListener('click', function () { setScheme(b.getAttribute('data-set-scheme')); }); });
   hsModeButtons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-hs-mode')); }); });
