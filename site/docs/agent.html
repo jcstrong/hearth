@@ -89,14 +89,14 @@
     <ul>
       <li><strong>用 Skill 安装时顺便接好</strong>：<a href="./">快速开始</a> 里的方式一会同时注册 MCP。</li>
       <li><strong>在界面里复制</strong>：「设置 › 通用 ›「连接 AI Agent」」，把接入指令发给 Agent。</li>
-      <li><strong>手动注册 MCP</strong>，以 Claude Code 为例：</li>
+      <li><strong>手动注册 MCP</strong>：在任意支持 MCP 的客户端添加标准 <code>stdio</code> 服务端（名称 <code>hearth</code>）：</li>
     </ul>
     <div class="code">
-      <pre id="mcp-cmd"><code># Agent 和 Hearth 在同一台机器
-claude mcp add hearth -- ~/.local/bin/hearth mcp
+      <pre id="mcp-cmd"><code>// Agent 和 Hearth 在同一台机器（command 建议填绝对路径）
+{ "command": "/home/&lt;user&gt;/.local/bin/hearth", "args": ["mcp"] }
 
-# Agent 在你的电脑上，Hearth 在 SSH 别名为 hearth 的主机上（~ 要加引号）
-claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp</code></pre>
+// Agent 在你的电脑上，Hearth 在 SSH 别名为 hearth 的主机上
+{ "command": "ssh", "args": ["hearth", "~/.local/bin/hearth", "mcp"] }</code></pre>
       <button type="button" class="copy" data-copy-from="mcp-cmd"><span>复制</span></button>
     </div>
     <p>不支持 MCP 的 Agent 可以直接调用 <code>hearth</code> 命令，能力相同。<code>hearth skill</code> 会输出一份带当前主机信息的 Skill，可以存进 Agent 的 Skills 目录，之后的新会话都能用。</p>

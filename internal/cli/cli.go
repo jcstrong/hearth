@@ -554,9 +554,8 @@ func newMCPCmd(cfg *config.Config) *cobra.Command {
 	return &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the MCP server over stdio (for agent clients)",
-		Long: `Run Hearth's MCP server over stdio. Register it in your agent client, e.g.:
-
-  claude mcp add hearth -- hearth mcp
+		Long: `Run Hearth's MCP server over stdio. Register it as a stdio MCP server in your
+agent client (name: hearth, command: hearth, args: ["mcp"]).
 
 Stdout carries the protocol; logs go to stderr. The server exits when stdin
 closes, so a bare one-shot pipe (printf … | hearth mcp) can close stdin before

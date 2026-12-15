@@ -166,14 +166,14 @@ Agent 写完会发布到 Hearth：静态页由 Hearth 直接托管，带后端�
 
 - 在界面里：「设置 › 通用 ›「连接 AI Agent」」，复制接入指令发给 Agent；
 - 导出 Skill：在主机上运行 `~/.local/bin/hearth skill`；
-- 手动注册 MCP，以 Claude Code 为例：
+- 手动注册 MCP（标准 `stdio` 服务端，名称 `hearth`，在任意支持 MCP 的客户端配置启动命令即可）：
 
-  ```bash
-  # Agent 和 Hearth 在同一台机器
-  claude mcp add hearth -- ~/.local/bin/hearth mcp
+  ```json
+  // Agent 和 Hearth 在同一台机器（command 建议填绝对路径）
+  { "command": "/home/<user>/.local/bin/hearth", "args": ["mcp"] }
 
-  # Agent 在你的电脑上，Hearth 在 SSH 别名为 hearth 的主机上（~ 要加引号）
-  claude mcp add hearth -- ssh hearth '~/.local/bin/hearth' mcp
+  // Agent 在你的电脑上，Hearth 在 SSH 别名为 hearth 的主机上
+  { "command": "ssh", "args": ["hearth", "~/.local/bin/hearth", "mcp"] }
   ```
 
 **自检**：`~/.local/bin/hearth doctor` 检查服务、linger、通知出口、Tailscale、Docker、端口扫描等。

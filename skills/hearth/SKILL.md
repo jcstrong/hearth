@@ -19,7 +19,7 @@ Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行�
 2. **宿主机本机**（Agent 已运行在目标 Linux 主机上）：
    - 定位二进制路径：`command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth`，记录输出的绝对路径为 `<hearth-bin>`。
    - 若尚未安装，先在本机执行下方「安装 Hearth」。
-   - 优先挂载本机 MCP（`claude mcp add hearth -- <hearth-bin> mcp`），或直接执行 `<hearth-bin>` 命令。
+   - 优先按当前客户端的方式注册本机 stdio MCP（名称 `hearth`，启动命令 `<hearth-bin> mcp`），或直接执行 `<hearth-bin>` 命令。
    - **持久化本 Skill（确保新会话可自动触发）**：若当前 Agent 支持用户级 Skills 目录（如 `~/.claude/skills/hearth/SKILL.md`、`~/.codex/skills/hearth/SKILL.md` 等），顺手将 `<hearth-bin> skill` 的输出保存为该目录的 `SKILL.md`（已存在则覆盖更新），并调用一次 `app_list` 确认接入就绪。
 3. **跨机 SSH**（Agent 在用户个人电脑，Hearth 在远程 Linux 主机）：
    - 先静默探测已有 `~/.ssh/config`（优先尝试 `Host hearth`）或 Tailscale SSH：
@@ -32,7 +32,7 @@ Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行�
      4. 只给用户唯一一行命令，让其在本地终端自行执行：`ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>`；
      5. 等待用户确认完成后，复测 `ssh -o BatchMode=yes hearth true`。
    - SSH 接通后定位宿主机二进制：`ssh <target> 'command -v hearth || ls ~/.local/bin/hearth /usr/local/bin/hearth'`，记录为 `<hearth-bin>`（通常为 `~/.local/bin/hearth`，非交互 SSH 会话往往未加载该 `PATH`，后续一律使用绝对路径）；若未安装则通过 `ssh <target>` 执行下方「安装 Hearth」。
-   - 优先注册跨机 MCP 供后续对话直接调用：`claude mcp add hearth -- ssh <target> <hearth-bin> mcp`，或直接执行 `ssh <target> <hearth-bin> ...`。
+   - 优先按当前客户端的方式注册跨机 stdio MCP 供后续对话直接调用（名称 `hearth`，启动命令 `ssh <target> <hearth-bin> mcp`），或直接执行 `ssh <target> <hearth-bin> ...`。
    - **持久化本 Skill（确保新会话可自动触发）**：若当前 Agent 支持用户级 Skills 目录（如 `~/.claude/skills/hearth/SKILL.md`、`~/.codex/skills/hearth/SKILL.md` 等），顺手将 `ssh <target> <hearth-bin> skill` 的输出保存到本机对应目录的 `SKILL.md`（已存在则覆盖更新），并调用一次 `app_list` 确认接入就绪。
 
 ### 安装 Hearth（在目标 Linux 主机以普通用户执行，严禁使用 root / sudo）

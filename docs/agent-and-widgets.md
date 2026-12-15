@@ -16,13 +16,13 @@ Hearth 从底层围绕 **BYOA（Bring Your Own Agent）** 设计：不内置大�
 
 1. **界面一键复制接入指令**：打开 **设置 › 通用 ›「连接 AI Agent」**，点击「复制接入指令」发给 Agent。
 2. **直接投喂官方 Skill**：将仓库内的 [`../skills/hearth/SKILL.md`](../skills/hearth/SKILL.md)（或在宿主机运行 `hearth skill` 输出带当前机器地址与路径的完整文本）交给 Agent，即可一步完成「跨机安装 + 免密打通 + MCP 挂载」。
-3. **手动注册 MCP**（以 Claude Code 为例）：
-   ```bash
-   # Agent 运行在 Hearth 宿主机本机
-   claude mcp add hearth -- ~/.local/bin/hearth mcp
+3. **手动注册 MCP**（标准 `stdio` 服务端，名称 `hearth`，在任意支持 MCP 的客户端配置启动命令即可）：
+   ```json
+   // Agent 运行在 Hearth 宿主机本机（command 建议填绝对路径）
+   { "command": "/home/<user>/.local/bin/hearth", "args": ["mcp"] }
 
-   # Agent 运行在你的个人电脑，通过 SSH 连接远程 Linux 主机
-   claude mcp add hearth -- ssh hearth ~/.local/bin/hearth mcp
+   // Agent 运行在你的个人电脑，通过 SSH 连接远程 Linux 主机
+   { "command": "ssh", "args": ["hearth", "~/.local/bin/hearth", "mcp"] }
    ```
 
 ### 1.3 跨机 SSH 免密自愈纪律

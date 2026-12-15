@@ -916,8 +916,8 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
   const exe = MOCK_AGENT_EXE
   const lanUrl = `http://${MOCK_LAN_IP}:7700/`
   const remoteUrl = `https://${HOSTNAME}.${REMOTE_HOST}/`
-  const mcpLocal = `claude mcp add hearth -- ${exe} mcp`
-  const mcpSSH = `claude mcp add hearth -- ssh hearth ${exe} mcp`
+  const mcpLocal = `${exe} mcp`
+  const mcpSSH = `ssh hearth ${exe} mcp`
   const skillCmd = `${exe} skill`
   const publishTicket = encodeMockTicket('publish', '')
 

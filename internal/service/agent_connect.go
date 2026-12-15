@@ -92,8 +92,8 @@ func BuildAgentConnectWithInstance(hostname, displayName, exe, lanURL, remoteURL
 	if !isValidCrockford4(inst) {
 		inst = TicketInstanceCode(hostname)
 	}
-	mcpLocal := fmt.Sprintf("claude mcp add hearth -- %s mcp", exe)
-	mcpSSH := fmt.Sprintf("claude mcp add hearth -- ssh hearth %s mcp", exe)
+	mcpLocal := fmt.Sprintf("%s mcp", exe)
+	mcpSSH := fmt.Sprintf("ssh hearth %s mcp", exe)
 	skillCmd := fmt.Sprintf("%s skill", exe)
 
 	addrLine := "- 宿主机地址：" + lanURL

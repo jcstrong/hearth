@@ -22,11 +22,11 @@ Hearth 是运行在用户 24 小时开机 Linux 主机上的个人主屏与微�
    - 若尚未安装，请以普通用户（**严禁 root / sudo**）执行一键安装：
      `curl -fsSL https://gethearth.pages.dev/install.sh | sh`
      （备用地址：`https://jcstrong.github.io/hearth/install.sh`、`https://raw.githubusercontent.com/jcstrong/hearth/main/scripts/install.sh`）。
-   - 优先挂载本机 MCP：`claude mcp add hearth -- <hearth-bin> mcp`。
+   - 优先按当前客户端的方式注册本机 stdio MCP（名称 `hearth`，启动命令 `<hearth-bin> mcp`）。
 3. **跨机 SSH**（Agent 运行在用户个人电脑，Hearth 在远程 Linux 主机）：
    - **先静默探测**已有 `~/.ssh/config`（优先 `Host hearth`）或 Tailscale SSH：
      `ssh -o BatchMode=yes -o ConnectTimeout=5 <target> true`
-   - 探测接通后，将该别名或 `user@host` 作为 `<target>`，挂载跨机 MCP（`claude mcp add hearth -- ssh <target> <hearth-bin> mcp`）或通过 `ssh <target> <hearth-bin> ...` 执行命令（非交互 SSH 常不含 `~/.local/bin`，须用绝对路径）。
+   - 探测接通后，将该别名或 `user@host` 作为 `<target>`，按当前客户端的方式注册跨机 stdio MCP（名称 `hearth`，启动命令 `ssh <target> <hearth-bin> mcp`）或通过 `ssh <target> <hearth-bin> ...` 执行命令（非交互 SSH 常不含 `~/.local/bin`，须用绝对路径）。
    - **免密自愈（严禁在对话中索要服务器密码）**：
      1. 若未知目标地址，仅询问 `<user>@<host>`；
      2. 检查 `~/.ssh/id_ed25519.pub`，缺失则生成：`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`；
