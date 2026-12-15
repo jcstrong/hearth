@@ -261,6 +261,29 @@ const kitJS = `(function () {
     }
   });
 
+  function isTextOrMediaTarget(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.isContentEditable) return true;
+    var tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'VIDEO' || tag === 'AUDIO';
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (!window.parent || window.parent === window) return;
+    if (!e || e.defaultPrevented || e.isComposing || e.repeat) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      window.parent.postMessage({ type: 'hearth:close-preview' }, '*');
+      return;
+    }
+    if (e.key === ' ' && !e.shiftKey) {
+      if (isTextOrMediaTarget(e.target) || isTextOrMediaTarget(document.activeElement)) return;
+      e.preventDefault();
+      window.parent.postMessage({ type: 'hearth:close-preview' }, '*');
+    }
+  });
+
   var actionListeners = [];
   window.addEventListener('message', function (e) {
     if (!e || e.source !== window.parent) return;

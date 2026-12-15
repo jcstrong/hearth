@@ -232,6 +232,18 @@ function Magnified({
     return () => observer.disconnect()
   }, [hit])
 
+  useEffect(() => {
+    if (closing || hit === null) return
+    const onMessage = (e: MessageEvent): void => {
+      if (!e.data || typeof e.data !== 'object' || (e.data as { type?: unknown }).type !== 'hearth:close-preview') return
+      const win = ref.current?.querySelector('iframe')?.contentWindow
+      if (!win || e.source !== win) return
+      closePreview()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [closing, hit])
+
   // The `.t.wgt` block carries the card chrome itself, so the `.pv` box steps
   // back to being just the scaled, focusable frame.
   const style = {

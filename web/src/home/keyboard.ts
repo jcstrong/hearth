@@ -18,9 +18,10 @@ import { navigate, type Direction } from './nav'
 // after this one) must skip events with `defaultPrevented`.
 //
 // In the preview of an app's page the keys are shared: a button of its bar
-// keeps its own Enter and Space, and the picker it opens is a dialog of its
-// own. The page in the frame is another document — its keys never arrive here,
-// which is why that preview has a 关闭 button and closes on the scrim.
+// keeps its own Enter while Space and Esc close the preview, and the picker it
+// opens is a dialog of its own. Hosted / same-origin preview frames forward
+// Space and Esc back to the host; cross-origin frames cannot, which is why
+// that preview has a 关闭 button and closes on the scrim.
 //
 // Keys are left alone while a text field has focus, with Ctrl / Meta / Alt
 // held (Alt+arrows belong to editing, B7), and while the focus is on some
@@ -148,6 +149,7 @@ export function closeMenu(restoreFocus = false): void {
  */
 export function closePreview(): void {
   const { ui } = getState()
+  if (!ui.preview) return
   const shown = ui.focusKey ?? (ui.preview && 'key' in ui.preview ? ui.preview.key : null)
   // Snapshot the pointer before the overlay goes, so boundary events fired
   // while the scrim is removed cannot clear it ahead of the hit test.
@@ -300,13 +302,15 @@ function onKeyDown(e: KeyboardEvent): void {
     // The picker the preview opened has the focus: its keys are its own (it handles Esc itself).
     if (e.target instanceof Element && e.target.closest('.pk-modal')) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    // On a button of the preview Enter and Space press it; Esc still closes.
-    if (onDialogControl(e.target) && key !== 'Escape') return
     const from = ui.preview.key
-    if (key === 'Escape' || key === ' ') {
+    if (key === 'Escape' || (key === ' ' && !e.shiftKey && !isEditable(e.target))) {
       e.preventDefault()
       if (!e.repeat) closePreview()
-    } else if (key === 'Enter') {
+      return
+    }
+    // On a button of the preview Enter presses it; Space and Esc still close.
+    if (onDialogControl(e.target)) return
+    if (key === 'Enter') {
       e.preventDefault()
       if (!e.repeat) {
         open(from)

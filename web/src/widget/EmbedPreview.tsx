@@ -31,6 +31,7 @@ import {
   parsePreviewAspectMessage,
   type PreviewBarAction,
 } from './previewBar'
+import { shouldClosePreviewOnKey } from './previewKeys'
 import '../styles/preview.css'
 
 // The interactive preview of an app's page: the whole page, to click and
@@ -101,6 +102,9 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     setExpanded(readPreviewExpanded(app.id))
   }, [app.id])
   const pickerRef = useRef<PickerHandle | null>(null)
+  const pickingRef = useRef<WidgetSize | null>(picking)
+  pickingRef.current = picking
+  const frameKeyCleanupRef = useRef<(() => void) | null>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -198,6 +202,9 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   useEffect(() => {
     const onMessage = (e: MessageEvent): void => {
       if (e.data && typeof e.data === 'object' && (e.data as { type?: unknown }).type === 'hearth:close-preview') {
+        if (picking !== null) return
+        const win = frameRef.current?.contentWindow
+        if (win && e.source !== win) return
         closePreview()
         return
       }
@@ -214,13 +221,20 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [shown])
+  }, [shown, picking])
 
   useEffect(() => {
     setAgentActions([])
     setContentAspect(null)
     setMenuOpen(false)
+    frameKeyCleanupRef.current?.()
+    frameKeyCleanupRef.current = null
   }, [app.id, pageUrl, attempt, shown])
+
+  useEffect(() => () => {
+    frameKeyCleanupRef.current?.()
+    frameKeyCleanupRef.current = null
+  }, [])
 
   // Every load of the page is given its time: the first, and one after 重试.
   useEffect(() => {
@@ -357,6 +371,29 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           srcDoc={doc}
           onLoad={() => {
             window.clearTimeout(timer.current)
+            frameKeyCleanupRef.current?.()
+            frameKeyCleanupRef.current = null
+            try {
+              const win = frameRef.current?.contentWindow
+              if (win) {
+                const onFrameKey = (ev: KeyboardEvent): void => {
+                  if (pickingRef.current !== null) return
+                  if (!shouldClosePreviewOnKey(ev, win.document.activeElement)) return
+                  ev.preventDefault()
+                  closePreview()
+                }
+                win.addEventListener('keydown', onFrameKey)
+                frameKeyCleanupRef.current = () => {
+                  try {
+                    win.removeEventListener('keydown', onFrameKey)
+                  } catch {
+                    // ignore cross-origin or detached frame cleanup errors
+                  }
+                }
+              }
+            } catch {
+              // cross-origin or opaque sandbox iframe: kit.js handles /w/ pages via postMessage
+            }
             const targetKey = loadKey
             if (typeof requestAnimationFrame !== 'function') {
               setArrivedKey(targetKey)

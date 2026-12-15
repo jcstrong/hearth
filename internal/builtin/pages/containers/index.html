@@ -1353,7 +1353,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   let raf = 0;
   addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && state.selected) { closeDrawer(); return; }
+    if (e.key === 'Escape' && state.selected) { e.preventDefault(); closeDrawer(); return; }
     if (document.activeElement === shell.searchIn) return;
     if (e.key === 'ArrowLeft' && state.page > 0) { state.page--; renderMatrixAndFooter(); }
     else if (e.key === 'ArrowRight') { state.page++; renderMatrixAndFooter(); }
