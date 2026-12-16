@@ -16,6 +16,7 @@ import (
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/store"
+	"github.com/jcstrong/hearth/internal/tailscale"
 )
 
 // ---- test doubles ----
@@ -763,6 +764,109 @@ func TestScanFollowsTheUsersServeEntry(t *testing.T) {
 		t.Fatal(err)
 	} else if r := remoteOf(t, ns, "immich"); r.State != RemoteManualPending {
 		t.Fatalf("the network page after: %+v", r)
+	}
+}
+
+type statusFlakyServe struct {
+	*fakeTailnet
+	statusErr bool
+}
+
+func (s *statusFlakyServe) Status(ctx context.Context) (tailscale.Status, error) {
+	if s.statusErr {
+		return tailscale.Status{}, errors.New("status unavailable")
+	}
+	return s.fakeTailnet.Status(ctx)
+}
+
+func TestScanKeepsNonSelfServeRemoteURL(t *testing.T) {
+	var now int64 = 1763100000000
+	src := &fakeSource{procs: map[uint64]discover.Proc{41001: {Name: "node"}}}
+	src.listeners = []discover.Listen{{Port: 2283, Bind: discover.BindAll, Inodes: []uint64{41001}}}
+	src.setProbes(map[int]discover.Probe{2283: {HTML: true, Status: 200, Title: "Immich"}})
+	tn := newFakeTailnet(`{}`)
+	svc, st := newDiscSvc(t, src, tn, nil, &now)
+	ts := &statusFlakyServe{fakeTailnet: tn}
+	svc.Discovery.d.Tailnet = ts
+
+	const (
+		remoteHostURL   = "https://other.tail1.ts.net:8096/"
+		customProxyURL  = "https://immich.example.com/"
+		selfTailnetURL  = "https://box.tail1.ts.net:3000/"
+	)
+	apps := []store.App{
+		// Link app pointing to a service on another machine (appLocalPort == 0).
+		{ID: "remote-jf", HostID: "local", Name: "Remote Jellyfin", Kind: "link", Owner: "user", Source: "manual",
+			Status: "active", URL: "http://192.168.1.50:8096/", LocalURL: "http://192.168.1.50:8096/", RemoteURL: remoteHostURL, CreatedAt: 1, UpdatedAt: 1},
+		// Link app on this machine with a custom HTTPS reverse-proxy domain.
+		{ID: "custom-immich", HostID: "local", Name: "Immich Custom", Kind: "link", Owner: "user", Source: "discovered",
+			Status: "active", URL: "http://127.0.0.1:2283/", LocalURL: "http://127.0.0.1:2283/", Port: 2283, RemoteURL: customProxyURL, CreatedAt: 1, UpdatedAt: 1},
+		// Link app on this machine with a self-tailnet HTTPS address.
+		{ID: "self-immich", HostID: "local", Name: "Immich Self", Kind: "link", Owner: "user", Source: "discovered",
+			Status: "active", URL: "http://127.0.0.1:2283/", LocalURL: "http://127.0.0.1:2283/", Port: 2283, RemoteURL: selfTailnetURL, CreatedAt: 1, UpdatedAt: 1},
+	}
+	for _, a := range apps {
+		if err := st.InsertApp(bg, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scan := func() {
+		t.Helper()
+		now += 60_000
+		if _, err := svc.Discovery.Scan(bg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := func(id string) store.App {
+		t.Helper()
+		a, err := st.GetApp(bg, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+
+	// 1. Status fails (dnsName == "") while GetServeConfig returns {}: even the
+	// self-tailnet URL must not be cleared when we cannot tell who we are.
+	ts.statusErr = true
+	scan()
+	if a := app("remote-jf"); a.RemoteURL != remoteHostURL || a.UpdatedAt != 1 {
+		t.Fatalf("remote-jf changed: %+v", a)
+	}
+	if a := app("custom-immich"); a.RemoteURL != customProxyURL || a.UpdatedAt != 1 {
+		t.Fatalf("custom-immich changed: %+v", a)
+	}
+	if a := app("self-immich"); a.RemoteURL != selfTailnetURL || a.UpdatedAt != 1 {
+		t.Fatalf("self-immich cleared while status failed: %+v", a)
+	}
+
+	// 2. Status succeeds with empty serve config: remote-jf and custom-immich
+	// still keep their remote_url; self-immich forgets its gone serve entry.
+	ts.statusErr = false
+	scan()
+	if a := app("remote-jf"); a.RemoteURL != remoteHostURL || a.UpdatedAt != 1 {
+		t.Fatalf("remote-jf cleared on empty serve: %+v", a)
+	}
+	if a := app("custom-immich"); a.RemoteURL != customProxyURL || a.UpdatedAt != 1 {
+		t.Fatalf("custom-immich cleared on empty serve: %+v", a)
+	}
+	if a := app("self-immich"); a.RemoteURL != "" {
+		t.Fatalf("self-immich should forget gone serve entry: %+v", a)
+	}
+
+	// 3. A manual serve entry appears for local port 2283: remote-jf and
+	// custom-immich still keep their own remote_url without being overwritten.
+	ts.raw = `{"TCP":{"3000":{"HTTPS":true}},
+	  "Web":{"box.tail1.ts.net:3000":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:2283"}}}}}`
+	scan()
+	if a := app("remote-jf"); a.RemoteURL != remoteHostURL || a.UpdatedAt != 1 {
+		t.Fatalf("remote-jf overwritten by local serve entry: %+v", a)
+	}
+	if a := app("custom-immich"); a.RemoteURL != customProxyURL || a.UpdatedAt != 1 {
+		t.Fatalf("custom-immich overwritten by local serve entry: %+v", a)
+	}
+	if a := app("self-immich"); a.RemoteURL != selfTailnetURL {
+		t.Fatalf("self-immich did not follow manual serve entry: %+v", a)
 	}
 }
 

@@ -228,7 +228,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
 	}
 	s.syncAppAltURLs(ctx, apps, rows, s.d.Now().Unix())
-	s.followServeEntries(ctx, apps, serve, fallback, s.d.Now().Unix())
+	s.followServeEntries(ctx, apps, serve, dnsName, fallback, s.d.Now().Unix())
 	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
 	}); err != nil {
@@ -259,16 +259,19 @@ func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
 // followServeEntries keeps the tailnet address of an app that has no entry
 // of Hearth's in step with the entry the user made for its service: the
 // address is recorded when the entry is there, as Adopt does when the entry
-// came before the app, and forgotten once it is gone. Entries Hearth keeps a
-// record of are not the user's (serveRecordedPorts). serve is the config as
-// this scan read it; when it could not be read (nil) nothing is declared
-// gone, and what is recorded stays. fallback holds, by local port, the direct
-// address this scan gives a port whose entry does not answer (entryFallback):
-// the app follows it there as it would follow the entry's own address. The
-// entry serves the whole service, so an app whose page sits under a path
-// (appPagePath) gets it at that path. A failure only reaches the log: the
-// next scan tries again.
-func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, fallback map[int]string, now int64) {
+// came before the app, and forgotten once it is gone. Only apps running on
+// this machine (appLocalPort > 0) are considered, and an existing HTTPS
+// remote_url is updated or forgotten only when it belongs to this node's
+// tailnet DNS name (so remote hosts or custom proxy domains are left alone).
+// Entries Hearth keeps a record of are not the user's (serveRecordedPorts).
+// serve is the config as this scan read it; when it could not be read (nil)
+// nothing is declared gone, and what is recorded stays. fallback holds, by
+// local port, the direct address this scan gives a port whose entry does not
+// answer (entryFallback): the app follows it there as it would follow the
+// entry's own address. The entry serves the whole service, so an app whose
+// page sits under a path (appPagePath) gets it at that path. A failure only
+// reaches the log: the next scan tries again.
+func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, dnsName string, fallback map[int]string, now int64) {
 	if serve == nil {
 		return
 	}
@@ -287,14 +290,17 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		port := s.d.appLocalPort(a)
+		if port <= 0 {
+			continue
+		}
 		path := s.d.appPagePath(a)
 		url := withPath(manual[port], path)
 		if fb := fallback[port]; fb != "" {
 			url = withPath(fb, path)
 		}
 		switch {
-		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || strings.HasPrefix(a.RemoteURL, "https://")):
-		case url == "" && strings.HasPrefix(a.RemoteURL, "https://"):
+		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || isSelfTailnetHTTPS(a.RemoteURL, dnsName)):
+		case url == "" && isSelfTailnetHTTPS(a.RemoteURL, dnsName):
 		default:
 			continue
 		}
@@ -320,6 +326,21 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			}
 		}
 	}
+}
+
+// isSelfTailnetHTTPS reports whether raw is an HTTPS URL pointing at this
+// node's own tailnet DNS name. Empty dnsName returns false so a transient
+// status lookup failure never causes existing addresses to be cleared.
+func isSelfTailnetHTTPS(raw, dnsName string) bool {
+	dnsName = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(dnsName)), ".")
+	if dnsName == "" {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSuffix(u.Hostname(), "."), dnsName)
 }
 
 // portSignature sums up the listening ports discovery reports on, so a cheap
