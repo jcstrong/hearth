@@ -870,6 +870,103 @@ func TestScanKeepsNonSelfServeRemoteURL(t *testing.T) {
 	}
 }
 
+func TestScanFoldsServeOnlyProxyPortIntoPrimaryApp(t *testing.T) {
+	var now int64 = 1763100000000
+	src := &fakeSource{
+		// Empty procs simulates /proc/<pid>/fd being unreadable across user namespaces.
+		procs: map[uint64]discover.Proc{},
+		listeners: []discover.Listen{
+			{Port: 18789, Bind: discover.BindLoopback, Loopback: true},
+			{Port: 40039, Bind: discover.BindLoopback, Loopback: true},
+		},
+		probeFn: func(_ context.Context, rawURL string) (discover.Probe, error) {
+			switch rawURL {
+			case "http://127.0.0.1:18789/":
+				return discover.Probe{HTML: true, Status: 200, Title: "OpenClaw Control"}, nil
+			case "http://127.0.0.1:40039/":
+				return discover.Probe{HTML: false, Status: 403}, nil
+			case "https://omarchy.tailb07d66.ts.net/":
+				return discover.Probe{HTML: true, Status: 200, Title: "OpenClaw Control"}, nil
+			default:
+				return discover.Probe{}, errors.New("unexpected probe: " + rawURL)
+			}
+		},
+	}
+	const serveJSON = `{
+		"Foreground": {
+			"76db2d8be6401bdf": {
+				"TCP": {"443": {"HTTPS": true}},
+				"Web": {"omarchy.tailb07d66.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:40039"}}}}
+			}
+		}
+	}`
+	tn := newFakeTailnet(serveJSON)
+	tn.dns = "omarchy.tailb07d66.ts.net."
+	svc, st := newDiscSvc(t, src, tn, nil, &now)
+
+	scan := func() []Candidate {
+		t.Helper()
+		now += 60_000
+		res, err := svc.Discovery.Scan(bg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Candidates
+	}
+
+	// 1. First scan folds serve-only port 40039 into primary port 18789.
+	cands := scan()
+	if len(cands) != 1 {
+		t.Fatalf("candidates = %d, want 1: %+v", len(cands), cands)
+	}
+	c := cands[0]
+	const wantRemote = "https://omarchy.tailb07d66.ts.net/"
+	if c.ID != "port:18789" || c.LocalURL != "http://127.0.0.1:18789/" ||
+		c.RemoteURL != wantRemote || c.URL != wantRemote || !reflect.DeepEqual(c.AltPorts, []int{40039}) {
+		t.Fatalf("folded candidate = %+v", c)
+	}
+
+	// 2. An already-adopted app on port 18789 with empty remote_url gets
+	// the folded port's tailscale serve URL via followServeEntries.
+	if err := st.InsertApp(bg, store.App{
+		ID: "openclaw-control", HostID: "local", Name: "OpenClaw Control", Kind: "link",
+		Owner: "user", Source: "discovered", Status: "active",
+		LocalURL: "http://127.0.0.1:18789/", Port: 18789, CreatedAt: 1, UpdatedAt: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scan()
+	app, err := st.GetApp(bg, "openclaw-control")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.RemoteURL != wantRemote {
+		t.Fatalf("adopted app remote_url = %q, want %q", app.RemoteURL, wantRemote)
+	}
+	stamp := app.UpdatedAt
+
+	// Subsequent scan with no change keeps remote_url and UpdatedAt.
+	scan()
+	app, err = st.GetApp(bg, "openclaw-control")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.RemoteURL != wantRemote || app.UpdatedAt != stamp {
+		t.Fatalf("subsequent scan altered app: %+v", app)
+	}
+
+	// 3. Removing the foreground serve entry clears openclaw-control.RemoteURL.
+	tn.raw = `{}`
+	scan()
+	app, err = st.GetApp(bg, "openclaw-control")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.RemoteURL != "" {
+		t.Fatalf("app remote_url after serve entry removed = %q, want empty", app.RemoteURL)
+	}
+}
+
 func TestScanExcludesHearthItself(t *testing.T) {
 	// M4 TS2 FAIL1: the scan runs in another process than serve, so the
 	// configured listen (7700, the default) points nowhere while serve listens

@@ -186,7 +186,8 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	}
 	probes := map[int]discover.Probe{}
 	viaLoop := map[int]bool{}
-	probeAll(sctx, src, targets, probes, viaLoop)
+	viaServe := map[int]bool{}
+	probeAll(sctx, src, targets, remote, probes, viaLoop, viaServe)
 
 	// A serve entry that does not answer gives its port the direct tailnet
 	// address instead; entryJudge says which entries can be told from here.
@@ -221,14 +222,14 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 	now := s.d.Now().UnixMilli()
 	rows := buildCandidates(scanInput{
 		listeners: listeners, processes: procs, containers: containers,
-		probes: probes, viaLoop: viaLoop, remote: remote, dnsName: dnsName, tailscaleIP: tailscaleIP, lanIPv4: lanIPv4,
+		probes: probes, viaLoop: viaLoop, viaServe: viaServe, remote: remote, dnsName: dnsName, tailscaleIP: tailscaleIP, lanIPv4: lanIPv4,
 		apps: apps, scanAt: now, selfPorts: selfPorts, staticPorts: s.d.StaticPorts, proxyPorts: s.d.proxyPorts(),
 	})
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
 	}
 	s.syncAppAltURLs(ctx, apps, rows, s.d.Now().Unix())
-	s.followServeEntries(ctx, apps, serve, dnsName, fallback, s.d.Now().Unix())
+	s.followServeEntries(ctx, apps, rows, serve, dnsName, fallback, s.d.Now().Unix())
 	if err := s.d.Store.WithTx(ctx, func(tx *store.Tx) error {
 		return tx.PutSetting(ctx, settingLastScan, strconv.FormatInt(now, 10))
 	}); err != nil {
@@ -271,7 +272,7 @@ func (s *DiscoveryService) purgeStale(ctx context.Context, now int64) {
 // entry's own address. The entry serves the whole service, so an app whose
 // page sits under a path (appPagePath) gets it at that path. A failure only
 // reaches the log: the next scan tries again.
-func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, serve []byte, dnsName string, fallback map[int]string, now int64) {
+func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, rows []store.CandidateRow, serve []byte, dnsName string, fallback map[int]string, now int64) {
 	if serve == nil {
 		return
 	}
@@ -284,6 +285,12 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 		slog.Warn("discovery: the tailnet entries Hearth keeps were not read", "err", err.Error())
 		return
 	}
+	altPortsByApp := map[string][]int{}
+	for _, r := range rows {
+		if r.AppID != "" && len(r.AltPorts) > 0 {
+			altPortsByApp[r.AppID] = r.AltPorts
+		}
+	}
 	manual := servedLocalPorts(sc, s.d.isLocalHost, hearth)
 	for _, a := range apps {
 		if appKind(a) == "builtin" {
@@ -294,9 +301,24 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			continue
 		}
 		path := s.d.appPagePath(a)
+		servedPort := port
 		url := withPath(manual[port], path)
 		if fb := fallback[port]; fb != "" {
 			url = withPath(fb, path)
+		}
+		if url == "" {
+			for _, ap := range altPortsByApp[a.ID] {
+				if fb := fallback[ap]; fb != "" {
+					url = withPath(fb, path)
+					servedPort = ap
+					break
+				}
+				if m := manual[ap]; m != "" {
+					url = withPath(m, path)
+					servedPort = ap
+					break
+				}
+			}
 		}
 		switch {
 		case url != "" && url != a.RemoteURL && (a.RemoteURL == "" || isSelfTailnetHTTPS(a.RemoteURL, dnsName)):
@@ -319,7 +341,7 @@ func (s *DiscoveryService) followServeEntries(ctx context.Context, apps []App, s
 			switch {
 			case url == "":
 				slog.Info("discovery: an app forgets its tailnet address: the entry behind it is gone", "app", a.ID, "was", a.RemoteURL)
-			case fallback[port] == url:
+			case fallback[servedPort] == url:
 				slog.Info("discovery: an app takes the direct tailnet address: the entry behind it does not answer", "app", a.ID, "was", a.RemoteURL, "url", url)
 			default:
 				slog.Info("discovery: an app takes the tailnet address of an entry the user made", "app", a.ID, "url", url)
@@ -371,10 +393,14 @@ const loopbackHost = "127.0.0.1"
 // at the address it is bound to; when that does not answer with a web page
 // and the port also has a loopback socket, it is probed again on 127.0.0.1
 // (tailscale serve holds the same port on the tailnet address in front of a
-// loopback service). Ports that answered HTTP (200..499) land in out: those
-// with HTML become normal candidates and non-HTML ones land under「发现 · 未采纳」.
-// viaLoop marks those that answered through the loopback fallback.
-func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, out map[int]discover.Probe, viaLoop map[int]bool) {
+// loopback service). If the port still does not answer with a web page locally
+// but has an HTTPS tailscale serve entry, it probes that serve URL as well so
+// serve-only proxy ports can be matched to their service. Ports that answered
+// HTTP (200..499) land in out: those with HTML become normal candidates and
+// non-HTML ones land under「发现 · 未采纳」. viaLoop marks those that answered
+// through the loopback fallback; viaServe marks those that only answered as a
+// web page through their tailscale serve entry.
+func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTarget, remote map[int]string, out map[int]discover.Probe, viaLoop, viaServe map[int]bool) {
 	var (
 		mu  sync.Mutex
 		wg  sync.WaitGroup
@@ -403,6 +429,15 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 					p, err = lp, lerr
 				}
 			}
+			servedOnly := false
+			if !answersAsPage(p, err) {
+				if serveURL := remote[port]; isHTTPSURL(serveURL) {
+					if sp, serr := src.Probe(ctx, serveURL); answersAsPage(sp, serr) {
+						p, err = sp, serr
+						servedOnly = true
+					}
+				}
+			}
 			if !answersAsHTTP(p, err) {
 				return
 			}
@@ -410,6 +445,9 @@ func probeAll(ctx context.Context, src discover.Source, targets map[int]probeTar
 			out[port] = p
 			if asked != host || tg.forceViaLoop {
 				viaLoop[port] = true // answered through the loopback fallback
+			}
+			if servedOnly && viaServe != nil {
+				viaServe[port] = true
 			}
 			mu.Unlock()
 		}(port, tg)
@@ -605,6 +643,7 @@ type scanInput struct {
 	containers  []discover.Container
 	probes      map[int]discover.Probe // raw probe results
 	viaLoop     map[int]bool           // ports that answered on 127.0.0.1, not on the bound address
+	viaServe    map[int]bool           // ports that only answered as a page through their tailscale serve entry
 	remote      map[int]string         // local port → tailnet URL
 	dnsName     string                 // "" when Tailscale is unreachable
 	tailscaleIP string                 // node's Tailscale IPv4 when connected
@@ -619,9 +658,10 @@ type scanInput struct {
 // draft is the candidate of one answering port, before ports of the same
 // service are folded together.
 type draft struct {
-	row  store.CandidateRow
-	proc discover.Proc // the process holding the port; empty behind a container
-	slug string        // fingerprint icon slug; "" when the service is not one of the known ones
+	row      store.CandidateRow
+	proc     discover.Proc // the process holding the port; empty behind a container
+	slug     string        // fingerprint icon slug; "" when the service is not one of the known ones
+	viaServe bool          // answered as a page only through its tailscale serve entry
 }
 
 // buildCandidates assembles the candidate rows of one scan.
@@ -681,11 +721,14 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 		if in.viaLoop[p] {
 			bind, ip = discover.BindLoopback, ""
 		}
-		d := draft{row: store.CandidateRow{
-			Port: p, Bind: string(bind), BindIP: ip,
-			Title: pr.Title, FirstSeen: in.scanAt, LastSeen: in.scanAt,
-			NonHTML: !pr.HTML,
-		}}
+		d := draft{
+			row: store.CandidateRow{
+				Port: p, Bind: string(bind), BindIP: ip,
+				Title: pr.Title, FirstSeen: in.scanAt, LastSeen: in.scanAt,
+				NonHTML: !pr.HTML,
+			},
+			viaServe: in.viaServe[p],
+		}
 		row := &d.row
 		if pi.cont != nil {
 			row.Source = "docker"
@@ -817,12 +860,13 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 			continue
 		}
 		head := &ds[g.primary].row
-		if head.NonHTML && !d.row.NonHTML {
+		if head.NonHTML && !d.row.NonHTML && !d.viaServe {
 			// Prefer an HTML port as the primary candidate for the service.
 			folded[g.primary] = true
 			g.alts = append(g.alts, head.Port)
 			sort.Ints(g.alts)
 			g.altURLs = mergeAltURLs(g.altURLs, candidateRowURLs(*head)...)
+			promoteRemoteURL(&d.row, head, &g.altURLs)
 			d.row.AltPorts = append([]int(nil), g.alts...)
 			d.row.AltURLs = filterAltURLs(g.altURLs, d.row.URL, d.row.LocalURL, d.row.RemoteURL)
 			if d.row.AppID == "" {
@@ -835,10 +879,46 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 		g.alts = append(g.alts, d.row.Port)
 		sort.Ints(g.alts)
 		g.altURLs = mergeAltURLs(g.altURLs, candidateRowURLs(d.row)...)
+		promoteRemoteURL(head, &d.row, &g.altURLs)
 		head.AltPorts = append([]int(nil), g.alts...)
 		head.AltURLs = filterAltURLs(g.altURLs, head.URL, head.LocalURL, head.RemoteURL)
 		if head.AppID == "" {
 			head.AppID = d.row.AppID
+		}
+	}
+	// Pass 2: fold a serve-only proxy port (e.g. a dedicated Tailscale Serve
+	// listener whose local port returns 403/non-HTML) into the lowest-port
+	// primary service with the same fingerprint or usable page title, even when
+	// /proc/<pid>/fd is unreadable across user namespaces.
+	for i := range ds {
+		if folded[i] || !ds[i].viaServe || ds[i].row.Source != "port" || ds[i].row.NonHTML {
+			continue
+		}
+		for j := range ds {
+			if j == i || folded[j] || ds[j].viaServe || ds[j].row.Source != "port" || ds[j].row.NonHTML {
+				continue
+			}
+			matched := ds[i].slug != "" && ds[i].slug == ds[j].slug
+			if !matched && discover.IsUsableTitle(ds[i].row.Title) &&
+				strings.EqualFold(strings.TrimSpace(ds[i].row.Title), strings.TrimSpace(ds[j].row.Title)) {
+				matched = true
+			}
+			if !matched {
+				continue
+			}
+			folded[i] = true
+			head := &ds[j].row
+			if !slices.Contains(head.AltPorts, ds[i].row.Port) {
+				head.AltPorts = append(head.AltPorts, ds[i].row.Port)
+				sort.Ints(head.AltPorts)
+			}
+			alts := mergeAltURLs(head.AltURLs, candidateRowURLs(ds[i].row)...)
+			promoteRemoteURL(head, &ds[i].row, &alts)
+			head.AltURLs = filterAltURLs(alts, head.URL, head.LocalURL, head.RemoteURL)
+			if head.AppID == "" {
+				head.AppID = ds[i].row.AppID
+			}
+			break
 		}
 	}
 	out := make([]store.CandidateRow, 0, len(ds))
@@ -848,6 +928,21 @@ func mergeCandidates(ds []draft) []store.CandidateRow {
 		}
 	}
 	return out
+}
+
+func promoteRemoteURL(head, foldedRow *store.CandidateRow, altURLs *[]string) {
+	if foldedRow.RemoteURL == "" {
+		return
+	}
+	if head.RemoteURL == "" || (isHTTPURL(head.RemoteURL) && isHTTPSURL(foldedRow.RemoteURL)) {
+		if head.RemoteURL != "" && altURLs != nil {
+			*altURLs = mergeAltURLs(*altURLs, head.RemoteURL)
+		}
+		head.RemoteURL = foldedRow.RemoteURL
+		if head.URL == "" {
+			head.URL = head.RemoteURL
+		}
+	}
 }
 
 func (s *DiscoveryService) syncAppAltURLs(ctx context.Context, apps []App, rows []store.CandidateRow, now int64) {
