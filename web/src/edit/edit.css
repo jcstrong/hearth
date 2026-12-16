@@ -65,6 +65,7 @@ body.hearth-dragging, body.hearth-dragging * { cursor: grabbing !important; }
 :root[data-device=phone] .ed-tb { gap: 4px; }
 :root[data-device=phone] .ed-tb .ed-txt { display: none; }
 :root[data-device=phone] .ed-tb .ed-add,
+:root[data-device=phone] .ed-tb .ed-link,
 :root[data-device=phone] .ed-tb .ed-compact { padding: 0 9px; }
 :root[data-device=phone] .ed-stale { padding: 0 9px; }
 
@@ -92,6 +93,50 @@ body.hearth-dragging, body.hearth-dragging * { cursor: grabbing !important; }
 .ed-dlg h2 { font-size: 15px; font-weight: 600; }
 .ed-dlg p { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--t2); }
 .ed-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.ed-qlink { width: min(440px, 100%); }
+.ed-qlink-field { margin-top: 14px; }
+.ed-qlink-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--t1);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color .12s ease;
+}
+.ed-qlink-input:focus { border-color: var(--t1); }
+.ed-qlink-input[aria-invalid=true] { border-color: var(--bad); }
+.ed-qlink-input:disabled { opacity: .6; }
+.ed-qlink-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--t3);
+}
+.ed-qlink-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--card-2);
+  color: var(--t2);
+  font-size: 11px;
+  font-weight: 500;
+}
+.ed-qlink-err {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bad);
+}
 @keyframes ed-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ed-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 

@@ -198,6 +198,7 @@ export const api = {
   appMeta: (id: string, patch: AppMetaPatch, dryRun = false) =>
     appWrite(request<WriteResult<HomeApp>>('PUT', `/api/apps/${enc(id)}/meta`, dryRun ? { ...patch, dry_run: true } : patch)),
   addLink: (req: NewLinkApp) => appOf(request<HomeApp>('POST', '/api/apps/link', req)),
+  quickAddLink: (url: string) => appOf(request<HomeApp>('POST', '/api/apps/quick-link', { url })),
   /** Puts the app on the tailnet; an entry that was removed by hand is put back, on the port it had. */
   exposeApp: (id: string) => appOf(request<HomeApp>('POST', `/api/apps/${enc(id)}/expose`)),
   /** Takes the app off the tailnet: Hearth 写的 serve 条目拿掉，应用忘掉远程地址；已发布的应用从此不再自动暴露（同 `app expose` 可以再暴露）。 */

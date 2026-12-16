@@ -20,6 +20,7 @@ import (
 func (h *handler) registerV1(mux *http.ServeMux) {
 	// registry
 	mux.HandleFunc("POST /api/apps/link", h.addLink)
+	mux.HandleFunc("POST /api/apps/quick-link", h.quickAddLink)
 	mux.HandleFunc("PUT /api/apps/{id}/meta", h.putMeta)
 	mux.HandleFunc("PUT /api/apps/{id}/widgets/{name}", h.putWidget)
 	// The crop of one size, drawn by the user in the settings page, and the
@@ -110,6 +111,20 @@ func (h *handler) addLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	app, err := h.svc.Apps.AddLinkAskedFrom(r.Context(), service.ActorUser, req, framingOrigins(r))
+	if err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	h.homeAppBody(w, r, app.ID, http.StatusCreated)
+}
+
+func (h *handler) quickAddLink(w http.ResponseWriter, r *http.Request) {
+	var req service.QuickLinkRequest
+	if err := decode(w, r, &req, false); err != nil {
+		h.writeUIError(w, err)
+		return
+	}
+	app, err := h.svc.Apps.QuickAddLink(r.Context(), service.ActorUser, req, framingOrigins(r))
 	if err != nil {
 		h.writeUIError(w, err)
 		return

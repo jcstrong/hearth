@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { TimeMachineIcon } from '../home/icons'
 import { setUI, useStore } from '../state/store'
 import { EditDialog } from './EditDialog'
+import { QuickLinkDialog } from './QuickLinkDialog'
 import { commitEdit, compactBoard, conflictActor, redo, undo, useSession } from './session'
 import './edit.css'
 
@@ -11,6 +13,12 @@ const SHIFT = IS_MAC ? '⇧' : 'Shift+'
 const Plus = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+const LinkIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
   </svg>
 )
 const CompactIcon = () => (
@@ -46,6 +54,7 @@ export function EditToolbar() {
   const canRedo = useSession((s) => s.canRedo)
   const saving = useSession((s) => s.saving)
   const staleActor = useSession((s) => s.staleActor)
+  const [linkOpen, setLinkOpen] = useState(false)
 
   const toggle = (name: 'library' | 'appearance' | 'snapshots') => setUI({ panel: panel === name ? null : name })
   const staleText = `布局已被${conflictActor(staleActor)}修改`
@@ -67,6 +76,20 @@ export function EditToolbar() {
       >
         <Plus />
         <span className="ed-txt">添加应用</span>
+      </button>
+      <button
+        type="button"
+        className="btn ed-link"
+        aria-label="添加链接"
+        title="输入网址，自动识别名称、图标与地址类型并添加到主屏"
+        disabled={saving}
+        onClick={() => {
+          if (panel !== null) setUI({ panel: null })
+          setLinkOpen(true)
+        }}
+      >
+        <LinkIcon />
+        <span className="ed-txt">添加链接</span>
       </button>
       <button
         type="button"
@@ -116,6 +139,7 @@ export function EditToolbar() {
         {saving ? '保存中…' : '完成'}
       </button>
       <EditDialog />
+      <QuickLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} />
     </div>
   )
 }

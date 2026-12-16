@@ -1309,6 +1309,48 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
 
 const idTaken = (id: string): boolean => db.apps.some((a) => a.id === id) || db.deleted_ids.includes(id)
 
+/** POST /api/apps/quick-link. */
+function quickAddLink(owner: string, req: { url?: string }): HomeApp {
+  const raw = (req.url ?? '').trim()
+  let norm = raw
+  if (norm !== '' && !norm.includes('://')) {
+    const cut = norm.search(/[/?#]/)
+    const auth = cut >= 0 ? norm.slice(0, cut) : norm
+    const host = auth.startsWith('[') ? auth.slice(1, auth.indexOf(']')) : auth.split(':')[0]
+    const isLan =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      host.endsWith('.local') ||
+      host.endsWith('.lan') ||
+      !host.includes('.')
+    norm = (isLan ? 'http://' : 'https://') + norm
+  }
+  if (!validLinkUrl(norm)) fail(400, 'invalid_url', `地址 ${raw} 不合法`, URL_HINT)
+  const u = new URL(norm)
+  const host = u.hostname.replace(/^www\./i, '')
+  const isLan =
+    !host.endsWith('.ts.net') &&
+    !/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) &&
+    (host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host.endsWith('.local') ||
+      host.endsWith('.lan') ||
+      !host.includes('.'))
+  const parts = host.split('.')
+  const stem = parts.length === 2 && parts[0].length >= 2 ? parts[0][0].toUpperCase() + parts[0].slice(1) : host
+  const name = u.port && !['80', '443'].includes(u.port) ? `${stem}:${u.port}` : stem
+  return addLink(owner, {
+    name,
+    url: norm,
+    ...(isLan ? { local_url: norm } : { remote_url: norm }),
+  })
+}
+
 /** POST /api/apps/link. */
 function addLink(owner: string, req: Partial<NewLinkApp>): HomeApp {
   return apply(() => {
@@ -1950,6 +1992,11 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
   // ---- V1 routes ----
   { method: 'PUT', re: /^\/api\/apps\/([^/]+)\/meta$/, run: (m, _u, body) => setMeta('user', param(m), body as AppMetaPatch) },
   { method: 'POST', re: /^\/api\/apps\/link$/, run: (_m, _u, body) => created(addLink('user', body as Partial<NewLinkApp>)) },
+  {
+    method: 'POST',
+    re: /^\/api\/apps\/quick-link$/,
+    run: (_m, _u, body) => created(quickAddLink('user', (body ?? {}) as { url?: string })),
+  },
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/expose$/, run: (m) => exposeApp(param(m)) },
   { method: 'DELETE', re: /^\/api\/apps\/([^/]+)\/expose$/, run: (m) => unexposeApp(param(m)) },
   { method: 'POST', re: /^\/api\/apps\/([^/]+)\/mute$/, run: (m, _u, body) => muteApp(param(m), body.until ?? null) },

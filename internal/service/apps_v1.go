@@ -927,7 +927,7 @@ func (s *AppService) AddLinkAskedFrom(ctx context.Context, a Actor, req NewLinkA
 			openURL = localURL
 		}
 	}
-	if localURL == "" {
+	if localURL == "" && (rawURL != "" || remoteURL == "") {
 		if lu, ok := s.d.linkLocalURL(App{URL: openURL}); ok && lu != "" {
 			localURL = lu
 		}
