@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -211,4 +212,214 @@ func (s *UIService) SetWidgetCrop(ctx context.Context, a Actor, appID, name stri
 		warns = append(warns, noChangeWarning)
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
+}
+
+func parseHTTPURL(raw string) (*url.URL, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" || validateLinkURL(s) != nil {
+		return nil, false
+	}
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, false
+	}
+	return u, true
+}
+
+func normalizedHTTPPath(p string) string {
+	if p == "" {
+		return "/"
+	}
+	return p
+}
+
+func sameHTTPURL(a, b string) bool {
+	ua, okA := parseHTTPURL(a)
+	ub, okB := parseHTTPURL(b)
+	if !okA || !okB {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) &&
+		strings.EqualFold(ua.Host, ub.Host) &&
+		normalizedHTTPPath(ua.Path) == normalizedHTTPPath(ub.Path) &&
+		ua.RawQuery == ub.RawQuery &&
+		ua.ForceQuery == ub.ForceQuery &&
+		ua.Fragment == ub.Fragment
+}
+
+func sameHTTPOrigin(a, b string) bool {
+	ua, okA := parseHTTPURL(a)
+	ub, okB := parseHTTPURL(b)
+	if !okA || !okB {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
+
+func rewriteURLOrigin(raw, targetOriginURL string) (string, bool) {
+	u, okU := parseHTTPURL(raw)
+	target, okT := parseHTTPURL(targetOriginURL)
+	if !okU || !okT {
+		return "", false
+	}
+	out := *u
+	out.Scheme = target.Scheme
+	out.Host = target.Host
+	return out.String(), true
+}
+
+func firstNonEmptyHTTP(candidates ...string) string {
+	for _, c := range candidates {
+		if _, ok := parseHTTPURL(c); ok {
+			return strings.TrimSpace(c)
+		}
+	}
+	return ""
+}
+
+func appDefaultEmbedURL(m store.AppMeta) string {
+	if u, ok := parseHTTPURL(m.PreviewURL); ok {
+		return u.String()
+	}
+	if localU, ok := parseHTTPURL(m.LocalURL); ok {
+		if (localU.Path == "" || localU.Path == "/") && localU.RawQuery == "" && !localU.ForceQuery && localU.Fragment == "" {
+			if mainU, okM := parseHTTPURL(m.URL); okM &&
+				((mainU.Path != "" && mainU.Path != "/") || mainU.RawQuery != "" || mainU.ForceQuery || mainU.Fragment != "") {
+				out := *mainU
+				out.Scheme = localU.Scheme
+				out.Host = localU.Host
+				return out.String()
+			}
+		}
+		return localU.String()
+	}
+	if u, ok := parseHTTPURL(m.URL); ok {
+		return u.String()
+	}
+	if u, ok := parseHTTPURL(m.RemoteURL); ok {
+		return u.String()
+	}
+	return ""
+}
+
+// syncEmbedWidgetsOnAddressChange updates existing embed widgets whose URL or
+// remote_url tracks an app address that changed in SetMeta, keeping their crops.
+func syncEmbedWidgetsOnAddressChange(cur, next store.AppMeta, ws []WidgetDecl) ([]WidgetDecl, bool) {
+	urlChanged := cur.URL != next.URL
+	localChanged := cur.LocalURL != next.LocalURL
+	remoteChanged := cur.RemoteURL != next.RemoteURL
+	previewChanged := cur.PreviewURL != next.PreviewURL
+	if !urlChanged && !localChanged && !remoteChanged && !previewChanged {
+		return ws, false
+	}
+	if len(ws) == 0 {
+		return ws, false
+	}
+
+	oldDefault := appDefaultEmbedURL(cur)
+	newDefault := appDefaultEmbedURL(next)
+
+	type addrPair struct {
+		oldAddr string
+		target  string
+	}
+	var pairs []addrPair
+	if previewChanged {
+		if _, ok := parseHTTPURL(cur.PreviewURL); ok {
+			trimmedNextPreview := strings.TrimSpace(next.PreviewURL)
+			if !strings.HasPrefix(trimmedNextPreview, "/w/") {
+				target := trimmedNextPreview
+				if target == "" {
+					target = newDefault
+				}
+				if _, okT := parseHTTPURL(target); okT {
+					pairs = append(pairs, addrPair{oldAddr: cur.PreviewURL, target: target})
+				}
+			}
+		}
+	}
+	if localChanged {
+		if _, ok := parseHTTPURL(cur.LocalURL); ok {
+			if target := firstNonEmptyHTTP(next.LocalURL, newDefault); target != "" {
+				pairs = append(pairs, addrPair{oldAddr: cur.LocalURL, target: target})
+			}
+		}
+	}
+	if urlChanged {
+		if _, ok := parseHTTPURL(cur.URL); ok {
+			if target := firstNonEmptyHTTP(next.URL, newDefault); target != "" {
+				pairs = append(pairs, addrPair{oldAddr: cur.URL, target: target})
+			}
+		}
+	}
+	if remoteChanged {
+		if _, ok := parseHTTPURL(cur.RemoteURL); ok {
+			if target := firstNonEmptyHTTP(next.RemoteURL, newDefault); target != "" {
+				pairs = append(pairs, addrPair{oldAddr: cur.RemoteURL, target: target})
+			}
+		}
+	}
+
+	out := slices.Clone(ws)
+	changed := false
+	appAddrChanged := urlChanged || localChanged || remoteChanged
+
+	for i := range out {
+		w := out[i]
+		if w.EffectiveSource() != WidgetSourceEmbed || w.Embed == nil {
+			continue
+		}
+		emb := *w.Embed
+		emb.Crops = maps.Clone(w.Embed.Crops)
+		nextURL := emb.URL
+		nextRemote := emb.RemoteURL
+
+		if appAddrChanged && oldDefault != "" && newDefault != "" && !sameHTTPURL(oldDefault, newDefault) && sameHTTPURL(emb.URL, oldDefault) {
+			nextURL = newDefault
+		} else {
+			for _, p := range pairs {
+				if sameHTTPURL(emb.URL, p.oldAddr) {
+					nextURL = p.target
+					break
+				}
+				if sameHTTPOrigin(emb.URL, p.oldAddr) {
+					if rewritten, ok := rewriteURLOrigin(emb.URL, p.target); ok {
+						nextURL = rewritten
+						break
+					}
+				}
+			}
+		}
+
+		if nextRemote != "" && remoteChanged {
+			if _, ok := parseHTTPURL(cur.RemoteURL); ok {
+				if sameHTTPURL(nextRemote, cur.RemoteURL) {
+					nextRemote = strings.TrimSpace(next.RemoteURL)
+				} else if sameHTTPOrigin(nextRemote, cur.RemoteURL) {
+					if rewritten, ok := rewriteURLOrigin(nextRemote, next.RemoteURL); ok {
+						nextRemote = rewritten
+					} else {
+						nextRemote = ""
+					}
+				}
+			}
+		}
+
+		if nextURL == emb.URL && nextRemote == emb.RemoteURL {
+			continue
+		}
+		if validateLinkURL(nextURL) != nil {
+			continue
+		}
+		if nextRemote != "" && validateLinkURL(nextRemote) != nil {
+			continue
+		}
+		emb.URL = nextURL
+		emb.RemoteURL = nextRemote
+		w.Embed = &emb
+		out[i] = w
+		changed = true
+	}
+
+	return out, changed
 }

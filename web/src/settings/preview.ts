@@ -1,6 +1,6 @@
 import { lanAddress, resolveOpenTarget } from '../lib/open'
 import { ApiError } from '../lib/api'
-import type { AppMetaPatch, HomeApp, PreviewOrientation } from '../lib/types'
+import type { AppMetaPatch, HomeApp, PreviewOrientation, WidgetDecl } from '../lib/types'
 import { previewMixed } from '../lib/widget'
 import { validLinkUrl } from './appform'
 
@@ -190,4 +190,19 @@ function urlTail(url: string | undefined): string | null {
   if (t === '' || !validLinkUrl(t)) return null
   const u = new URL(t)
   return `${u.pathname}${u.search}${u.hash}`
+}
+
+/**
+ * Resolves the declared page URL for the region picker.
+ * UI-created region widgets (`region-*`) track the app's current `regionAddress`
+ * whenever `url` is a valid `http(s)` address, so stale stored URLs are
+ * replaced on re-frame instead of keeping an outdated address.
+ */
+export function pickerDeclaredUrl(region: Pick<WidgetDecl, 'name' | 'embed'> | null, url: string): string {
+  const stored = (region?.embed?.url ?? '').trim()
+  const current = url.trim()
+  if (stored === '') return current
+  if (current === '' || !validLinkUrl(current)) return stored
+  if (region?.name.startsWith('region-')) return current
+  return stored
 }

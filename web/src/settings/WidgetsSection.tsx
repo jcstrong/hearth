@@ -247,7 +247,7 @@ function WidgetDetail({
           <span className="st-lb">适用</span>
           <span>低频或按天刷新的信息；主屏右下角显示更新时间</span>
         </div>
-        <EmbedCheckLine appId={app.id} name={decl.name} app={app} />
+        <EmbedCheckLine appId={app.id} name={decl.name} url={decl.embed?.url ?? ''} remoteUrl={decl.embed?.remote_url ?? ''} app={app} />
         {shared}
         {actions(
           <>
@@ -440,7 +440,7 @@ function RefreshLine({
  * is a hint, not a verdict. A server without the look, or a look that failed,
  * says nothing.
  */
-function EmbedCheckLine({ appId, name, app }: { appId: string; name: string; app: HomeApp }) {
+function EmbedCheckLine({ appId, name, url, remoteUrl, app }: { appId: string; name: string; url: string; remoteUrl: string; app: HomeApp }) {
   const [check, setCheck] = useState<EmbedCheck | null>(null)
   useEffect(() => {
     let live = true
@@ -453,7 +453,7 @@ function EmbedCheckLine({ appId, name, app }: { appId: string; name: string; app
     return () => {
       live = false
     }
-  }, [appId, name])
+  }, [appId, name, url, remoteUrl])
   if (check === null) return null
   const kind = embedCheckKind(check)
   return (

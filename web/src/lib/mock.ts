@@ -1251,6 +1251,12 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
       if (ie) fail(400, 'invalid_integration', ie, INTEGRATION_HINT)
     }
     checkIcon(patch.icon)
+    const prevAddr = {
+      url: base.url ?? '',
+      local_url: base.local_url ?? '',
+      remote_url: base.remote_url ?? '',
+      preview_url: base.preview_url ?? '',
+    }
     const before = snapshotOf(`app:${id}`)
     const oldName = appName(id)
     if (patch.name !== undefined || patch.icon) applyAppearance(id, patch.name?.trim(), patch.icon)
@@ -1291,6 +1297,15 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
     }
     if (settings.preview_url !== undefined) base.preview_url = settings.preview_url
     if (settings.preview_orientation !== undefined) base.preview_orientation = settings.preview_orientation as StoredOrientation
+    if (patch.widgets === undefined) {
+      const nextAddr = {
+        url: base.url ?? '',
+        local_url: base.local_url ?? '',
+        remote_url: base.remote_url ?? '',
+        preview_url: base.preview_url ?? '',
+      }
+      syncMockEmbedWidgetsOnAddressChange(prevAddr, nextAddr, base.widgets)
+    }
     const after = snapshotOf(`app:${id}`)
     if (JSON.stringify(before) === JSON.stringify(after)) {
       if (secretsChanged) {
@@ -1308,6 +1323,125 @@ function setMeta(actor: string, id: string, body: AppMetaPatch & { dry_run?: boo
 }
 
 const idTaken = (id: string): boolean => db.apps.some((a) => a.id === id) || db.deleted_ids.includes(id)
+
+type MockAddrFields = { url: string; local_url: string; remote_url: string; preview_url: string }
+
+function parseHttpUrl(raw: string): URL | null {
+  const s = raw.trim()
+  if (!s || !validLinkUrl(s)) return null
+  try {
+    const u = new URL(s)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
+  } catch {
+    return null
+  }
+}
+
+function sameHttpUrl(a: string, b: string): boolean {
+  const ua = parseHttpUrl(a)
+  const ub = parseHttpUrl(b)
+  return (
+    ua !== null &&
+    ub !== null &&
+    ua.origin === ub.origin &&
+    (ua.pathname || '/') === (ub.pathname || '/') &&
+    ua.search === ub.search &&
+    ua.hash === ub.hash
+  )
+}
+
+function sameHttpOrigin(a: string, b: string): boolean {
+  const ua = parseHttpUrl(a)
+  const ub = parseHttpUrl(b)
+  return ua !== null && ub !== null && ua.origin === ub.origin
+}
+
+function rewriteHttpOrigin(raw: string, targetOriginUrl: string): string | null {
+  const u = parseHttpUrl(raw)
+  const t = parseHttpUrl(targetOriginUrl)
+  if (!u || !t) return null
+  return `${t.origin}${u.pathname}${u.search}${u.hash}`
+}
+
+function mockDefaultEmbedUrl(a: MockAddrFields): string {
+  const pv = parseHttpUrl(a.preview_url)
+  if (pv) return pv.href
+  const lu = parseHttpUrl(a.local_url)
+  if (lu) {
+    if ((lu.pathname === '' || lu.pathname === '/') && lu.search === '' && lu.hash === '') {
+      const mu = parseHttpUrl(a.url)
+      if (mu && ((mu.pathname !== '' && mu.pathname !== '/') || mu.search !== '' || mu.hash !== '')) {
+        return `${lu.origin}${mu.pathname}${mu.search}${mu.hash}`
+      }
+    }
+    return lu.href
+  }
+  return parseHttpUrl(a.url)?.href ?? parseHttpUrl(a.remote_url)?.href ?? ''
+}
+
+function syncMockEmbedWidgetsOnAddressChange(prev: MockAddrFields, next: MockAddrFields, widgets: WidgetDecl[]): void {
+  const urlChanged = prev.url !== next.url
+  const localChanged = prev.local_url !== next.local_url
+  const remoteChanged = prev.remote_url !== next.remote_url
+  const previewChanged = prev.preview_url !== next.preview_url
+  if (!urlChanged && !localChanged && !remoteChanged && !previewChanged) return
+
+  const oldDefault = mockDefaultEmbedUrl(prev)
+  const newDefault = mockDefaultEmbedUrl(next)
+  const firstHttp = (...cs: string[]): string => cs.find((c) => parseHttpUrl(c) !== null)?.trim() ?? ''
+  const pairs: Array<{ oldAddr: string; target: string }> = []
+  if (previewChanged && parseHttpUrl(prev.preview_url) && !next.preview_url.trim().startsWith('/w/')) {
+    const t = next.preview_url.trim() || newDefault
+    if (parseHttpUrl(t)) pairs.push({ oldAddr: prev.preview_url, target: t })
+  }
+  if (localChanged && parseHttpUrl(prev.local_url)) {
+    const t = firstHttp(next.local_url, newDefault)
+    if (t) pairs.push({ oldAddr: prev.local_url, target: t })
+  }
+  if (urlChanged && parseHttpUrl(prev.url)) {
+    const t = firstHttp(next.url, newDefault)
+    if (t) pairs.push({ oldAddr: prev.url, target: t })
+  }
+  if (remoteChanged && parseHttpUrl(prev.remote_url)) {
+    const t = firstHttp(next.remote_url, newDefault)
+    if (t) pairs.push({ oldAddr: prev.remote_url, target: t })
+  }
+  const appAddrChanged = urlChanged || localChanged || remoteChanged
+  for (const w of widgets) {
+    if ((w.source ?? 'page') !== 'embed' || !w.embed) continue
+    let nextUrl = w.embed.url
+    let nextRemote = w.embed.remote_url ?? ''
+    if (appAddrChanged && oldDefault && newDefault && !sameHttpUrl(oldDefault, newDefault) && sameHttpUrl(w.embed.url, oldDefault)) {
+      nextUrl = newDefault
+    } else {
+      for (const p of pairs) {
+        if (sameHttpUrl(w.embed.url, p.oldAddr)) {
+          nextUrl = p.target
+          break
+        }
+        if (sameHttpOrigin(w.embed.url, p.oldAddr)) {
+          const rewritten = rewriteHttpOrigin(w.embed.url, p.target)
+          if (rewritten) {
+            nextUrl = rewritten
+            break
+          }
+        }
+      }
+    }
+    if (nextRemote && remoteChanged && parseHttpUrl(prev.remote_url)) {
+      if (sameHttpUrl(nextRemote, prev.remote_url)) {
+        nextRemote = next.remote_url.trim()
+      } else if (sameHttpOrigin(nextRemote, prev.remote_url)) {
+        nextRemote = rewriteHttpOrigin(nextRemote, next.remote_url) ?? ''
+      }
+    }
+    if (parseHttpUrl(nextUrl) && (nextRemote === '' || parseHttpUrl(nextRemote))) {
+      w.embed.url = nextUrl
+      if (nextRemote) w.embed.remote_url = nextRemote
+      else delete w.embed.remote_url
+    }
+  }
+}
 
 /** POST /api/apps/quick-link. */
 function quickAddLink(owner: string, req: { url?: string }): HomeApp {

@@ -102,7 +102,7 @@ export function resolveEmbed(
 
   const lan = lanAddress(app, pageHostname)
   const remote = originOf(app.remote_url)
-  const own = new Set([originOf(app.local_url), originOf(lan), remote])
+  const own = new Set([originOf(app.local_url), originOf(app.url), originOf(lan), remote])
   let target = u
   let via: 'declared' | 'lan' | 'remote' = 'declared'
   if (own.has(u.origin)) {

@@ -10,6 +10,7 @@ import {
   PREVIEW_REFUSED_TEXT,
   isAppOwnHttpUrl,
   orientationOf,
+  pickerDeclaredUrl,
   previewAddress,
   previewPatch,
   previewRefused,
@@ -183,4 +184,23 @@ test('isAppOwnHttpUrl and upgradePreviewUrl: identify own HTTP URLs and preserve
     'https://ubuntu.tailnet-name.ts.net:8443/',
   )
   assert.equal(upgradePreviewUrl('http://100.64.0.2:8333/', 'http://100.64.0.2:8333/'), null, 'must be https')
+})
+
+test('pickerDeclaredUrl: region-* widgets follow current http(s) URL while custom widgets keep theirs', () => {
+  assert.equal(pickerDeclaredUrl(null, 'http://192.168.1.20:8080/'), 'http://192.168.1.20:8080/')
+  assert.equal(
+    pickerDeclaredUrl({ name: 'region-m', embed: { url: 'http://192.168.1.10:8080/' } }, 'http://192.168.1.20:9090/'),
+    'http://192.168.1.20:9090/',
+    'region-* updates stale stored URL to current regionAddress',
+  )
+  assert.equal(
+    pickerDeclaredUrl({ name: 'region-m', embed: { url: 'http://192.168.1.10:8080/' } }, '/w/app/preview'),
+    'http://192.168.1.10:8080/',
+    'hosted /w/... preview path does not replace stored http(s) URL',
+  )
+  assert.equal(
+    pickerDeclaredUrl({ name: 'custom-card', embed: { url: 'https://example.org/custom' } }, 'http://192.168.1.20:9090/'),
+    'https://example.org/custom',
+    'custom-named embed widget keeps its explicit URL',
+  )
 })

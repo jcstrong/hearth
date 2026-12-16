@@ -257,8 +257,8 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     setExpanded(next)
     writePreviewExpanded(app.id, next)
   }
-  const onSaved = async ({ size: framed, crop }: PickerSave): Promise<void> => {
-    if (await saveRegion(app, framed, crop, hostname, pickerSecure, pageOrigin)) closePreview()
+  const onSaved = async ({ size: framed, crop, url: framedUrl }: PickerSave): Promise<void> => {
+    if (await saveRegion(app, framed, crop, hostname, pickerSecure, pageOrigin, framedUrl)) closePreview()
   }
   const triggerAgentAction = (id: string): void => {
     frameRef.current?.contentWindow?.postMessage({ type: 'hearth:preview-action', id }, '*')

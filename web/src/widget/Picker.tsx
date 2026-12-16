@@ -91,6 +91,7 @@ import type {
   WidgetDecl,
   WidgetSize,
 } from '../lib/types'
+import { pickerDeclaredUrl } from '../settings/preview'
 import { servesSize } from '../lib/widget'
 import { showToast } from '../state/store'
 import { CropFrame } from './CropFrame'
@@ -129,6 +130,7 @@ type Drag =
 export interface PickerSave {
   size: WidgetSize
   crop: WidgetCrop
+  url: string
 }
 
 export interface PickerProps {
@@ -305,9 +307,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   )
   const k = displayScale(card, rect, fitMode)
   const level = scaleLevel(k)
-  // Where the page is loaded from on this device (lib/embed.ts); a region already has its address.
-  const declared = region?.embed?.url ?? url
-  const target = resolveEmbed(app, declared, hostname, secure, region?.embed?.remote_url, pageOrigin)
+  // Where the page is loaded from on this device (lib/embed.ts); UI-created regions follow the app's current address.
+  const declared = pickerDeclaredUrl(region, url)
+  const widgetRemote = declared === region?.embed?.url ? region?.embed?.remote_url : undefined
+  const target = resolveEmbed(app, declared, hostname, secure, widgetRemote, pageOrigin)
   const pageUrl = target.kind === 'url' ? target.url : ''
   // The mock's page, written into the frame in place of a real one: once per width.
   const pageDoc = useMemo(() => mock?.(app.id, size, refWidth), [mock, app.id, size, refWidth])
@@ -898,6 +901,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       onSaved({
         size,
         crop: mergeCropForEngine(rawSavedCrop, draftToSave, currentEngine, saveScope),
+        url: declared,
       }),
     )
       .catch(() => {})

@@ -43,6 +43,7 @@ import {
   sourceLabel,
   validIntegration,
   validLinkName,
+  validLinkUrl,
   type MuteChoice,
 } from './appform'
 import { AddressRail } from './AddressRail'
@@ -586,17 +587,30 @@ function AppPageBody({
    * too: with the changes that followed it on the app, which is what the
    * cascade of the change log does.
    */
-  const saveCrop = async ({ size, crop }: PickerSave): Promise<void> => {
+  const saveCrop = async ({ size, crop, url: framedUrl }: PickerSave): Promise<void> => {
     try {
       const existing = app.widgets.find((w) => kindOf(w) === 'embed' && servesSize(w, size)) ?? null
+      const targetUrl = framedUrl || (regionAddress(app, hostname, secure, origin) ?? '')
       let registered: string | undefined
       if (existing === null) {
-        const decl = regionDecl(app, size, regionAddress(app, hostname, secure, origin) ?? '')
+        const decl = regionDecl(app, size, targetUrl)
         const res = await api.putWidget(appId, decl.name, {
           source: 'embed',
           sizes: decl.sizes,
           refresh: decl.refresh,
           embed: { url: decl.embed?.url ?? '' },
+        })
+        apply(res.result)
+        registered = res.change_id
+      } else if (targetUrl !== '' && validLinkUrl(targetUrl) && existing.embed?.url !== targetUrl) {
+        const res = await api.putWidget(appId, existing.name, {
+          source: 'embed',
+          sizes: existing.sizes,
+          refresh: existing.refresh,
+          embed: {
+            url: targetUrl,
+            ...(existing.embed?.preview_only ? { preview_only: true } : null),
+          },
         })
         apply(res.result)
         registered = res.change_id

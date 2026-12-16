@@ -46,6 +46,11 @@ test('resolveEmbed: an address on the app own machine follows the rule that open
   // A link elsewhere opens, and loads, its own address.
   assert.deepEqual(http(external, 'https://github.com/hearth'), url('https://github.com/hearth', 'declared'))
   assert.deepEqual(https(external, 'https://github.com/hearth'), url('https://github.com/hearth', 'declared'))
+  // A link whose app.url shares origin with a widget URL upgrades to remote_url on HTTPS.
+  assert.deepEqual(
+    https({ kind: 'link', source: 'manual', url: 'http://192.168.1.10:8096/', remote_url: REMOTE }, 'http://192.168.1.10:8096/status'),
+    url('https://box.tailnet-name.ts.net:8443/status', 'remote'),
+  )
   // A link found by discovery opens as it did before; so does the page it embeds.
   assert.deepEqual(http(discovered, `${LOCAL}/status`), url('http://192.168.1.10:8096/status', 'declared'))
 })

@@ -2,6 +2,7 @@ import { api } from '../lib/api'
 import type { HomeApp, WidgetCrop, WidgetSize } from '../lib/types'
 import { isEmbed, servesSize, widgetFor } from '../lib/widget'
 import { revertAndRefresh, toastError } from '../panels/revert'
+import { validLinkUrl } from '../settings/appform'
 import { regionAddress } from '../settings/preview'
 import { regionDecl, regionName } from '../settings/widgetrows'
 import { refreshApps, showToast } from '../state/store'
@@ -41,17 +42,30 @@ export async function saveRegion(
   pageHostname: string,
   secure: boolean,
   pageOrigin?: string,
+  framedUrl?: string,
 ): Promise<boolean> {
   try {
     const existing = app.widgets.find((w) => isEmbed(w) && servesSize(w, size)) ?? null
+    const targetUrl = framedUrl || (regionAddress(app, pageHostname, secure, pageOrigin) ?? '')
     let registered: string | undefined
     if (existing === null) {
-      const decl = regionDecl(app, size, regionAddress(app, pageHostname, secure, pageOrigin) ?? '')
+      const decl = regionDecl(app, size, targetUrl)
       const res = await api.putWidget(app.id, decl.name, {
         source: 'embed',
         sizes: decl.sizes,
         refresh: decl.refresh,
         embed: { url: decl.embed?.url ?? '' },
+      })
+      registered = res.change_id
+    } else if (targetUrl !== '' && validLinkUrl(targetUrl) && existing.embed?.url !== targetUrl) {
+      const res = await api.putWidget(app.id, existing.name, {
+        source: 'embed',
+        sizes: existing.sizes,
+        refresh: existing.refresh,
+        embed: {
+          url: targetUrl,
+          ...(existing.embed?.preview_only ? { preview_only: true } : null),
+        },
       })
       registered = res.change_id
     }

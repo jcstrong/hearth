@@ -1416,6 +1416,9 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			cropsDropped = dropped
 			b, _ := json.Marshal(withSizedWidgets(ws))
 			next.Widgets = string(b)
+		} else if synced, changed := syncEmbedWidgetsOnAddressChange(cur, next, parseWidgets(cur.Widgets)); changed {
+			b, _ := json.Marshal(withSizedWidgets(synced))
+			next.Widgets = string(b)
 		}
 		toPut := map[string]string{}
 		var toDel []string

@@ -797,3 +797,100 @@ func TestSetMetaPreviewFields(t *testing.T) {
 
 // AgentUser2 is a second user spelling, to show both actor kinds write.
 func AgentUser2() Actor { return Actor("agent:helper") }
+
+func TestSetMetaSyncsEmbedWidgetsOnAddressChange(t *testing.T) {
+	svc, st := newEmbedTestSvc(t)
+	err := st.InsertApp(bg, store.App{
+		ID:        "panel",
+		HostID:    "local",
+		Name:      "Panel",
+		Kind:      "link",
+		Source:    "manual",
+		Owner:     "user",
+		Status:    "active",
+		URL:       "http://192.168.1.10:8080/dash?tab=1",
+		LocalURL:  "http://192.168.1.10:8080/",
+		RemoteURL: "https://old.example.ts.net/",
+		CreatedAt: 1,
+		UpdatedAt: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustUpsert(t, svc, "panel", "region-m", []uikit.Size{uikit.SizeM}, "http://192.168.1.10:8080/dash?tab=1")
+	mCrop := cropRect(10, 20, 300, 150)
+	mustCrop(t, svc, "panel", "region-m", uikit.SizeM, mCrop)
+
+	// Subpath on the same origin, plus widget-level remote_url, and an unrelated third-party embed.
+	if _, err := svc.UI.UpsertWidget(bg, ActorUser, "panel", WidgetUpsertRequest{
+		Name:    "sub",
+		Source:  WidgetSourceEmbed,
+		Sizes:   []uikit.Size{uikit.SizeL},
+		Refresh: 21600,
+		Embed: &WidgetEmbed{
+			URL:       "http://192.168.1.10:8080/metrics",
+			RemoteURL: "https://old.example.ts.net/metrics",
+		},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UI.UpsertWidget(bg, ActorUser, "panel", WidgetUpsertRequest{
+		Name:    "ext",
+		Source:  WidgetSourceEmbed,
+		Sizes:   []uikit.Size{uikit.SizeS},
+		Refresh: 21600,
+		Embed:   &WidgetEmbed{URL: "https://status.thirdparty.example/widget"},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// Updating local_url and remote_url updates matching embed widgets and preserves crops.
+	res, err := svc.UI.SetMeta(bg, ActorUser, "panel", AppMetaPatch{
+		LocalURL:  strp("http://192.168.1.25:9090/"),
+		RemoteURL: strp("https://new.example.ts.net/"),
+	}, false)
+	if err != nil {
+		t.Fatalf("SetMeta address update: %v", err)
+	}
+	if got := embedOf(t, svc, "panel", "region-m"); got.URL != "http://192.168.1.25:9090/dash?tab=1" || *got.CropFor(uikit.SizeM) != *mCrop {
+		t.Fatalf("region-m after address update = %+v", got)
+	}
+	if got := embedOf(t, svc, "panel", "sub"); got.URL != "http://192.168.1.25:9090/metrics" || got.RemoteURL != "https://new.example.ts.net/metrics" {
+		t.Fatalf("sub after address update = %+v", got)
+	}
+	if got := embedOf(t, svc, "panel", "ext"); got.URL != "https://status.thirdparty.example/widget" {
+		t.Fatalf("third-party embed should stay untouched, got %+v", got)
+	}
+
+	// Setting preview_url to a Hearth-hosted /w/... page must NOT overwrite embed.url with /w/...
+	if _, err := svc.UI.UpsertWidget(bg, ActorUser, "panel", WidgetUpsertRequest{
+		Name:   "pv",
+		Source: WidgetSourcePage,
+		HTML:   "<!doctype html><html><body>preview</body></html>",
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UI.SetMeta(bg, ActorUser, "panel", AppMetaPatch{
+		PreviewURL: strp("/w/panel/pv"),
+	}, false); err != nil {
+		t.Fatalf("SetMeta hosted preview_url: %v", err)
+	}
+	if got := embedOf(t, svc, "panel", "region-m"); got.URL != "http://192.168.1.25:9090/dash?tab=1" {
+		t.Fatalf("hosted preview_url must not overwrite embed.url, got %+v", got)
+	}
+
+	// Reverting the hosted preview_url and then the address update restores the old embed URLs.
+	cs := changeSummaries(t, svc)
+	if _, err := svc.UI.Revert(bg, ActorUser, cs[0].ID, false); err != nil {
+		t.Fatalf("revert preview_url: %v", err)
+	}
+	if _, err := svc.UI.Revert(bg, ActorUser, res.ChangeID, true); err != nil {
+		t.Fatalf("revert address update: %v", err)
+	}
+	if got := embedOf(t, svc, "panel", "region-m"); got.URL != "http://192.168.1.10:8080/dash?tab=1" {
+		t.Fatalf("region-m after revert = %+v", got)
+	}
+	if got := embedOf(t, svc, "panel", "sub"); got.URL != "http://192.168.1.10:8080/metrics" || got.RemoteURL != "https://old.example.ts.net/metrics" {
+		t.Fatalf("sub after revert = %+v", got)
+	}
+}
