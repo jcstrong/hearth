@@ -315,6 +315,7 @@ const EXPANDED_MARGIN = 48
 const EXPANDED_MARGIN_V = 48
 
 const PREVIEW_EXPANDED_KEY = 'hearth.preview.expanded.v1'
+const PREVIEW_DYNAMIC_ASPECT_KEY = 'hearth.preview.dynamicAspect.v1'
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
@@ -338,10 +339,10 @@ function fitAspect(ratio: number, maxW: number, maxPage: number): { width: numbe
   }
 }
 
-function readExpandedSet(): string[] {
+function readIdSet(key: string): string[] {
   if (typeof localStorage === 'undefined') return []
   try {
-    const raw = localStorage.getItem(PREVIEW_EXPANDED_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
@@ -350,23 +351,37 @@ function readExpandedSet(): string[] {
   }
 }
 
+function writeIdSet(key: string, appId: string, active: boolean): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const next = new Set(readIdSet(key))
+    if (active) next.add(appId)
+    else next.delete(appId)
+    if (next.size === 0) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify([...next]))
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+}
+
 /** Whether the user last left this app's desktop preview expanded. */
 export function readPreviewExpanded(appId: string): boolean {
-  return readExpandedSet().includes(appId)
+  return readIdSet(PREVIEW_EXPANDED_KEY).includes(appId)
 }
 
 /** Remember or clear this app's desktop preview expanded state in localStorage. */
 export function writePreviewExpanded(appId: string, expanded: boolean): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    const next = new Set(readExpandedSet())
-    if (expanded) next.add(appId)
-    else next.delete(appId)
-    if (next.size === 0) localStorage.removeItem(PREVIEW_EXPANDED_KEY)
-    else localStorage.setItem(PREVIEW_EXPANDED_KEY, JSON.stringify([...next]))
-  } catch {
-    // Ignore storage errors (private mode / quota).
-  }
+  writeIdSet(PREVIEW_EXPANDED_KEY, appId, expanded)
+}
+
+/** Whether this app's embedded preview has previously reported a dynamic content aspect ratio. */
+export function readPreviewDynamicAspect(appId: string): boolean {
+  return readIdSet(PREVIEW_DYNAMIC_ASPECT_KEY).includes(appId)
+}
+
+/** Remember or clear whether this app's embedded preview uses dynamic content aspect ratios. */
+export function writePreviewDynamicAspect(appId: string, dynamic: boolean): void {
+  writeIdSet(PREVIEW_DYNAMIC_ASPECT_KEY, appId, dynamic)
 }
 
 /**

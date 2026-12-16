@@ -18,11 +18,13 @@ import {
   previewStateOf,
   previewTarget,
   previewWidget,
+  readPreviewDynamicAspect,
   readPreviewExpanded,
   resolveMode,
   servesSize,
   stripTime,
   widgetFor,
+  writePreviewDynamicAspect,
   writePreviewExpanded,
 } from './widget'
 
@@ -533,6 +535,34 @@ test('readPreviewExpanded / writePreviewExpanded: persists per-app expanded stat
     Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true, writable: true })
     assert.equal(readPreviewExpanded('immich'), false)
     writePreviewExpanded('immich', true)
+  } finally {
+    if (prevDescriptor) Object.defineProperty(globalThis, 'localStorage', prevDescriptor)
+    else delete (globalThis as { localStorage?: unknown }).localStorage
+  }
+})
+
+test('readPreviewDynamicAspect / writePreviewDynamicAspect: persists per-app dynamic aspect flag in localStorage', () => {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const mem = new Map<string, string>()
+  const fakeStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      mem.set(k, v)
+    },
+    removeItem: (k: string) => {
+      mem.delete(k)
+    },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: fakeStorage, configurable: true, writable: true })
+  try {
+    assert.equal(readPreviewDynamicAspect('immich'), false)
+    writePreviewDynamicAspect('immich', true)
+    assert.equal(readPreviewDynamicAspect('immich'), true)
+    assert.equal(readPreviewDynamicAspect('grafana'), false)
+
+    writePreviewDynamicAspect('immich', false)
+    assert.equal(readPreviewDynamicAspect('immich'), false)
+    assert.equal(mem.has('hearth.preview.dynamicAspect.v1'), false)
   } finally {
     if (prevDescriptor) Object.defineProperty(globalThis, 'localStorage', prevDescriptor)
     else delete (globalThis as { localStorage?: unknown }).localStorage

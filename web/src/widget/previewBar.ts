@@ -89,6 +89,29 @@ export interface PreviewAspectMessage {
   aspect: number | null
 }
 
+export const PREVIEW_ASPECT_HOLD_KNOWN_MS = 450
+export const PREVIEW_ASPECT_HOLD_HOSTED_MS = 140
+
+export interface PreviewOpenHoldOptions {
+  full: boolean
+  hasNotice: boolean
+  hasPage: boolean
+  isHostedSelfW: boolean
+  knownDynamic: boolean
+}
+
+/**
+ * How long EmbedPreview should wait for an initial `hearth:preview-aspect`
+ * message before starting the opening morph animation, so dynamic-aspect
+ * previews open directly at their content ratio instead of expanding wide first.
+ */
+export function previewOpenHoldMs(opts: PreviewOpenHoldOptions): number {
+  if (opts.full || opts.hasNotice || !opts.hasPage) return 0
+  if (opts.knownDynamic) return PREVIEW_ASPECT_HOLD_KNOWN_MS
+  if (opts.isHostedSelfW) return PREVIEW_ASPECT_HOLD_HOSTED_MS
+  return 0
+}
+
 const ASPECT_PAIR_RE = /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/
 const ASPECT_NUM_RE = /^\s*(\d+(?:\.\d+)?)\s*$/
 

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computeMoreMenuPosition, parsePreviewActionsMessage, parsePreviewAspectMessage } from './previewBar'
+import {
+  computeMoreMenuPosition,
+  parsePreviewActionsMessage,
+  parsePreviewAspectMessage,
+  PREVIEW_ASPECT_HOLD_HOSTED_MS,
+  PREVIEW_ASPECT_HOLD_KNOWN_MS,
+  previewOpenHoldMs,
+} from './previewBar'
 
 test('parsePreviewActionsMessage ignores non-matching or malformed payloads', () => {
   assert.equal(parsePreviewActionsMessage(null), null)
@@ -76,4 +83,31 @@ test('parsePreviewAspectMessage validates, clamps, and resets content aspect rat
 
   assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 0.1 }), { aspect: 0.5 })
   assert.deepEqual(parsePreviewAspectMessage({ type: 'hearth:preview-aspect', ratio: 10 }), { aspect: 2.4 })
+})
+
+test('previewOpenHoldMs holds open animation only when waiting on desktop dynamic aspect', () => {
+  assert.equal(
+    previewOpenHoldMs({ full: true, hasNotice: false, hasPage: true, isHostedSelfW: true, knownDynamic: true }),
+    0,
+  )
+  assert.equal(
+    previewOpenHoldMs({ full: false, hasNotice: true, hasPage: true, isHostedSelfW: true, knownDynamic: true }),
+    0,
+  )
+  assert.equal(
+    previewOpenHoldMs({ full: false, hasNotice: false, hasPage: false, isHostedSelfW: true, knownDynamic: true }),
+    0,
+  )
+  assert.equal(
+    previewOpenHoldMs({ full: false, hasNotice: false, hasPage: true, isHostedSelfW: false, knownDynamic: true }),
+    PREVIEW_ASPECT_HOLD_KNOWN_MS,
+  )
+  assert.equal(
+    previewOpenHoldMs({ full: false, hasNotice: false, hasPage: true, isHostedSelfW: true, knownDynamic: false }),
+    PREVIEW_ASPECT_HOLD_HOSTED_MS,
+  )
+  assert.equal(
+    previewOpenHoldMs({ full: false, hasNotice: false, hasPage: true, isHostedSelfW: false, knownDynamic: false }),
+    0,
+  )
 })

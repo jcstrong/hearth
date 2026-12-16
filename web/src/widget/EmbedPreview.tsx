@@ -12,7 +12,9 @@ import {
   previewAspect,
   previewTarget,
   previewWidget,
+  readPreviewDynamicAspect,
   readPreviewExpanded,
+  writePreviewDynamicAspect,
   writePreviewExpanded,
   type PhoneRoom,
   type Place,
@@ -29,6 +31,8 @@ import {
   computeMoreMenuPosition,
   parsePreviewActionsMessage,
   parsePreviewAspectMessage,
+  PREVIEW_ASPECT_HOLD_HOSTED_MS,
+  previewOpenHoldMs,
   type PreviewBarAction,
 } from './previewBar'
 import { shouldClosePreviewOnKey } from './previewKeys'
@@ -55,6 +59,8 @@ import '../styles/preview.css'
 // it stands in the middle: tall for a portrait page, wide for a landscape one.
 // The bar's 为主屏卡片框选区域 is not on a phone: there a region is framed on
 // the app's page in Settings, with the picker's own ways of choosing a colour.
+
+const OPEN_ANIM_FALLBACK_MS = 280
 
 export interface EmbedPreviewProps {
   app: HomeApp
@@ -150,6 +156,35 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     return u.href
   }, [rawPageUrl, isHostedSelfW, regionParams.device, regionParams.mode, regionParams.themeVersion])
   const shown: NoticeKind | null = failed ? 'unreachable' : refusal
+  const openHoldMs = previewOpenHoldMs({
+    full: shape.full,
+    hasNotice: shown !== null,
+    hasPage: pageUrl !== '',
+    isHostedSelfW,
+    knownDynamic: readPreviewDynamicAspect(app.id),
+  })
+  const [openPhase, setOpenPhase] = useState<'entering' | 'opening' | 'open'>(() => (openHoldMs > 0 ? 'entering' : 'opening'))
+
+  useEffect(() => {
+    if (openPhase !== 'entering' || closing) return
+    if (shown !== null || shape.full || pageUrl === '') {
+      setOpenPhase('opening')
+      return
+    }
+    const ms = openHoldMs > 0 ? openHoldMs : PREVIEW_ASPECT_HOLD_HOSTED_MS
+    const t = window.setTimeout(() => {
+      setOpenPhase((cur) => (cur === 'entering' ? 'opening' : cur))
+    }, ms)
+    return () => window.clearTimeout(t)
+  }, [openPhase, closing, shown, shape.full, pageUrl, openHoldMs])
+
+  useEffect(() => {
+    if (openPhase !== 'opening' || closing) return
+    const t = window.setTimeout(() => {
+      setOpenPhase((cur) => (cur === 'opening' ? 'open' : cur))
+    }, OPEN_ANIM_FALLBACK_MS)
+    return () => window.clearTimeout(t)
+  }, [openPhase, closing])
 
   // The focus comes in with the preview; the page in it takes it when pressed.
   // It stays in the preview — the page, the bar, or the preview itself — for as
@@ -214,6 +249,8 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
       const parsedAspect = parsePreviewAspectMessage(e.data)
       if (parsedAspect !== null) {
         setContentAspect(parsedAspect.aspect)
+        if (parsedAspect.aspect !== null) writePreviewDynamicAspect(app.id, true)
+        setOpenPhase((cur) => (cur === 'entering' ? 'opening' : cur))
         return
       }
       const parsed = parsePreviewActionsMessage(e.data)
@@ -221,7 +258,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [shown, picking])
+  }, [app.id, shown, picking])
 
   useEffect(() => {
     setAgentActions([])
@@ -429,7 +466,15 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
     )
   }
 
-  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : '', expanded && !shape.full ? 'is-expanded' : '', closing ? 'is-closing' : '']
+  const phaseClass =
+    openPhase === 'entering'
+      ? 'is-entering'
+      : closing
+        ? 'is-closing'
+        : openPhase === 'opening'
+          ? 'is-opening'
+          : ''
+  const cls = ['pvx', shape.full ? 'is-full' : '', shape.narrow ? 'is-narrow' : '', expanded && !shape.full ? 'is-expanded' : '', phaseClass]
     .filter(Boolean)
     .join(' ')
   return (
@@ -458,6 +503,11 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
             } as CSSProperties
           }
           onKeyDown={onKeyDown}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && e.animationName === 'pvx-in') {
+              setOpenPhase((cur) => (cur === 'opening' ? 'open' : cur))
+            }
+          }}
         >
           <div className="pvx-page" data-embed={shown ?? 'page'}>
             {page}

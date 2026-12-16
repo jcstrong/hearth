@@ -12,14 +12,16 @@
 .pvx-scrim.is-closing{pointer-events:none;animation:pvx-fade-out .19s ease-in forwards}
 @keyframes pvx-fade{from{opacity:0}to{opacity:1}}
 @keyframes pvx-fade-out{from{opacity:1}to{opacity:0}}
-.pvx{position:fixed;display:flex;flex-direction:column;overflow:hidden;background:var(--card);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);color:var(--t1);animation:pvx-in .24s cubic-bezier(.2,.9,.2,1);transition:left .18s cubic-bezier(.2,.9,.2,1),top .18s cubic-bezier(.2,.9,.2,1),width .18s cubic-bezier(.2,.9,.2,1),height .18s cubic-bezier(.2,.9,.2,1)}
+.pvx{position:fixed;display:flex;flex-direction:column;overflow:hidden;background:var(--card);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-lift);color:var(--t1);transition:left .18s cubic-bezier(.2,.9,.2,1),top .18s cubic-bezier(.2,.9,.2,1),width .18s cubic-bezier(.2,.9,.2,1),height .18s cubic-bezier(.2,.9,.2,1)}
+.pvx.is-entering{opacity:0;pointer-events:none;animation:none;transition:none}
+.pvx.is-opening{transition:none;animation:pvx-in .24s cubic-bezier(.2,.9,.2,1)}
 .pvx.is-closing{pointer-events:none;transition:none;animation:pvx-out .19s cubic-bezier(.32,0,.2,1) forwards}
 .pvx:focus{outline:none}
 /* Filling a phone's screen: square and flat. */
 .pvx.is-full{border:0;border-radius:0;box-shadow:none}
 @keyframes pvx-in{0%{opacity:.35;transform:translate3d(var(--pvx-dx,0px),var(--pvx-dy,0px),0) scale(var(--pvx-sx,.92),var(--pvx-sy,.92))}35%{opacity:1}100%{opacity:1;transform:translate3d(0,0,0) scale(1,1)}}
 @keyframes pvx-out{0%{opacity:1;transform:translate3d(0,0,0) scale(1,1)}65%{opacity:1}100%{opacity:0;transform:translate3d(var(--pvx-dx,0px),var(--pvx-dy,0px),0) scale(var(--pvx-sx,.92),var(--pvx-sy,.92))}}
-@media (prefers-reduced-motion:reduce){.pvx-scrim,.pvx,.pvx-scrim.is-closing,.pvx.is-closing{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.pvx-scrim,.pvx,.pvx.is-opening,.pvx-scrim.is-closing,.pvx.is-closing{animation:none;transition:none}}
 
 .pvx-page{position:relative;flex:1;min-height:0;background:var(--card)}
 .pvx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;opacity:0}
