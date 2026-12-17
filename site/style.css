@@ -1244,6 +1244,7 @@ html:not(.js) .hs-pos, html:not(.js) .hs-scroll-cue { display: none; }
  * ============================================================================ */
 
 html.is-landing {
+  scroll-behavior: smooth;
   --site-bg: #FFFFFF;
   --site-bg-alt: #F7F8FA;
   --site-surface: #FFFFFF;
@@ -1253,13 +1254,17 @@ html.is-landing {
   --site-ink-3: #7A8291;
   --site-line: rgba(17, 19, 23, 0.08);
   --site-line-2: rgba(17, 19, 23, 0.15);
-  --site-dot: rgba(17, 19, 23, 0.09);
+  --site-dot: rgba(17, 19, 23, 0.085);
   --site-ember: #D9581A;
   --site-ember-hover: #C24912;
   --site-ember-ink: #B5430F;
-  --site-ember-soft: rgba(217, 88, 26, 0.08);
-  --site-ember-ring: rgba(217, 88, 26, 0.24);
+  --site-ember-soft: rgba(217, 88, 26, 0.09);
+  --site-ember-glow: rgba(217, 88, 26, 0.16);
+  --site-ember-ring: rgba(217, 88, 26, 0.25);
   --site-on-ember: #FFFFFF;
+  --site-nav-bg: rgba(255, 252, 250, 0.78);
+  --site-nav-border: rgba(217, 88, 26, 0.18);
+  --site-nav-shadow: 0 2px 6px rgba(17, 19, 23, 0.05), 0 12px 32px -12px rgba(217, 88, 26, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --site-shadow: 0 1px 2px rgba(17, 19, 23, 0.04), 0 8px 24px -14px rgba(17, 19, 23, 0.10);
   --site-shadow-lg: 0 28px 64px -22px rgba(17, 19, 23, 0.36), 0 2px 6px rgba(17, 19, 23, 0.08);
   --site-stage-bg: #151413;
@@ -1283,13 +1288,17 @@ html.is-landing {
     --site-ink-3: #6E7687;
     --site-line: rgba(255, 255, 255, 0.08);
     --site-line-2: rgba(255, 255, 255, 0.15);
-    --site-dot: rgba(255, 255, 255, 0.08);
+    --site-dot: rgba(255, 255, 255, 0.075);
     --site-ember: #EA6B2E;
     --site-ember-hover: #F37A40;
     --site-ember-ink: #F58953;
-    --site-ember-soft: rgba(234, 107, 46, 0.14);
-    --site-ember-ring: rgba(234, 107, 46, 0.30);
+    --site-ember-soft: rgba(234, 107, 46, 0.15);
+    --site-ember-glow: rgba(234, 107, 46, 0.24);
+    --site-ember-ring: rgba(234, 107, 46, 0.32);
     --site-on-ember: #FFFFFF;
+    --site-nav-bg: rgba(20, 22, 29, 0.76);
+    --site-nav-border: rgba(234, 107, 46, 0.28);
+    --site-nav-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(234, 107, 46, 0.22);
     --site-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 36px -16px rgba(0, 0, 0, 0.65);
     --site-shadow-lg: 0 32px 72px -18px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.06);
     --site-stage-bg: #171615;
@@ -1312,13 +1321,17 @@ html.is-landing[data-site-mode="dark"] {
   --site-ink-3: #6E7687;
   --site-line: rgba(255, 255, 255, 0.08);
   --site-line-2: rgba(255, 255, 255, 0.15);
-  --site-dot: rgba(255, 255, 255, 0.08);
+  --site-dot: rgba(255, 255, 255, 0.075);
   --site-ember: #EA6B2E;
   --site-ember-hover: #F37A40;
   --site-ember-ink: #F58953;
-  --site-ember-soft: rgba(234, 107, 46, 0.14);
-  --site-ember-ring: rgba(234, 107, 46, 0.30);
+  --site-ember-soft: rgba(234, 107, 46, 0.15);
+  --site-ember-glow: rgba(234, 107, 46, 0.24);
+  --site-ember-ring: rgba(234, 107, 46, 0.32);
   --site-on-ember: #FFFFFF;
+  --site-nav-bg: rgba(20, 22, 29, 0.76);
+  --site-nav-border: rgba(234, 107, 46, 0.28);
+  --site-nav-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(234, 107, 46, 0.22);
   --site-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 36px -16px rgba(0, 0, 0, 0.65);
   --site-shadow-lg: 0 32px 72px -18px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --site-stage-bg: #171615;
@@ -1355,40 +1368,109 @@ body.landing .notice code {
   border-radius: 5px;
 }
 
-/* ---------- Landing Topbar ---------- */
+/* ---------- Landing Topbar (Floating Ember-Tinted Glass Capsule) ---------- */
 body.landing .top {
   position: sticky;
   top: 0;
-  z-index: 20;
-  padding: 12px 0;
-  background: var(--site-bg);
-  border-bottom: 1px solid var(--site-line);
+  z-index: 30;
+  padding: 14px 16px 0;
+  background: transparent;
+  border-bottom: 0;
+  pointer-events: none;
 }
-body.landing .brand { color: var(--site-ink); font-weight: 650; letter-spacing: -0.02em; }
+body.landing .top-row {
+  pointer-events: auto;
+  width: min(100%, 740px);
+  margin-inline: auto;
+  height: 50px;
+  padding: 6px 8px 6px 16px;
+  gap: 12px;
+  justify-content: space-between;
+  border-radius: 999px;
+  background: var(--site-nav-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid var(--site-nav-border);
+  box-shadow: var(--site-nav-shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+body.landing .brand {
+  color: var(--site-ink);
+  font-weight: 650;
+  font-size: 14.5px;
+  letter-spacing: -0.02em;
+  min-height: 36px;
+  gap: 8px;
+  transition: color 0.15s ease;
+}
+body.landing .brand:hover { color: var(--site-ember-ink); }
 body.landing .brand svg { display: block; flex: none; color: var(--site-ink); }
-body.landing .nav a { color: var(--site-ink-2); border-radius: 8px; }
-body.landing .nav a:hover { color: var(--site-ink); background: var(--site-surface-2); }
 
+body.landing .nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+body.landing .nav a {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--site-ink-2);
+  border-radius: 999px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+body.landing .nav a:hover {
+  color: var(--site-ember-ink);
+  background: var(--site-ember-soft);
+}
+
+body.landing .top-right {
+  margin-left: 0;
+  gap: 6px;
+}
 body.landing .mode {
   background: var(--site-surface-2);
   border-color: var(--site-line);
+  padding: 2px;
 }
-body.landing .mode button { color: var(--site-ink-2); }
+body.landing .mode button {
+  width: 28px;
+  height: 26px;
+  color: var(--site-ink-2);
+}
 body.landing .mode button:hover { color: var(--site-ink); }
 body.landing .mode button[aria-pressed="true"] {
   background: var(--site-surface);
-  color: var(--site-ink);
-  box-shadow: 0 1px 2px rgba(17, 19, 23, 0.08), inset 0 0 0 1px var(--site-line);
+  color: var(--site-ember);
+  box-shadow: 0 1px 2px rgba(17, 19, 23, 0.08), inset 0 0 0 1px var(--site-ember-ring);
 }
 
-body.landing .top .btn,
+body.landing .top .btn-gh {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--site-ember-ink);
+  background: var(--site-ember-soft);
+  border: 1px solid var(--site-ember-ring);
+  gap: 6px;
+}
+body.landing .top .btn-gh .ico-gh { display: block; flex: none; }
+body.landing .top .btn-gh:hover {
+  background: var(--site-ember);
+  color: var(--site-on-ember);
+  border-color: transparent;
+}
+
 body.landing .hero .btn {
   color: var(--site-ink);
   background: var(--site-surface);
   border: 1px solid var(--site-line-2);
-  border-radius: 9px;
+  border-radius: 10px;
 }
-body.landing .top .btn:hover,
 body.landing .hero .btn:hover {
   background: var(--site-bg-alt);
   border-color: var(--site-ink-3);
@@ -1407,9 +1489,11 @@ body.landing .hero .btn-primary:hover {
   box-shadow: 0 2px 6px rgba(17, 19, 23, 0.14), 0 16px 32px -12px rgba(217, 88, 26, 0.72);
 }
 
-/* ---------- Hero (Editorial Centered + Architectural Dot Grid) ---------- */
+/* ---------- Hero (Editorial Centered + Seamless Top Ember Wash) ---------- */
 .hero-band {
   position: relative;
+  margin-top: -64px;
+  padding-top: 64px;
   overflow-x: clip;
   background-image: radial-gradient(var(--site-dot) 1px, transparent 1px);
   background-size: 22px 22px;
@@ -1421,12 +1505,13 @@ body.landing .hero .btn-primary:hover {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 68% 36% at 50% 0%, var(--site-ember-soft), transparent 70%),
-    linear-gradient(to bottom, transparent 42%, var(--site-bg) 88%);
+    radial-gradient(ellipse 80% 42% at 50% -4%, var(--site-ember-glow), var(--site-ember-soft) 42%, transparent 72%),
+    radial-gradient(ellipse 42% 20% at 50% 0%, var(--site-ember-soft), transparent 65%),
+    linear-gradient(to bottom, transparent 46%, var(--site-bg) 90%);
 }
 body.landing .hero {
   position: relative;
-  padding: 64px 0 88px;
+  padding: 52px 0 88px;
 }
 .hero-head {
   display: flex;
@@ -1439,7 +1524,7 @@ body.landing .hero {
 body.landing .eyebrow {
   background: var(--site-surface);
   border: 1px solid var(--site-ember-ring);
-  box-shadow: var(--site-shadow);
+  box-shadow: var(--site-shadow), 0 0 0 3px var(--site-ember-soft);
   color: var(--site-ember-ink);
   font-size: 12px;
   font-weight: 500;
@@ -1460,6 +1545,10 @@ body.landing h1 {
 body.landing .hero h1 em,
 html.is-landing[data-scheme] body.landing .hero h1 em {
   color: var(--site-ember);
+  background: linear-gradient(135deg, var(--site-ember) 0%, #F2803E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   font-style: normal;
 }
 body.landing .lede {
@@ -1488,9 +1577,22 @@ body.landing .hero-meta {
 
 /* ---------- Hero Screen ---------- */
 body.landing .hero-screen {
+  position: relative;
   margin-top: 48px;
 }
+body.landing .hero-screen::before {
+  content: "";
+  position: absolute;
+  inset: -16px 6% auto;
+  height: 120px;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 100% at 50% 50%, var(--site-ember-soft), transparent 72%);
+  filter: blur(18px);
+  z-index: 0;
+}
 body.landing .hero-screen > .screen-desk {
+  position: relative;
+  z-index: 1;
   border: 1px solid var(--site-line-2);
   box-shadow: var(--site-shadow-lg);
 }
@@ -1512,6 +1614,7 @@ body.landing .cap-text b { color: var(--site-ink-2); }
 body.landing .sec {
   padding: 88px 0;
   border-top: 1px solid var(--site-line);
+  scroll-margin-top: 82px;
 }
 body.landing .kicker {
   display: inline-flex;
@@ -1717,19 +1820,26 @@ body.landing .feats > div {
   padding: 24px 26px;
   background: var(--site-bg-alt);
   border: 1px solid var(--site-line);
-  border-radius: 14px;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  border-radius: 16px;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 body.landing .feats > div:hover {
   border-color: var(--site-ember-ring);
   background: var(--site-surface);
+  transform: translateY(-2px);
+  box-shadow: var(--site-shadow);
 }
 body.landing .feat-idx {
+  align-self: flex-start;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--site-ember-ink);
+  background: var(--site-ember-soft);
+  border: 1px solid var(--site-ember-ring);
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 body.landing .feats dt {
   color: var(--site-ink);
@@ -1757,10 +1867,15 @@ body.landing .install-paths .path {
   margin-top: 0;
   display: flex;
   flex-direction: column;
-  padding: 20px 22px;
+  padding: 22px 24px;
   background: var(--site-bg-alt);
   border: 1px solid var(--site-line);
-  border-radius: 14px;
+  border-radius: 16px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+body.landing .install-paths .path:hover {
+  border-color: var(--site-ember-ring);
+  box-shadow: var(--site-shadow);
 }
 body.landing .install-paths .code pre { font-size: 12.5px; }
 body.landing .path-head { color: var(--site-ink); }
@@ -1828,7 +1943,17 @@ body.landing .foot p a:hover { color: var(--site-ember-ink); }
   .devices-stage { padding: 24px 20px 20px; }
 }
 @media (max-width: 720px) {
-  body.landing .hero { padding: 40px 0 64px; }
+  body.landing .top { padding: 10px 12px 0; }
+  body.landing .top-row {
+    width: min(100%, 440px);
+    height: 46px;
+    padding: 5px 6px 5px 14px;
+    gap: 8px;
+  }
+  body.landing .nav { display: none; }
+  body.landing .top .btn-gh { padding: 0 10px; }
+  .hero-band { margin-top: -56px; padding-top: 56px; }
+  body.landing .hero { padding: 36px 0 64px; }
   body.landing .hero-screen { margin-top: 36px; }
   body.landing .sec { padding: 64px 0; }
 }
