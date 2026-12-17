@@ -12,7 +12,9 @@
 .wh .meta{margin-left:auto;font-weight:400;color:var(--t3);font-size:11px}
 .hero{font-size:var(--hero);font-weight:600;letter-spacing:-0.03em;line-height:1;color:var(--t1)}
 .hero small{font-size:.4em;font-weight:500;letter-spacing:0;color:var(--t2);margin-left:3px}
+.lead{font-size:20px;font-weight:600;letter-spacing:-0.02em;line-height:1.2;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .capn{font-size:13px;color:var(--t2);margin-top:6px}
+.panel{background:var(--card-2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .foot{margin-top:auto;font-size:11px;color:var(--t3)}
 .bar{height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:6px 0 5px}
 .bar b{display:block;height:100%;border-radius:3px;background:var(--accent)}

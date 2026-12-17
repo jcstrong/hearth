@@ -26,26 +26,28 @@ Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、opencl
 - 模板拉取：`source=template` 的 `data_url` 由服务端抓取（支持 `127.0.0.1`，仅 GET、不带密钥、≤ 256 KiB、不跟随重定向）。
 
 ## 3. 执行步骤（按顺序执行）
-0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片即可表达，优先使用 `--source template --template-kind metric|list|status --data-url ...`（零 HTML、零溢出）；需定制排版时再按下方 `source=page` 流程执行。
-1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：
+0. 选型：`--source template --template-kind metric|list|status --data-url ...` 仅在上游已有 Hearth 格式 JSON 接口，或用户明确要求零 HTML、稳定优先时选用；其余情况用 `--source page`。
+1. 探查并登记数据来源：确认为 GET 接口后登记集成（`/usr/local/bin/hearth app meta nas-files --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对真实字段结构。
+2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：
    /usr/local/bin/hearth widget scaffold --size m --app nas-files > ./status-m.html
-   样式套件变量与类名见第 4 节；如需查看完整样式表：`curl -s http://127.0.0.1:7700/w/_kit/kit.css`
-2. 探查并登记数据来源：确认为 GET 接口后登记集成（`/usr/local/bin/hearth app meta nas-files --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对字段结构。
-3. 试写与正式安装：/usr/local/bin/hearth app widget set nas-files status-m --source page --sizes m --refresh 60 --file ./status-m.html --place-size m --agent <agent名> --dry-run --json
+   将 `<main>` 内的 `#state` 替换为你的组件布局，保留 `getJSON` 与 401/错误兜底逻辑。
+   样式套件变量与原语见第 4 节；如需查看完整样式表：`curl -s http://127.0.0.1:7700/w/_kit/kit.css`
+3. 设计定稿（写 HTML 前在工作过程或 HTML 顶部注释用 3–4 行写明，无需停下等用户确认）：① 这张卡最重要的 1 条信息；② 依真实数据形态选定的视觉表达与层次（说明为何贴合本应用，而非套用通用 KPI 格）；③ 舍弃哪些次要字段；④ 若用户给了参照物，按其意图写明仅参考信息还是沿用版式。
+4. 试写与正式安装：/usr/local/bin/hearth app widget set nas-files status-m --source page --sizes m --refresh 60 --file ./status-m.html --place-size m --agent <agent名> --dry-run --json
    检查返回 `warnings` 中的 `lint` 项，按 `fix_hint` 修正至清零后，去掉 `--dry-run` 正式写入（`widget set` 为整份声明替换，更新时需一并传入 `source`/`sizes`/`refresh`）。
-4. 真实渲染（推荐）：/usr/local/bin/hearth widget shoot nas-files status-m --size m（截图保存在 `./hearth-shots/`，测量结果自动回写为实测报告；写入前也可用 `--file ./status-m.html` 本地预检）。请勿自行搭建 Playwright 或外部浏览器环境。
-5. 校验收口：/usr/local/bin/hearth task check nas-files status-m
-6. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。
+5. 真实渲染与视觉自检（推荐）：/usr/local/bin/hearth widget shoot nas-files status-m --size m（亮/暗截图保存在 `./hearth-shots/`，测量结果自动回写为实测报告；写入前也可用 `--file ./status-m.html` 本地预检）。若支持读图，请查看截图自检主信息是否一眼可读、留白与亮暗对比度是否均衡；请勿自行搭建 Playwright 或外部浏览器环境。
+6. 校验收口：/usr/local/bin/hearth task check nas-files status-m
+7. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。
 
-## 4. 尺寸与排版规范（M）
+## 4. 画布、令牌与平台规范（M）
 - 画布与弹性尺寸：基准画布 436×212，页面用 `width: 100%` 与 flex 填满容器，不写超出画布的固定像素宽高；`html, body` 默认 `overflow: hidden`；flex 单行文本容器须加 `min-width: 0`。
-- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent`（强调）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line-2` `--track`（底面与线条）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
-- 预置类名与变量：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与字体变量 `--font` `--pad` `--hero`。
+- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent` `--accent-soft` `--on-accent`（强调与反色字）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line` `--line-2` `--track`（底面与线条）、`--scrim` `--plate`（图片压暗遮罩与浅字）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
+- kit 原语（可选菜单，不是骨架）：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.spark` `.cells` `.cnt` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与圆角变量 `--font` `--pad` `--hero` `--r`。全部可选（可用、可改、可不用；全出血封面卡可覆写 `.w{padding:0}`）；自定义类名与样式只需使用 kit 变量。推荐内联 SVG（`viewBox` 自适应，直接用 `var(--...)` 着色）；若用 `<canvas>`，须在运行时通过 `getComputedStyle(document.documentElement).getPropertyValue('--...')` 读取颜色，禁止在脚本中硬编码色值。
 - 资源与动效限制：禁止外链 CDN、外部字体、外部样式或脚本；`<img src>` 仅限同源代理路径、托管包相对路径或公开 `https://` 媒体图（禁止 `http://` 与内网 IP）；卡片禁止 `overflow: auto/scroll`；禁止无限循环动画。
-- 排版规范 1（Bento 分区与尺寸构图）：避免裸文字单列堆叠，利用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）划分层次——S 为「主焦点 + 底部双列微指标或进度条」；M 严禁通栏单列竖排纯文本，须横向展开（`.split` 左主焦点 + 右 2×2 `.kpis`，或横向矩阵）；L/XL 采用多模块组合（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。
-- 排版规范 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字、比值或百分比（如 `45/58`、`23%`、`68ms`），节点名或英文状态词改用 `.lead`（`18–22px`）或胶囊标签（`.chip`）；`--bad` / `--warn` 仅点缀具体异常项（状态圆点、胶囊或单项异常值），避免整行文字刷红，顶栏状态点须与正文状态一致。
-- 排版规范 3（防裁切与等宽数字）：单行文本与 flex/grid 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，纵向弹性区设 `flex: 1; min-height: 0`，数字与时间加 `font-variant-numeric: tabular-nums`。
-- 排版规范 4（兜底态与只读边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态，主屏卡片严禁放 `<button>` / `<input>` / `<form>` 等交互控件。
+- 设计与视觉表达：版式、层次与视觉手段依数据形态自行设计，无固定尺寸模板——例如数值/倒计时（主焦点+进度/标尺）、趋势/负载（SVG 折线/柱图）、多节点/容器（状态格阵 `.cells`/色条）、媒体/相册（全出血封面+`--scrim`/`--plate`）、日程/动态（时间轴或紧凑列表）。默认将参照物（已有裁片、截图、网页）视为信息参考而非版式模板，仅在用户明确要求时沿用其版式。
+- 克制与可读底线：聚焦 1 条最核心信息，一瞥可读，放不下就精简内容而非滚动；延续主屏中性基调，避免高饱和色铺满整卡，`--warn`/`--bad` 仅作状态点、胶囊或异常项点缀；`--hero` 超大字号用于短数值/比值，长名称或英文状态词使用适中字号防截断。
+- 防裁切与等宽数字：单行文本与 flex/grid 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，纵向弹性区设 `flex: 1; min-height: 0`，数字与时间加 `font-variant-numeric: tabular-nums`。
+- 兜底态与只读边界：加载中、空数据与 401 待填密钥均需提供简洁占位态，主屏卡片严禁放 `<button>` / `<input>` / `<form>` 等交互控件。
 - 组件命名规范：`[a-z0-9][a-z0-9-]{0,31}`。
 
 ## 5. 完成标准

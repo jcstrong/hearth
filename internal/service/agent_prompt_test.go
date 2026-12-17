@@ -39,9 +39,9 @@ func TestAgentPromptGolden(t *testing.T) {
 	}
 	wantWidget := fmt.Sprintf("【Hearth 任务】%s（为「SS Node Manager」制作 M 尺寸主屏组件）。未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md\n\n"+
 		"我的需求（可按需填写或删去）：\n"+
-		"- 展示内容：\n"+
-		"- 样式偏好：\n"+
-		"- 数据来源/刷新频率：", widgetTicket)
+		"- 最想一眼看到的 1 条信息：\n"+
+		"- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：\n"+
+		"- 数据来源 / 刷新频率：", widgetTicket)
 	if widget != wantWidget {
 		t.Fatalf("widget prompt mismatch:\n%q\nwant:\n%q", widget, wantWidget)
 	}
@@ -59,9 +59,8 @@ func TestAgentPromptGolden(t *testing.T) {
 	}
 	wantPreview := fmt.Sprintf("【Hearth 任务】%s（为「SS Node Manager」制作交互预览页）。未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md\n\n"+
 		"我的需求（可按需填写或删去）：\n"+
-		"- 展示与交互功能：\n"+
-		"- 排版与画幅（竖向/横向）：\n"+
-		"- 参考样式（如复用现有组件）：", previewTicket)
+		"- 展示内容与只读交互（筛选 / 切换 / 外链）：\n"+
+		"- 风格偏好与画幅（竖向 / 横向）：", previewTicket)
 	if preview != wantPreview {
 		t.Fatalf("preview prompt mismatch:\n%q\nwant:\n%q", preview, wantPreview)
 	}
@@ -75,7 +74,10 @@ func TestAgentPromptGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantAdapt := fmt.Sprintf("【Hearth 任务】%s（评估或完善「SS Node Manager」）。未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md\n\n"+
-		"我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）：", adaptTicket)
+		"我的需求（可按需填写或删去）：\n"+
+		"- 组件 / 交互预览 / 数据来源 / 通知 的要求：\n"+
+		"- 最重要的 1 条信息（做组件时填写）：\n"+
+		"- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：", adaptTicket)
 	if adapt != wantAdapt {
 		t.Fatalf("adapt prompt mismatch:\n%q\nwant:\n%q", adapt, wantAdapt)
 	}

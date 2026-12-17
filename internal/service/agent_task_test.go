@@ -319,29 +319,36 @@ func TestAgentTaskOpenInjectsLintAndOverflowStatus(t *testing.T) {
 		}
 	}
 
-	// CLI path orders widget shoot (step 4) before task check (step 5).
+	// CLI path orders data discovery (step 1) -> scaffold (step 2) -> design note
+	// (step 3) -> widget shoot (step 5) -> task check (step 6).
 	cliRes, err := svc.AgentTaskOpen(ctx, "weather", TaskWidget, uikit.SizeM, "cli")
 	if err != nil {
 		t.Fatal(err)
 	}
-	shootIdx := strings.Index(cliRes.Text, "4. 真实渲染（推荐）：")
-	checkIdx := strings.Index(cliRes.Text, "5. 校验收口：")
-	if shootIdx < 0 || checkIdx < 0 || shootIdx >= checkIdx {
-		t.Fatalf("CLI steps should put widget shoot before task check:\n%s", cliRes.Text)
+	dataIdx := strings.Index(cliRes.Text, "1. 探查并登记数据来源：")
+	scaffoldIdx := strings.Index(cliRes.Text, "2. 起步页（")
+	designIdx := strings.Index(cliRes.Text, "3. 设计定稿（")
+	shootIdx := strings.Index(cliRes.Text, "5. 真实渲染与视觉自检（推荐）：")
+	checkIdx := strings.Index(cliRes.Text, "6. 校验收口：")
+	if dataIdx < 0 || scaffoldIdx <= dataIdx || designIdx <= scaffoldIdx || shootIdx <= designIdx || checkIdx <= shootIdx {
+		t.Fatalf("CLI steps out of expected order:\n%s", cliRes.Text)
 	}
 
-	// Preview task omits card-only S/M line limits and button prohibition.
+	// Preview task omits the card-only button prohibition, includes its own design
+	// note after data inspection, and keeps preview scroll/layout guidance.
 	prevRes, err := svc.AgentTaskOpen(ctx, "weather", TaskPreview, uikit.SizeM, "cli")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, unwanted := range []string{"严禁通栏单列竖排", "严禁放 `<button>"} {
+	for _, unwanted := range []string{"克制与可读底线", "严禁放 `<button>"} {
 		if strings.Contains(prevRes.Text, unwanted) {
 			t.Fatalf("preview task_open should not contain %q:\n%s", unwanted, prevRes.Text)
 		}
 	}
-	if !strings.Contains(prevRes.Text, "层次克制与滚动分区") {
-		t.Fatalf("preview task_open missing preview layout rule:\n%s", prevRes.Text)
+	for _, want := range []string{"3. 设计定稿（", "设计与滚动分区"} {
+		if !strings.Contains(prevRes.Text, want) {
+			t.Fatalf("preview task_open missing %q:\n%s", want, prevRes.Text)
+		}
 	}
 }
 

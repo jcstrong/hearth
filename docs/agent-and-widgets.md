@@ -78,8 +78,8 @@ Hearth 从底层围绕 **BYOA（Bring Your Own Agent）** 设计：不内置大�
 
 | 来源 | 适用场景 | 开发成本与运行特性 |
 |---|---|---|
-| **`template`**（结构化模板，**首选**） | 90% 的常规数值指标、条目列表、服务健康状态 | **零 HTML / CSS**，天然跟随全部主题配色且永不溢出。只需提供一个返回标准 JSON 的只读接口（配合 `data_integration` + `data_path`）。 |
-| **`page`**（自由组件页） | 多维图表、双栏驾驶舱、专属视觉排版，以及 `--as-preview` 交互快览页 | 独立沙箱 iframe（`/w/{id}/{slot}/`，`sandbox="allow-scripts allow-same-origin"`，CSP `default-src 'self'`），自动注入 Hearth 主题令牌套件 `kit.css` 与实测脚本 `kit.js`。 |
+| **`template`**（结构化模板，按需选用） | 上游能直接提供 Hearth 格式 JSON 的常规数值指标、条目列表、服务健康状态；或用户明确要求零 HTML、稳定优先 | **零 HTML / CSS**，天然跟随全部主题配色且永不溢出。只需提供一个返回标准 JSON 的只读接口（配合 `data_integration` + `data_path`）。 |
+| **`page`**（自由组件页） | 其余一切：版式由 Agent 决定——多维图表、专属视觉排版、任何构图，以及 `--as-preview` 交互快览页 | 独立沙箱 iframe（`/w/{id}/{slot}/`，`sandbox="allow-scripts allow-same-origin"`，CSP `default-src 'self'`），自动注入 Hearth 主题令牌套件 `kit.css` 与实测脚本 `kit.js`。Hearth 不规定构图：`kit.css` 的类是可选原语而非骨架，效果取决于用户使用的 Agent 与模型。 |
 | **`embed`**（网页区域框选，辅助手段） | 少量无嵌入限制的同协议内网页面局部展示 | **必须由用户在浏览器界面「框选页面区域」设定**（Agent 不可手写裁剪坐标）。受目标站点 `X-Frame-Options` / CSP `frame-ancestors`、跨源 Cookie 隔离及 HTTPS 下嵌入 HTTP 的浏览器 Mixed Content 拦截限制，不作为主力方式。 |
 
 ### 3.3 结构化模板（`source=template`）JSON 契约
@@ -135,10 +135,12 @@ Hearth 从底层围绕 **BYOA（Bring Your Own Agent）** 设计：不内置大�
 
 Agent 为任何应用新增或修改组件/预览页时，统一走以下五步闭环，拒绝盲写 HTML：
 
+> 版式归 Agent，验收归 Hearth：闭环只检查安全、主题令牌、画布与溢出；无论主屏卡片还是交互预览页，均先探查真实数据，再基于无版式的 `widget_scaffold` 起步页在 `<main>` 内自行设计，并用 `widget_shoot` 截图自检。
+
 ```text
 1. task_open       读取应用实时档案、已有组件、集成状态与分步指引（严禁重复新建应用）
       ↓
-2. widget_scaffold 生成目标尺寸或预览方向的 0 告警标准 HTML/CSS 起步骨架
+2. widget_scaffold 先探查真实接口字段，再生成对应尺寸或预览画幅的 0 告警无版式起步页（含数据通道与占位态）
       ↓
 3. widget_set      先传 dry_run=true 静态预检，清零 widgetlint 告警后正式写入
       ↓

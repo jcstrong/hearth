@@ -26,10 +26,10 @@ Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、opencl
 2. 梳理当前阻塞项：目标尺寸占用情况、集成密钥是否就绪、页面能否直接嵌入（`/usr/local/bin/hearth app preview-check weather`）。
 3. 向用户汇报阻塞项与可行方案，待用户确认后再进入实施。
 
-## 4. 尺寸与排版规范（只读评估）
+## 4. 画布、令牌与平台规范（只读评估）
 - 本任务为只读评估：不写组件、不改布局、不改集成。
-- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent`（强调）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line-2` `--track`（底面与线条）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
-- 预置类名与变量：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与字体变量 `--font` `--pad` `--hero`。
+- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent` `--accent-soft` `--on-accent`（强调与反色字）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line` `--line-2` `--track`（底面与线条）、`--scrim` `--plate`（图片压暗遮罩与浅字）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
+- kit 原语（可选菜单，不是骨架）：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.spark` `.cells` `.cnt` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与圆角变量 `--font` `--pad` `--hero` `--r`。全部可选（可用、可改、可不用；全出血封面卡可覆写 `.w{padding:0}`）；自定义类名与样式只需使用 kit 变量。推荐内联 SVG（`viewBox` 自适应，直接用 `var(--...)` 着色）；若用 `<canvas>`，须在运行时通过 `getComputedStyle(document.documentElement).getPropertyValue('--...')` 读取颜色，禁止在脚本中硬编码色值。
 - 资源与动效限制：禁止外链 CDN、外部字体、外部样式或脚本；`<img src>` 仅限同源代理路径、托管包相对路径或公开 `https://` 媒体图（禁止 `http://` 与内网 IP）；卡片禁止 `overflow: auto/scroll`；禁止无限循环动画。
 - 组件命名规范：`[a-z0-9][a-z0-9-]{0,31}`。
 

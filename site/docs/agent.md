@@ -9,6 +9,7 @@ Hearth 是运行在用户 24 小时开机 Linux 主机上的个人主屏与微�
 - **不联网搜索、不翻源码**：不要联网搜索 Hearth，也不要翻读 Hearth 仓库源码；所有字段、命令与约束以本地 `task open` / `task_open`、`agent-docs` 与 `ui spec` 返回为准。
 - **不自建浏览器测试环境**：严禁自行搭建 Playwright / Puppeteer 等外部浏览器测试环境；页面实测统一调用 `widget_shoot`（或 `hearth widget shoot`）。
 - **按 `fix_hint` 修正**：所有错误均包含 `code`、`message` 与 `fix_hint`。同一错误重复出现两次即停下向用户汇报并询问，切勿盲目循环重试。
+- **按数据自行设计版式**：组件页与交互预览页均无预设版式（`widget_scaffold` 只提供数据通道与占位态）；先探查真实数据，再按 `task_open` 指引设计布局，并用 `widget_shoot` 截图自检。默认将参照物视为信息参考，仅在用户明确要求时沿用其版式。
 
 ---
 

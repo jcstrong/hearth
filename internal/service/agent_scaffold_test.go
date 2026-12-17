@@ -32,6 +32,26 @@ func TestWidgetScaffoldPassesLint(t *testing.T) {
 	}
 }
 
+// The starting page is the platform plumbing and nothing else: a box to
+// design in, the data channel and a placeholder state — none of the kit's
+// layout classes. A layout class in here is a layout every agent would start
+// from, which is the sameness the page exists to end.
+func TestWidgetScaffoldHasNoLayout(t *testing.T) {
+	for _, sz := range []uikit.Size{uikit.SizeS, uikit.SizeM, uikit.SizeL, uikit.SizeXL} {
+		page := WidgetScaffold(sz, "weather", "api")
+		for _, layout := range []string{`class="wh"`, `class="hero"`, `class="lead"`, `class="capn"`, `class="kpis`, `class="kpi"`, `class="panel"`, `class="split`, `class="list"`, `class="row"`, `class="foot"`, `class="stats"`, `class="chip"`} {
+			if strings.Contains(page, layout) {
+				t.Fatalf("%s starting page carries a layout class %q:\n%s", sz, layout, page)
+			}
+		}
+		for _, want := range []string{`<main id="app">`, `id="state"`, `/api/apps/weather/integrations/api/proxy/`} {
+			if !strings.Contains(page, want) {
+				t.Fatalf("%s starting page missing %q", sz, want)
+			}
+		}
+	}
+}
+
 // The filled variant carries the app's proxy path; the placeholder variant
 // keeps <app_id> / <integration> and says where to look them up.
 func TestWidgetScaffoldPlaceholders(t *testing.T) {
@@ -130,29 +150,21 @@ func TestPreviewScaffoldPassesLint(t *testing.T) {
 	}
 }
 
-func TestWidgetScaffoldDistinctSizeLayouts(t *testing.T) {
-	s := WidgetScaffold(uikit.SizeS, "weather", "api")
-	m := WidgetScaffold(uikit.SizeM, "weather", "api")
-	l := WidgetScaffold(uikit.SizeL, "weather", "api")
-	xl := WidgetScaffold(uikit.SizeXL, "weather", "api")
-
-	if !strings.Contains(s, `class="kpis"`) || strings.Contains(s, `class="split`) || strings.Contains(s, `class="list"`) {
-		t.Fatal("S scaffold should pair hero with bottom kpis without split/list")
-	}
-	if !strings.Contains(m, `class="split m-split"`) || !strings.Contains(m, `class="kpis"`) || !strings.Contains(m, `id="kpi4"`) {
-		t.Fatal("M scaffold should use split + 2x2 kpis")
-	}
-	if !strings.Contains(l, `class="kpis"`) || !strings.Contains(l, `class="panel"`) || !strings.Contains(l, `class="list"`) {
-		t.Fatal("L scaffold should use kpis + panel list")
-	}
-	if !strings.Contains(xl, `class="split"`) || !strings.Contains(xl, `class="col panel"`) || !strings.Contains(xl, `class="list"`) {
-		t.Fatal("XL scaffold should use two-column split + panel list")
-	}
-
-	p := PreviewScaffold("portrait", "weather", "api")
-	for _, want := range []string{`class="kpis"`, `class="scroller"`, `class="actions"`, `id="refreshBtn"`, `id="openApp"`} {
-		if !strings.Contains(p, want) {
-			t.Fatalf("preview scaffold missing %q", want)
+// PreviewScaffold is also layout-free: only the proxy plumbing, a placeholder
+// state, and an empty <main> container, so preview pages do not all collapse
+// into the same header+KPIs+list skeleton.
+func TestPreviewScaffoldHasNoLayout(t *testing.T) {
+	for _, orient := range []string{"portrait", "landscape"} {
+		p := PreviewScaffold(orient, "weather", "api")
+		for _, layout := range []string{`class="hd"`, `class="kpis"`, `class="kpi"`, `class="scroller"`, `class="item"`, `class="actions"`, `id="refreshBtn"`, `id="openApp"`} {
+			if strings.Contains(p, layout) {
+				t.Fatalf("%s preview starting page carries a layout class/id %q:\n%s", orient, layout, p)
+			}
+		}
+		for _, want := range []string{`<main id="app">`, `id="state"`, `/api/apps/weather/integrations/api/proxy/`, `window.hearth.previewBar`} {
+			if !strings.Contains(p, want) {
+				t.Fatalf("%s preview starting page missing %q", orient, want)
+			}
 		}
 	}
 }

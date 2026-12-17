@@ -106,8 +106,8 @@
 
     <h2 id="sources">三种做法</h2>
     <ul>
-      <li><strong>模板卡片（首选）</strong>：服务提供一个返回 JSON 的只读接口，Hearth 按 <code>metric</code>（指标）、<code>list</code>（列表）或 <code>status</code>（状态）三种模板渲染。不用写 HTML 和 CSS，自动跟随主题，也不会撑破排版。</li>
-      <li><strong>自由页面</strong>：一个小网页，运行在沙箱 iframe 里，只能加载同源资源。Hearth 注入一套颜色变量，卡片换配色时跟着变。适合图表和海报墙这类模板做不了的样式。</li>
+      <li><strong>模板卡片（按需选用）</strong>：适合上游已提供 Hearth 格式 JSON 接口，或希望零 HTML、稳定优先的场景，Hearth 按 <code>metric</code>（指标）、<code>list</code>（列表）或 <code>status</code>（状态）三种模板渲染，自动跟随主题且不溢出。</li>
+      <li><strong>自由页面</strong>：主力方式——一个小网页运行在沙箱 iframe 里，只能加载同源资源。Hearth 注入主题颜色变量与可选原语，组件和预览页的版式均由你的 Agent 按真实数据形态自行设计。</li>
       <li><strong>网页框选</strong>：在浏览器里框出服务网页上的一块区域，直接当卡片用。只能由你在界面上操作；很多服务禁止被嵌入，或者在 HTTPS 主屏下因混合内容被浏览器拦截，这时改用前两种。</li>
     </ul>
 

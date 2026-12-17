@@ -155,9 +155,9 @@ func registerTaskTools(srv *mcp.Server, get Provider) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "widget_scaffold",
-		Description: "Print a widget or preview page skeleton that passes every lint check of the size/orientation: kit variables and classes only, flex layout on the logical canvas, " +
-			"data through the read-only proxy, a「待配置」state for a missing key. Pass task (widget|preview), size (s|m|l|xl) or orientation (portrait|landscape), and when known, app_id and integration to fill the proxy path; " +
-			"without them the placeholders <app_id> / <integration> stay in the page with a comment on where to look them up. Edit structure and fields on it, then widget_set.",
+		Description: "Print a layout-free widget or preview starting page that passes every lint check of the size/orientation: read-only proxy plumbing, a「待配置」state for a missing key, and an empty <main> container (no preset layout). " +
+			"Pass task (widget|preview), size (s|m|l|xl) or orientation (portrait|landscape), and when known, app_id and integration to fill the proxy path; " +
+			"without them the placeholders <app_id> / <integration> stay in the page with a comment on where to look them up. Design the layout inside <main> to fit the app's data, then widget_set.",
 	}, widgetScaffoldTool(get))
 
 	mcp.AddTool(srv, &mcp.Tool{

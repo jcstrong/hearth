@@ -166,7 +166,7 @@ var agentDocSections = []agentDocSection{
    页面通过 /w/<app_id>/<name>?size=&device=&mode= 在沙箱 iframe（sandbox="allow-scripts"，无同源权限）中渲染：
    - 主屏只读限制：主屏卡片 iframe 外层带有 pointer-events: none，点击卡片任意位置均直接打开应用，卡内按钮、表单与链接永远收不到点击；需要交互请使用 as_preview: true（--as-preview）登记交互预览页。
    - 多文件资源包：GET /w/{app_id}/{name}/{path...} 安全提供当前版本包内的常规静态文件（拦截路径穿越），Hearth 会自动向入口 HTML 注入 <base href="/w/{app_id}/{name}/">，包内本地样式、脚本、字体与图片可直接用相对路径引用（对应 /w/{app_id}/{name}/<path>）。
-   - 样式套件注入（Kit class quick reference）：Hearth 自动注入 /w/_kit/kit.css，提供主题颜色变量（文字 --t1, --t2, --t3；强调 --accent；状态 --ok / --warn / --bad；面与线 --card-2 / --line-2 / --track；图片遮罩 --scrim / --plate）、排版变量 --font, --pad and --hero，以及预置类 .w .wh .mini .meta .hero .capn .foot .bar .stats .spark .list .row .x .m .ai .chip .cnt .cells（以及骨架扩展类 .lead .kpis .kpi .panel .split .dot .skel）。html 与 body 默认占满画框且 overflow: hidden：
+   - 样式套件注入（Kit class quick reference）：Hearth 自动注入 /w/_kit/kit.css，提供主题颜色变量（文字 --t1, --t2, --t3；强调 --accent, --accent-soft, --on-accent；状态 --ok / --warn / --bad；面与线 --card-2 / --line / --line-2 / --track；图片遮罩 --scrim / --plate）、排版变量 --font, --pad and --hero 与圆角变量 --r，以及预置类 .w .wh .mini .meta .hero .capn .foot .bar .stats .spark .list .row .x .m .ai .chip .cnt .cells（及扩展类 .lead .kpis .kpi .panel .split .dot .skel）。以上均为可选原语（可用、可改、可不用），自定义类名与样式只需使用 kit 变量；html 与 body 默认占满画框且 overflow: hidden：
        .w              占满高度的纵向 flex 容器（padding: var(--pad)）
        .wh             12px 顶栏（flex 居中，--t2），右侧副信息放 .meta（--t3）
        .hero           主数值焦点（font-size: var(--hero)），单位放 <small>
@@ -175,6 +175,9 @@ var agentDocSections = []agentDocSection{
        .list + .row    紧凑列表行，右侧对齐值放 .m
        .foot           贴底页脚（margin-top: auto）
        .chip / .stats  状态胶囊与次级指标网格
+       .spark          走势区（高度 44%，内放 viewBox 自适应的 SVG）
+       .cells          状态格阵（换行小方块，.cb 红 / .cw 黄）
+       .cnt            小计数胶囊
    - 动态重绘与懒加载：mode 取 light / dark / night，device 取 desktop / tablet / phone；主题或设备档位切换时重新加载，卡片在视口内按 refresh 秒定时刷新，离开视口或后台隐藏时不加载。
    - 逻辑画布与等比缩放：source=page 组件按固定逻辑画布排版——s 212x212, m 436x212, l 436x436, xl 660x436（手机端 xl 降为 l 436x436）。当实际卡片小于逻辑画布时，主屏与预览容器按
      k = min(1, cardWidth / canvasWidth, cardHeight / canvasHeight)
@@ -250,7 +253,7 @@ Hearth 二进制内置两个 kind=builtin 的官方应用：system（机器状�
   hearth task open <ticket|app_id> [--task widget|preview|adapt|publish] [--size s|m|l|xl]（MCP：task_open）
 并严格按返回的任务单步骤执行。界面复制的提示词携带 HT1-... 无状态任务票据（编码了任务类型、尺寸、实例指纹与 app_id），task open <ticket> 会自动校验实例并返回实时应用/宿主机事实、只读数据通道规则与可直接执行的命令清单；精简速查手册同步于 <DataDir>/docs/agent.md（hearth agent-docs --sync）。
 
-- hearth widget scaffold [--task widget|preview] [--size <s>] [--app <id>]（MCP：widget_scaffold）：输出对应尺寸或预览画幅的 0 告警起步 HTML 骨架，在其基础上填充结构与接口字段。
+- hearth widget scaffold [--task widget|preview] [--size <s>] [--app <id>]（MCP：widget_scaffold）：输出对应尺寸或预览画幅的 0 告警起步 HTML——仅含数据通道、占位态与空 <main>，不含预设版式，依真实数据在 <main> 内自行设计。
 - hearth widget shoot <app_id> <name>（MCP：widget_shoot）：调用宿主机无头 Chrome/Chromium 真实渲染页面、保存亮/暗模式 PNG 截图，并将溢出与空白实测数据写回服务端（使 task_check 的实测项转为 PASS；无 Chrome 时返回 pending_browser）。
 - hearth task check <app_id> <name>（MCP：task_check）：交付验收闸门，逐行输出静态检查（lint）、托管页回环响应、集成密钥状态与浏览器实测的 PASS / FAIL / PENDING 结论（CLI 在存在 FAIL 时返回非零退出码）。
 

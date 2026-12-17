@@ -319,7 +319,7 @@ func renderTaskOpen(in taskOpenInput) string {
 	b.WriteString(taskSteps(in))
 	b.WriteString("\n")
 
-	b.WriteString(fmt.Sprintf("## 4. 尺寸与排版规范（%s）\n", taskRuleHeader(in)))
+	b.WriteString(fmt.Sprintf("## 4. 画布、令牌与平台规范（%s）\n", taskRuleHeader(in)))
 	b.WriteString(taskRules(in))
 	b.WriteString("\n")
 	b.WriteString("## 5. 完成标准\n")
@@ -645,93 +645,109 @@ func taskSteps(in taskOpenInput) string {
 
 	if in.via == "mcp" {
 		if !asPreview {
-			b.WriteString("0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片即可表达，优先调用 `widget_set(source=\"template\", template_kind=\"metric|list|status\", data_url=...)`（零 HTML、零溢出）；需定制排版时再按下方 `source=page` 流程执行。\n")
+			b.WriteString("0. 选型：`widget_set(source=\"template\", template_kind=\"metric|list|status\", data_url=...)` 仅在上游已有 Hearth 格式 JSON 接口，或用户明确要求零 HTML、稳定优先时选用；其余情况用 `source=\"page\"`。\n")
+		}
+		if apiInt, ok := firstAPIIntegration(in.integrations); ok {
+			b.WriteString(fmt.Sprintf("1. 确认接口字段：调用 `app_api_get(app_id=%q, name=%q, path=\"\")` 查看真实数据形态（返回 401 表示等待用户填写密钥，按占位态处理）。\n",
+				in.appID, apiInt.Name))
+		} else {
+			b.WriteString(fmt.Sprintf("1. 探查并登记数据来源：确认为 GET 接口后调用 `app_set_meta(app_id=%q, agent=%q, integrations=[...])` 登记 `api`/`cli`/`local` 来源（顺手补全缺失的 `description` / `workdir` / `service_unit`），再用 `app_api_get` 核对真实字段结构。\n",
+				in.appID, agentRef))
 		}
 		if asPreview {
-			b.WriteString(fmt.Sprintf("1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：调用 `widget_scaffold(task=\"preview\", app_id=%q)`。\n", in.appID))
+			b.WriteString(fmt.Sprintf("2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：调用 `widget_scaffold(task=\"preview\", app_id=%q)`。\n", in.appID))
+			b.WriteString("   将 `<main>` 内的 `#state` 替换为你的交互界面，保留 `getJSON` 与 401/错误兜底逻辑。\n")
 			if len(in.widgets) > 0 {
-				b.WriteString("   已有组件源码见第 1 节「源码/页面地址」，可直接参考接口与样式。\n")
+				b.WriteString("   已有组件源码见第 1 节「源码/页面地址」，可复用数据接口逻辑，预览版式按交互内容自行设计。\n")
 			}
 		} else {
-			b.WriteString(fmt.Sprintf("1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：调用 `widget_scaffold(size=%q, app_id=%q)`。\n", string(in.size), in.appID))
+			b.WriteString(fmt.Sprintf("2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：调用 `widget_scaffold(size=%q, app_id=%q)`。\n", string(in.size), in.appID))
+			b.WriteString("   将 `<main>` 内的 `#state` 替换为你的组件布局，保留 `getJSON` 与 401/错误兜底逻辑。\n")
 			if modifying {
 				b.WriteString("   注：目标组件已存在，修改前可先查阅第 1 节线上页面源码，避免丢失既有字段逻辑。\n")
 			}
 		}
-		b.WriteString("   样式套件变量与类名见第 4 节。\n")
-		if apiInt, ok := firstAPIIntegration(in.integrations); ok {
-			b.WriteString(fmt.Sprintf("2. 确认接口字段：调用 `app_api_get(app_id=%q, name=%q, path=\"\")`（返回 401 表示等待用户填写密钥，按占位态处理）。\n",
-				in.appID, apiInt.Name))
-		} else {
-			b.WriteString(fmt.Sprintf("2. 探查并登记数据来源：确认为 GET 接口后调用 `app_set_meta(app_id=%q, agent=%q, integrations=[...])` 登记 `api`/`cli`/`local` 来源（顺手补全缺失的 `description` / `workdir` / `service_unit`），再用 `app_api_get` 核对字段结构。\n",
-				in.appID, agentRef))
-		}
+		b.WriteString("   样式套件变量与原语见第 4 节。\n")
+		b.WriteString(taskDesignNoteStep(3, asPreview))
 		if asPreview {
-			b.WriteString(fmt.Sprintf("3. 试写与正式安装：先调用 `widget_set(agent=%q, app_id=%q, name=%q, source=\"page\", refresh=60, html=..., as_preview=true, dry_run=true)`。\n",
+			b.WriteString(fmt.Sprintf("4. 试写与正式安装：先调用 `widget_set(agent=%q, app_id=%q, name=%q, source=\"page\", refresh=60, html=..., as_preview=true, dry_run=true)`。\n",
 				agentRef, in.appID, name))
 			b.WriteString(fmt.Sprintf("   如需切换竖/横向画幅，可单独调用 `app_set_meta(agent=%q, app_id=%q, preview_orientation=\"portrait|landscape\")`（不传 `integrations` 不会影响已有集成）。\n",
 				agentRef, in.appID))
 		} else {
-			b.WriteString(fmt.Sprintf("3. 试写与正式安装：先调用 `widget_set(agent=%q, app_id=%q, name=%q, source=\"page\", sizes=[%q], refresh=60, html=..., place_size=%q, dry_run=true)`。\n",
+			b.WriteString(fmt.Sprintf("4. 试写与正式安装：先调用 `widget_set(agent=%q, app_id=%q, name=%q, source=\"page\", sizes=[%q], refresh=60, html=..., place_size=%q, dry_run=true)`。\n",
 				agentRef, in.appID, name, string(in.size), string(in.size)))
 		}
 		b.WriteString("   检查返回 `warnings` 中的 `lint` 项，按 `fix_hint` 修正至清零后，将 `dry_run=false` 正式写入（`widget_set` 为整份声明替换，更新时需一并传入 `source`/`sizes`/`refresh`）。\n")
 		if asPreview {
-			b.WriteString(fmt.Sprintf("4. 真实渲染与实测：调用 `widget_shoot(app_id=%q, name=%q, preview=true)`（在宿主机 Chrome 中渲染截图并校验；无 Chrome 时返回 `pending_browser`）。请勿自行搭建 Playwright 或外部浏览器环境。\n",
+			b.WriteString(fmt.Sprintf("5. 真实渲染与视觉自检：调用 `widget_shoot(app_id=%q, name=%q, preview=true)`（在宿主机 Chrome 中渲染亮/暗截图并校验；无 Chrome 时返回 `pending_browser`）。若支持读图，请查看截图自检布局层次、控件间距与亮暗对比度；请勿自行搭建 Playwright 或外部浏览器环境。\n",
 				in.appID, name))
 		} else {
-			b.WriteString(fmt.Sprintf("4. 真实渲染与实测：调用 `widget_shoot(app_id=%q, name=%q, sizes=[%q])`（在宿主机 Chrome 中渲染截图并回写实测报告；若 `overflow_x/y > 0` 或 `empty=true` 须修复后重测；无 Chrome 时返回 `pending_browser`）。请勿自行搭建 Playwright 或外部浏览器环境。\n",
+			b.WriteString(fmt.Sprintf("5. 真实渲染与视觉自检：调用 `widget_shoot(app_id=%q, name=%q, sizes=[%q])`（在宿主机 Chrome 中渲染亮/暗截图并回写实测报告；若 `overflow_x/y > 0` 或 `empty=true` 须修复后重测；无 Chrome 时返回 `pending_browser`）。若支持读图，请查看截图自检主信息是否一眼可读、留白与亮暗对比度是否均衡；请勿自行搭建 Playwright 或外部浏览器环境。\n",
 				in.appID, name, string(in.size)))
 		}
-		b.WriteString(fmt.Sprintf("5. 校验收口：调用 `task_check(app_id=%q, name=%q)`。\n", in.appID, name))
-		b.WriteString("6. 向用户汇报：`change_id`、组件名、预览地址、实测与校验结果，以及需用户配合的事项。\n")
+		b.WriteString(fmt.Sprintf("6. 校验收口：调用 `task_check(app_id=%q, name=%q)`。\n", in.appID, name))
+		b.WriteString("7. 向用户汇报：`change_id`、组件名、预览地址、实测与校验结果，以及需用户配合的事项。\n")
 		return b.String()
 	}
 
 	if !asPreview {
-		b.WriteString("0. 选型判断：若上游有无鉴权只读 JSON 接口且标准 metric/list/status 卡片即可表达，优先使用 `--source template --template-kind metric|list|status --data-url ...`（零 HTML、零溢出）；需定制排版时再按下方 `source=page` 流程执行。\n")
+		b.WriteString("0. 选型：`--source template --template-kind metric|list|status --data-url ...` 仅在上游已有 Hearth 格式 JSON 接口，或用户明确要求零 HTML、稳定优先时选用；其余情况用 `--source page`。\n")
+	}
+	if apiInt, ok := firstAPIIntegration(in.integrations); ok {
+		b.WriteString(fmt.Sprintf("1. 确认接口字段：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>' 查看真实数据形态（返回 401 表示等待用户填写密钥，按占位态处理）\n",
+			in.base, url.PathEscape(in.appID), url.PathEscape(apiInt.Name)))
+	} else {
+		b.WriteString(fmt.Sprintf("1. 探查并登记数据来源：确认为 GET 接口后登记集成（`%s app meta %s --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent %s`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对真实字段结构。\n",
+			exe, in.appID, agentRef))
 	}
 	if asPreview {
-		b.WriteString(fmt.Sprintf("1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：\n   %s widget scaffold --task preview --app %s > ./%s.html\n",
+		b.WriteString(fmt.Sprintf("2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：\n   %s widget scaffold --task preview --app %s > ./%s.html\n",
 			exe, in.appID, name))
+		b.WriteString("   将 `<main>` 内的 `#state` 替换为你的交互界面，保留 `getJSON` 与 401/错误兜底逻辑。\n")
 		if len(in.widgets) > 0 {
-			b.WriteString("   已有组件源码见第 1 节「源码/页面地址」，可直接 `curl` 参考接口与样式。\n")
+			b.WriteString("   已有组件源码见第 1 节「源码/页面地址」，可 `curl` 复用数据接口逻辑，预览版式按交互内容自行设计。\n")
 		}
 	} else {
-		b.WriteString(fmt.Sprintf("1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：\n   %s widget scaffold --size %s --app %s > ./%s.html\n",
+		b.WriteString(fmt.Sprintf("2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：\n   %s widget scaffold --size %s --app %s > ./%s.html\n",
 			exe, in.size, in.appID, name))
+		b.WriteString("   将 `<main>` 内的 `#state` 替换为你的组件布局，保留 `getJSON` 与 401/错误兜底逻辑。\n")
 		if modifying {
 			b.WriteString("   注：目标组件已存在，重定向前可先 `curl` 第 1 节「源码/页面地址」查看线上现存 HTML，避免覆盖丢失既有逻辑。\n")
 		}
 	}
-	b.WriteString("   样式套件变量与类名见第 4 节；如需查看完整样式表：`curl -s " + in.base + "/w/_kit/kit.css`\n")
-	if apiInt, ok := firstAPIIntegration(in.integrations); ok {
-		b.WriteString(fmt.Sprintf("2. 确认接口字段：curl -s '%s/api/apps/%s/integrations/%s/proxy/<path>'（返回 401 表示等待用户填写密钥，按占位态处理）\n",
-			in.base, url.PathEscape(in.appID), url.PathEscape(apiInt.Name)))
-	} else {
-		b.WriteString(fmt.Sprintf("2. 探查并登记数据来源：确认为 GET 接口后登记集成（`%s app meta %s --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent %s`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对字段结构。\n",
-			exe, in.appID, agentRef))
-	}
+	b.WriteString("   样式套件变量与原语见第 4 节；如需查看完整样式表：`curl -s " + in.base + "/w/_kit/kit.css`\n")
+	b.WriteString(taskDesignNoteStep(3, asPreview))
 	if asPreview {
-		b.WriteString(fmt.Sprintf("3. 试写与正式安装：%s app widget set %s %s --source page --refresh 60 --file ./%s.html --as-preview --agent %s --dry-run --json\n",
+		b.WriteString(fmt.Sprintf("4. 试写与正式安装：%s app widget set %s %s --source page --refresh 60 --file ./%s.html --as-preview --agent %s --dry-run --json\n",
 			exe, in.appID, name, name, agentRef))
 		b.WriteString(fmt.Sprintf("   如需切换竖/横向画幅，可单独执行：%s app meta %s --preview-orientation portrait|landscape --agent %s（不传 `--integration` 不会影响已有集成）。\n",
 			exe, in.appID, agentRef))
 	} else {
-		b.WriteString(fmt.Sprintf("3. 试写与正式安装：%s app widget set %s %s --source page --sizes %s --refresh 60 --file ./%s.html --place-size %s --agent %s --dry-run --json\n",
+		b.WriteString(fmt.Sprintf("4. 试写与正式安装：%s app widget set %s %s --source page --sizes %s --refresh 60 --file ./%s.html --place-size %s --agent %s --dry-run --json\n",
 			exe, in.appID, name, in.size, name, in.size, agentRef))
 	}
 	b.WriteString("   检查返回 `warnings` 中的 `lint` 项，按 `fix_hint` 修正至清零后，去掉 `--dry-run` 正式写入（`widget set` 为整份声明替换，更新时需一并传入 `source`/`sizes`/`refresh`）。\n")
 	if asPreview {
-		b.WriteString(fmt.Sprintf("4. 真实渲染（推荐）：%s widget shoot %s %s（截图保存在 `./hearth-shots/`；写入前也可用 `--file ./%s.html --preview` 本地预检）。请勿自行搭建 Playwright 或外部浏览器环境。\n",
+		b.WriteString(fmt.Sprintf("5. 真实渲染与视觉自检（推荐）：%s widget shoot %s %s（亮/暗截图保存在 `./hearth-shots/`；写入前也可用 `--file ./%s.html --preview` 本地预检）。若支持读图，请查看截图自检布局层次、控件间距与亮暗对比度；请勿自行搭建 Playwright 或外部浏览器环境。\n",
 			exe, in.appID, name, name))
 	} else {
-		b.WriteString(fmt.Sprintf("4. 真实渲染（推荐）：%s widget shoot %s %s --size %s（截图保存在 `./hearth-shots/`，测量结果自动回写为实测报告；写入前也可用 `--file ./%s.html` 本地预检）。请勿自行搭建 Playwright 或外部浏览器环境。\n",
+		b.WriteString(fmt.Sprintf("5. 真实渲染与视觉自检（推荐）：%s widget shoot %s %s --size %s（亮/暗截图保存在 `./hearth-shots/`，测量结果自动回写为实测报告；写入前也可用 `--file ./%s.html` 本地预检）。若支持读图，请查看截图自检主信息是否一眼可读、留白与亮暗对比度是否均衡；请勿自行搭建 Playwright 或外部浏览器环境。\n",
 			exe, in.appID, name, in.size, name))
 	}
-	b.WriteString(fmt.Sprintf("5. 校验收口：%s task check %s %s\n", exe, in.appID, name))
-	b.WriteString("6. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。\n")
+	b.WriteString(fmt.Sprintf("6. 校验收口：%s task check %s %s\n", exe, in.appID, name))
+	b.WriteString("7. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。\n")
 	return b.String()
+}
+
+// taskDesignNoteStep asks the agent to commit to a data-driven design decision
+// after inspecting real upstream fields and before writing HTML, without
+// pausing the autonomous tool loop for user confirmation.
+func taskDesignNoteStep(n int, asPreview bool) string {
+	if asPreview {
+		return fmt.Sprintf("%d. 设计定稿（写 HTML 前在工作过程或 HTML 顶部注释用 3–4 行写明，无需停下等用户确认）：① 预览页要解决的核心查看/筛选任务；② 依内容形态选定的交互与布局结构（如画廊/看板/时间轴/对比/筛选列表，而非固定套用顶栏+KPI+列表）；③ 画幅方向与滚动分区安排；④ 若用户给了参照物，按其意图写明仅参考信息还是沿用版式。\n", n)
+	}
+	return fmt.Sprintf("%d. 设计定稿（写 HTML 前在工作过程或 HTML 顶部注释用 3–4 行写明，无需停下等用户确认）：① 这张卡最重要的 1 条信息；② 依真实数据形态选定的视觉表达与层次（说明为何贴合本应用，而非套用通用 KPI 格）；③ 舍弃哪些次要字段；④ 若用户给了参照物，按其意图写明仅参考信息还是沿用版式。\n", n)
 }
 
 // taskRules is the canvas / colour / class rulebook, ending in the name rule.
@@ -743,8 +759,9 @@ func taskRules(in taskOpenInput) string {
 		b.WriteString(fmt.Sprintf("- 画布与弹性尺寸：基准画布 %d×%d，页面用 `width: 100%%` 与 flex 填满容器，不写超出画布的固定像素宽高；`html, body` 默认 `overflow: hidden`；flex 单行文本容器须加 `min-width: 0`。\n",
 			in.canvasW, in.canvasH))
 	}
-	b.WriteString("- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent`（强调）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line-2` `--track`（底面与线条）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。\n")
-	b.WriteString("- 预置类名与变量：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与字体变量 `--font` `--pad` `--hero`。\n")
+	b.WriteString("- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent` `--accent-soft` `--on-accent`（强调与反色字）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line` `--line-2` `--track`（底面与线条）、`--scrim` `--plate`（图片压暗遮罩与浅字）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。\n")
+	b.WriteString("- kit 原语（可选菜单，不是骨架）：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.spark` `.cells` `.cnt` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；" +
+		"尺寸与圆角变量 `--font` `--pad` `--hero` `--r`。全部可选（可用、可改、可不用；全出血封面卡可覆写 `.w{padding:0}`）；自定义类名与样式只需使用 kit 变量。推荐内联 SVG（`viewBox` 自适应，直接用 `var(--...)` 着色）；若用 `<canvas>`，须在运行时通过 `getComputedStyle(document.documentElement).getPropertyValue('--...')` 读取颜色，禁止在脚本中硬编码色值。\n")
 	if in.task == TaskPreview {
 		b.WriteString("- 资源与动效限制：禁止外链 CDN、外部字体、外部样式或脚本；`<img src>` 仅限同源代理路径、托管包相对路径或公开 `https://` 媒体图（禁止 `http://` 与内网 IP）；预览页允许内部纵向滚动（`overflow-y: auto`）；禁止无限循环动画。\n")
 	} else {
@@ -752,16 +769,16 @@ func taskRules(in taskOpenInput) string {
 	}
 	switch in.task {
 	case TaskPreview:
-		b.WriteString("- 排版规范 1（层次克制与滚动分区）：顶部固定简明摘要栏（`flex: none`），主体列表或详情放入独立的 `overflow-y: auto` 容器（`flex: 1; min-height: 0`），避免整页嵌套滚动或信息堆砌。\n")
-		b.WriteString("- 排版规范 2（防横向溢出与等宽数字）：单行标题与 flex 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，数字与时间加 `font-variant-numeric: tabular-nums`。\n")
-		b.WriteString("- 排版规范 3（兜底态与交互边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态；可使用筛选、切换或新窗口外链等只读交互控件，写操作做成 `target=\"_blank\"` 的「打开应用」链接。\n")
-		b.WriteString("- 排版规范 4（宿主底栏扩展区，按需克制使用）：**不要每次做预览页都使用，默认留空。** 仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才把少量全局高频操作（如「上一张 / 下一张 / 幻灯片 / 信息」）放到宿主底栏；普通列表、摘要、看板或详情页请把筛选/刷新控件放在页面内部，勿占宿主底栏，也不要重复放置「打开应用」「放大/还原」「关闭」。数量与尺寸限制：最多 4 个按钮、纯文本文案 ≤ 12 字（建议 2–4 字或 `‹`/`›` 短符号，固定高度 32px、宽度受限；启用该区域时宿主自动将系统按钮折叠为 `⋯` 菜单）。通过 `kit.js` 提供的 `window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])`、`clear()`、`onAction(id => ...)` 通信。\n")
-		b.WriteString("- 排版规范 5（动态画幅比例，按需克制使用）：**不要每次都调用，默认保持自适应画幅。** 普通列表、摘要、看板、日志或工具页无需锁定比例；仅在全幅媒体/视频/监控/相册单图/画布等场景需要消除两侧或上下黑边时，调用 `kit.js` 提供的 `window.hearth.preview.setAspect(w, h)`（支持 `(16, 9)`、`('16:9')` 或 `(img.naturalWidth, img.naturalHeight)`），返回列表/网格视图时调用 `window.hearth.preview.resetAspect()`（或 `setAspect(null)`）恢复默认画幅。宿主会自动将比例钳制在 `0.5–2.4` 并在当前桌面视口（含「放大/还原」）内计算最大贴合尺寸，手机全屏下自动忽略；若相册频繁用鼠标连点底栏翻页且不希望窗口跳动，可固定为单一常用比例（如 `16:9` / `3:2`）。\n")
+		b.WriteString("- 设计与滚动分区：按内容形态自行设计交互与布局（如媒体画廊、多维看板、时间轴、对比视图、详情面板或筛选列表），不套用固定模板；可滚动区域放在独立 `overflow-y: auto` 容器（`flex: 1; min-height: 0`）内，避免整页嵌套滚动。默认将参照物（已有裁片、截图、网页）视为信息参考而非版式模板，仅在用户明确要求时沿用其版式。\n")
+		b.WriteString("- 防横向溢出与等宽数字：单行标题与 flex 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，数字与时间加 `font-variant-numeric: tabular-nums`。\n")
+		b.WriteString("- 兜底态与交互边界：加载中、空数据与 401 待填密钥均需提供简洁占位态；可使用筛选、切换或新窗口外链等只读交互控件，写操作做成 `target=\"_blank\"` 的「打开应用」链接。\n")
+		b.WriteString("- 宿主底栏扩展区（按需克制使用）：**不要每次做预览页都使用，默认留空。** 仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才把少量全局高频操作（如「上一张 / 下一张 / 幻灯片 / 信息」）放到宿主底栏；普通列表、摘要、看板或详情页请把筛选/刷新控件放在页面内部，勿占宿主底栏，也不要重复放置「打开应用」「放大/还原」「关闭」。数量与尺寸限制：最多 4 个按钮、纯文本文案 ≤ 12 字（建议 2–4 字或 `‹`/`›` 短符号，固定高度 32px、宽度受限；启用该区域时宿主自动将系统按钮折叠为 `⋯` 菜单）。通过 `kit.js` 提供的 `window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])`、`clear()`、`onAction(id => ...)` 通信。\n")
+		b.WriteString("- 动态画幅比例（按需克制使用）：**不要每次都调用，默认保持自适应画幅。** 普通列表、摘要、看板、日志或工具页无需锁定比例；仅在全幅媒体/视频/监控/相册单图/画布等场景需要消除两侧或上下黑边时，调用 `kit.js` 提供的 `window.hearth.preview.setAspect(w, h)`（支持 `(16, 9)`、`('16:9')` 或 `(img.naturalWidth, img.naturalHeight)`），返回列表/网格视图时调用 `window.hearth.preview.resetAspect()`（或 `setAspect(null)`）恢复默认画幅。宿主会自动将比例钳制在 `0.5–2.4` 并在当前桌面视口（含「放大/还原」）内计算最大贴合尺寸，手机全屏下自动忽略；若相册频繁用鼠标连点底栏翻页且不希望窗口跳动，可固定为单一常用比例（如 `16:9` / `3:2`）。\n")
 	case TaskWidget:
-		b.WriteString("- 排版规范 1（Bento 分区与尺寸构图）：避免裸文字单列堆叠，利用 `--card-2` 圆角子块（`.kpi` / `.panel`）与进度条（`.bar`）划分层次——S 为「主焦点 + 底部双列微指标或进度条」；M 严禁通栏单列竖排纯文本，须横向展开（`.split` 左主焦点 + 右 2×2 `.kpis`，或横向矩阵）；L/XL 采用多模块组合（KPI 矩阵 + `.panel` 明细列表，XL 左右双栏）。\n")
-		b.WriteString("- 排版规范 2（主焦点字号与语义色克制）：`.hero`（`--hero`）大字号仅用于纯数字、比值或百分比（如 `45/58`、`23%`、`68ms`），节点名或英文状态词改用 `.lead`（`18–22px`）或胶囊标签（`.chip`）；`--bad` / `--warn` 仅点缀具体异常项（状态圆点、胶囊或单项异常值），避免整行文字刷红，顶栏状态点须与正文状态一致。\n")
-		b.WriteString("- 排版规范 3（防裁切与等宽数字）：单行文本与 flex/grid 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，纵向弹性区设 `flex: 1; min-height: 0`，数字与时间加 `font-variant-numeric: tabular-nums`。\n")
-		b.WriteString("- 排版规范 4（兜底态与只读边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态，主屏卡片严禁放 `<button>` / `<input>` / `<form>` 等交互控件。\n")
+		b.WriteString("- 设计与视觉表达：版式、层次与视觉手段依数据形态自行设计，无固定尺寸模板——例如数值/倒计时（主焦点+进度/标尺）、趋势/负载（SVG 折线/柱图）、多节点/容器（状态格阵 `.cells`/色条）、媒体/相册（全出血封面+`--scrim`/`--plate`）、日程/动态（时间轴或紧凑列表）。默认将参照物（已有裁片、截图、网页）视为信息参考而非版式模板，仅在用户明确要求时沿用其版式。\n")
+		b.WriteString("- 克制与可读底线：聚焦 1 条最核心信息，一瞥可读，放不下就精简内容而非滚动；延续主屏中性基调，避免高饱和色铺满整卡，`--warn`/`--bad` 仅作状态点、胶囊或异常项点缀；`--hero` 超大字号用于短数值/比值，长名称或英文状态词使用适中字号防截断。\n")
+		b.WriteString("- 防裁切与等宽数字：单行文本与 flex/grid 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，纵向弹性区设 `flex: 1; min-height: 0`，数字与时间加 `font-variant-numeric: tabular-nums`。\n")
+		b.WriteString("- 兜底态与只读边界：加载中、空数据与 401 待填密钥均需提供简洁占位态，主屏卡片严禁放 `<button>` / `<input>` / `<form>` 等交互控件。\n")
 	}
 	b.WriteString("- 组件命名规范：`[a-z0-9][a-z0-9-]{0,31}`。\n")
 	return b.String()
@@ -1065,7 +1082,7 @@ func (s *UIService) agentTaskOpenPublish(ctx context.Context, via string) (TaskO
 	b.WriteString("- 带后端服务：仅绑定回环地址 `127.0.0.1:<port>`（严禁监听 `0.0.0.0`），配置宿主机 `systemd --user` 常驻后发布；切勿自行执行 `tailscale serve`。\n")
 	b.WriteString("- 完整建档：发布时一并填齐 `description`、`workdir`（宿主机绝对路径）、`service_unit`（若有 systemd 单元）、`icon` 及 `integrations`（支持 `api` / `cli` / `local` 三类数据来源）。\n")
 	b.WriteString("- 双网自适应预览：`preview_url` 统一填本机 `local_url`（`http://127.0.0.1:<port>/`），严禁写死 `lan_url` 或 `remote_url`；若启用 `--no-expose`，改用 `widget_set`（`as_preview=true`）制作同源预览页。\n")
-	b.WriteString("- 伴生主屏卡片：顺手为新应用配一张主屏组件（优先提供 `/api/hearth/summary` 走 `source=template` 的 `metric` / `list` / `status`；需定制排版时走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check` 闭环）。\n")
+	b.WriteString("- 伴生主屏卡片：顺手为新应用配一张主屏组件（若应用已提供 Hearth 标准 `/api/hearth/summary` 可用 `source=template`；其余情况走 `task_open → widget_scaffold → widget_set → widget_shoot → task_check` 闭环定制自由页面）。\n")
 	b.WriteString("- 通知与有状态提醒：若应用涉及**到期续期、阈值告警或慢任务**，主动用具体默认方案询问一次是否接入 Hearth 通知（纯计算/静态工具免问）；严禁用浏览器 `localStorage` 存跨端提醒状态，统一做成本机 `127.0.0.1` 轻量守护服务（共享本地状态文件 + `/api/hearth/summary` + 同进程定时检查），严禁在客户端电脑建定时任务；发信优先用宿主机 `" + exe + " notify send --app <id> --dedupe-key <key>`，传入相对 `url`（如 `/?renew=1`），并在 `notify_note` 写明触发规则。\n\n")
 
 	b.WriteString("## 3. 执行步骤（按顺序执行）\n")

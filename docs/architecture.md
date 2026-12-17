@@ -141,7 +141,7 @@ hearth
 │                            context | api | preview-check | expose | unexpose | mute |
 │                            rotate-key | delete | widget set/rm/clear-crop/refresh）
 ├── task                     Agent 组件/预览任务闭环（open | check）
-├── widget                   组件开发辅助（scaffold 起步骨架 | shoot 无头 Chrome 渲染实测）
+├── widget                   组件开发辅助（scaffold 无版式起步页：组件/预览数据通道与占位态 | shoot 无头 Chrome 渲染实测）
 ├── discover                 服务发现（scan | list | adopt）
 ├── notify                   通知发送与记录（send | list | recent | seen）
 ├── bark                     Bark 设备管理与旧脚本扫描（add | list | remove | test | scan）

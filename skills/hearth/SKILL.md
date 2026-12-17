@@ -63,9 +63,9 @@ Hearth 是用户 24 小时开机 Linux 主机上的常驻主屏与应用运行�
 为任何应用制作或修改组件与预览页时，**必须走完整验收闭环**，严禁跳过任务单手写 HTML，也严禁为挂载组件重复新建应用：
 
 1. **打开任务单**：收到 `HT1-...` 任务票据时直接调用 `task_open(ticket="HT1-...")`（或 `<hearth-bin> task open HT1-...`）；也可直接传 `app_id`（`task_open(app_id, task, size)` 或 `<hearth-bin> task open <app_id> --task widget|preview|adapt|publish [--size s|m|l|xl]`），读取实时应用/宿主机事实、只读代理规则与可执行步骤；适配存量应用时，顺手通过 `app_set_meta` 补齐缺失的档案字段（`description`、`workdir`、`service_unit`、`integrations`）。完整 Agent 速查手册同步于宿主机 `~/.local/share/hearth/docs/agent.md`（在线：`https://gethearth.pages.dev/docs/agent.md`）。
-2. **模板优先**：常规指标、列表与状态展示优先采用 `source=template`（`metric` / `list` / `status`），零 HTML、零溢出。
+2. **模板按需**：`source=template`（`metric` / `list` / `status`）仅在上游已有 Hearth 格式 JSON，或用户明确要求零 HTML、稳定优先时选用；其余情况用 `source=page`。
 3. **自由页面开发（`source=page`）**：
-   - 使用 `widget_scaffold` 生成对应尺寸或预览方向的 0 告警起步骨架；
+   - 先探查真实数据形态，再调用 `widget_scaffold` 获取无预设版式的 0 告警起步页（组件页与预览页均只含数据通道、占位态与空 `<main>`），按 `task_open` 指引在 `<main>` 内依数据形态设计布局；
    - 主屏卡片保持**纯只读展示**（严禁放入 `<button>`、`<input>`、`<form>` 或出现滚动条），交互控件放入 `--as-preview`（空格/长按快览页，写操作仅做打开原应用的外链）；
-   - 颜色严格使用 Hearth 样式套件语义变量（`--t1`、`--t2`、`--t3`、`--accent`、`--ok`、`--warn`、`--bad`、`--card-2`、`--line-2`、`--track`），零硬编码色值（`#hex` / `rgb()` / `hsl()`），零外部 CDN/字体与 `http://` 资源引用；
-   - 先用 `widget_set`（`dry_run=true`）试写并清零静态告警后正式写入，再调用 `widget_shoot`（MCP 或 CLI）在无头 Chrome 中完成真实渲染与溢出测量，最后调用 `task_check` 验收（输出 `PASS`，或仅剩需用户配合的「等待密钥」「等待实测」即为完成）。
+   - 颜色严格使用 Hearth 样式套件语义变量（`--t1`、`--t2`、`--t3`、`--accent`、`--accent-soft`、`--on-accent`、`--ok`、`--warn`、`--bad`、`--card-2`、`--line`、`--line-2`、`--track`、`--scrim`、`--plate`），零硬编码色值，零外部 CDN/字体与 `http://` 资源引用；
+   - 先用 `widget_set`（`dry_run=true`）试写并清零静态告警后正式写入，再调用 `widget_shoot`（MCP 或 CLI）在无头 Chrome 中完成真实渲染、溢出测量与截图自检，最后调用 `task_check` 验收（输出 `PASS`，或仅剩需用户配合的「等待密钥」「等待实测」即为完成）。

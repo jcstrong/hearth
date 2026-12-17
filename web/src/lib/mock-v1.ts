@@ -890,21 +890,25 @@ export function agentPromptText(
     header = `【Hearth 任务】${ticket}（为「${name}」制作 ${sz.toUpperCase()} 尺寸主屏组件）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
     template = [
       '我的需求（可按需填写或删去）：',
-      '- 展示内容：',
-      '- 样式偏好：',
-      '- 数据来源/刷新频率：',
+      '- 最想一眼看到的 1 条信息：',
+      '- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：',
+      '- 数据来源 / 刷新频率：',
     ]
   } else if (task === 'preview') {
     header = `【Hearth 任务】${ticket}（为「${name}」制作交互预览页）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
     template = [
       '我的需求（可按需填写或删去）：',
-      '- 展示与交互功能：',
-      '- 排版与画幅（竖向/横向）：',
-      '- 参考样式（如复用现有组件）：',
+      '- 展示内容与只读交互（筛选 / 切换 / 外链）：',
+      '- 风格偏好与画幅（竖向 / 横向）：',
     ]
   } else {
     header = `【Hearth 任务】${ticket}（评估或完善「${name}」）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`
-    template = ['我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）：']
+    template = [
+      '我的需求（可按需填写或删去）：',
+      '- 组件 / 交互预览 / 数据来源 / 通知 的要求：',
+      '- 最重要的 1 条信息（做组件时填写）：',
+      '- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：',
+    ]
   }
   return [header, '', ...template].join('\n')
 }

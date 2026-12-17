@@ -151,24 +151,26 @@ func agentPromptText(appID, name, task string, size uikit.Size, _ string, inst s
 			ticket, name, strings.ToUpper(string(size)), AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
 			"我的需求（可按需填写或删去）：",
-			"- 展示内容：",
-			"- 样式偏好：",
-			"- 数据来源/刷新频率：",
+			"- 最想一眼看到的 1 条信息：",
+			"- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：",
+			"- 数据来源 / 刷新频率：",
 		}
 	case TaskPreview:
 		header = fmt.Sprintf("【Hearth 任务】%s（为「%s」制作交互预览页）。未接入或需查规范见 `%s` 或 %s",
 			ticket, name, AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
 			"我的需求（可按需填写或删去）：",
-			"- 展示与交互功能：",
-			"- 排版与画幅（竖向/横向）：",
-			"- 参考样式（如复用现有组件）：",
+			"- 展示内容与只读交互（筛选 / 切换 / 外链）：",
+			"- 风格偏好与画幅（竖向 / 横向）：",
 		}
 	default:
 		header = fmt.Sprintf("【Hearth 任务】%s（评估或完善「%s」）。未接入或需查规范见 `%s` 或 %s",
 			ticket, name, AgentDocLocalPath, AgentDocSiteURL)
 		template = []string{
-			"我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）：",
+			"我的需求（可按需填写或删去）：",
+			"- 组件 / 交互预览 / 数据来源 / 通知 的要求：",
+			"- 最重要的 1 条信息（做组件时填写）：",
+			"- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）：",
 		}
 	}
 

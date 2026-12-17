@@ -136,7 +136,10 @@ func TestPromptGolden(t *testing.T) {
 	// The prompt is the adapt task's short ticket text: everything else an agent
 	// needs arrives when it opens the ticket.
 	want := "【Hearth 任务】HT1-A0-WZA9-D9N7M-V1Y6（评估或完善「进京证管家」）。未接入或需查规范见 `~/.local/share/hearth/docs/agent.md` 或 https://gethearth.pages.dev/docs/agent.md\n\n" +
-		"我的需求（可按需填写对 组件 / 交互预览 / 数据来源 / 通知 的相关要求）："
+		"我的需求（可按需填写或删去）：\n" +
+		"- 组件 / 交互预览 / 数据来源 / 通知 的要求：\n" +
+		"- 最重要的 1 条信息（做组件时填写）：\n" +
+		"- 风格偏好或参照（默认只参考信息，如需沿用版式请注明）："
 	if ctx.Prompt != want {
 		t.Fatalf("prompt mismatch:\n%q\nwant:\n%q", ctx.Prompt, want)
 	}

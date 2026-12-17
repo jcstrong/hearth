@@ -25,27 +25,29 @@ Agent 标识：自选固定短名（[a-z0-9._-]{1,32}，如 claude-code、opencl
 - 模板拉取：`source=template` 的 `data_url` 由服务端抓取（支持 `127.0.0.1`，仅 GET、不带密钥、≤ 256 KiB、不跟随重定向）。
 
 ## 3. 执行步骤（按顺序执行）
-1. 起步骨架（已通过静态检查，在其基础上调整结构与字段）：
+1. 探查并登记数据来源：确认为 GET 接口后登记集成（`/usr/local/bin/hearth app meta weather --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对真实字段结构。
+2. 起步页（仅含数据通道、占位态与空 `<main>`，不含版式）：
    /usr/local/bin/hearth widget scaffold --task preview --app weather > ./preview.html
-   样式套件变量与类名见第 4 节；如需查看完整样式表：`curl -s http://127.0.0.1:7700/w/_kit/kit.css`
-2. 探查并登记数据来源：确认为 GET 接口后登记集成（`/usr/local/bin/hearth app meta weather --integration '<name>|<url>|<说明>[|<auth_kind>|<auth_name>]' --agent <agent名>`，CLI/本地数据可用 `cli:<命令>` 或 `local:<路径>`，顺手补全 `--description` / `--workdir` / `--service-unit`），再 `curl` 代理路径核对字段结构。
-3. 试写与正式安装：/usr/local/bin/hearth app widget set weather preview --source page --refresh 60 --file ./preview.html --as-preview --agent <agent名> --dry-run --json
+   将 `<main>` 内的 `#state` 替换为你的交互界面，保留 `getJSON` 与 401/错误兜底逻辑。
+   样式套件变量与原语见第 4 节；如需查看完整样式表：`curl -s http://127.0.0.1:7700/w/_kit/kit.css`
+3. 设计定稿（写 HTML 前在工作过程或 HTML 顶部注释用 3–4 行写明，无需停下等用户确认）：① 预览页要解决的核心查看/筛选任务；② 依内容形态选定的交互与布局结构（如画廊/看板/时间轴/对比/筛选列表，而非固定套用顶栏+KPI+列表）；③ 画幅方向与滚动分区安排；④ 若用户给了参照物，按其意图写明仅参考信息还是沿用版式。
+4. 试写与正式安装：/usr/local/bin/hearth app widget set weather preview --source page --refresh 60 --file ./preview.html --as-preview --agent <agent名> --dry-run --json
    如需切换竖/横向画幅，可单独执行：/usr/local/bin/hearth app meta weather --preview-orientation portrait|landscape --agent <agent名>（不传 `--integration` 不会影响已有集成）。
    检查返回 `warnings` 中的 `lint` 项，按 `fix_hint` 修正至清零后，去掉 `--dry-run` 正式写入（`widget set` 为整份声明替换，更新时需一并传入 `source`/`sizes`/`refresh`）。
-4. 真实渲染（推荐）：/usr/local/bin/hearth widget shoot weather preview（截图保存在 `./hearth-shots/`；写入前也可用 `--file ./preview.html --preview` 本地预检）。请勿自行搭建 Playwright 或外部浏览器环境。
-5. 校验收口：/usr/local/bin/hearth task check weather preview
-6. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。
+5. 真实渲染与视觉自检（推荐）：/usr/local/bin/hearth widget shoot weather preview（亮/暗截图保存在 `./hearth-shots/`；写入前也可用 `--file ./preview.html --preview` 本地预检）。若支持读图，请查看截图自检布局层次、控件间距与亮暗对比度；请勿自行搭建 Playwright 或外部浏览器环境。
+6. 校验收口：/usr/local/bin/hearth task check weather preview
+7. 向用户汇报：`change_id`、组件名、预览地址、校验结果，以及需用户配合的事项。
 
-## 4. 尺寸与排版规范（画幅 420×712）
+## 4. 画布、令牌与平台规范（画幅 420×712）
 - 画布与弹性尺寸：基准画布 420×712，页面用 `width: 100%` 与 flex 填满容器，不写超出画布的固定像素宽高；`html, body` 默认 `overflow: hidden`；flex 单行文本容器须加 `min-width: 0`。
-- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent`（强调）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line-2` `--track`（底面与线条）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
-- 预置类名与变量：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与字体变量 `--font` `--pad` `--hero`。
+- 语义颜色变量：仅使用样式套件变量 `--t1` `--t2` `--t3`（文字）、`--accent` `--accent-soft` `--on-accent`（强调与反色字）、`--ok` `--warn` `--bad`（状态）、`--card-2` `--line` `--line-2` `--track`（底面与线条）、`--scrim` `--plate`（图片压暗遮罩与浅字）。禁止 `#hex` / `rgb()` / `hsl()` 硬编码色值；半透明底色用 `color-mix(in oklch, var(--accent) 18%, transparent)`。
+- kit 原语（可选菜单，不是骨架）：`.w` `.wh` `.meta` `.hero` `.lead` `.capn` `.bar` `.list` `.row` `.m` `.foot` `.chip` `.stats` `.spark` `.cells` `.cnt` `.dot` `.kpis` `.kpi` `.panel` `.split` `.skel`；尺寸与圆角变量 `--font` `--pad` `--hero` `--r`。全部可选（可用、可改、可不用；全出血封面卡可覆写 `.w{padding:0}`）；自定义类名与样式只需使用 kit 变量。推荐内联 SVG（`viewBox` 自适应，直接用 `var(--...)` 着色）；若用 `<canvas>`，须在运行时通过 `getComputedStyle(document.documentElement).getPropertyValue('--...')` 读取颜色，禁止在脚本中硬编码色值。
 - 资源与动效限制：禁止外链 CDN、外部字体、外部样式或脚本；`<img src>` 仅限同源代理路径、托管包相对路径或公开 `https://` 媒体图（禁止 `http://` 与内网 IP）；预览页允许内部纵向滚动（`overflow-y: auto`）；禁止无限循环动画。
-- 排版规范 1（层次克制与滚动分区）：顶部固定简明摘要栏（`flex: none`），主体列表或详情放入独立的 `overflow-y: auto` 容器（`flex: 1; min-height: 0`），避免整页嵌套滚动或信息堆砌。
-- 排版规范 2（防横向溢出与等宽数字）：单行标题与 flex 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，数字与时间加 `font-variant-numeric: tabular-nums`。
-- 排版规范 3（兜底态与交互边界）：加载中、空数据与 401 待填密钥均需提供简洁占位态；可使用筛选、切换或新窗口外链等只读交互控件，写操作做成 `target="_blank"` 的「打开应用」链接。
-- 排版规范 4（宿主底栏扩展区，按需克制使用）：**不要每次做预览页都使用，默认留空。** 仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才把少量全局高频操作（如「上一张 / 下一张 / 幻灯片 / 信息」）放到宿主底栏；普通列表、摘要、看板或详情页请把筛选/刷新控件放在页面内部，勿占宿主底栏，也不要重复放置「打开应用」「放大/还原」「关闭」。数量与尺寸限制：最多 4 个按钮、纯文本文案 ≤ 12 字（建议 2–4 字或 `‹`/`›` 短符号，固定高度 32px、宽度受限；启用该区域时宿主自动将系统按钮折叠为 `⋯` 菜单）。通过 `kit.js` 提供的 `window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])`、`clear()`、`onAction(id => ...)` 通信。
-- 排版规范 5（动态画幅比例，按需克制使用）：**不要每次都调用，默认保持自适应画幅。** 普通列表、摘要、看板、日志或工具页无需锁定比例；仅在全幅媒体/视频/监控/相册单图/画布等场景需要消除两侧或上下黑边时，调用 `kit.js` 提供的 `window.hearth.preview.setAspect(w, h)`（支持 `(16, 9)`、`('16:9')` 或 `(img.naturalWidth, img.naturalHeight)`），返回列表/网格视图时调用 `window.hearth.preview.resetAspect()`（或 `setAspect(null)`）恢复默认画幅。宿主会自动将比例钳制在 `0.5–2.4` 并在当前桌面视口（含「放大/还原」）内计算最大贴合尺寸，手机全屏下自动忽略；若相册频繁用鼠标连点底栏翻页且不希望窗口跳动，可固定为单一常用比例（如 `16:9` / `3:2`）。
+- 设计与滚动分区：按内容形态自行设计交互与布局（如媒体画廊、多维看板、时间轴、对比视图、详情面板或筛选列表），不套用固定模板；可滚动区域放在独立 `overflow-y: auto` 容器（`flex: 1; min-height: 0`）内，避免整页嵌套滚动。默认将参照物（已有裁片、截图、网页）视为信息参考而非版式模板，仅在用户明确要求时沿用其版式。
+- 防横向溢出与等宽数字：单行标题与 flex 子项配齐 `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，数字与时间加 `font-variant-numeric: tabular-nums`。
+- 兜底态与交互边界：加载中、空数据与 401 待填密钥均需提供简洁占位态；可使用筛选、切换或新窗口外链等只读交互控件，写操作做成 `target="_blank"` 的「打开应用」链接。
+- 宿主底栏扩展区（按需克制使用）：**不要每次做预览页都使用，默认留空。** 仅当页面主体为全幅沉浸式内容（如相册/图库、视频/监控画面、地图、全幅图表或画布）且页内另加底栏会明显压缩展示面积或产生黑边时，才把少量全局高频操作（如「上一张 / 下一张 / 幻灯片 / 信息」）放到宿主底栏；普通列表、摘要、看板或详情页请把筛选/刷新控件放在页面内部，勿占宿主底栏，也不要重复放置「打开应用」「放大/还原」「关闭」。数量与尺寸限制：最多 4 个按钮、纯文本文案 ≤ 12 字（建议 2–4 字或 `‹`/`›` 短符号，固定高度 32px、宽度受限；启用该区域时宿主自动将系统按钮折叠为 `⋯` 菜单）。通过 `kit.js` 提供的 `window.hearth.previewBar.set([{ id, label, active?, disabled?, title? }])`、`clear()`、`onAction(id => ...)` 通信。
+- 动态画幅比例（按需克制使用）：**不要每次都调用，默认保持自适应画幅。** 普通列表、摘要、看板、日志或工具页无需锁定比例；仅在全幅媒体/视频/监控/相册单图/画布等场景需要消除两侧或上下黑边时，调用 `kit.js` 提供的 `window.hearth.preview.setAspect(w, h)`（支持 `(16, 9)`、`('16:9')` 或 `(img.naturalWidth, img.naturalHeight)`），返回列表/网格视图时调用 `window.hearth.preview.resetAspect()`（或 `setAspect(null)`）恢复默认画幅。宿主会自动将比例钳制在 `0.5–2.4` 并在当前桌面视口（含「放大/还原」）内计算最大贴合尺寸，手机全屏下自动忽略；若相册频繁用鼠标连点底栏翻页且不希望窗口跳动，可固定为单一常用比例（如 `16:9` / `3:2`）。
 - 组件命名规范：`[a-z0-9][a-z0-9-]{0,31}`。
 
 ## 5. 完成标准
