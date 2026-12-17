@@ -790,9 +790,9 @@ func TestScanKeepsNonSelfServeRemoteURL(t *testing.T) {
 	svc.Discovery.d.Tailnet = ts
 
 	const (
-		remoteHostURL   = "https://other.tail1.ts.net:8096/"
-		customProxyURL  = "https://immich.example.com/"
-		selfTailnetURL  = "https://box.tail1.ts.net:3000/"
+		remoteHostURL  = "https://other.tail1.ts.net:8096/"
+		customProxyURL = "https://immich.example.com/"
+		selfTailnetURL = "https://box.tail1.ts.net:3000/"
 	)
 	apps := []store.App{
 		// Link app pointing to a service on another machine (appLocalPort == 0).
