@@ -13,16 +13,7 @@
 
 [官网](https://gethearth.pages.dev) · [文档](https://gethearth.pages.dev/docs/) · [快速开始](#快速开始)
 
-<!--
-📸 截图占位 · 主图（README 第一屏，最重要）
-文件：docs/images/home-desktop.png ｜ 建议 2400×1350 左右，压缩到 300KB 内
-画面：亮色「纸墨」配色的桌面主屏，网格摆满——
-      第一排放 2~3 张实时数据卡片（如 Immich 相册统计、SSL 到期倒计时、机器状态），
-      其余为常用服务图标（Jellyfin / qBittorrent / Home Assistant 等），不留大块空白。
-脱敏：主屏名改成「客厅主机」，隐藏真实域名、IP 与任何密钥。
-放好图片后删掉本注释，并取消下一行的注释。
--->
-<!-- <img src="docs/images/home-desktop.png" alt="Hearth 桌面主屏" /> -->
+<img src="docs/images/home-desktop.png" alt="Hearth 桌面主屏：机器状态与容器官方卡片、Agent 做的证书到期提醒 / 每日备份巡检 / 家庭用电等实时卡片，以及常用自托管服务图标" />
 
 <!--
 🎬 动图占位 · 30 秒核心演示（紧跟主图）
@@ -98,13 +89,7 @@ curl -fsSL https://gethearth.pages.dev/install.sh | sh
 
 点主屏上的 **「添加应用」**，在 **「发现 · 端口」/「发现 · Docker」** 里把常用服务采纳上屏。从主屏移除后，应用仍在「添加应用」列表里，随时可以再放回主屏；只有执行「删除应用」才会收进「发现 · 未采纳」。
 
-<!--
-📸 截图占位 · 第 1 步
-文件：docs/images/step1-discover.png ｜ 宽 1600 左右
-画面：主屏上打开「添加应用」面板，停在「发现 · Docker」页，列表里有 6~10 个已识别出图标和名称的容器，
-      其中两三个已采纳。背景能看到半满的主屏。
--->
-<!-- <img src="docs/images/step1-discover.png" alt="添加应用 · 发现本机服务与 Docker 容器" /> -->
+<img src="docs/images/step1-discover.png" alt="编辑主屏时打开「添加应用」：发现 · 端口与发现 · Docker 里是已识别出图标和名称的服务，下方是已有的应用" />
 
 ### 2. 让 Agent 给服务做实时卡片和预览页
 
@@ -116,17 +101,10 @@ curl -fsSL https://gethearth.pages.dev/install.sh | sh
 
 做好后，桌面端选中卡片按 **空格**，手机和平板上 **长按**，就会弹出预览页。
 
-<!--
-📸 截图占位 · 第 2 步（左右对比，两张并排）
-文件：docs/images/step2-before.png + docs/images/step2-after.png ｜ 各宽 800 左右
-画面：同一位置的影音库服务，左图是普通图标；右图是 Agent 做好的 L 号「最近添加」卡片。
--->
-<!--
 <table><tr>
-<td><img src="docs/images/step2-before.png" alt="改造前：图标" /></td>
-<td><img src="docs/images/step2-after.png" alt="改造后：Agent 做的实时卡片" /></td>
+<td><img src="docs/images/step2-before.png" alt="改造前：影音库只是一个图标，右键菜单里有「复制给 Agent 的提示词」" /></td>
+<td><img src="docs/images/step2-after.png" alt="改造后：同一位置换成 Agent 做的 L 号「最近添加」卡片" /></td>
 </tr></table>
--->
 
 > [!TIP]
 > 改得不满意，编辑时按 `⌘Z` / `Ctrl+Z` 撤销。主屏停止变动 10 分钟后会自动存一份布局快照（保留 10 份），在「设置 › 通用 › 布局快照」里随时预览并还原。
@@ -139,12 +117,7 @@ curl -fsSL https://gethearth.pages.dev/install.sh | sh
 
 Agent 写完会自动发布到 Hearth 并维护应用档案：源码路径、分配的端口、用到的 API / CLI 与本地文件都登记在 **「应用设置… › 数据来源与集成」** 里；API 密钥由服务端保管，不进页面代码。下次想加新功能，新开会话让 Agent 先读这份档案即可。
 
-<!--
-📸 截图占位 · 第 3 步
-文件：docs/images/step3-app-settings.png ｜ 宽 1600 左右
-画面：「SSL 到期巡检」应用的设置页，停在「数据来源与集成」区域，能看到登记的 API / CLI 来源。注意打码真实域名。
--->
-<!-- <img src="docs/images/step3-app-settings.png" alt="应用设置 · 数据来源与集成" /> -->
+<img src="docs/images/step3-app-settings.png" alt="应用设置 · 数据来源与集成：「证书到期提醒」登记了 HTTP API、本机 CLI 与本地数据三个来源" />
 
 ### 4. 接上通知中心，放到手机上
 
@@ -152,12 +125,7 @@ Agent 写完会自动发布到 Hearth 并维护应用档案：源码路径、分
 - **装成 PWA**：iPhone / iPad 用 Safari 打开主屏地址，「分享 › 添加到主屏幕」。iPhone 横放时顶栏会收进侧边，适合关闭自动锁定后放在支架上常亮。
 - **远程访问**：主机装好 **Tailscale** 后，在「设置 › 网络与远程访问」开启，主屏和发布的应用会各得到一个 `https://` 地址。
 
-<!--
-📸 截图占位 · 第 4 步（真机实拍）
-文件：docs/images/step4-iphone.jpg ｜ 宽 1600 左右
-画面：显示器下方支架上横放的 iPhone，运行纯黑夜间配色的 Hearth；旁边另一部手机锁屏上弹出一条来自「SSL 到期巡检」的推送。
--->
-<!-- <img src="docs/images/step4-iphone.jpg" alt="iPhone 横放常亮与手机推送" /> -->
+<img src="docs/images/step4-iphone-landscape.png" alt="iPhone 横屏 · 8 列 × 4 行一屏，顶栏收进左侧栏：机器状态、容器、证书到期提醒与每日备份巡检卡片" />
 
 <details>
 <summary><b>自检、升级与卸载</b></summary>

@@ -11,13 +11,13 @@
   var APPS = {
     system: { id: 'system', name: '机器状态', kind: '官方应用', size: 'xl', sizes: ['s', 'm', 'l', 'xl'], addr: '/apps/system/', lan: 'http://192.168.1.20:7700/apps/system/', desc: '实时查看主机 CPU、内存、负载、磁盘挂载与网络曲线。' },
     containers: { id: 'containers', name: '容器', kind: '官方应用', size: 'm', sizes: ['s', 'm', 'l'], addr: '/apps/containers/', lan: 'http://192.168.1.20:7700/apps/containers/', desc: '通过 Docker Socket 只读展示宿主机全部容器运行状态与内存排行。' },
-    certs: { id: 'certs', name: '证书到期提醒', kind: 'Agent 发布', size: 's', sizes: ['s', 'm'], addr: '192.168.1.20:8501', lan: 'http://192.168.1.20:8501/', desc: '每日巡检自用域名的 TLS 证书有效期，到期前 7 天自动推送手机提醒。' },
-    backup: { id: 'backup', name: '每日备份巡检', kind: 'Agent 发布', size: 'm', sizes: ['s', 'm'], addr: '192.168.1.20:8502', lan: 'http://192.168.1.20:8502/', desc: '汇总凌晨 restic 增量备份日志与校验结果，失败时推送告警。' },
-    power: { id: 'power', name: '家庭用电', kind: 'Agent 发布', size: 's', sizes: ['s', 'm'], addr: '192.168.1.20:8503', lan: 'http://192.168.1.20:8503/', desc: '汇总 Home Assistant 计量插座数据，按天与按月统计电费趋势。' },
-    notify: { id: 'notify', name: '通知', kind: '官方能力', size: 'm', sizes: ['m'], addr: '/api/notify', lan: 'http://192.168.1.20:7700/', desc: '统一接收脚本、自建服务与 Bark 兼容推送，集中管理免打扰与静音。' },
-    ups: { id: 'ups', name: 'UPS 供电', kind: 'Agent 发布', size: 's', sizes: ['s'], addr: '192.168.1.20:8504', lan: 'http://192.168.1.20:8504/', desc: '读取 NUT upsc 实时电量、负载功率与预估续航时间。' },
-    downloads: { id: 'downloads', name: '下载队列', kind: 'Agent 发布', size: 'm', sizes: ['m', 'l'], addr: '192.168.1.20:8505', lan: 'http://192.168.1.20:8505/', desc: '聚合 qBittorrent 活跃下载速度与最近完成任务。' },
-    speedtest: { id: 'speedtest', name: '宽带测速', kind: 'Agent 发布', size: 's', sizes: ['s'], addr: '192.168.1.20:8506', lan: 'http://192.168.1.20:8506/', desc: '每 6 小时定时记录宽带上下行速率与延迟波动。' },
+    certs: { id: 'certs', name: '证书到期提醒', kind: 'Agent 发布', size: 's', sizes: ['s', 'm'], addr: 'certs.lan:8501', lan: 'http://certs.lan:8501/', desc: '每日巡检自用域名的 TLS 证书有效期，到期前 7 天自动推送手机提醒。' },
+    backup: { id: 'backup', name: '每日备份巡检', kind: 'Agent 发布', size: 'm', sizes: ['s', 'm'], addr: 'backup.lan:8502', lan: 'http://backup.lan:8502/', desc: '汇总凌晨 restic 增量备份日志与校验结果，失败时推送告警。' },
+    power: { id: 'power', name: '家庭用电', kind: 'Agent 发布', size: 's', sizes: ['s', 'm'], addr: 'power.lan:8503', lan: 'http://power.lan:8503/', desc: '汇总 Home Assistant 计量插座数据，按天与按月统计电费趋势。' },
+    media: { id: 'media', name: '影音库', kind: 'Agent 发布', size: 'l', sizes: ['l'], addr: 'jellyfin.lan:8096', lan: 'http://jellyfin.lan:8096/', desc: 'Jellyfin 最近添加的影片与剧集，配交互预览页，点条目继续播放。' },
+    ups: { id: 'ups', name: 'UPS 供电', kind: 'Agent 发布', size: 's', sizes: ['s'], addr: 'ups.lan:8504', lan: 'http://ups.lan:8504/', desc: '读取 NUT upsc 实时电量、负载功率与预估续航时间。' },
+    downloads: { id: 'downloads', name: '下载队列', kind: 'Agent 发布', size: 'm', sizes: ['m', 'l'], addr: 'downloads.lan:8505', lan: 'http://downloads.lan:8505/', desc: '聚合 qBittorrent 活跃下载速度与最近完成任务。' },
+    speedtest: { id: 'speedtest', name: '宽带测速', kind: 'Agent 发布', size: 's', sizes: ['s'], addr: 'speedtest.lan:8506', lan: 'http://speedtest.lan:8506/', desc: '每 6 小时定时记录宽带上下行速率与延迟波动。' },
     jellyfin: { id: 'jellyfin', name: 'Jellyfin', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8096', lan: 'http://192.168.1.20:8096/', desc: '家庭影音媒体库与跨端播放服务。' },
     immich: { id: 'immich', name: 'Immich', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:2283', lan: 'http://192.168.1.20:2283/', desc: '自托管手机相册自动备份与智能检索。' },
     qbittorrent: { id: 'qbittorrent', name: 'qBittorrent', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8080', lan: 'http://192.168.1.20:8080/', desc: '轻量 BT/PT 下载管理界面。' },
@@ -32,7 +32,9 @@
     navidrome: { id: 'navidrome', name: 'Navidrome', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:4533', lan: 'http://192.168.1.20:4533/', desc: '轻量个人音乐流媒体服务器。' },
     gitea: { id: 'gitea', name: 'Gitea', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:3001', lan: 'http://192.168.1.20:3001/', desc: '自托管轻量 Git 代码仓库与 CI。' },
     paperless: { id: 'paperless', name: 'Paperless', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8010', lan: 'http://192.168.1.20:8010/', desc: '票据与文档 OCR 自动归档与全文检索。' },
-    vaultwarden: { id: 'vaultwarden', name: 'Vaultwarden', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8222', lan: 'http://192.168.1.20:8222/', desc: '自托管密码库（Bitwarden 协议兼容）。' }
+    vaultwarden: { id: 'vaultwarden', name: 'Vaultwarden', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8222', lan: 'http://192.168.1.20:8222/', desc: '自托管密码库（Bitwarden 协议兼容）。' },
+    'uptime-kuma': { id: 'uptime-kuma', name: 'Uptime Kuma', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:3002', lan: 'http://192.168.1.20:3002/', desc: '自托管服务可用性监控与状态页。' },
+    radarr: { id: 'radarr', name: 'Radarr', kind: '发现 · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:7878', lan: 'http://192.168.1.20:7878/', desc: '电影自动追更与整理。' }
   };
 
   function esc(str) {

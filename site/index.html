@@ -119,148 +119,40 @@
 
       <div class="hs-scroll-wrap">
         <div class="hs-scroller" id="hs-scroller" data-fade-right>
-          <div class="hs-track" role="group" aria-label="Hearth 主屏示意">
-            <!-- Band 1 · 12 列 × 5 行 -->
-            <div class="board hs-band hs-band-1">
-              <!-- XL 6×4 · 官方应用「机器状态」 -->
-              <article class="tile widget w-xl hs-slot-sys" data-app="system" data-ql="system" data-size="xl" data-name="机器状态" aria-label="机器状态组件">
-                <header class="w-head">
-                  <span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span>
-                  <span class="w-title">机器状态</span>
-                  <span class="w-time">刚刚</span>
-                </header>
-                <div class="chart" aria-hidden="true"><i class="" style="height:22%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:28%"></i><i class="" style="height:24%"></i><i class="" style="height:32%"></i><i class="" style="height:38%"></i><i class="" style="height:44%"></i><i class="" style="height:52%"></i><i class="" style="height:48%"></i><i class="" style="height:40%"></i><i class="" style="height:36%"></i><i class="" style="height:30%"></i><i class="" style="height:26%"></i><i class="" style="height:34%"></i><i class="" style="height:42%"></i><i class="" style="height:50%"></i><i class="" style="height:58%"></i><i class="" style="height:46%"></i><i class="" style="height:38%"></i><i class="now" style="height:23%"></i></div>
-                <div class="metrics">
-                  <div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div>
-                  <div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> / 16 GB</i></span><span class="bar"><i style="width:36%"></i></span></div>
-                  <div class="metric"><span class="m-l">负载</span><span class="m-v">0.84</span><span class="bar"><i style="width:21%"></i></span></div>
-                  <div class="metric"><span class="m-l">磁盘</span><span class="m-v">38<i>%</i></span><span class="bar"><i style="width:38%"></i></span></div>
-                </div>
-              </article>
-
-              <!-- M 4×2 · 官方应用「容器」 -->
-              <article class="tile widget w-m hs-slot-cnt" data-app="containers" data-ql="containers" data-size="m" data-name="容器" aria-label="容器组件">
-                <header class="w-head">
-                  <span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
-                  <span class="w-title">容器</span>
-                  <span class="w-time">14 个</span>
-                </header>
-                <ul class="rows">
-                  <li><i class="dot ok"></i><span>jellyfin</span><em>运行中</em></li>
-                  <li><i class="dot ok"></i><span>immich-server</span><em>运行中</em></li>
-                  <li><i class="dot exited"></i><span>frigate</span><em>已退出</em></li>
-                </ul>
-              </article>
-
-              <!-- S 2×2 · Agent 写的小工具「证书到期提醒」 -->
-              <article class="tile w-s is-agent hs-slot-crt" data-app="certs" data-ql="certs" data-size="s" data-name="证书到期提醒" aria-label="证书到期提醒，Agent 添加的小工具">
-                <span class="s-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span>
-                  <span class="s-title">证书到期提醒</span>
-                </span>
-                <span class="m-v">23<i> 天</i></span>
-                <span class="s-foot"><i class="dot warn" aria-hidden="true"></i>1 张将到期<span class="s-more"> · 共 3 张</span></span>
-                <span class="src">Agent 添加</span>
-              </article>
-
-              <!-- M 4×2 · Agent 写的小工具「每日备份巡检」 -->
-              <article class="tile widget w-m is-agent hs-slot-bak" data-app="backup" data-ql="backup" data-size="m" data-name="每日备份巡检" aria-label="每日备份巡检，Agent 添加的小工具">
-                <header class="w-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF" aria-hidden="true"><b>备</b></span>
-                  <span class="w-title">每日备份巡检</span>
-                  <span class="src">Agent 添加</span>
-                  <span class="w-time">连续 18 天成功</span>
-                </header>
-                <ul class="rows">
-                  <li><i class="dot ok"></i><span>照片库<i class="sz"> · 3.2 GB</i></span><em>校验通过</em></li>
-                  <li><i class="dot ok"></i><span>配置库<i class="sz"> · 86 MB</i></span><em>校验通过</em></li>
-                  <li><i class="dot ok"></i><span>音乐库<i class="sz"> · 412 GB</i></span><em>无变化，跳过</em></li>
-                </ul>
-              </article>
-
-              <!-- S 2×2 · Agent 写的小工具「家庭用电」 -->
-              <article class="tile w-s is-agent hs-slot-pwr" data-app="power" data-ql="power" data-size="s" data-name="家庭用电" aria-label="家庭用电，Agent 添加的小工具">
-                <span class="s-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>电</b></span>
-                  <span class="s-title">家庭用电</span>
-                </span>
-                <span class="m-v">128<i> 度</i></span>
-                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>本月 · 较上月 -8%</span>
-                <span class="src">Agent 添加</span>
-              </article>
-
-              <!-- icon 1×1 × 12 -->
-              <span class="tile icon" data-app="jellyfin" data-size="icon" data-name="Jellyfin"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-              <span class="tile icon" data-app="immich" data-size="icon" data-name="Immich"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-              <span class="tile icon" data-app="qbittorrent" data-size="icon" data-name="qBittorrent"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
-              <span class="tile icon" data-app="home-assistant" data-size="icon" data-name="Home Assistant"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-              <span class="tile icon" data-app="nextcloud" data-size="icon" data-name="Nextcloud"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
-              <span class="tile icon" data-app="portainer" data-size="icon" data-name="Portainer"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
-              <span class="tile icon" data-app="grafana" data-size="icon" data-name="Grafana"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
-              <span class="tile icon" data-app="pi-hole" data-size="icon" data-name="Pi-hole"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
-              <span class="tile icon" data-app="tailscale" data-size="icon" data-name="Tailscale"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
-              <span class="tile icon" data-app="syncthing" data-size="icon" data-name="Syncthing"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
-              <span class="tile icon" data-app="sonarr" data-size="icon" data-name="Sonarr"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
-              <span class="tile icon" data-app="navidrome" data-size="icon" data-name="Navidrome"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
-            </div>
-
-            <!-- Band 2 · 横向延展第二带（6 列 × 5 行） -->
-            <div class="board hs-band hs-band-2">
-              <!-- M 4×2 · 通知中心 -->
-              <article class="tile widget w-m hs-slot-ntf" data-app="notify" data-ql="notify" data-size="m" data-name="通知" aria-label="通知组件">
-                <header class="w-head">
-                  <span class="builtin"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
-                  <span class="w-title">通知</span>
-                  <span class="w-time">2 条未读</span>
-                </header>
-                <ul class="rows">
-                  <li class="unread"><span class="nt">备份完成</span><em>耗时 3 分钟</em></li>
-                  <li class="unread"><span class="nt">SSL 证书到期提醒</span><em>剩余 23 天</em></li>
-                </ul>
-              </article>
-
-              <!-- S 2×2 · Agent 写的小工具「UPS 供电」 -->
-              <article class="tile w-s is-agent hs-slot-ups" data-app="ups" data-ql="ups" data-size="s" data-name="UPS 供电" aria-label="UPS 供电，Agent 添加的小工具">
-                <span class="s-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#D8F3E1;--mg-fg-l:#126133;--mg-bg-d:#133522;--mg-fg-d:#87E0A7" aria-hidden="true"><b>U</b></span>
-                  <span class="s-title">UPS 供电</span>
-                </span>
-                <span class="m-v">100<i>%</i></span>
-                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>在线 · 续航 42 分</span>
-                <span class="src">Agent 添加</span>
-              </article>
-
-              <!-- M 4×2 · Agent 写的小工具「下载队列」 -->
-              <article class="tile widget w-m is-agent hs-slot-dl" data-app="downloads" data-ql="downloads" data-size="m" data-name="下载队列" aria-label="下载队列，Agent 添加的小工具">
-                <header class="w-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#DCEAFF;--mg-fg-l:#1D4F9C;--mg-bg-d:#182B4D;--mg-fg-d:#9BC2FF" aria-hidden="true"><b>下</b></span>
-                  <span class="w-title">下载队列</span>
-                  <span class="src">Agent 添加</span>
-                  <span class="w-time">42.6 MB/s</span>
-                </header>
-                <ul class="rows">
-                  <li><i class="dot ok"></i><span>Ubuntu-24.04.iso</span><em>68%</em></li>
-                  <li><i class="dot ok"></i><span>纪录片 4K 归档</span><em>做种中</em></li>
-                  <li><i class="dot ok"></i><span>家庭相册增量包</span><em>已完成</em></li>
-                </ul>
-              </article>
-
-              <!-- S 2×2 · Agent 写的小工具「宽带测速」 -->
-              <article class="tile w-s is-agent hs-slot-net" data-app="speedtest" data-ql="speedtest" data-size="s" data-name="宽带测速" aria-label="宽带测速，Agent 添加的小工具">
-                <span class="s-head">
-                  <span class="builtin glyph" style="--mg-bg-l:#F9DFE7;--mg-fg-l:#8A264A;--mg-bg-d:#3F1A28;--mg-fg-d:#F59EB9" aria-hidden="true"><b>速</b></span>
-                  <span class="s-title">宽带测速</span>
-                </span>
-                <span class="m-v">942<i> M</i></span>
-                <span class="s-foot"><i class="dot ok" aria-hidden="true"></i>延迟 6 ms</span>
-                <span class="src">Agent 添加</span>
-              </article>
-
-              <!-- Band 2 icons -->
-              <span class="tile icon" data-app="gitea" data-size="icon" data-name="Gitea"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
-              <span class="tile icon" data-app="paperless" data-size="icon" data-name="Paperless"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span><span class="lbl">Paperless</span></span>
-              <span class="tile icon" data-app="vaultwarden" data-size="icon" data-name="Vaultwarden"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
-            </div>
+          <div class="hs-shot" id="hs-shot" role="group" aria-label="Hearth 主屏截图">
+            <img class="hs-shot-img is-light" src="assets/shots/board-light.webp" srcset="assets/shots/board-light.webp 1x, assets/shots/board-light@2x.webp 2x" width="2036" height="782" alt="Hearth 桌面主屏真实界面：机器状态与容器官方卡片、Agent 做的证书到期提醒 / 每日备份巡检 / 家庭用电等实时卡片，以及常用自托管服务图标" decoding="async" draggable="false">
+            <img class="hs-shot-img is-dark" src="assets/shots/board-dark.webp" srcset="assets/shots/board-dark.webp 1x, assets/shots/board-dark@2x.webp 2x" width="2036" height="782" alt="" aria-hidden="true" decoding="async" draggable="false">
+            <img class="hs-shot-img is-phone is-light" src="assets/shots/board-phone-light.webp" width="764" height="1576" alt="" aria-hidden="true" decoding="async" draggable="false">
+            <img class="hs-shot-img is-phone is-dark" src="assets/shots/board-phone-dark.webp" width="764" height="1576" alt="" aria-hidden="true" decoding="async" draggable="false">
+          <button type="button" class="tile hs-hot" data-app="system" data-ql="system" data-size="xl" data-name="机器状态" style="--x:1.572%;--y:2.430%;--w:35.953%;--h:61.893%" aria-label="机器状态，空格预览"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot" data-app="containers" data-ql="containers" data-size="m" data-name="容器" style="--x:38.114%;--y:2.430%;--w:23.772%;--h:30.179%" aria-label="容器，空格预览"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="certs" data-ql="certs" data-size="s" data-name="证书到期提醒" style="--x:62.475%;--y:2.430%;--w:11.591%;--h:30.179%" aria-label="证书到期提醒，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="backup" data-ql="backup" data-size="m" data-name="每日备份巡检" style="--x:38.114%;--y:34.143%;--w:23.772%;--h:30.179%" aria-label="每日备份巡检，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF" aria-hidden="true"><b>备</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="power" data-ql="power" data-size="s" data-name="家庭用电" style="--x:62.475%;--y:34.143%;--w:11.591%;--h:30.179%" aria-label="家庭用电，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>电</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="ups" data-ql="ups" data-size="s" data-name="UPS 供电" style="--x:1.572%;--y:65.857%;--w:11.591%;--h:30.179%" aria-label="UPS 供电，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#D8F3E1;--mg-fg-l:#126133;--mg-bg-d:#133522;--mg-fg-d:#87E0A7" aria-hidden="true"><b>U</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="speedtest" data-ql="speedtest" data-size="s" data-name="宽带测速" style="--x:13.752%;--y:65.857%;--w:11.591%;--h:30.179%" aria-label="宽带测速，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#F9DFE7;--mg-fg-l:#8A264A;--mg-bg-d:#3F1A28;--mg-fg-d:#F59EB9" aria-hidden="true"><b>速</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="downloads" data-ql="downloads" data-size="m" data-name="下载队列" style="--x:25.933%;--y:65.857%;--w:23.772%;--h:30.179%" aria-label="下载队列，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#DCEAFF;--mg-fg-l:#1D4F9C;--mg-bg-d:#182B4D;--mg-fg-d:#9BC2FF" aria-hidden="true"><b>下</b></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="immich" data-size="icon" data-name="Immich" style="--x:50.295%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Immich，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="qbittorrent" data-size="icon" data-name="qBittorrent" style="--x:56.385%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="qBittorrent，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="home-assistant" data-size="icon" data-name="Home Assistant" style="--x:62.475%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Home Assistant，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="nextcloud" data-size="icon" data-name="Nextcloud" style="--x:68.566%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Nextcloud，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="portainer" data-size="icon" data-name="Portainer" style="--x:50.295%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Portainer，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="grafana" data-size="icon" data-name="Grafana" style="--x:56.385%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Grafana，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="pi-hole" data-size="icon" data-name="Pi-hole" style="--x:62.475%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Pi-hole，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="tailscale" data-size="icon" data-name="Tailscale" style="--x:68.566%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Tailscale，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="media" data-ql="media" data-size="l" data-name="影音库" style="--x:74.656%;--y:2.430%;--w:23.772%;--h:61.893%" aria-label="影音库，空格预览"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="syncthing" data-size="icon" data-name="Syncthing" style="--x:74.656%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Syncthing，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="sonarr" data-size="icon" data-name="Sonarr" style="--x:80.747%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Sonarr，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="navidrome" data-size="icon" data-name="Navidrome" style="--x:86.837%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Navidrome，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="gitea" data-size="icon" data-name="Gitea" style="--x:92.927%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Gitea，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="paperless" data-size="icon" data-name="Paperless" style="--x:74.656%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Paperless，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="vaultwarden" data-size="icon" data-name="Vaultwarden" style="--x:80.747%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Vaultwarden，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="uptime-kuma" data-size="icon" data-name="Uptime Kuma" style="--x:86.837%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Uptime Kuma，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="radarr" data-size="icon" data-name="Radarr" style="--x:92.927%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Radarr，空格预览，回车打开"><span class="hs-hot-ic"><span class="logo"><img src="assets/icons/radarr.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone" data-app="system" data-ql="system" data-size="l" data-name="机器状态" style="--x:4.103%;--y:1.269%;--w:91.795%;--h:45.431%" aria-label="机器状态，空格预览"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone" data-app="containers" data-ql="containers" data-size="m" data-name="容器" style="--x:4.103%;--y:47.843%;--w:91.795%;--h:22.208%" aria-label="容器，空格预览"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone is-agent" data-app="certs" data-ql="certs" data-size="s" data-name="证书到期提醒" style="--x:4.103%;--y:71.193%;--w:44.872%;--h:22.208%" aria-label="证书到期提醒，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone is-agent" data-app="power" data-ql="power" data-size="s" data-name="家庭用电" style="--x:51.282%;--y:71.193%;--w:44.872%;--h:22.208%" aria-label="家庭用电，空格预览"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>电</b></span></span></button>
           </div>
         </div>
 
@@ -276,7 +168,7 @@
       </div>
         </div>
     <figcaption class="screen-cap">
-      <span class="cap-text">可交互主屏 · 悬停按空格预览，右键开菜单，支持横向拖拽。</span>
+      <span class="cap-text">真实截图 · 悬停按空格预览，右键开菜单，支持横向拖拽。</span>
     </figcaption>
   </figure>
 </section>
@@ -308,6 +200,14 @@
     <div><span class="feat-idx">03</span><dt>实时组件与空格预览</dt><dd>支持接入 API、CLI 或本地文件作为数据源，一句话让 Agent 给应用长出 S / M / L / XL 主屏实时卡片与空格交互预览页。</dd></div>
     <div><span class="feat-idx">04</span><dt>统一通知中心</dt><dd>一处接入（HTTP / <code>hearth notify send</code> / 兼容 Bark），有事同步推送到 Bark、PWA 与主屏通知中心，集中管免打扰、静音与去重。</dd></div>
   </dl>
+
+  <figure class="sec-shot">
+    <div class="shot-frame">
+      <img class="shot is-light" src="assets/shots/quicklook-light.webp" srcset="assets/shots/quicklook-light.webp 1x, assets/shots/quicklook-light@2x.webp 2x" width="1600" height="707" alt="选中「影音库」卡片按空格，弹出可筛选、可点击续播的交互预览页" loading="lazy" decoding="async">
+      <img class="shot is-dark" src="assets/shots/quicklook-dark.webp" srcset="assets/shots/quicklook-dark.webp 1x, assets/shots/quicklook-dark@2x.webp 2x" width="1600" height="707" alt="" aria-hidden="true" loading="lazy" decoding="async">
+    </div>
+    <figcaption>选中卡片按 <b>空格</b>：弹出可滚动、可筛选的交互预览页，点「续播」直接回到影音库继续看。</figcaption>
+  </figure>
 
   <div class="sec-grid guard">
     <div class="sec-text">
@@ -358,89 +258,31 @@
   <div class="devices">
     <figure class="device ipad">
       <div class="frame">
-        <div class="screen" data-cols="8">
-        <div class="topbar"><div class="tb-name">iPad 竖屏 · 8 列</div></div>
-        <div class="board" aria-hidden="true">
-          <span class="tile widget w-m"><header class="w-head"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span><span class="w-title">机器状态</span></header><div class="metrics"><div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div><div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> GB</i></span><span class="bar"><i style="width:36%"></i></span></div></div></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span><span class="lbl">Paperless</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="assets/shots/ipad-light.webp" width="720" height="960" alt="iPad 竖屏上的 Hearth：8 列布局，机器状态与实时卡片在上，服务图标在下" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="assets/shots/ipad-dark.webp" width="720" height="960" alt="" aria-hidden="true" loading="lazy" decoding="async">
         </div>
-      </div></div>
-      <figcaption>iPad 竖屏</figcaption>
+      </div>
+      <figcaption>iPad 竖屏 · 8 列</figcaption>
     </figure>
 
     <figure class="device iphone">
       <div class="frame">
-        <div class="screen" data-cols="4">
-        <div class="topbar"><div class="tb-name">iPhone</div></div>
-        <div class="board" aria-hidden="true">
-          <span class="tile widget w-l"><header class="w-head"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span><span class="w-title">机器状态</span></header><div class="metrics"><div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div><div class="metric"><span class="m-l">内存</span><span class="m-v">5.8<i> GB</i></span><span class="bar"><i style="width:36%"></i></span></div></div></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="assets/shots/iphone-light.webp" width="480" height="1060" alt="iPhone 竖屏上的 Hearth：4 列布局" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="assets/shots/iphone-dark.webp" width="480" height="1060" alt="" aria-hidden="true" loading="lazy" decoding="async">
         </div>
-      </div></div>
+      </div>
       <figcaption>iPhone 竖屏 · 4 列</figcaption>
     </figure>
 
-    <!-- phone-horizontal：8 列 × 4 行一屏（一张 2×2 的 S 卡与 28 个图标正好铺满），顶栏让位给侧栏 -->
     <figure class="device iphone landscape">
       <div class="frame">
-        <div class="screen screen-rail" data-cols="8">
-        <div class="rail" aria-hidden="true">
-          <div class="rail-group">
-            <img src="assets/logo.svg" alt="">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-            <span class="bell"><svg viewBox="0 0 24 24"><path d="M6 16V12a6 6 0 0 1 12 0v4l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i class="dot"></i></span>
-          </div>
-          <div class="rail-group">
-            <svg viewBox="0 0 24 24"><path d="M12 4l1.7 4.3L18 10l-4.3 1.7L12 16l-1.7-4.3L6 10l4.3-1.7z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
-            <i class="dot ok"></i>
-          </div>
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="assets/shots/iphone-landscape-light.webp" width="1000" height="462" alt="iPhone 横屏上的 Hearth：8 列 × 4 行一屏，顶栏收进左侧栏" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="assets/shots/iphone-landscape-dark.webp" width="1000" height="462" alt="" aria-hidden="true" loading="lazy" decoding="async">
         </div>
-        <div class="board" aria-hidden="true">
-          <span class="tile w-s is-agent"><span class="s-head"><span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>证</b></span><span class="s-title">证书到期提醒</span></span><span class="m-v">23<i> 天</i></span><span class="s-foot"><i class="dot warn"></i>1 张将到期</span><span class="src">Agent 添加</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/jellyfin.svg" alt=""></span><span class="lbl">Jellyfin</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/immich.svg" alt=""></span><span class="lbl">Immich</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/home-assistant.svg" alt=""></span><span class="lbl">Home Assistant</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/nextcloud.svg" alt=""></span><span class="lbl">Nextcloud</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/portainer.svg" alt=""></span><span class="lbl">Portainer</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/grafana.svg" alt=""></span><span class="lbl">Grafana</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/pi-hole.svg" alt=""></span><span class="lbl">Pi-hole</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/tailscale.svg" alt=""></span><span class="lbl">Tailscale</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/paperless-ngx.svg" alt=""></span><span class="lbl">Paperless</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/syncthing.svg" alt=""></span><span class="lbl">Syncthing</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/gitea.svg" alt=""></span><span class="lbl">Gitea</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/vaultwarden.svg" alt=""></span><span class="lbl">Vaultwarden</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/qbittorrent.svg" alt=""></span><span class="lbl">qBittorrent</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/sonarr.svg" alt=""></span><span class="lbl">Sonarr</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/navidrome.svg" alt=""></span><span class="lbl">Navidrome</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/radarr.svg" alt=""></span><span class="lbl">Radarr</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/plex.svg" alt=""></span><span class="lbl">Plex</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/uptime-kuma.svg" alt=""></span><span class="lbl">Uptime Kuma</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/traefik.svg" alt=""></span><span class="lbl">Traefik</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/adguard-home.svg" alt=""></span><span class="lbl">AdGuard</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/proxmox.svg" alt=""></span><span class="lbl">Proxmox</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/frigate.svg" alt=""></span><span class="lbl">Frigate</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/n8n.svg" alt=""></span><span class="lbl">n8n</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/audiobookshelf.svg" alt=""></span><span class="lbl">Audiobookshelf</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/freshrss.svg" alt=""></span><span class="lbl">FreshRSS</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/caddy.svg" alt=""></span><span class="lbl">Caddy</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/prometheus.svg" alt=""></span><span class="lbl">Prometheus</span></span>
-          <span class="tile icon"><span class="logo"><img src="assets/icons/bookstack.svg" alt=""></span><span class="lbl">BookStack</span></span>
-        </div>
-      </div></div>
+      </div>
       <figcaption>iPhone 横屏 · 8 列 × 4 行，顶栏让位给侧栏</figcaption>
     </figure>
   </div>
@@ -586,16 +428,24 @@ Skill 地址：https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
   <div class="ql-chart" aria-hidden="true"></div>
   <p class="ql-cap" data-ql-cap>最近 14 天 · 日均 8.9 度</p>
 </template>
-<template data-ql="notify">
+<template data-ql="media">
   <div class="ql-pills" role="group" aria-label="筛选">
-    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 3</span></button>
-    <button type="button" class="ql-pill" aria-pressed="false" data-show="unread"><span>未读 2</span></button>
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>全部 16</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="movie"><span>电影 10</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="show"><span>剧集 4</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="home"><span>家庭视频 2</span></button>
   </div>
   <ul class="ql-rows">
-    <li data-g="unread"><i class="dot ok" aria-hidden="true"></i><span>备份完成 · 照片库与配置库校验通过</span><em>3 分钟前</em></li>
-    <li data-g="unread"><i class="dot warn" aria-hidden="true"></i><span>SSL 证书到期提醒 · nas.example.com</span><em>今天 09:00</em></li>
-    <li data-g="read"><i class="dot exited" aria-hidden="true"></i><span>容器 frigate 已退出</span><em>3 小时前</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>沙丘 2 <small class="ql-sub">2024 · 电影</small></span><em>剩余 18 分钟</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>星际穿越 <small class="ql-sub">2014 · 电影</small></span><em>已看完</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>流浪地球 2 <small class="ql-sub">2023 · 电影</small></span><em>未播放</em></li>
+    <li data-g="show"><i class="dot ok" aria-hidden="true"></i><span>三体 <small class="ql-sub">2023 · 剧集</small></span><em>S1E5 · 剩余 31 分钟</em></li>
+    <li data-g="show"><i class="dot ok" aria-hidden="true"></i><span>幕府将军 <small class="ql-sub">2024 · 剧集</small></span><em>S1E3</em></li>
+    <li data-g="home"><i class="dot ok" aria-hidden="true"></i><span>小满的生日聚会 <small class="ql-sub">2026 · 家庭视频</small></span><em>12 分钟</em></li>
+    <li data-g="home"><i class="dot ok" aria-hidden="true"></i><span>周末露营 <small class="ql-sub">2026 · 家庭视频</small></span><em>48 分钟</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>F1：狂飙飞车 <small class="ql-sub">2025 · 电影</small></span><em>已看完</em></li>
   </ul>
+  <p class="ql-foot">最近添加 · 由 Agent 生成的交互预览页，点条目继续播放</p>
 </template>
 <template data-ql="ups">
   <div class="metrics">

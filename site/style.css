@@ -565,20 +565,6 @@ h1 em { font-style: normal; color: var(--accent); }
 
 /* ---------- Screen (the board canvas) ---------- */
 .screen { container-type: inline-size; background: var(--canvas); padding: var(--pad); border-radius: 18px; box-shadow: var(--shadow-lift); overflow: hidden; position: relative; }
-.topbar { height: 40px; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 0 6px; }
-.tb-name { font-size: 14px; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
-.bell { position: relative; display: block; }
-.bell .dot { position: absolute; top: -1px; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-
-.board { display: grid; grid-template-columns: repeat(var(--cols, 12), var(--cell, 52px)); grid-auto-rows: var(--cell, 52px); gap: var(--gap); grid-auto-flow: dense; }
-.screen[data-cols="4"] { --cols: 4; }
-.screen[data-cols="8"] { --cols: 8; }
-.screen[data-cols="12"] { --cols: 12; }
-/* 100cqw is the screen's content box (its padding is already out): the cells and the gaps between them fill it exactly */
-@supports (width: 1cqw) {
-  .board { --cell: calc((100cqw - var(--rail, 0px) - (var(--cols, 12) - 1) * var(--gap)) / var(--cols, 12)); }
-}
 .w-xl { grid-column: span 6; grid-row: span 4; }
 .w-l { grid-column: span 4; grid-row: span 4; }
 .w-m { grid-column: span 4; grid-row: span 2; }
@@ -688,8 +674,6 @@ h1 em { font-style: normal; color: var(--accent); }
   .s-title { font-size: 10px; }
   .tile.w-s .m-v { font-size: 15px; }
   .s-foot { font-size: 10px; }
-  .topbar { height: 28px; margin-bottom: 8px; }
-  .tb-name { font-size: 11px; }
   .tile.icon { gap: 6px; padding: 8%; }
   .tile.icon .lbl { font-size: 10px; }
   .js .tile.look::after, .js .tile.w-s.look::after { top: 9px; }
@@ -762,25 +746,9 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
 .frame { background: var(--bezel); padding: 10px; border-radius: 26px; box-shadow: var(--shadow-lift); }
 .device .screen { box-shadow: none; }
 .device.ipad { width: 360px; }
-.device.ipad .screen { --pad: 10px; --gap: 10px; }
 .device.iphone { width: 220px; }
 .device.iphone .frame { border-radius: 34px; padding: 8px; }
-.device.iphone .screen { border-radius: 26px; --pad: 9px; --gap: 9px; }
 .device.landscape { width: 440px; }
-/* iPhone 横屏（phone-horizontal）：没有顶栏，8 列 × 4 行一屏；搜索、通知等收在刘海/灵动岛一侧的竖向侧栏（EdgeRail），分上下两组 */
-.screen-rail { display: flex; gap: 9px; --rail: 39px; }
-.screen-rail .rail { flex: none; width: 30px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; color: var(--t2); }
-.screen-rail .rail-group { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.screen-rail .rail img { display: block; width: 18px; height: 18px; }
-.screen-rail .rail svg { width: 16px; height: 16px; }
-.screen-rail .rail .bell .dot { top: 0; right: 0; width: 6px; height: 6px; }
-.screen-rail .board { flex: 1; min-width: 0; }
-.screen-rail .tile.w-s { padding: 8px; gap: 4px; }
-.screen-rail .tile.w-s .s-head .builtin { display: none; }
-.screen-rail .tile.w-s .s-title { font-size: 9px; }
-.screen-rail .tile.w-s .m-v { font-size: 13px; }
-.screen-rail .tile.w-s .s-foot, .screen-rail .tile.w-s .src { display: none; }
-
 /* agent */
 .terminal { background: var(--card-2); color: var(--t1); border-radius: 12px; padding: 14px 18px; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; box-shadow: var(--shadow); }
 .terminal .ps { color: var(--t3); }
@@ -931,11 +899,6 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
   /* A phone: a command is wider than its card; it wraps rather than hides its end */
   .code pre { padding-left: 12px; padding-right: 12px; white-space: pre-wrap; overflow-wrap: break-word; }
 }
-@media (max-width: 480px) {
-  .device.landscape .screen { --pad: 10px; --gap: 8px; }
-  .screen-rail { --rail: 30px; gap: 6px; }
-  .screen-rail .rail { width: 24px; }
-}
 /* A very narrow phone: the bar keeps the word GitHub for screen readers only, the arrow shows; 44px targets all */
 @media (max-width: 374px) {
   .top-right .btn-sm { position: relative; padding: 0 12px; }
@@ -1042,54 +1005,90 @@ h3 { font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--t1); }
 .js .hs-scroller.is-dragging { cursor: grabbing; }
 .js .hs-scroller.is-dragging * { cursor: grabbing !important; }
 
-.hs-track {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  width: max-content;
-  padding: 6px 4px 26px;
-  --cell: 74px;
-}
-/* 12.7 columns fit the window: band 1 whole, the band gap, and the first 40px of band 2 peeking past the right edge. The cell never drops under 72px so cards and icons keep their text and narrower boards scroll further.
-   Set on the bands themselves: the .board rule further up defines --cell on each board and would override an inherited one */
-@supports (width: 1cqw) {
-  .hero-screen .hs-band { --cell: max(72px, calc((100cqw - 12 * var(--gap)) / 12.7)); }
-}
-.hs-band {
-  display: grid;
-  grid-template-rows: repeat(5, var(--cell));
-  grid-auto-rows: var(--cell);
-  gap: var(--gap);
+/* ---------- Hero board: the real screen shot, with hotspots over its blocks ---------- */
+/* The picture is the desktop board 16 columns wide (2036 x 782), sized so the
+   first band (12 columns) and a sliver of the next fill the window, as the
+   hand-drawn board used to; the rest scrolls. Hotspots are transparent buttons
+   laid where each block sits (percentages of the picture), so the quick look,
+   the context menu and the keyboard still work on them (demo.js). */
+.shot { display: block; }
+.shot.is-dark { display: none; }
+.hs-shot {
+  position: relative;
+  width: 127.7cqw;
   flex: none;
+  margin: 4px 0 0;
+  padding: 0 0 22px;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.hs-band-1 { grid-template-columns: repeat(12, var(--cell)); }
-.hs-band-2 { grid-template-columns: repeat(6, var(--cell)); }
-
-/* Explicit band-1 slots: 12×5 = 60 cells, zero gaps */
-.hs-band-1 .hs-slot-sys { grid-column: 1 / span 6; grid-row: 1 / span 4; }
-.hs-band-1 .hs-slot-cnt { grid-column: 7 / span 4; grid-row: 1 / span 2; }
-.hs-band-1 .hs-slot-crt { grid-column: 11 / span 2; grid-row: 1 / span 2; }
-.hs-band-1 .hs-slot-bak { grid-column: 7 / span 4; grid-row: 3 / span 2; }
-.hs-band-1 .hs-slot-pwr { grid-column: 11 / span 2; grid-row: 3 / span 2; }
-
-/* Explicit band-2 slots: 6×5 extending cleanly to the right */
-.hs-band-2 .hs-slot-ntf { grid-column: 1 / span 4; grid-row: 1 / span 2; }
-.hs-band-2 .hs-slot-ups { grid-column: 5 / span 2; grid-row: 1 / span 2; }
-.hs-band-2 .hs-slot-dl  { grid-column: 1 / span 4; grid-row: 3 / span 2; }
-.hs-band-2 .hs-slot-net { grid-column: 5 / span 2; grid-row: 3 / span 2; }
-
-/* 窄屏：主屏示意改用手机竖屏的 4 列纵向布局（产品自己的规则），隐藏第二带，只留前 8 个图标 */
+.hs-shot-img { display: block; width: 100%; height: auto; }
+.hs-shot-img.is-dark, .hs-shot-img.is-phone { display: none; }
+/* Light and dark pictures follow the site mode; a hidden one is only fetched once it is shown (loading="lazy"). */
+html[data-site-mode="dark"] .hs-shot-img.is-light:not(.is-phone),
+html[data-site-mode="dark"] .shot.is-light { display: none; }
+html[data-site-mode="dark"] .hs-shot-img.is-dark:not(.is-phone),
+html[data-site-mode="dark"] .shot.is-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-site-mode="light"]) .hs-shot-img.is-light:not(.is-phone),
+  html:not([data-site-mode="light"]) .shot.is-light { display: none; }
+  html:not([data-site-mode="light"]) .hs-shot-img.is-dark:not(.is-phone),
+  html:not([data-site-mode="light"]) .shot.is-dark { display: block; }
+}
+/* Above .tile.look and .tile.icon on purpose: the block is a bare, transparent hit area */
+.hero-screen .tile.hs-hot, .js .hero-screen .tile.hs-hot {
+  position: absolute;
+  display: block;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  border-radius: var(--r);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The block's icon, kept for the quick look's title bar and the menu, out of sight */
+.hs-hot-ic { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hero-screen .tile.hs-hot-phone, .js .hero-screen .tile.hs-hot-phone { display: none; }
+@media (hover: hover) {
+  .js .hs-hot:not(.icon):hover { outline-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+}
+/* 窄屏：改用手机竖屏 4 列的真实截图，不横向滚动，只有首屏的卡片可点 */
 @container (max-width: 640px) {
   .hero-screen .hs-scroller { overflow-x: visible; -webkit-mask-image: none; mask-image: none; cursor: default; }
-  .hero-screen .hs-track { display: block; width: auto; padding: 2px 0 4px; }
-  .hero-screen .hs-band-2, .hero-screen .hs-pos, .hero-screen .hs-scroll-cue { display: none; }
-  .hero-screen .hs-band-1 { --cols: 4; --cell: calc((100cqw - 3 * var(--gap)) / 4); grid-template-columns: repeat(4, var(--cell)); grid-template-rows: none; grid-auto-rows: var(--cell); grid-auto-flow: dense; }
-  .hero-screen .hs-band-1 > .tile { grid-column: auto; grid-row: auto; }
-  .hero-screen .hs-band-1 .w-xl { grid-column: span 4; grid-row: span 2; }
-  .hero-screen .hs-band-1 .w-m, .hero-screen .hs-band-1 .w-s { grid-column: span 2; grid-row: span 2; }
-  .hero-screen .hs-band-1 .w-xl .metrics { grid-template-columns: 1fr 1fr; }
-  .hero-screen .hs-band-1 > span.tile.icon:nth-of-type(n+9) { display: none; }
+  .hero-screen .hs-shot { width: 100%; margin-top: 0; padding-bottom: 4px; }
+  .hero-screen .hs-pos, .hero-screen .hs-scroll-cue { display: none; }
+  .hero-screen .hs-shot-img:not(.is-phone) { display: none; }
+  html[data-site-mode="dark"] .hero-screen .hs-shot-img.is-phone.is-light,
+  html:not([data-site-mode="dark"]) .hero-screen .hs-shot-img.is-phone.is-dark { display: none; }
+  html[data-site-mode="dark"] .hero-screen .hs-shot-img.is-phone.is-dark,
+  html:not([data-site-mode="dark"]) .hero-screen .hs-shot-img.is-phone.is-light { display: block; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-site-mode="light"]) .hero-screen .hs-shot-img.is-phone.is-light { display: none; }
+    html:not([data-site-mode="light"]) .hero-screen .hs-shot-img.is-phone.is-dark { display: block; }
+  }
+  .js .hero-screen .tile.hs-hot:not(.hs-hot-phone) { display: none; }
+  .js .hero-screen .tile.hs-hot-phone { display: block; }
 }
+
+/* ---------- Device frames: real screens at each device's own proportions ---------- */
+.device .screen-shot { padding: 0; aspect-ratio: 3 / 4; overflow: hidden; }
+.device.iphone .screen-shot { aspect-ratio: 382 / 844; border-radius: 26px; }
+.device.landscape .screen-shot { aspect-ratio: 844 / 390; }
+.device .screen-shot .shot { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+
+/* ---------- A real screen shot in the body of a section ---------- */
+.sec-shot { margin: 28px 0 0; }
+.sec-shot .shot-frame { overflow: hidden; border: 1px solid var(--site-line-2); border-radius: 18px; box-shadow: var(--site-shadow-lg); background: var(--canvas); }
+.sec-shot .shot { width: 100%; height: auto; }
+.sec-shot figcaption { margin-top: 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; letter-spacing: 0.02em; color: var(--site-ink-3); text-align: center; }
+.sec-shot figcaption b { color: var(--site-ink-2); }
 
 /* 160x4 horizontal position bar (web/src/home/home.css .pos) */
 .hs-pos { position: absolute; left: 50%; bottom: 2px; width: 160px; height: 18px; margin-left: -80px; cursor: pointer; touch-action: none; }
