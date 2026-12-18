@@ -66,11 +66,34 @@
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(function () { root.classList.remove('theming'); }, 240);
   }
+  /* Pictures bound to the site mode (data-light / data-dark on the <img>): only
+   * the file of the current mode is ever fetched, because a hidden lazy <img>
+   * is fetched by browsers all the same. One with .gen-still is the last frame
+   * of an animation and stands in for it under prefers-reduced-motion: reduce,
+   * where the animation itself (.gen-anim) gets no file at all. */
+  var modePics = [].slice.call(document.querySelectorAll('img[data-light][data-dark]'));
+  var motionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function syncModePics() {
+    var mode = effectiveSiteMode();
+    var still = !!(motionMQ && motionMQ.matches);
+    modePics.forEach(function (img) {
+      var isStill = img.classList.contains('gen-still');
+      var url = img.getAttribute(mode === 'dark' ? 'data-dark' : 'data-light');
+      if ((isStill && still) || (!isStill && !still)) {
+        if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+      } else if (img.hasAttribute('src')) {
+        img.removeAttribute('src');
+      }
+    });
+  }
+  if (motionMQ && motionMQ.addEventListener) motionMQ.addEventListener('change', syncModePics);
+
   function syncTheme() {
     var siteMode = effectiveSiteMode();
     root.setAttribute('data-scheme', 'ink');
     siteModeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-set-site-mode') === siteMode ? 'true' : 'false'); });
     tint();
+    syncModePics();
   }
   function setSiteMode(v) {
     crossfade();

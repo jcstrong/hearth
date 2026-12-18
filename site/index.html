@@ -220,13 +220,14 @@
       </dl>
     </div>
     <div class="sec-visual">
-      <div class="changes" role="img" aria-label="变更记录示意：三条改动可逐条撤销，一份自动快照可预览和还原">
-        <div class="ch-head">变更记录</div>
-        <div class="ch-row"><span class="ch-t">刚刚</span><span class="ch-s">Immich 改为 S 号卡片</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">2 分钟前</span><span class="ch-s">配色改为青瓷</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row"><span class="ch-t">昨天 22:14</span><span class="ch-s">移除 Nextcloud</span><button type="button" class="pill" tabindex="-1" disabled>撤销</button></div>
-        <div class="ch-row snap"><span class="ch-t">昨天 21:50</span><span class="ch-s"><i class="tag">快照</i>主屏停稳 10 分钟后自动保存</span><span class="pair"><button type="button" class="pill" tabindex="-1" disabled>预览</button><button type="button" class="pill" tabindex="-1" disabled>还原</button></span></div>
-      </div>
+      <!-- A sentence becomes a preview page: typed, sent to the Agent, checked, and there it is on the right.
+           demo.js gives each picture the file of the current site mode only (a hidden lazy <img> is still
+           fetched), and the still, the last frame, when the system asks for less motion. -->
+      <figure class="gen">
+        <img class="gen-anim" data-light="assets/shots/prompt-to-preview-light.webp" data-dark="assets/shots/prompt-to-preview-dark.webp" width="1240" height="1338" alt="动图：对 Agent 说「在 Hearth 中制作一个 Plex 预览页面，用列表展示最近添加的影片，每一项用模糊海报做背景」。Agent 读取任务单与视觉令牌、写入预览页、通过无头渲染检查，右侧随即出现 Plex 的交互预览页：「最近添加」列表，每一项以模糊海报为背景。" loading="lazy" decoding="async">
+        <img class="gen-still" data-light="assets/shots/prompt-to-preview-light-still.webp" data-dark="assets/shots/prompt-to-preview-dark-still.webp" width="1240" height="1338" alt="动图：对 Agent 说「在 Hearth 中制作一个 Plex 预览页面，用列表展示最近添加的影片，每一项用模糊海报做背景」。Agent 读取任务单与视觉令牌、写入预览页、通过无头渲染检查，右侧随即出现 Plex 的交互预览页：「最近添加」列表，每一项以模糊海报为背景。" loading="lazy" decoding="async">
+        <noscript><img src="assets/shots/prompt-to-preview-dark-still.webp" width="1240" height="1338" alt="动图：对 Agent 说「在 Hearth 中制作一个 Plex 预览页面，用列表展示最近添加的影片，每一项用模糊海报做背景」。Agent 读取任务单与视觉令牌、写入预览页、通过无头渲染检查，右侧随即出现 Plex 的交互预览页：「最近添加」列表，每一项以模糊海报为背景。" loading="lazy" decoding="async"></noscript>
+      </figure>
     </div>
   </div>
 </section>
