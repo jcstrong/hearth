@@ -170,6 +170,7 @@
 
   /* ==================== 4. Horizontal Board Scroll, Drag & Position Bar ==================== */
   var scroller = document.getElementById('hs-scroller');
+  var screenEl = scroller ? scroller.closest('.screen') : null; /* the whole board, top bar included: the wheel is the board's wherever the pointer is on it */
   var posBar = document.getElementById('hs-pos');
   var posThumb = document.getElementById('hs-pos-thumb');
   var cueLeft = document.getElementById('hs-cue-left');
@@ -208,21 +209,23 @@
     scroller.addEventListener('dragstart', function (e) { e.preventDefault(); });
     window.addEventListener('resize', updateScrollUI);
 
-    /* Horizontal wheel & Shift+wheel inside the board without trapping native trackpad momentum or normal vertical page scroll */
-    scroller.addEventListener('wheel', function (e) {
+    /* The wheel belongs to the board while the pointer is on it, top bar included: a wheel notch
+       or a vertical swipe moves the board sideways, as on the real board, instead of scrolling
+       the page past it. At either end of the board the page takes over again, so the board never
+       traps the page. Ctrl+wheel stays with the browser (zoom). */
+    screenEl.addEventListener('wheel', function (e) {
       if (e.ctrlKey) return;
       var max = scroller.scrollWidth - scroller.clientWidth;
       if (max <= 4) return;
-      if (e.deltaX !== 0) {
-        if (Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
-        var atEdge = (e.deltaX > 0 && scroller.scrollLeft >= max - 1) || (e.deltaX < 0 && scroller.scrollLeft <= 1);
-        if (atEdge) e.preventDefault();
-        return;
-      }
-      if (e.shiftKey && e.deltaY !== 0) {
-        e.preventDefault();
-        scroller.scrollLeft = clamp(scroller.scrollLeft + e.deltaY, 0, max);
-      }
+      var dx = e.deltaX, dy = e.deltaY;
+      var delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+      if (!delta) return;
+      if (e.deltaMode === 1) delta *= 16;
+      else if (e.deltaMode === 2) delta *= scroller.clientHeight;
+      var atEdge = (delta > 0 && scroller.scrollLeft >= max - 1) || (delta < 0 && scroller.scrollLeft <= 1);
+      if (atEdge) return;
+      e.preventDefault();
+      scroller.scrollLeft = clamp(scroller.scrollLeft + delta, 0, max);
     }, { passive: false });
 
     /* Mouse drag-to-scroll horizontally; touch keeps native smooth horizontal swipe */
@@ -510,10 +513,11 @@
     var t = e.target instanceof Element ? e.target.closest('.hero-screen .tile[data-app]') : null;
     if (t) {
       hoveredTile = t;
-      /* Mirror web/src/home/keyboard.ts: moving pointer onto a board tile blurs a topbar button so Space acts on the hovered card */
+      /* Mirror web/src/home/keyboard.ts: moving pointer onto a board tile blurs a topbar button
+         or a site nav link (say, the Demo link just clicked) so Space acts on the hovered card */
       if (ql.hidden && menuEl.hidden && !activePop) {
         var active = document.activeElement;
-        if (active instanceof HTMLElement && active.closest('.hs-top') !== null) active.blur();
+        if (active instanceof HTMLElement && active.closest('.hs-top, header.top') !== null) active.blur();
       }
     }
   }, { passive: true });
@@ -533,6 +537,20 @@
     }
     if (hoveredTile && hoveredTile.isConnected) return hoveredTile;
     return null;
+  }
+
+  /* Whether the pointer is on the demo (the hero screen), whatever part of it */
+  var demoScreen = document.querySelector('.hero-screen');
+  function pointerOnDemo() {
+    if (pointerX === null || pointerY === null || !demoScreen) return false;
+    var r = demoScreen.getBoundingClientRect();
+    return pointerX >= r.left && pointerX <= r.right && pointerY >= r.top && pointerY <= r.bottom;
+  }
+  var hintTimer = 0;
+  function demoHint() {
+    if (hintTimer) return;
+    hintTimer = setTimeout(function () { hintTimer = 0; }, 1600);
+    showToast('把鼠标移到一张卡片上，再按空格预览');
   }
 
   /* ==================== 6. Topbar Popovers (Bell) ==================== */
@@ -770,12 +788,6 @@
     return false;
   }
 
-  function isOutsideInteractiveControl(el) {
-    if (!(el instanceof Element)) return false;
-    if (el.closest('.hero-screen .tile[data-app]')) return false;
-    return el.closest('button, a[href], input, textarea, select, summary, [contenteditable="true"]') !== null;
-  }
-
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || e.isComposing) return;
 
@@ -819,15 +831,22 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isEditable(e.target)) return;
 
-    /* 4. Hover-to-Space quick look (works immediately on hover without prior click) */
+    /* 4. Hover-to-Space quick look (works immediately on hover without prior click).
+       With the pointer on the demo, Space is the demo's: over a tile it opens that tile's
+       preview, elsewhere on the demo the press is swallowed with a hint. It never scrolls the
+       page from inside the demo. */
     if (e.key === ' ' && !e.shiftKey) {
-      if (isOutsideInteractiveControl(e.target)) return;
       var hovered = tileAtPointer();
       var activeTile = e.target instanceof Element ? e.target.closest('.hero-screen .tile[data-app]') : null;
       var target = hovered || activeTile;
       if (target) {
         e.preventDefault();
         if (!e.repeat) openQuickLook(target);
+        return;
+      }
+      if (pointerOnDemo()) {
+        e.preventDefault();
+        if (!e.repeat) demoHint();
       }
       return;
     }

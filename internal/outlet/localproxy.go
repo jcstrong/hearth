@@ -19,6 +19,7 @@ import (
 // (Clash/Mihomo mixed, v2rayN/Xray, V2RayA, Privoxy, generic SOCKS5, Surge).
 var commonLocalProxyPorts = []int{
 	7890, 7897, 7891, 7892, 7893,
+	6152,
 	10809, 10808,
 	20171, 20172,
 	8118, 1080, 1081, 1087,

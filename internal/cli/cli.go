@@ -143,6 +143,7 @@ func openServicesWith(ctx context.Context, cfg config.Config, forServe bool) (*s
 	deps.Icons = icons.New(st, cfg.DataDir) // B8 icon pipeline; cache under {data_dir}/icons
 	deps.Sysd = sysd                        // the two diagnostics checks about the systemd user service
 	deps.Push = &outlet.WebPush{DiscoverProxies: outlet.DiscoverLocalProxies}
+	deps.DiscoverProxies = outlet.DiscoverLocalProxies
 	return service.New(deps), st, nil
 }
 

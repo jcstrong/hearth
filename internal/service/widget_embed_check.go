@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -41,7 +42,7 @@ type EmbedCheckResult struct {
 
 func (d Deps) embedCheckTimeout() time.Duration {
 	if d.EmbedCheckTimeout <= 0 {
-		return 3 * time.Second
+		return 6 * time.Second
 	}
 	return d.EmbedCheckTimeout
 }
@@ -115,17 +116,20 @@ func (d *Deps) probeEmbed(ctx context.Context, res EmbedCheckResult, ancestors [
 		res.Reason = EmbedCheckInvalidURL
 		return res
 	}
-	ctx, cancel := context.WithTimeout(ctx, d.embedCheckTimeout())
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		res.Reason = EmbedCheckInvalidURL
-		return res
+	isLAN := IsLANHost(u.Hostname(), d.isLocalHost)
+	resp, err := d.probeEmbedOnce(ctx, u, d.embedClient(isLAN))
+	if err != nil && d.canTryEmbedFallbackProxy(u, isLAN) {
+		for _, proxyRaw := range d.embedFallbackProxies(ctx) {
+			client, ok := d.embedClientWithProxy(proxyRaw)
+			if !ok {
+				continue
+			}
+			if r2, err2 := d.probeEmbedOnce(ctx, u, client); err2 == nil {
+				resp, err = r2, nil
+				break
+			}
+		}
 	}
-	// What a browser asks for when it loads a page into a frame.
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
-	req.Header.Set("User-Agent", "hearth-embed-check")
-	resp, err := d.embedClient().Do(req)
 	if err != nil {
 		res.Reason = EmbedCheckUnreachable
 		return res
@@ -148,7 +152,11 @@ func (d *Deps) probeEmbed(ctx context.Context, res EmbedCheckResult, ancestors [
 		res.FrameAncestors = &fa
 	}
 	framers := originsOf(ancestors)
-	self, _ := originOf(u)
+	finalURL := u
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL
+	}
+	self, _ := originOf(finalURL)
 	switch {
 	case xfoBlocks(resp.Header, framers, self):
 		res.Reason = EmbedCheckXFrameOptions
@@ -158,6 +166,63 @@ func (d *Deps) probeEmbed(ctx context.Context, res EmbedCheckResult, ancestors [
 		res.Reason, res.Embeddable = EmbedCheckOK, true
 	}
 	return res
+}
+
+func (d *Deps) probeEmbedOnce(ctx context.Context, u *url.URL, client *http.Client) (*http.Response, error) {
+	pctx, cancel := context.WithTimeout(ctx, d.embedCheckTimeout())
+	defer cancel()
+	req, err := http.NewRequestWithContext(pctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	// What a browser asks for when it loads a page into a frame.
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+	req.Header.Set("User-Agent", "hearth-embed-check")
+	return client.Do(req)
+}
+
+func (d *Deps) usesDefaultHTTPTransport() bool {
+	return d.HTTP == nil || d.HTTP.Transport == nil
+}
+
+func (d *Deps) canTryEmbedFallbackProxy(u *url.URL, isLAN bool) bool {
+	if !d.usesDefaultHTTPTransport() || isLAN {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if strings.HasSuffix(host, ".ts.net") {
+		return false
+	}
+	if p, err := http.ProxyFromEnvironment(&http.Request{URL: u}); err == nil && p != nil {
+		return false
+	}
+	return true
+}
+
+func (d *Deps) embedFallbackProxies(ctx context.Context) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(raw string) {
+		s := strings.TrimSpace(raw)
+		if s == "" || seen[s] {
+			return
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	if d.Store != nil {
+		if raw, ok, err := d.Store.GetSetting(ctx, settingPushProxy); err == nil && ok {
+			add(raw)
+		}
+	}
+	if d.DiscoverProxies != nil {
+		dctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+		defer cancel()
+		for _, p := range d.DiscoverProxies(dctx) {
+			add(p)
+		}
+	}
+	return out
 }
 
 // EmbedRefused is the code a preview address is refused with: the server saw
@@ -229,24 +294,85 @@ func (d *Deps) probeEmbedRefused(ctx context.Context, v string, framers []string
 
 // embedClient is the client of embed probes: the transport of the process's
 // client, so the machine's proxy settings apply, the probe's own timeout, and
-// no redirect to another origin.
-func (d *Deps) embedClient() *http.Client {
+// no redirect to another site. LAN HTTPS targets allow self-signed certificates
+// when using the default transport so self-hosted services can still be probed.
+func (d *Deps) embedClient(isLAN bool) *http.Client {
+	rt := localBypassTransport(d.HTTP)
+	if isLAN && d.usesDefaultHTTPTransport() {
+		if tr, ok := rt.(*http.Transport); ok {
+			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // LAN self-signed certs
+		}
+	}
 	return &http.Client{
 		Timeout:       d.embedCheckTimeout(),
-		Transport:     localBypassTransport(d.HTTP),
+		Transport:     rt,
 		CheckRedirect: sameOriginRedirect,
 	}
 }
 
+func (d *Deps) embedClientWithProxy(proxyRaw string) (*http.Client, bool) {
+	pu, err := url.Parse(strings.TrimSpace(proxyRaw))
+	if err != nil || pu.Host == "" {
+		return nil, false
+	}
+	switch strings.ToLower(pu.Scheme) {
+	case "http", "https", "socks5", "socks5h":
+	default:
+		return nil, false
+	}
+	var tr *http.Transport
+	if def, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr = def.Clone()
+	} else {
+		tr = &http.Transport{}
+	}
+	tr.Proxy = http.ProxyURL(pu)
+	return &http.Client{
+		Timeout:       d.embedCheckTimeout(),
+		Transport:     tr,
+		CheckRedirect: sameOriginRedirect,
+	}, true
+}
+
 // sameOriginRedirect is the redirect policy of an embed probe: follow inside
 // the origin it started from (a login page on the same host is where a browser
-// would go too), never away from it. An address that redirects elsewhere must
-// not turn the probe into a request to that elsewhere.
+// would go too), as well as standard http->https upgrades and apex<->www
+// canonicalization on the same site, never away to an unrelated host.
 func sameOriginRedirect(req *http.Request, via []*http.Request) error {
-	if len(via) >= maxEmbedRedirects || !sameOrigin(via[0].URL, req.URL) {
+	if len(via) >= maxEmbedRedirects || (!sameOrigin(via[0].URL, req.URL) && !sameHostStandardRedirect(via[0].URL, req.URL)) {
 		return http.ErrUseLastResponse
 	}
 	return nil
+}
+
+// sameHostStandardRedirect reports whether b is a standard-port HTTP->HTTPS
+// upgrade or apex<->www canonical redirect of a on the same site.
+func sameHostStandardRedirect(a, b *url.URL) bool {
+	ao, okA := originOf(a)
+	bo, okB := originOf(b)
+	if !okA || !okB {
+		return false
+	}
+	if ao.port != defaultPort(ao.scheme) || bo.port != defaultPort(bo.scheme) {
+		return false
+	}
+	if ao.scheme != bo.scheme && !(ao.scheme == "http" && bo.scheme == "https") {
+		return false
+	}
+	return sameHostOrWWW(ao.host, bo.host)
+}
+
+func sameHostOrWWW(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if strings.Contains(a, ".") && "www."+a == b {
+		return true
+	}
+	if strings.Contains(b, ".") && a == "www."+b {
+		return true
+	}
+	return false
 }
 
 // xfoBlocks reads X-Frame-Options: DENY never may be framed, SAMEORIGIN only by

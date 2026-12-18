@@ -228,3 +228,60 @@ func TestSetMetaPreviewAskedFromThePageThatShowsIt(t *testing.T) {
 		t.Fatalf("asked from the listed page: status %q, err %v; want applied", res.Status, err)
 	}
 }
+
+// When direct connection to a public site fails (e.g. a daemon without
+// HTTPS_PROXY) and a fallback proxy reaches it, the embed check follows
+// apex<->www canonical redirects and still refuses an unembeddable page.
+func TestSetMetaRefusesPublicPreviewViaFallbackProxy(t *testing.T) {
+	for _, k := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy"} {
+		t.Setenv(k, "")
+	}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Host {
+		case "www.linux-do.invalid":
+			w.Header().Set("Location", "http://linux-do.invalid/")
+			w.WriteHeader(http.StatusMovedPermanently)
+		case "linux-do.invalid":
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+			_, _ = io.WriteString(w, "<!doctype html><title>linux.do</title>")
+		default:
+			http.Error(w, "unexpected host "+r.Host, http.StatusBadGateway)
+		}
+	}))
+	t.Cleanup(proxy.Close)
+
+	svc, _ := newEmbedTestSvc(t)
+	svc.UI.d.DiscoverProxies = func(context.Context) []string { return []string{proxy.URL} }
+	ctx := context.Background()
+	app, err := svc.Apps.AddLink(ctx, ActorUser, NewLinkApp{Name: "LinuxDo", URL: "http://linux-do.invalid/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{"http://linux-do.invalid/", "http://www.linux-do.invalid/"} {
+		u := raw
+		if _, err := svc.UI.SetMeta(ctx, ActorUser, app.ID, AppMetaPatch{PreviewURL: &u}, false); errCode(err) != EmbedRefused {
+			t.Errorf("%s: code = %s (err=%v), want %s", raw, errCode(err), err, EmbedRefused)
+		}
+	}
+}
+
+// A LAN HTTPS service with a self-signed certificate is still probed and
+// refused when it sends X-Frame-Options: SAMEORIGIN.
+func TestSetMetaRefusesSelfSignedLANPreview(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		_, _ = io.WriteString(w, "<!doctype html><title>pve</title>")
+	}))
+	t.Cleanup(srv.Close)
+
+	svc, _ := newEmbedTestSvc(t)
+	ctx := context.Background()
+	app, err := svc.Apps.AddLink(ctx, ActorUser, NewLinkApp{Name: "PVE", URL: "http://127.0.0.1:8006/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := srv.URL + "/"
+	if _, err := svc.UI.SetMeta(ctx, ActorUser, app.ID, AppMetaPatch{PreviewURL: &u}, false); errCode(err) != EmbedRefused {
+		t.Fatalf("self-signed LAN TLS: code = %s (err=%v), want %s", errCode(err), err, EmbedRefused)
+	}
+}

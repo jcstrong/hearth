@@ -194,6 +194,120 @@ func TestQuickAddLinkRemoteClassificationAndFallback(t *testing.T) {
 	}
 }
 
+func TestQuickAddLinkExtractsIconFrom403ChallengePage(t *testing.T) {
+	const svgDataURI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4Ij48Y2lyY2xlIGN4PSI2NCIgY3k9IjY0IiByPSI1MCIvPjwvc3ZnPg=="
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<html><head><title>Just a moment...</title><link rel="icon" href="` + svgDataURI + `"/></head><body>challenge</body></html>`))
+	})
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	tsURL, _ := url.Parse(ts.URL)
+
+	origFn := quickLinkHTTPClientFn
+	t.Cleanup(func() { quickLinkHTTPClientFn = origFn })
+	quickLinkHTTPClientFn = func(_ bool) *http.Client {
+		return &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				cloned := req.Clone(req.Context())
+				cloned.URL.Scheme = tsURL.Scheme
+				cloned.URL.Host = tsURL.Host
+				resp, err := ts.Client().Transport.RoundTrip(cloned)
+				if err == nil && resp != nil {
+					resp.Request = req
+				}
+				return resp, err
+			}),
+		}
+	}
+
+	svc, st := newV1Svc(t)
+	ctx := context.Background()
+	app, err := svc.Apps.QuickAddLink(ctx, ActorUser, QuickLinkRequest{URL: "https://linux.do/"}, nil)
+	if err != nil {
+		t.Fatalf("QuickAddLink 403 challenge: %v", err)
+	}
+	if app.Name == "Just a moment..." || app.Name == "" {
+		t.Errorf("Name = %q, must ignore 403 challenge title", app.Name)
+	}
+	rawDef, err := st.Reads().AppIconDefAny(ctx, app.ID)
+	if err != nil {
+		t.Fatalf("AppIconDefAny: %v", err)
+	}
+	var def IconDef
+	if err := json.Unmarshal([]byte(rawDef), &def); err != nil {
+		t.Fatalf("unmarshal icon def %q: %v", rawDef, err)
+	}
+	if def.Src != svgDataURI {
+		t.Errorf("icon.src = %q, want embedded SVG data URI", def.Src)
+	}
+}
+
+func TestQuickAddLinkFallsBackToPublicFaviconService(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<html><head><title>Just a moment...</title></head></html>`))
+	})
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/public-favicon.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(testPNG)
+	})
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	tsURL, _ := url.Parse(ts.URL)
+
+	origClient := quickLinkHTTPClientFn
+	origPub := quickLinkPublicFaviconsFn
+	t.Cleanup(func() {
+		quickLinkHTTPClientFn = origClient
+		quickLinkPublicFaviconsFn = origPub
+	})
+	quickLinkHTTPClientFn = func(_ bool) *http.Client {
+		return &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				cloned := req.Clone(req.Context())
+				cloned.URL.Scheme = tsURL.Scheme
+				cloned.URL.Host = tsURL.Host
+				resp, err := ts.Client().Transport.RoundTrip(cloned)
+				if err == nil && resp != nil {
+					resp.Request = req
+				}
+				return resp, err
+			}),
+		}
+	}
+	wantFallback := "https://favicons.cdn.example/public-favicon.png"
+	quickLinkPublicFaviconsFn = func(host string) []string {
+		if host != "cf-site.do" {
+			t.Errorf("public favicon host = %q, want cf-site.do", host)
+		}
+		return []string{wantFallback}
+	}
+
+	svc, st := newV1Svc(t)
+	ctx := context.Background()
+	app, err := svc.Apps.QuickAddLink(ctx, ActorUser, QuickLinkRequest{URL: "https://cf-site.do/"}, nil)
+	if err != nil {
+		t.Fatalf("QuickAddLink public fallback: %v", err)
+	}
+	rawDef, err := st.Reads().AppIconDefAny(ctx, app.ID)
+	if err != nil {
+		t.Fatalf("AppIconDefAny: %v", err)
+	}
+	if !strings.Contains(rawDef, wantFallback) {
+		t.Errorf("icon def = %q, want %q", rawDef, wantFallback)
+	}
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

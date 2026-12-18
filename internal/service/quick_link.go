@@ -50,8 +50,17 @@ var (
 	qlSpaceRe = regexp.MustCompile(`\s+`)
 
 	// Overridable in tests so unit tests never rely on external network access.
-	quickLinkHTTPClientFn = defaultQuickLinkHTTPClient
+	quickLinkHTTPClientFn     = defaultQuickLinkHTTPClient
+	quickLinkPublicFaviconsFn = defaultQuickLinkPublicFavicons
 )
+
+func defaultQuickLinkPublicFavicons(host string) []string {
+	q := url.QueryEscape(host)
+	return []string{
+		"https://www.google.com/s2/favicons?domain=" + q + "&sz=128",
+		"https://icons.duckduckgo.com/ip3/" + q + ".ico",
+	}
+}
 
 func defaultQuickLinkHTTPClient(insecureTLS bool) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
@@ -206,13 +215,20 @@ func probeLinkMetadata(ctx context.Context, rawURL string, isLAN bool) quickLink
 		metaName string
 	)
 
-	if body, final, ok := qlFetchText(pctx, client, rawURL, quickLinkPageTimeout, quickLinkMaxHTMLBytes); ok {
+	if body, final, status, ok := qlFetchPage(pctx, client, rawURL, quickLinkPageTimeout, quickLinkMaxHTMLBytes); ok {
 		pageHTML = body
 		if final != "" {
 			finalURL = final
 		}
-		metaName = extractPageName(pageHTML, isSubpage)
-		iconCand, manifest = extractLinkIcons(pageHTML, finalURL)
+		if status >= 200 && status < 300 {
+			metaName = extractPageName(pageHTML, isSubpage)
+			iconCand, manifest = extractLinkIcons(pageHTML, finalURL)
+		} else {
+			// 401/403 pages (login walls, Cloudflare challenges) often have
+			// generic titles ("Just a moment..."), so ignore the title, but
+			// still salvage any <link rel="icon"> they embed (e.g. linux.do).
+			iconCand, _ = extractLinkIcons(pageHTML, finalURL)
+		}
 	}
 
 	if manifest != "" && (metaName == "" || !hasGoodIconCandidate(iconCand)) {
@@ -243,8 +259,30 @@ func probeLinkMetadata(ctx context.Context, rawURL string, isLAN bool) quickLink
 			icon = "lib:" + slug
 		}
 	}
+	if icon == "" && !isLAN && parsed != nil {
+		if host := publicFaviconHost(parsed.Hostname()); host != "" {
+			var fallback []quickIconCand
+			for i, u := range quickLinkPublicFaviconsFn(host) {
+				fallback = append(fallback, quickIconCand{url: u, area: -10 - i})
+			}
+			icon = pickWorkingIcon(pctx, client, fallback, false)
+		}
+	}
 
 	return quickLinkMeta{Name: name, Icon: icon}
+}
+
+func publicFaviconHost(raw string) string {
+	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if h == "" || !strings.Contains(h, ".") || net.ParseIP(h) != nil {
+		return ""
+	}
+	for _, suf := range []string{".ts.net", ".invalid", ".test", ".example", ".localhost"} {
+		if strings.HasSuffix(h, suf) {
+			return ""
+		}
+	}
+	return h
 }
 
 func hasGoodIconCandidate(cands []quickIconCand) bool {
@@ -310,32 +348,43 @@ func matchIconLibForLink(name, rawURL string) string {
 	return ""
 }
 
-func qlFetchText(ctx context.Context, client *http.Client, rawURL string, timeout time.Duration, limit int64) (string, string, bool) {
+func qlFetchPage(ctx context.Context, client *http.Client, rawURL string, timeout time.Duration, limit int64) (string, string, int, bool) {
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return "", "", false
+		return "", "", 0, false
 	}
 	req.Header.Set("User-Agent", quickLinkUA)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", "", false
+		return "", "", 0, false
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", "", false
+	okStatus := (resp.StatusCode >= 200 && resp.StatusCode < 300) ||
+		resp.StatusCode == http.StatusUnauthorized ||
+		resp.StatusCode == http.StatusForbidden
+	if !okStatus {
+		return "", "", resp.StatusCode, false
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil || len(b) == 0 {
-		return "", "", false
+		return "", "", resp.StatusCode, false
 	}
 	final := rawURL
 	if resp.Request != nil && resp.Request.URL != nil {
 		final = resp.Request.URL.String()
 	}
-	return string(b), final, true
+	return string(b), final, resp.StatusCode, true
+}
+
+func qlFetchText(ctx context.Context, client *http.Client, rawURL string, timeout time.Duration, limit int64) (string, string, bool) {
+	body, final, status, ok := qlFetchPage(ctx, client, rawURL, timeout, limit)
+	if !ok || status < 200 || status >= 300 {
+		return "", "", false
+	}
+	return body, final, true
 }
 
 func qlFetchImage(ctx context.Context, client *http.Client, rawURL string, timeout time.Duration) ([]byte, string, bool) {

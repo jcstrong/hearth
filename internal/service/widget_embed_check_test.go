@@ -374,6 +374,37 @@ func TestSameOrigin(t *testing.T) {
 	}
 }
 
+func TestSameHostStandardRedirect(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"http://linux.do/", "https://linux.do/", true},
+		{"http://linux.do:80/t/1", "https://linux.do:443/t/1", true},
+		{"https://www.linux.do/", "https://linux.do/", true},
+		{"https://linux.do/", "https://www.linux.do/", true},
+		{"http://www.linux.do/", "https://linux.do/", true},
+		{"https://linux.do/", "http://linux.do/", false},
+		{"http://127.0.0.1:8080/", "http://127.0.0.1:9090/", false},
+		{"http://linux.do:8080/", "https://linux.do/", false},
+		{"https://linux.do/", "https://elsewhere.example/", false},
+		{"http://localhost/", "http://www.localhost/", false},
+	}
+	for _, tc := range cases {
+		a, err := url.Parse(tc.a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := url.Parse(tc.b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := sameHostStandardRedirect(a, b); got != tc.want {
+			t.Errorf("sameHostStandardRedirect(%s, %s) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
 func TestEmbedCheckAllowsBuiltinOwnPage(t *testing.T) {
 	svc, _ := newEmbedTestSvc(t)
 	if err := svc.Apps.EnsureBuiltinApps(bg); err != nil {

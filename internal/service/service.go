@@ -59,8 +59,12 @@ type Deps struct {
 	// Zero means 500ms.
 	RetryDelay time.Duration
 	// EmbedCheckTimeout is how long the server-side embed check waits for the
-	// target's response headers. Zero means 3s.
+	// target's response headers. Zero means 6s.
 	EmbedCheckTimeout time.Duration
+	// DiscoverProxies, when set, finds local proxy URLs for outbound probes
+	// (such as embed checks on public URLs) when direct connection fails and
+	// no explicit proxy is configured in the environment.
+	DiscoverProxies func(context.Context) []string
 	// PortPool is the inclusive range used when the local port is taken on the
 	// tailnet side. Zero value means 8443–8499.
 	PortPool [2]int
