@@ -159,4 +159,4 @@ Agent 写完会自动发布到 Hearth 并维护应用档案：源码路径、分
 - 安全问题请不要公开提 Issue，按 [`SECURITY.md`](SECURITY.md) 通过 GitHub Security Advisories 私下报告。
 - 内置应用图标来自 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）。
 - Hearth 基于 [Apache-2.0](LICENSE) 许可证开源。
-
+- Hearth 认可并参与 [LINUX DO](https://linux.do) 社区。
