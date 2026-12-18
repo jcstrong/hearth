@@ -925,9 +925,12 @@ h2 { font-size: clamp(24px, 1.3vw + 18px, 34px); line-height: 1.25; font-weight:
 .hero-meta span + span::before { content: "·"; opacity: 0.55; }
 h3 { font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--t1); }
 
-/* a second beat inside one section */
+/* a second beat inside one section; the guard list is the narrower column, the animation beside it the wider */
 .sub-head { margin-top: 72px; max-width: 760px; }
-.sec-grid.guard { margin-top: 72px; align-items: start; }
+.sec-grid.guard { margin-top: 72px; align-items: start; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+@media (max-width: 900px) {
+  .sec-grid.guard { grid-template-columns: minmax(0, 1fr); }
+}
 
 .guard-list { margin-top: 20px; border-top: 1px solid var(--line); }
 .guard-list > div { padding: 16px 0; border-bottom: 1px solid var(--line); }
@@ -1079,13 +1082,6 @@ html[data-site-mode="dark"] .shot.is-dark { display: block; }
 .device.iphone .screen-shot { aspect-ratio: 382 / 844; border-radius: 26px; }
 .device.landscape .screen-shot { aspect-ratio: 844 / 390; }
 .device .screen-shot .shot { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
-
-/* ---------- A real screen shot in the body of a section ---------- */
-.sec-shot { margin: 28px 0 0; }
-.sec-shot .shot-frame { overflow: hidden; border: 1px solid var(--site-line-2); border-radius: 18px; box-shadow: var(--site-shadow-lg); background: var(--canvas); }
-.sec-shot .shot { width: 100%; height: auto; }
-.sec-shot figcaption { margin-top: 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; letter-spacing: 0.02em; color: var(--site-ink-3); text-align: center; }
-.sec-shot figcaption b { color: var(--site-ink-2); }
 
 /* 160x4 horizontal position bar (web/src/home/home.css .pos) */
 .hs-pos { position: absolute; left: 50%; bottom: 2px; width: 160px; height: 18px; margin-left: -80px; cursor: pointer; touch-action: none; }
