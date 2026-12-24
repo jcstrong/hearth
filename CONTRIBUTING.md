@@ -1,61 +1,63 @@
-# 参与贡献（Contributing to Hearth）
+<p><b>English</b> · <a href="CONTRIBUTING.zh-CN.md">简体中文</a></p>
 
-感谢你对 Hearth 的关注！项目目前处于早期阶段，欢迎提交 Issue 讨论想法、反馈问题，或直接提交 Pull Request。
+# Contributing to Hearth
 
-## 开发环境要求
+Thank you for your interest in Hearth! The project is in an early stage—feel free to open an Issue to discuss ideas, report bugs, or submit a Pull Request.
 
-- **Go** `1.27+`（纯 Go，无需 CGO）
-- **Node.js** `24+`（仅用于构建与校验 `web/` 前端）
+## Prerequisites
 
-## 本地开发与校验
+- **Go** `1.27+` (pure Go, no CGO required)
+- **Node.js** `24+` (only required to build and check the `web/` frontend)
+
+## Local Development & Verification
 
 ```bash
-# 1. 安装前端依赖并构建（产物内嵌进 Go 二进制）
+# 1. Install frontend dependencies and build (embedded into the Go binary)
 make web
 
-# 2. 本地编译并启动（使用临时数据目录，默认监听 127.0.0.1:7700）
+# 2. Build and run locally (uses a temporary data dir, listens on 127.0.0.1:7700)
 make run
 
-# 3. 运行 Go 测试
+# 3. Run Go tests
 make build && make test
 
-# 4. 运行前端静态检查、类型检查、lint、构建与测试打包
+# 4. Run frontend static checks, type-checking, lint, build, and test bundle
 make check-web
 
-# 5. 运行前端单元测试
+# 5. Run frontend unit tests
 node --test bin/tests/web.test.mjs
 ```
 
-如果只需要调试前端界面且没有启动后端，可以使用 Vite mock 模式：
+If you only need to work on the frontend UI without running the backend, use Vite mock mode:
 
 ```bash
 cd web && npm run dev:mock
 ```
 
-## 持续集成与发版
+## CI & Releases
 
-推送到 GitHub 后，CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）会在 Linux 上自动运行前端静态检查（`make check-web`）、前端测试与 Go 测试，另加 `gofmt`、`make vet`、`install.sh` 的语法检查与 dry run、linux/arm64 交叉编译；`main` 的每次推送和每个 Pull Request 都会运行。
+When pushed to GitHub, CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `make check-web`, frontend tests, and Go tests on Linux, along with `gofmt`, `make vet`, `install.sh` syntax/dry-run checks, and `linux/arm64` cross-compilation on every push to `main` and every Pull Request.
 
-发版只需推送一个版本 tag（`v` 加三段版本号，如 `v0.1.0`）：
+To cut a release, push a version tag (`v` followed by semver, e.g., `v0.1.0`):
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) 会先跑完整 CI，再执行 `make dist`，把 `hearth-linux-amd64.tar.gz`、`hearth-linux-arm64.tar.gz` 及各自的 `.sha256` 作为附件创建 GitHub Release（tag 名含 `-rc`、`-beta` 或 `-alpha` 时标记为 Pre-release）。发布后可在 Release 页面补充说明。
+[`.github/workflows/release.yml`](.github/workflows/release.yml) runs the full CI suite first, then `make dist`, creating a GitHub Release with `hearth-linux-amd64.tar.gz`, `hearth-linux-arm64.tar.gz`, and their `.sha256` checksums attached (tags containing `-rc`, `-beta`, or `-alpha` are marked as Pre-release).
 
-## 官网发布
+## Publishing the Website
 
-`site/` 是官网落地页。[`.github/workflows/site.yml`](.github/workflows/site.yml) 在它、`scripts/install.sh`、`scripts/site-snapshot.sh`、`scripts/site-check.sh` 或 `skills/hearth/SKILL.md` 变动时，以及每次 Release 发布后，把同一份快照发到两处：Cloudflare Pages（`https://gethearth.pages.dev`）与 GitHub Pages（`https://jcstrong.github.io/hearth/`）。快照由 `scripts/site-snapshot.sh` 生成，含落地页、`install.sh`、`skill.md` 与最新正式版的安装包（放入前先核对各自的 `.sha256`）；每次发布后 `scripts/site-check.sh` 会逐项比对线上内容与快照，任何一项不符都让这次运行为红。README 里的 Skill 链接与 `install.sh` 的下载地址都指向这两处，所以首次启用前需要在仓库里配置一次：
+`site/` holds the official landing page and online docs. [`.github/workflows/site.yml`](.github/workflows/site.yml) deploys the same snapshot to both Cloudflare Pages (`https://gethearth.pages.dev`) and GitHub Pages (`https://jcstrong.github.io/hearth/`) whenever `site/`, `scripts/install.sh`, `scripts/site-snapshot.sh`, `scripts/site-check.sh`, or `skills/hearth/SKILL.md` changes, and on every Release. The snapshot is built by `scripts/site-snapshot.sh` (including the landing pages, `install.sh`, `skill.md`, and the latest release archives verified against their `.sha256`), and `scripts/site-check.sh` verifies the live deployment afterwards. Before enabling it for the first time on a fork:
 
-1. Settings → Secrets and variables → Actions 添加 `CLOUDFLARE_API_TOKEN`（Cloudflare 的 Account API tokens → Create Token → Custom Token，权限选 Account / Cloudflare Pages / Edit）与 `CLOUDFLARE_ACCOUNT_ID`。
-2. Settings → Pages 的 Build and deployment → Source 选 GitHub Actions。
+1. Under **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN` (Cloudflare Account API token with `Account / Cloudflare Pages / Edit`) and `CLOUDFLARE_ACCOUNT_ID`.
+2. Under **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**.
 
-在本地预览快照：`sh scripts/site-snapshot.sh /tmp/hearth-site && cd /tmp/hearth-site && npx wrangler pages dev .`。
+To preview the snapshot locally: `sh scripts/site-snapshot.sh /tmp/hearth-site && cd /tmp/hearth-site && npx wrangler pages dev .`.
 
-## 提交规范建议
+## Pull Request Guidelines
 
-- 提交 PR 前请确保 `make test`、`make check-web` 与 `node --test bin/tests/web.test.mjs` 全部通过。
-- 涉及接口、视觉规范、Agent 提示词或路线图变更时，请同步更新 `docs/` 与 `skills/hearth/SKILL.md` 下对应文档。
-- 请勿在测试数据、文档或截图中包含真实内网 IP、域名、个人设备名或密钥信息。
+- Before submitting a PR, make sure `make test`, `make check-web`, and `node --test bin/tests/web.test.mjs` all pass.
+- When changing APIs, visual specs, Agent prompts, or the roadmap, update the corresponding files under `docs/` and `skills/hearth/SKILL*.md`.
+- Never include real private/public IPs, personal domains, device names, or secrets in test fixtures, docs, or screenshots.

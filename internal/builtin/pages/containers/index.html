@@ -485,18 +485,160 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     return out;
   }
 
+  /* ---------- i18n ---------- */
+  const LOCALE_CACHE_KEY = 'hearth.locale.v1';
+  function normLangTag(tag) {
+    const s = String(tag || '').trim().replace(/_/g, '-').toLowerCase();
+    if (!s || s === '*') return '';
+    if (s === 'zh' || s.startsWith('zh-')) return 'zh-CN';
+    if (s === 'en' || s.startsWith('en-')) return 'en';
+    return '';
+  }
+  function resolveLang(setting) {
+    if (setting && setting !== 'auto') {
+      const n = normLangTag(setting);
+      if (n) return n;
+    }
+    const langs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (const l of langs) {
+      const n = normLangTag(l);
+      if (n) return n;
+    }
+    return 'en';
+  }
+  let LANG = (() => {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q) { const n = normLangTag(q); return n || 'en'; }
+    } catch (_) {}
+    try {
+      const raw = localStorage.getItem(LOCALE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.resolved === 'string') { const n = normLangTag(parsed.resolved); if (n) return n; }
+        if (parsed && typeof parsed.setting === 'string') return resolveLang(parsed.setting);
+      }
+    } catch (_) {}
+    return resolveLang('auto');
+  })();
+  const I18N = {
+    'zh-CN': {
+      title: '容器', pageTitle: '容器 · Hearth',
+      missingS: '装好 Docker 之后会自动列出容器。',
+      deniedS: '要把 Hearth 的用户加进 docker 组。',
+      downS: 'Docker 启动之后会自动列出容器。',
+      anyS: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。',
+      states: {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'},
+      unknown: '未知',
+      secAgo: s => `${s} 秒前`, minAgo: m => `${m} 分钟前`, hrAgo: h => `${h} 小时前`,
+      now: '当前',
+      resumeSampling: '恢复实时采样', pauseSampling: '暂停实时采样', resume: '恢复', pause: '暂停',
+      backHome: '返回 Hearth 主屏', readOnly: '只读',
+      switcherLabel: '官方应用切换', sysApp: '机器状态',
+      refreshNow: '立即刷新快照', loading: '加载中…',
+      kpiFilterAria: '容器状态筛选', memTrend: '运行内存趋势', sampling: '采样中', memTotal: '运行内存合计',
+      allCons: '全部容器', stageSubDefault: '异常优先 · 点击查看右侧详情',
+      searchPh: '筛选容器名或镜像…', searchAria: '筛选容器', clearSearch: '清除搜索', resetFilter: '重置筛选',
+      viewGrid: '卡片', viewList: '列表', viewSwitchAria: '视图切换',
+      drawerAria: '容器详情',
+      memDist: '内存分布', waitNext: '等待下一帧', noData: '暂无数据',
+      secondFrame: '曲线从第二帧开始', noMemData: '暂无内存数据',
+      lastFrames: n => `最近 ${n} 帧 · 5s`,
+      copy: '复制', copied: '已复制', closePanel: '关闭详情面板',
+      curMem: '当前内存', noMemRead: '无内存读数', memLimit: '内存上限', memShare: '占运行总内存',
+      usedPct: p => `已用 ${p}%`, limitPrefix: v => `上限 ${v}`, noLimitSet: '未设置内存上限',
+      conMemTrend: '容器内存趋势',
+      propName: '容器名称', propId: '容器 ID', propImg: '镜像与标签', propRunState: '运行状态',
+      propDockerState: 'Docker 状态', propLimit: '内存上限', unlimited: '未限制',
+      basicProps: '基础属性（只读）', memReadNote: w => `内存读取说明：${w}`,
+      roNote: 'Hearth 容器视图保持纯只读，不包含启停、重启或配置变更操作；按 Esc 键可关闭本面板。',
+      notRunningNoChart: '容器未运行，无实时内存曲线', wait2FramesChart: '采满 2 帧（约 5 秒）后绘制该容器内存趋势',
+      allConsCount: n => `全部容器 · ${n}`, filteredCount: (a, b) => `筛选结果 · ${a} / ${b}`,
+      stageSub: '异常优先 · 点击任意实例展开右侧详情',
+      emptyDocker: 'Docker 在运行，里面还没有任何容器。', showAll: '显示全部容器',
+      emptyFilter: '没有匹配当前筛选条件的容器。',
+      colNameImg: '容器名称与镜像', colState: '状态', colDockerState: 'Docker 状态', colMem: '内存占用', colInspect: '检视',
+      detailGo: '详情 ›', sharePct: p => `占 ${p}%`,
+      prevPage: '上一页', nextPage: '下一页',
+      footMiss: (n, w) => `${n} 个运行容器读不到内存${w ? '：' + w : ''} · 只读模式，每 5 秒刷新`,
+      footOk: '只读模式：无启停或重启操作 · 点击任意容器可检视详情与内存曲线 · 每 5 秒刷新',
+      msgLinuxT: '读不到容器列表', msgLinuxD: 'Hearth 需要在 Linux 主机上运行；容器列表与内存从 Docker 与 cgroup v2 读取。', msgRetry5: '每 5 秒自动重试',
+      msgRetryT: '暂时读不到容器列表', msgRetryD: '还没有拿到过数据。通常是服务刚启动或网络不通。',
+      msgFailD: 'Docker 没有给出容器清单。',
+      msgNoDockerT: '未配置 Docker', msgCheck5: '每 5 秒自动检查',
+      staleWarn: a => `已过期 ${a} · 重试中`, unconfigured: '未配置', readFailed: '读取失败',
+      pausedAt: c => `已暂停 · ${c}`, lastAt: c => `上次 ${c}`,
+      kpiAllCap: '当前托管实例', kpiRunning: '运行中', kpiOnlinePct: p => `在线占比 ${p}%`,
+      kpiRestarting: '重启中', kpiRsWarn: '需关注状态波动', kpiRsOk: '当前无重启实例',
+      kpiStopped: '已停止', kpiStopCap: '退出或已暂停', kpiFiltered: '已筛选',
+      memNoReadAll: '运行容器均读不到内存', memReadCount: n => `docker stats · ${n} 个有读数`,
+    },
+    en: {
+      title: 'Containers', pageTitle: 'Containers · Hearth',
+      missingS: 'Containers will appear automatically once Docker is installed.',
+      deniedS: 'Add the Hearth user to the docker group.',
+      downS: 'Containers will appear once Docker starts.',
+      anyS: 'Containers will appear once Docker is running and readable by Hearth.',
+      states: {running: 'Running', paused: 'Paused', restarting: 'Restarting', exited: 'Exited', created: 'Created', removing: 'Removing', dead: 'Dead'},
+      unknown: 'Unknown',
+      secAgo: s => `${s}s ago`, minAgo: m => `${m}m ago`, hrAgo: h => `${h}h ago`,
+      now: 'Now',
+      resumeSampling: 'Resume live sampling', pauseSampling: 'Pause live sampling', resume: 'Resume', pause: 'Pause',
+      backHome: 'Back to Hearth', readOnly: 'Read-only',
+      switcherLabel: 'Official apps', sysApp: 'System',
+      refreshNow: 'Refresh now', loading: 'Loading…',
+      kpiFilterAria: 'Filter containers by state', memTrend: 'Memory Trend', sampling: 'Sampling', memTotal: 'Total Memory',
+      allCons: 'All Containers', stageSubDefault: 'Issues first · Click any container for details',
+      searchPh: 'Filter by name or image…', searchAria: 'Filter containers', clearSearch: 'Clear search', resetFilter: 'Reset',
+      viewGrid: 'Grid', viewList: 'List', viewSwitchAria: 'View mode',
+      drawerAria: 'Container details',
+      memDist: 'Memory Distribution', waitNext: 'Waiting for next frame', noData: 'No data',
+      secondFrame: 'Chart starts on 2nd frame', noMemData: 'No memory data',
+      lastFrames: n => `Last ${n} frames · 5s`,
+      copy: 'Copy', copied: 'Copied', closePanel: 'Close details',
+      curMem: 'Memory', noMemRead: 'Unavailable', memLimit: 'Memory Limit', memShare: 'Share of Running',
+      usedPct: p => `${p}% used`, limitPrefix: v => `Limit ${v}`, noLimitSet: 'No memory limit set',
+      conMemTrend: 'Container Memory Trend',
+      propName: 'Name', propId: 'Container ID', propImg: 'Image & Tag', propRunState: 'State',
+      propDockerState: 'Docker Status', propLimit: 'Memory Limit', unlimited: 'Unlimited',
+      basicProps: 'Properties (Read-only)', memReadNote: w => `Memory note: ${w}`,
+      roNote: 'Hearth container view is strictly read-only with no start, stop, or restart actions. Press Esc to close.',
+      notRunningNoChart: 'Container is not running; no live memory chart', wait2FramesChart: 'Chart appears after 2 frames (~5s)',
+      allConsCount: n => `All Containers · ${n}`, filteredCount: (a, b) => `Filtered · ${a} / ${b}`,
+      stageSub: 'Issues first · Click any container for details',
+      emptyDocker: 'Docker is running with no containers.', showAll: 'Show all containers',
+      emptyFilter: 'No containers match the current filter.',
+      colNameImg: 'Container & Image', colState: 'State', colDockerState: 'Status', colMem: 'Memory', colInspect: 'Inspect',
+      detailGo: 'Details ›', sharePct: p => `${p}%`,
+      prevPage: 'Previous page', nextPage: 'Next page',
+      footMiss: (n, w) => `${n} running container${n === 1 ? '' : 's'} missing memory${w ? ': ' + w : ''} · Read-only, 5s refresh`,
+      footOk: 'Read-only: no start/stop/restart · Click any container for details & memory chart · 5s refresh',
+      msgLinuxT: 'Container list unavailable', msgLinuxD: 'Hearth requires a Linux host; container list and memory are read from Docker and cgroup v2.', msgRetry5: 'Retrying every 5s',
+      msgRetryT: 'Container list unavailable', msgRetryD: 'No samples received yet. The service may still be starting.',
+      msgFailD: 'Docker did not return a container list.',
+      msgNoDockerT: 'Docker not configured', msgCheck5: 'Checking every 5s',
+      staleWarn: a => `Stale ${a} · Retrying`, unconfigured: 'Not configured', readFailed: 'Read failed',
+      pausedAt: c => `Paused · ${c}`, lastAt: c => `Last ${c}`,
+      kpiAllCap: 'Managed instances', kpiRunning: 'Running', kpiOnlinePct: p => `${p}% online`,
+      kpiRestarting: 'Restarting', kpiRsWarn: 'Needs attention', kpiRsOk: 'None restarting',
+      kpiStopped: 'Stopped', kpiStopCap: 'Exited or paused', kpiFiltered: 'Filtered',
+      memNoReadAll: 'No memory readings available', memReadCount: n => `docker stats · ${n} reporting`,
+    },
+  };
+  const T = (k, ...args) => {
+    const dict = I18N[LANG] || I18N.en;
+    const v = dict[k] ?? I18N.en[k] ?? k;
+    return typeof v === 'function' ? v(...args) : v;
+  };
+  document.documentElement.lang = LANG;
+  document.title = T('pageTitle');
+
   /* ---------- 数据解析与状态 ---------- */
   const NODOCKER = ['missing', 'denied', 'down'];
-  const WHY = {
-    missing: {s: '装好 Docker 之后会自动列出容器。'},
-    denied: {s: '要把 Hearth 的用户加进 docker 组。'},
-    down: {s: 'Docker 启动之后会自动列出容器。'},
-    any: {s: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。'},
-  };
-  const SL = {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'};
+  const whyKey = w => w === 'missing' ? 'missingS' : w === 'denied' ? 'deniedS' : w === 'down' ? 'downS' : 'anyS';
+  const stateLabel = s => { const sl = T('states'); return has(sl, s) ? sl[s] : T('unknown'); };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const stateLabel = s => has(SL, s) ? SL[s] : '未知';
-  const tone = c => has(SL, c.state) ? c.state : 'unknown';
+  const tone = c => has(I18N.en.states, c.state) ? c.state : 'unknown';
 
   function countsFrom(raw, cons) {
     let run = 0, stopped = 0, rs = 0, ps = 0;
@@ -565,7 +707,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   const stale = () => !state.paused && state.born > 0 && performance.now() - state.born >= STALE_AFTER;
   function ago() {
     const s = Math.max(0, Math.floor((performance.now() - state.born) / 1000));
-    return s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : `${Math.floor(s / 3600)} 小时前`;
+    return s < 60 ? T('secAgo', s) : s < 3600 ? T('minAgo', Math.floor(s / 60)) : T('hrAgo', Math.floor(s / 3600));
   }
   function syncTicker() {
     clearTimeout(arm); arm = 0;
@@ -587,7 +729,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       state.view = v;
       if (v.kind === 'list' && v.at && v.at !== state.lastSampleAt) {
         state.lastSampleAt = v.at;
-        const lbl = clock(v.at) || '当前';
+        const lbl = clock(v.at) || T('now');
         const runMem = v.list.filter(x => x.state === 'running' && x.mem != null);
         if (runMem.length) {
           const sum = runMem.reduce((a, x) => a + x.mem, 0);
@@ -644,9 +786,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   function syncPauseBtn() {
     if (!shell.pauseBtn) return;
     shell.pauseBtn.className = 'ctl-btn' + (state.paused ? ' on' : '');
-    shell.pauseBtn.title = state.paused ? '恢复实时采样' : '暂停实时采样';
+    shell.pauseBtn.title = state.paused ? T('resumeSampling') : T('pauseSampling');
     shell.pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
-    shell.pauseBtn.replaceChildren(state.paused ? icoPlay() : icoPause(), h('span', null, state.paused ? '恢复' : '暂停'));
+    shell.pauseBtn.replaceChildren(state.paused ? icoPlay() : icoPause(), h('span', null, state.paused ? T('resume') : T('pause')));
   }
 
   function syncViewBtns() {
@@ -660,7 +802,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   function ensureShell() {
     if (shell.mounted) return;
     shell.mounted = true;
-    const brand = h('a', {class: 'brand', href: '/', title: '返回 Hearth 主屏', 'aria-label': '返回 Hearth 主屏'}, makeLogo(), h('span', null, '容器'));
+    const brand = h('a', {class: 'brand', href: '/', title: T('backHome'), 'aria-label': T('backHome')}, makeLogo(), h('span', null, T('title')));
     brand.onclick = (e) => {
       if (window.self !== window.top) {
         e.preventDefault();
@@ -671,12 +813,12 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     shell.topSep.style.display = 'none';
     shell.topHost = h('span', {class: 'host-badge mono'});
     shell.topHost.style.display = 'none';
-    const ro = h('span', {class: 'ro-badge'}, '只读');
+    const ro = h('span', {class: 'ro-badge'}, T('readOnly'));
     shell.topWarn = h('span', {class: 'warn-pill'});
     shell.topWarn.style.display = 'none';
-    const switcher = h('nav', {class: 'switcher', 'aria-label': '官方应用切换'},
-      h('a', {class: 'sw-btn', href: '/apps/system/'}, '机器状态'),
-      h('span', {class: 'sw-btn on'}, '容器'),
+    const switcher = h('nav', {class: 'switcher', 'aria-label': T('switcherLabel')},
+      h('a', {class: 'sw-btn', href: '/apps/system/'}, T('sysApp')),
+      h('span', {class: 'sw-btn on'}, T('title')),
     );
     shell.pauseBtn = h('button', {type: 'button', class: 'ctl-btn'});
     shell.pauseBtn.onclick = () => {
@@ -687,11 +829,11 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     };
     syncPauseBtn();
 
-    shell.refreshBtn = h('button', {type: 'button', class: 'ctl-btn icon-only', title: '立即刷新快照', 'aria-label': '立即刷新快照'}, icoRefresh());
+    shell.refreshBtn = h('button', {type: 'button', class: 'ctl-btn icon-only', title: T('refreshNow'), 'aria-label': T('refreshNow')}, icoRefresh());
     shell.refreshBtn.onclick = () => poll(true);
 
     shell.topDot = h('span', {class: 'dotline'});
-    shell.topMeta = h('span', {class: 'n'}, '加载中…');
+    shell.topMeta = h('span', {class: 'n'}, T('loading'));
     shell.topMeta.dataset.k = 'meta';
     const metaPill = h('div', {class: 'meta-pill mono'}, shell.topDot, shell.topMeta);
     const topbar = h('header', {class: 'topbar'},
@@ -699,18 +841,18 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       h('div', {class: 'top-r'}, shell.topWarn, switcher, shell.pauseBtn, shell.refreshBtn, metaPill),
     );
 
-    shell.kpiStrip = h('div', {class: 'kpi-strip', role: 'group', 'aria-label': '容器状态筛选'});
+    shell.kpiStrip = h('div', {class: 'kpi-strip', role: 'group', 'aria-label': T('kpiFilterAria')});
     shell.compBar = h('div', {class: 'comp-bar', 'aria-hidden': 'true'});
     const ribLeft = h('div', {class: 'rib-left'}, shell.kpiStrip, shell.compBar);
 
     shell.memVal = h('div', {class: 'mem-val mono n'}, '—');
     shell.memVal.dataset.k = 'mem-sum';
-    shell.memSub = h('div', {class: 'mem-sub'}, 'docker stats 口径');
-    shell.memHeadL = h('span', null, '运行内存趋势');
-    shell.memHeadR = h('span', {class: 'mono'}, '采样中');
+    shell.memSub = h('div', {class: 'mem-sub'}, 'docker stats');
+    shell.memHeadL = h('span', null, T('memTrend'));
+    shell.memHeadR = h('span', {class: 'mono'}, T('sampling'));
     shell.memPlot = h('div', {class: 'mem-plot'});
     const ribRight = h('section', {class: 'pc rib-right'},
-      h('div', {class: 'mem-stat'}, h('div', {class: 'mem-lb'}, '运行内存合计'), shell.memVal, shell.memSub),
+      h('div', {class: 'mem-stat'}, h('div', {class: 'mem-lb'}, T('memTotal')), shell.memVal, shell.memSub),
       h('div', {class: 'mem-chart-col'},
         h('div', {class: 'mem-ch-head'}, shell.memHeadL, shell.memHeadR),
         shell.memPlot,
@@ -718,11 +860,11 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     );
     shell.rib = h('div', {class: 'ribbon'}, ribLeft, ribRight);
 
-    shell.stageTitle = h('span', {class: 'stage-title'}, '全部容器');
-    shell.stageSub = h('span', {class: 'stage-sub'}, '异常优先 · 点击查看右侧详情');
-    shell.searchIn = h('input', {type: 'text', class: 'search-in', placeholder: '筛选容器名或镜像…', 'aria-label': '筛选容器'});
-    shell.searchClr = h('button', {type: 'button', class: 'search-clr', title: '清除搜索', 'aria-label': '清除搜索'}, '×');
-    shell.resetBtn = h('button', {type: 'button', class: 'reset-btn'}, '重置筛选');
+    shell.stageTitle = h('span', {class: 'stage-title'}, T('allCons'));
+    shell.stageSub = h('span', {class: 'stage-sub'}, T('stageSubDefault'));
+    shell.searchIn = h('input', {type: 'text', class: 'search-in', value: state.query, placeholder: T('searchPh'), 'aria-label': T('searchAria')});
+    shell.searchClr = h('button', {type: 'button', class: 'search-clr', title: T('clearSearch'), 'aria-label': T('clearSearch')}, '×');
+    shell.resetBtn = h('button', {type: 'button', class: 'reset-btn'}, T('resetFilter'));
 
     shell.searchIn.addEventListener('input', () => {
       state.query = shell.searchIn.value.trim().toLowerCase();
@@ -744,13 +886,13 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       render();
     };
 
-    shell.btnGrid = h('button', {type: 'button', class: 'v-btn'}, icoGrid(), h('span', null, '卡片'));
-    shell.btnList = h('button', {type: 'button', class: 'v-btn'}, icoList(), h('span', null, '列表'));
+    shell.btnGrid = h('button', {type: 'button', class: 'v-btn'}, icoGrid(), h('span', null, T('viewGrid')));
+    shell.btnList = h('button', {type: 'button', class: 'v-btn'}, icoList(), h('span', null, T('viewList')));
     shell.btnGrid.onclick = () => { if (state.viewMode !== 'grid') { state.viewMode = 'grid'; state.page = 0; syncViewBtns(); renderListOnly(); } };
     shell.btnList.onclick = () => { if (state.viewMode !== 'list') { state.viewMode = 'list'; state.page = 0; syncViewBtns(); renderListOnly(); } };
     syncViewBtns();
 
-    const viewSeg = h('div', {class: 'view-seg', role: 'group', 'aria-label': '视图切换'}, shell.btnGrid, shell.btnList);
+    const viewSeg = h('div', {class: 'view-seg', role: 'group', 'aria-label': T('viewSwitchAria')}, shell.btnGrid, shell.btnList);
     shell.stageR = h('div', {class: 'stage-r'});
     shell.matrix = h('div', {class: 'matrix'});
     shell.stage = h('section', {class: 'pc stage'},
@@ -770,7 +912,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
     const scrim = h('div', {class: 'drawer-scrim'});
     scrim.onclick = () => closeDrawer();
-    shell.drawerPanel = h('aside', {class: 'drawer-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': '容器详情'});
+    shell.drawerPanel = h('aside', {class: 'drawer-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('drawerAria')});
     shell.drawerRoot = h('div', {class: 'drawer-root'}, scrim, shell.drawerPanel);
 
     shell.cockpit = h('div', {class: 'cockpit'}, topbar, shell.rib, shell.stage, shell.footbar, shell.mainSlot);
@@ -847,20 +989,20 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   function drawMemSpline(cons, isStale) {
     const plot = shell.memPlot;
     if (!plot || plot.clientWidth < 40 || plot.clientHeight < 20) return;
-    let ptsData = [], idleL = '运行内存趋势', idleR = '';
+    let ptsData = [], idleL = T('memTrend'), idleR = '';
     if (state.memHistory.length >= 2) {
       ptsData = state.memHistory.map(p => ({label: p.label, val: p.val}));
-      idleR = `最近 ${ptsData.length} 帧 · 5s`;
+      idleR = T('lastFrames', ptsData.length);
     } else {
       const runMem = cons.filter(x => x.state === 'running' && x.mem != null).sort((a, b) => b.mem - a.mem);
       if (runMem.length >= 2) {
         ptsData = runMem.slice(0, 12).map(x => ({label: x.name, val: x.mem}));
-        idleL = '内存分布';
+        idleL = T('memDist');
         idleR = `Top ${ptsData.length}`;
       } else {
-        shell.memHeadL.textContent = '运行内存趋势';
-        shell.memHeadR.textContent = runMem.length ? '等待下一帧' : '暂无数据';
-        plot.replaceChildren(h('div', {class: 'empty-stage', style: {height: '100%', padding: '4px'}}, runMem.length ? '曲线从第二帧开始' : '暂无内存数据'));
+        shell.memHeadL.textContent = T('memTrend');
+        shell.memHeadR.textContent = runMem.length ? T('waitNext') : T('noData');
+        plot.replaceChildren(h('div', {class: 'empty-stage', style: {height: '100%', padding: '4px'}}, runMem.length ? T('secondFrame') : T('noMemData')));
         return;
       }
     }
@@ -889,13 +1031,13 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   }
 
   function makeCopyBtn(text) {
-    const btn = h('button', {type: 'button', class: 'cp-btn'}, '复制');
+    const btn = h('button', {type: 'button', class: 'cp-btn'}, T('copy'));
     btn.onclick = () => {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => {});
       }
-      btn.textContent = '已复制';
-      setTimeout(() => { btn.textContent = '复制'; }, 1400);
+      btn.textContent = T('copied');
+      setTimeout(() => { btn.textContent = T('copy'); }, 1400);
     };
     return btn;
   }
@@ -915,7 +1057,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     const pct = hasLim ? clamp(sel.mem / sel.limit * 100, 0, 100) : (sel.mem != null && sum > 0 ? clamp(sel.mem / sum * 100, 0, 100) : 0);
     const isWarn = hasLim && sel.mem / sel.limit >= LIMIT_WARN;
 
-    const closeBtn = h('button', {type: 'button', class: 'dr-close', 'aria-label': '关闭详情面板'}, '×');
+    const closeBtn = h('button', {type: 'button', class: 'dr-close', 'aria-label': T('closePanel')}, '×');
     closeBtn.onclick = () => closeDrawer();
 
     const head = h('div', {class: 'dr-head'},
@@ -932,34 +1074,34 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
     const kpis = h('div', {class: 'dr-kpis'},
       h('div', {class: 'dr-kpi'},
-        h('span', {class: 'dr-kpi-lb'}, '当前内存'),
+        h('span', {class: 'dr-kpi-lb'}, T('curMem')),
         h('strong', {class: 'dr-kpi-val mono'}, fmtBytes(sel.mem) ?? '—'),
-        h('span', {class: 'dr-kpi-sub'}, sel.mem != null ? 'docker stats 口径' : (sel.why || '无内存读数')),
+        h('span', {class: 'dr-kpi-sub'}, sel.mem != null ? 'docker stats' : (sel.why || T('noMemRead'))),
       ),
       h('div', {class: 'dr-kpi'},
-        h('span', {class: 'dr-kpi-lb'}, hasLim ? '内存上限' : '占运行总内存'),
+        h('span', {class: 'dr-kpi-lb'}, hasLim ? T('memLimit') : T('memShare')),
         h('strong', {class: 'dr-kpi-val mono'}, hasLim ? fmtBytes(sel.limit) : (sel.mem != null && sum > 0 ? `${Math.max(1, Math.round(pct))}%` : '—')),
-        h('span', {class: 'dr-kpi-sub mono'}, hasLim ? `已用 ${Math.round(pct)}%` : (sel.limit > 0 ? `上限 ${fmtBytes(sel.limit)}` : '未设置内存上限')),
+        h('span', {class: 'dr-kpi-sub mono'}, hasLim ? T('usedPct', Math.round(pct)) : (sel.limit > 0 ? T('limitPrefix', fmtBytes(sel.limit)) : T('noLimitSet'))),
       ),
     );
 
     /* 单容器内存曲线 */
     const histKey = sel.id || sel.name;
     const series = state.perMem[histKey] || [];
-    const chMeta = h('span', {class: 'mono'}, series.length >= 2 ? `最近 ${series.length} 帧 · 5s` : '采样中');
+    const chMeta = h('span', {class: 'mono'}, series.length >= 2 ? T('lastFrames', series.length) : T('sampling'));
     const drPlot = h('div', {class: 'dr-plot'});
     const chartCard = h('div', {class: 'dr-chart-card'},
-      h('div', {class: 'dr-chart-h'}, h('span', null, '容器内存趋势'), chMeta),
+      h('div', {class: 'dr-chart-h'}, h('span', null, T('conMemTrend')), chMeta),
       drPlot,
     );
 
     const rows = [
-      ['容器名称', sel.name, true, false],
-      ['容器 ID', sel.id ? sel.id.slice(0, 12) : '—', true, sel.id || ''],
-      ['镜像与标签', sel.image || '—', true, sel.image || ''],
-      ['运行状态', stateLabel(sel.state), false, false],
-      ['Docker 状态', sel.status || '—', true, false],
-      ['内存上限', sel.limit > 0 ? fmtBytes(sel.limit) : '未限制', true, false],
+      [T('propName'), sel.name, true, false],
+      [T('propId'), sel.id ? sel.id.slice(0, 12) : '—', true, sel.id || ''],
+      [T('propImg'), sel.image || '—', true, sel.image || ''],
+      [T('propRunState'), stateLabel(sel.state), false, false],
+      [T('propDockerState'), sel.status || '—', true, false],
+      [T('propLimit'), sel.limit > 0 ? fmtBytes(sel.limit) : T('unlimited'), true, false],
     ];
     const dl = h('dl', {class: 'dr-dl'},
       rows.map(([k, val, mono, copyVal]) => h('div', {class: 'dr-row'},
@@ -972,23 +1114,23 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       kpis,
       hasLim ? h('div', {class: 't-bar', style: {height: '5px'}}, h('b', {class: isWarn ? 'warn' : '', style: {width: pct.toFixed(1) + '%'}})) : null,
       chartCard,
-      h('div', null, h('div', {class: 'dr-sec-t'}, '基础属性（只读）'), dl),
-      sel.why ? h('div', {class: 'dr-note'}, `内存读取说明：${sel.why}`) : null,
-      h('div', {class: 'dr-note'}, 'Hearth 容器视图保持纯只读，不包含启停、重启或配置变更操作；按 Esc 键可关闭本面板。'),
+      h('div', null, h('div', {class: 'dr-sec-t'}, T('basicProps')), dl),
+      sel.why ? h('div', {class: 'dr-note'}, T('memReadNote', sel.why)) : null,
+      h('div', {class: 'dr-note'}, T('roNote')),
     ];
     shell.drawerPanel.replaceChildren(head, h('div', {class: 'dr-body'}, ...bodyKids));
     shell.drawerRoot.classList.add('open');
 
     requestAnimationFrame(() => {
       if (series.length >= 2) {
-        const idleTxt = `最近 ${series.length} 帧 · 5s`;
+        const idleTxt = T('lastFrames', series.length);
         drawSplinePlot(drPlot, series, isStale,
           pt => { chMeta.textContent = `${pt.label} · ${fmtBytes(pt.val) || '—'}`; },
           () => { chMeta.textContent = idleTxt; },
         );
       } else {
         drPlot.replaceChildren(h('div', {class: 'empty-stage', style: {height: '100%'}},
-          sel.state !== 'running' ? '容器未运行，无实时内存曲线' : '采满 2 帧（约 5 秒）后绘制该容器内存趋势',
+          sel.state !== 'running' ? T('notRunningNoChart') : T('wait2FramesChart'),
         ));
       }
     });
@@ -1008,16 +1150,16 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     shell.resetBtn.classList.toggle('show', state.filter !== 'all' || Boolean(state.query));
 
     shell.stageTitle.textContent = filtered.length === v.list.length
-      ? `全部容器 · ${v.list.length}`
-      : `筛选结果 · ${filtered.length} / ${v.list.length}`;
-    shell.stageSub.textContent = v.list.length ? '异常优先 · 点击任意实例展开右侧详情' : '';
+      ? T('allConsCount', v.list.length)
+      : T('filteredCount', filtered.length, v.list.length);
+    shell.stageSub.textContent = v.list.length ? T('stageSub') : '';
 
     if (!v.list.length) {
       shell.stageR.replaceChildren();
       shell.matrix.className = 'matrix';
       shell.matrix.style.gridTemplateColumns = '1fr';
       shell.matrix.style.gridAutoRows = '';
-      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, 'Docker 在运行，里面还没有任何容器。')));
+      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, T('emptyDocker'))));
       renderFootbar(miss);
       return;
     }
@@ -1026,9 +1168,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       shell.matrix.className = 'matrix';
       shell.matrix.style.gridTemplateColumns = '1fr';
       shell.matrix.style.gridAutoRows = '';
-      const rst = h('button', {type: 'button', class: 'empty-act'}, '显示全部容器');
+      const rst = h('button', {type: 'button', class: 'empty-act'}, T('showAll'));
       rst.onclick = () => { state.filter = 'all'; state.query = ''; shell.searchIn.value = ''; state.page = 0; render(); };
-      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, '没有匹配当前筛选条件的容器。'), rst));
+      shell.matrix.replaceChildren(h('div', {class: 'empty-stage'}, h('span', null, T('emptyFilter')), rst));
       renderFootbar(miss);
       return;
     }
@@ -1052,11 +1194,11 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       shell.matrix.style.setProperty('--trh', stretchedRow + 'px');
 
       const thead = h('div', {class: 'ctbl-head'},
-        h('span', null, '容器名称与镜像'),
-        h('span', {class: 'ct-state-col'}, '状态'),
-        h('span', {class: 'ct-status-col'}, 'Docker 状态'),
-        h('span', {class: 'r'}, '内存占用'),
-        h('span', {class: 'r'}, '检视'),
+        h('span', null, T('colNameImg')),
+        h('span', {class: 'ct-state-col'}, T('colState')),
+        h('span', {class: 'ct-status-col'}, T('colDockerState')),
+        h('span', {class: 'r'}, T('colMem')),
+        h('span', {class: 'r'}, T('colInspect')),
       );
       const rows = slice.map(x => {
         const key = x.id || x.name;
@@ -1077,7 +1219,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
             h('div', {class: 'ct-mem-top'}, memNode, subStr ? h('span', {class: 'ct-mem-sub mono'}, subStr) : null),
             h('div', {class: 'ct-mem-bar'}, x.mem != null ? h('b', {class: (hasLim ? '' : 'share ') + (isWarn ? 'warn' : ''), style: {width: pct.toFixed(1) + '%'}}) : null),
           ),
-          h('span', {class: 'ct-go'}, '详情 ›'),
+          h('span', {class: 'ct-go'}, T('detailGo')),
         );
         row.onclick = () => {
           state.selected = state.selected === key ? '' : key;
@@ -1121,9 +1263,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       const pct = hasLim ? clamp(x.mem / x.limit * 100, 0, 100) : (x.mem != null ? clamp(x.mem / maxRunMem * 100, 2, 100) : 0);
       const isWarn = hasLim && x.mem / x.limit >= LIMIT_WARN;
       const shareStr = hasLim
-        ? `上限 ${fmtBytes(x.limit)}`
+        ? T('limitPrefix', fmtBytes(x.limit))
         : x.mem != null && sum > 0
-          ? `占 ${Math.max(1, Math.round(x.mem / sum * 100))}%`
+          ? T('sharePct', Math.max(1, Math.round(x.mem / sum * 100)))
           : (x.why || stateLabel(x.state));
 
       const memNode = h('span', {class: 't-mem mono n'}, fmtBytes(x.mem) ?? h('i', {class: 'na'}, '—'));
@@ -1164,9 +1306,9 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
   function renderPager(totalPages) {
     if (totalPages > 1) {
       const pager = h('div', {class: 'pager'},
-        h('button', {type: 'button', class: 'pg-btn', disabled: state.page <= 0, 'aria-label': '上一页'}, '‹'),
+        h('button', {type: 'button', class: 'pg-btn', disabled: state.page <= 0, 'aria-label': T('prevPage')}, '‹'),
         h('span', {class: 'pg-num mono'}, `${state.page + 1} / ${totalPages}`),
-        h('button', {type: 'button', class: 'pg-btn', disabled: state.page >= totalPages - 1, 'aria-label': '下一页'}, '›'),
+        h('button', {type: 'button', class: 'pg-btn', disabled: state.page >= totalPages - 1, 'aria-label': T('nextPage')}, '›'),
       );
       pager.firstChild.onclick = () => { state.page--; renderMatrixAndFooter(); };
       pager.lastChild.onclick = () => { state.page++; renderMatrixAndFooter(); };
@@ -1178,8 +1320,8 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
   function renderFootbar(miss) {
     const hint = miss.length
-      ? `${miss.length} 个运行容器读不到内存${miss[0].why ? '：' + miss[0].why : ''} · 只读模式，每 5 秒刷新`
-      : '只读模式：无启停或重启操作 · 点击任意容器可检视详情与内存曲线 · 每 5 秒刷新';
+      ? T('footMiss', miss.length, miss[0].why)
+      : T('footOk');
     shell.footbar.replaceChildren(h('span', {class: 'dotline' + (miss.length ? ' warn' : '')}), h('div', {class: 'fb-txt'}, hint));
   }
 
@@ -1217,10 +1359,10 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
   function buildMsgNode(v) {
     const map = {
-      linux: ['bad', '读不到容器列表', 'Hearth 需要在 Linux 主机上运行；容器列表与内存从 Docker 与 cgroup v2 读取。', v.raw, '每 5 秒自动重试'],
-      retry: ['bad', '暂时读不到容器列表', '还没有拿到过数据。通常是服务刚启动或网络不通。', '', '每 5 秒自动重试'],
-      fail: ['bad', '暂时读不到容器列表', 'Docker 没有给出容器清单。', v.raw, '每 5 秒自动重试'],
-      nodocker: ['off', '未配置 Docker', WHY[v.why].s, v.raw, '每 5 秒自动检查'],
+      linux: ['bad', T('msgLinuxT'), T('msgLinuxD'), v.raw, T('msgRetry5')],
+      retry: ['bad', T('msgRetryT'), T('msgRetryD'), '', T('msgRetry5')],
+      fail: ['bad', T('msgRetryT'), T('msgFailD'), v.raw, T('msgRetry5')],
+      nodocker: ['off', T('msgNoDockerT'), T(whyKey(v.why)), v.raw, T('msgCheck5')],
     };
     const m = map[v.kind];
     if (!m) return null;
@@ -1238,7 +1380,8 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     const v = state.view || {kind: state.asked ? 'retry' : ''};
     const isStale = stale(), agoText = isStale ? ago() : '';
     page.className = `page tier-${tier}` + (isStale ? ' stale' : '');
-    if (v.kind === 'list' && v.host) document.title = `容器 · ${v.host}`;
+    if (v.kind === 'list' && v.host) document.title = `${T('title')} · ${v.host}`;
+    else document.title = T('pageTitle');
 
     settle();
     const old = snapshot();
@@ -1253,12 +1396,12 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       shell.topHost.style.display = 'none';
     }
 
-    if (isStale) { shell.topWarn.textContent = `已过期 ${agoText} · 重试中`; shell.topWarn.style.display = ''; }
+    if (isStale) { shell.topWarn.textContent = T('staleWarn', agoText); shell.topWarn.style.display = ''; }
     else { shell.topWarn.style.display = 'none'; }
 
     if (!v.kind) {
       shell.topDot.className = 'dotline off';
-      shell.topMeta.textContent = '加载中…';
+      shell.topMeta.textContent = T('loading');
       shell.rib.style.display = 'none';
       shell.stage.style.display = 'none';
       shell.footbar.style.display = 'none';
@@ -1272,7 +1415,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
     if (v.kind !== 'list') {
       shell.topDot.className = 'dotline ' + (v.kind === 'nodocker' ? 'off' : 'bad');
-      shell.topMeta.textContent = v.kind === 'nodocker' ? '未配置' : '读取失败';
+      shell.topMeta.textContent = v.kind === 'nodocker' ? T('unconfigured') : T('readFailed');
       shell.rib.style.display = 'none';
       shell.stage.style.display = 'none';
       shell.footbar.style.display = 'none';
@@ -1291,15 +1434,15 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     const c = v.counts, cons = v.list;
     const hasRs = c.rs > 0;
     shell.topDot.className = 'dotline' + (state.paused ? ' off' : (isStale || hasRs) ? ' warn' : '');
-    shell.topMeta.textContent = state.paused ? `已暂停 · ${clock(v.at)}` : isStale ? `上次 ${clock(v.at)}` : (tier === 'phone' || tier === 'land' ? clock(v.at) : `${clock(v.at)} · 5s`);
+    shell.topMeta.textContent = state.paused ? T('pausedAt', clock(v.at)) : isStale ? T('lastAt', clock(v.at)) : (tier === 'phone' || tier === 'land' ? clock(v.at) : `${clock(v.at)} · 5s`);
 
     /* 4 张可点击状态统计筛选卡 */
     const runRatio = c.total ? Math.round(c.run / c.total * 100) : 0;
     const kpiDefs = [
-      {k: 'all', lb: '全部容器', cnt: c.total, cap: '当前托管实例', dot: '', tone: ''},
-      {k: 'running', lb: '运行中', cnt: c.run, cap: `在线占比 ${runRatio}%`, dot: 'running', tone: 'ok'},
-      {k: 'restarting', lb: '重启中', cnt: c.rs, cap: c.rs > 0 ? '需关注状态波动' : '当前无重启实例', dot: 'restarting', tone: c.rs > 0 ? 'warn' : 'muted'},
-      {k: 'stopped', lb: '已停止', cnt: c.stopped, cap: '退出或已暂停', dot: 'exited', tone: 'muted'},
+      {k: 'all', lb: T('allCons'), cnt: c.total, cap: T('kpiAllCap'), dot: '', tone: ''},
+      {k: 'running', lb: T('kpiRunning'), cnt: c.run, cap: T('kpiOnlinePct', runRatio), dot: 'running', tone: 'ok'},
+      {k: 'restarting', lb: T('kpiRestarting'), cnt: c.rs, cap: c.rs > 0 ? T('kpiRsWarn') : T('kpiRsOk'), dot: 'restarting', tone: c.rs > 0 ? 'warn' : 'muted'},
+      {k: 'stopped', lb: T('kpiStopped'), cnt: c.stopped, cap: T('kpiStopCap'), dot: 'exited', tone: 'muted'},
     ];
     shell.kpiStrip.replaceChildren(...kpiDefs.map(d => {
       const on = state.filter === d.k;
@@ -1308,7 +1451,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
       const btn = h('button', {type: 'button', class: 'kpi-f' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false'},
         h('div', {class: 'kpi-f-top'},
           h('span', {class: 'kpi-f-lb'}, d.dot ? h('span', {class: `sd sx ${d.dot}`}) : null, d.lb),
-          on ? h('span', {class: 'kpi-f-tag'}, '已筛选') : null,
+          on ? h('span', {class: 'kpi-f-tag'}, T('kpiFiltered')) : null,
         ),
         numEl,
         h('div', {class: 'kpi-f-cap'}, d.cap),
@@ -1337,7 +1480,7 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
     const sum = runMem.reduce((a, x) => a + x.mem, 0);
     const miss = cons.filter(x => x.state === 'running' && x.mem == null);
     shell.memVal.replaceChildren(runMem.length ? (fmtBytes(sum) || '—') : h('i', {class: 'na'}, '—'));
-    shell.memSub.textContent = miss.length && !runMem.length ? '运行容器均读不到内存' : `docker stats · ${runMem.length} 个有读数`;
+    shell.memSub.textContent = miss.length && !runMem.length ? T('memNoReadAll') : T('memReadCount', runMem.length);
 
     renderMatrixAndFooter();
     drawMemSpline(cons, isStale);
@@ -1361,6 +1504,20 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 
   render();
   poll(false);
+  fetch('/api/settings', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
+    if (!s || typeof s.locale !== 'string') return;
+    let qLang = '';
+    try { qLang = new URLSearchParams(location.search).get('lang') || ''; } catch (_) {}
+    if (qLang) return;
+    const next = resolveLang(s.locale);
+    try { localStorage.setItem(LOCALE_CACHE_KEY, JSON.stringify({setting: s.locale, resolved: next})); } catch (_) {}
+    if (next !== LANG) {
+      LANG = next;
+      document.documentElement.lang = LANG;
+      shell.mounted = false;
+      render();
+    }
+  });
 })();
 </script>
 </body>

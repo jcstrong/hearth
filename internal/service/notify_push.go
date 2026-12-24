@@ -15,6 +15,7 @@ import (
 	webpush "github.com/SherClockHolmes/webpush-go"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/outlet"
 	"github.com/jcstrong/hearth/internal/store"
 )
@@ -308,7 +309,7 @@ func (s *NotifyService) saveSubscription(ctx context.Context, req PushSaveReques
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		name = maxPushDefault
+		name = i18n.T(resolveLocale(ctx, s.d.Store.Reads()), "notify.push.unnamed")
 	}
 	if utf8.RuneCountInString(name) > maxPushName {
 		return false, herr.New("invalid_argument", fmt.Sprintf("a device name is limited to %d characters", maxPushName), "shorten the name")
@@ -539,7 +540,8 @@ func (s *NotifyService) TestPush(ctx context.Context, id string) ([]DeliveryResu
 	}
 	budget, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.pushBudget())
 	defer cancel()
-	m := outlet.Message{Title: "Hearth 测试通知", Body: "看到这条，说明这台设备的 Web Push 已经接通。", Level: "active"}
+	loc := resolveLocale(ctx, s.d.Store.Reads())
+	m := outlet.Message{Title: i18n.T(loc, "notify.push.testTitle"), Body: i18n.T(loc, "notify.push.testBody"), Level: "active"}
 	results := make([]DeliveryResult, 0, len(subs))
 	for _, sub := range subs {
 		out := pushOutcome{status: "failed", err: errNotTried}

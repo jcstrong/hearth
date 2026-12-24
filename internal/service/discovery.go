@@ -18,6 +18,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
 )
@@ -224,6 +225,7 @@ func (s *DiscoveryService) scanOnce(ctx context.Context) (DiscoveryScanResult, e
 		listeners: listeners, processes: procs, containers: containers,
 		probes: probes, viaLoop: viaLoop, viaServe: viaServe, remote: remote, dnsName: dnsName, tailscaleIP: tailscaleIP, lanIPv4: lanIPv4,
 		apps: apps, scanAt: now, selfPorts: selfPorts, staticPorts: s.d.StaticPorts, proxyPorts: s.d.proxyPorts(),
+		locale: resolveLocale(ctx, s.d.Store.Reads()),
 	})
 	if err := s.d.Store.UpsertCandidates(ctx, now, rows); err != nil {
 		return DiscoveryScanResult{}, storeErr(err, "failed to save the candidates")
@@ -643,14 +645,15 @@ type scanInput struct {
 	containers  []discover.Container
 	probes      map[int]discover.Probe // raw probe results
 	viaLoop     map[int]bool           // ports that answered on 127.0.0.1, not on the bound address
-	viaServe    map[int]bool           // ports that only answered as a page through their tailscale serve entry
-	remote      map[int]string         // local port → tailnet URL
-	dnsName     string                 // "" when Tailscale is unreachable
-	tailscaleIP string                 // node's Tailscale IPv4 when connected
-	lanIPv4     string                 // node's LAN IPv4
-	apps        []App                  // non-deleted apps
-	scanAt      int64                  // ms
-	selfPorts   map[int]bool           // config port ∪ exe-matched ports
+	locale      i18n.Locale
+	viaServe    map[int]bool   // ports that only answered as a page through their tailscale serve entry
+	remote      map[int]string // local port → tailnet URL
+	dnsName     string         // "" when Tailscale is unreachable
+	tailscaleIP string         // node's Tailscale IPv4 when connected
+	lanIPv4     string         // node's LAN IPv4
+	apps        []App          // non-deleted apps
+	scanAt      int64          // ms
+	selfPorts   map[int]bool   // config port ∪ exe-matched ports
 	staticPorts [2]int
 	proxyPorts  [2]int // LAN access ports; zero means none (tests that predate them)
 }
@@ -762,7 +765,11 @@ func buildCandidates(in scanInput) []store.CandidateRow {
 		case row.Process != "":
 			row.Name = row.Process
 		default:
-			row.Name = fmt.Sprintf("端口 %d", p)
+			loc := in.locale
+			if loc == "" {
+				loc = i18n.DefaultLocale
+			}
+			row.Name = i18n.T(loc, "discovery.portName", p)
 			// Unnamed "端口 N" services also default into「发现 · 未采纳」.
 			row.NonHTML = true
 		}

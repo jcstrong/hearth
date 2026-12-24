@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/static"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
@@ -239,7 +240,7 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 	var lintJSON string
 	if hostedInstall != nil {
 		isPreview := req.AsPreview || len(decl.Sizes) == 0
-		lint = s.lintPage(pageFilesOf(req.StaticPath, req.HTML), appID, req.Name, decl.Page.Entry, hostedInstall.version, decl.Sizes, isPreview, app.PreviewOrientation)
+		lint = s.lintPage(ctx, pageFilesOf(req.StaticPath, req.HTML), appID, req.Name, decl.Page.Entry, hostedInstall.version, decl.Sizes, isPreview, app.PreviewOrientation)
 		if lint != nil {
 			if b, err := json.Marshal(lint.record); err == nil {
 				lintJSON = string(b)
@@ -312,9 +313,10 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 			nextMeta.PreviewURL = "/w/" + appID + "/" + req.Name
 		}
 
+		loc := resolveLocale(ctx, tx.Reads)
 		before, after := appSnapOf(cur), appSnapOf(nextMeta)
 		before.Icon, after.Icon = nextDef, nextDef
-		summary := fmt.Sprintf("配置 %s 的组件 %s（%s）", cur.Name, decl.Name, decl.Source)
+		summary := i18n.T(loc, "widget.summary.upsert", cur.Name, decl.Name, decl.Source)
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
 			kind: "app", target: "app:" + appID, summary: summary,
 			before: snap(before), after: snap(after),
@@ -349,12 +351,13 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 		s.pruneWidgetVersions(ctx, appID, req.Name)
 	}
 
+	loc := s.locale(ctx)
 	var warns []string
 	if noChange {
-		warns = append(warns, noChangeWarning)
+		warns = append(warns, i18n.T(loc, "ui.noChange"))
 	}
 	if cropsDropped {
-		warns = append(warns, embedURLChangedWarning)
+		warns = append(warns, i18n.T(loc, "widget.warn.embedUrlChanged"))
 	}
 	if lint != nil {
 		warns = append(warns, lint.lines...)
@@ -375,7 +378,7 @@ func (s *UIService) UpsertWidget(ctx context.Context, a Actor, appID string, req
 		if lerr != nil {
 			return zero, lerr
 		}
-		warns = append(warns, reframePlaceWarnings(lres.Warnings, decl, req.PlaceSize)...)
+		warns = append(warns, reframePlaceWarnings(lres.Warnings, decl, req.PlaceSize, loc)...)
 	}
 
 	h, err := s.HomeApp(ctx, appID)
@@ -412,13 +415,19 @@ const placeSizeUnchangedWarning = "主屏位置未变化"
 // write: when the write registers the placed size, the enlarged-icon hint is
 // stale and drops. The generic no-change note names only the position, which
 // is all a place op decided.
-func reframePlaceWarnings(warnings []string, decl WidgetDecl, place uikit.Size) []string {
+func reframePlaceWarnings(warnings []string, decl WidgetDecl, place uikit.Size, loc ...i18n.Locale) []string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
+	noChg := i18n.T(l, "ui.noChange")
+	fallbackTxt := sizeWarningText(place, l)
 	out := make([]string, 0, len(warnings))
 	for _, w := range warnings {
 		switch {
-		case w == noChangeWarning:
-			out = append(out, placeSizeUnchangedWarning)
-		case w == sizeWarningText(place) && declaresSize(decl.Sizes, place):
+		case w == noChg:
+			out = append(out, i18n.T(l, "layout.warn.placeUnchanged"))
+		case w == fallbackTxt && declaresSize(decl.Sizes, place):
 		default:
 			out = append(out, w)
 		}
@@ -477,8 +486,9 @@ func (s *UIService) RemoveWidget(ctx context.Context, a Actor, appID, name strin
 		nextMeta.Widgets = string(b)
 		before, after := appSnapOf(cur), appSnapOf(nextMeta)
 		before.Icon, after.Icon = nextDef, nextDef
+		loc := resolveLocale(ctx, tx.Reads)
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
-			kind: "app", target: "app:" + appID, summary: fmt.Sprintf("移除 %s 的组件 %s", cur.Name, name),
+			kind: "app", target: "app:" + appID, summary: i18n.T(loc, "widget.summary.remove", cur.Name, name),
 			before: snap(before), after: snap(after),
 		}, func() error {
 			return tx.PutAppMeta(ctx, appID, nextMeta, s.d.Now().Unix())
@@ -494,7 +504,7 @@ func (s *UIService) RemoveWidget(ctx context.Context, a Actor, appID, name strin
 	}
 	var warns []string
 	if noChange {
-		warns = append(warns, noChangeWarning)
+		warns = append(warns, i18n.T(s.locale(ctx), "ui.noChange"))
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

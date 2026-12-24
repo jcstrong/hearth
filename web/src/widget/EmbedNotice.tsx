@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { NO_ADDRESS_MESSAGE, openApp } from '../lib/open'
+import { t } from '../i18n'
+import { noAddressMessage, openApp } from '../lib/open'
 import type { HomeApp } from '../lib/types'
 import { openSettings, showToast } from '../state/store'
 
@@ -15,16 +16,45 @@ export type NoticeKind = 'blocked' | 'unreachable' | 'mixed' | 'invalid' | 'no-a
 /** The words of each notice, as the samples propose. */
 export const NOTICE_TEXT: Record<NoticeKind, { title: string; desc: string }> = {
   blocked: {
-    title: '该页面不允许被嵌入',
-    desc: '目标服务设置了 X-Frame-Options 或 CSP，卡片和预览都显示不了。可以打开应用，或者让 Agent 做一个原生组件。',
+    get title() {
+      return t('embed.notice.blockedTitle')
+    },
+    get desc() {
+      return t('embed.notice.blockedDesc')
+    },
   },
-  unreachable: { title: '暂时无法显示', desc: '连接超时，或者服务没有响应。' },
+  unreachable: {
+    get title() {
+      return t('embed.notice.unreachableTitle')
+    },
+    get desc() {
+      return t('embed.notice.unreachableDesc')
+    },
+  },
   mixed: {
-    title: 'HTTP 页面被拦截',
-    desc: '主屏通过 HTTPS 打开，要嵌入的页面却是 HTTP，浏览器不会加载它。给这个应用填一个 HTTPS 远程地址后，卡片会改用那个地址。',
+    get title() {
+      return t('embed.notice.mixedTitle')
+    },
+    get desc() {
+      return t('embed.notice.mixedDesc')
+    },
   },
-  invalid: { title: '无法显示', desc: '嵌入地址不是有效的 http(s) 地址。' },
-  'no-address': { title: '无法显示', desc: `${NO_ADDRESS_MESSAGE}。` },
+  invalid: {
+    get title() {
+      return t('embed.notice.invalidTitle')
+    },
+    get desc() {
+      return t('embed.notice.invalidDesc')
+    },
+  },
+  'no-address': {
+    get title() {
+      return t('embed.notice.invalidTitle')
+    },
+    get desc() {
+      return t('embed.notice.noAddressDesc', { msg: noAddressMessage() })
+    },
+  },
 }
 
 const ICON = {
@@ -105,12 +135,12 @@ export interface NoticeButton {
  * made); a page that did not arrive keeps the way out after 重试.
  */
 export function noticeActions(kind: NoticeKind, canRetry: boolean): NoticeButton[] {
-  const wayOut: NoticeButton = { act: 'open', label: '打开应用', primary: false }
+  const wayOut: NoticeButton = { act: 'open', label: t('embed.notice.openApp'), primary: false }
   switch (kind) {
     case 'unreachable':
-      return canRetry ? [{ act: 'retry', label: '重试', primary: true }, wayOut] : [wayOut]
+      return canRetry ? [{ act: 'retry', label: t('common.retry'), primary: true }, wayOut] : [wayOut]
     case 'mixed':
-      return [{ ...wayOut, primary: true }, { act: 'https', label: '填 HTTPS 地址', primary: false }]
+      return [{ ...wayOut, primary: true }, { act: 'https', label: t('embed.notice.fillHttps'), primary: false }]
     case 'blocked':
       return [{ ...wayOut, primary: true }]
     default:

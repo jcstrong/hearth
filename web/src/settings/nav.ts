@@ -1,3 +1,4 @@
+import { intlLocale, t } from '../i18n'
 import type { HomeApp } from '../lib/types'
 import type { SettingsRoute } from '../state/store'
 
@@ -24,16 +25,16 @@ export function sideEntries(apps: HomeApp[]): SideGroup[] {
     {
       label: 'Hearth',
       entries: [
-        { route: { page: 'general' }, label: '通用', icon: 'general' },
-        { route: { page: 'notify' }, label: '通知', icon: 'notify' },
-        { route: { page: 'network' }, label: '网络与远程访问', icon: 'network' },
-        { route: { page: 'diagnostics' }, label: '诊断', icon: 'diagnostics' },
+        { route: { page: 'general' }, label: t('nav.general'), icon: 'general' },
+        { route: { page: 'notify' }, label: t('nav.notify'), icon: 'notify' },
+        { route: { page: 'network' }, label: t('nav.network'), icon: 'network' },
+        { route: { page: 'diagnostics' }, label: t('nav.diagnostics'), icon: 'diagnostics' },
       ],
     },
     {
-      label: '应用',
+      label: t('nav.apps'),
       entries: [...apps]
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+        .sort((a, b) => a.name.localeCompare(b.name, intlLocale()))
         .map((app) => ({ route: { page: 'app' as const, appId: app.id }, label: app.name, app })),
     },
   ]
@@ -43,19 +44,19 @@ export function sideEntries(apps: HomeApp[]): SideGroup[] {
 export function titleFor(route: SettingsRoute, apps: HomeApp[]): string {
   switch (route.page) {
     case 'general':
-      return '通用'
+      return t('nav.general')
     case 'notify':
-      return '通知'
+      return t('nav.notify')
     case 'network':
-      return '网络与远程访问'
+      return t('nav.network')
     case 'diagnostics':
-      return '诊断'
+      return t('nav.diagnostics')
     case 'app':
-      return apps.find((a) => a.id === route.appId)?.name ?? '应用'
+      return apps.find((a) => a.id === route.appId)?.name ?? t('nav.appFallback')
     case 'spacer':
-      return '把留白块变成应用'
+      return t('nav.spacerTitle')
     case 'manual':
-      return '手动添加应用'
+      return t('nav.manualTitle')
   }
 }
 

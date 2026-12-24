@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Start — Hearth Docs</title>
+<meta name="description" content="Install Hearth, keep it running as a user service, and set up your first board in ten minutes.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/">
+<meta property="og:title" content="Quick Start — Hearth Docs">
+<meta property="og:description" content="Install Hearth, keep it running as a user service, and set up your first board in ten minutes.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./" aria-current="page">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Getting Started</p>
+    <h1>Quick Start</h1>
+    <p class="doc-lede">Install Hearth, keep it running as a user service, and arrange your first home screen in about ten minutes.</p>
+
+    <h2 id="requirements">Prerequisites</h2>
+    <ul>
+      <li>An always-on Linux host (<code>amd64</code> or <code>arm64</code>) with <code>systemd --user</code>.</li>
+      <li>No root required, and no Go, Node, or Docker needed. Hearth is a single binary with SQLite and the frontend embedded.</li>
+      <li>Optional: Tailscale (remote HTTPS), Docker (container discovery &amp; status), Chrome or Chromium (headless render checks when Agents build widgets).</li>
+    </ul>
+
+    <h2 id="install">Install</h2>
+    <h3>Option 1: Let your Agent install it (Recommended)<a class="doc-src" href="../../skill.md" target="_blank" rel="noopener">View skill.md <span aria-hidden="true">↗</span></a></h3>
+    <p>Send this to Claude Code, Codex, or whichever Coding Agent you use. It reads the Skill, detects local vs. SSH remote, installs Hearth, and registers MCP.</p>
+    <div class="code">
+      <pre id="skill-prompt"><code>Follow this Skill to install Hearth on my Linux host and connect MCP for me.
+Skill URL: https://gethearth.pages.dev/skill.md</code></pre>
+      <button type="button" class="copy" data-copy-from="skill-prompt"><span>Copy</span></button>
+    </div>
+    <p>If passwordless SSH isn't configured yet, the Agent generates a key, adds <code>Host hearth</code> to <code>~/.ssh/config</code>, and gives you a single <code>ssh-copy-id</code> line to run in your own terminal—never asking for your server password or invoking <code>sudo</code>.</p>
+
+    <h3>Option 2: One-line command<a class="doc-src" href="../../install.sh" target="_blank" rel="noopener">View install.sh <span aria-hidden="true">↗</span></a></h3>
+    <p>On your Linux host, run as a normal user:</p>
+    <div class="code">
+      <pre id="install-cmd"><code>curl -fsSL https://gethearth.pages.dev/install.sh | sh</code></pre>
+      <button type="button" class="copy" data-copy-from="install-cmd"><span>Copy</span></button>
+    </div>
+    <p>The script downloads the latest release, verifies <code>sha256</code>, installs the binary to <code>~/.local/bin/hearth</code>, registers a <code>systemd --user</code> service, and starts it (listening on <code>0.0.0.0:7700</code>, data in <code>~/.local/share/hearth</code>).</p>
+
+    <div class="doc-callout warn">
+      <b>Extra step for headless SSH-only hosts</b>
+      <p>User services stop when your last SSH session closes and won't start at boot unless <code>linger</code> is enabled. If the installer notes that <code>linger</code> is off, run once: <code>sudo loginctl enable-linger $USER</code>.</p>
+    </div>
+
+    <h2 id="first-screen">Set Up Your First Board</h2>
+    <p>Open <code>http://&lt;HOST_IP&gt;:7700</code> in your browser.</p>
+    <ol>
+      <li><strong>Adopt services</strong>: Ten seconds after startup, Hearth scans the local host. Click <strong>Add App</strong> and adopt services from <strong>Discovered · Ports</strong> and <strong>Discovered · Docker</strong>. See <a href="board.html">Board &amp; Layout</a>.</li>
+      <li><strong>Build a widget</strong>: Right-click any service › <strong>Copy Prompt for Agent</strong>, add what you want to see, and send it to your Agent. Once ready, select the card and press Space (or long-press on touch) to open its preview. See <a href="widgets.html">Widgets &amp; Previews</a>.</li>
+      <li><strong>Publish a mini-app</strong>: Click <strong>Ask Agent to Create</strong> inside <strong>Add App</strong> and send the prompt to your Agent. See <a href="apps.html">Publishing Apps</a>.</li>
+      <li><strong>Put it on your phone</strong>: Open the board in Safari on iPhone/iPad and tap <strong>Share › Add to Home Screen</strong>. For push alerts and remote access, see <a href="notifications.html">Notifications</a> and <a href="network.html">Remote Access</a>.</li>
+    </ol>
+
+    <div class="doc-callout warn">
+      <b>V0.1 has no login or access password</b>
+      <p>Any device that can reach the port has full control. Use Hearth only on a trusted LAN or private Tailscale tailnet—never expose it to the public internet. See <a href="faq.html">Security, Limits &amp; FAQ</a>.</p>
+    </div>
+
+    <h2 id="doctor">Diagnostics</h2>
+    <p>Whenever something looks off, run diagnostics. It checks the service, linger, notification outlets, Tailscale, Docker, port discovery, and prints fix hints.</p>
+    <div class="code">
+      <pre id="doctor-cmd"><code>~/.local/bin/hearth doctor</code></pre>
+      <button type="button" class="copy" data-copy-from="doctor-cmd"><span>Copy</span></button>
+    </div>
+
+    <h2 id="upgrade">Upgrade &amp; Uninstall</h2>
+    <ul>
+      <li><strong>Upgrade</strong>: Re-run the install script. All data and settings are preserved.</li>
+      <li><strong>Uninstall</strong>: If remote access was enabled, run <code>hearth app unexpose &lt;id&gt;</code> on exposed apps first, then run <code>~/.local/bin/hearth service uninstall</code>. The data directory <code>~/.local/share/hearth</code> and binary are kept unless you delete them manually.</li>
+    </ul>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <span></span>
+      <a class="pg next" href="board.html"><span>Next</span><b>Board &amp; Layout</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

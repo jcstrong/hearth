@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { copyAsyncText } from '../lib/clipboard'
 import type { AppMetaPatch, HomeApp } from '../lib/types'
@@ -9,10 +10,10 @@ import {
   isAppOwnHttpUrl,
   isHostedPreviewPath,
   orientationOf,
-  PREVIEW_MIXED_TEXT,
-  PREVIEW_MIXED_UPGRADE_TEXT,
   PREVIEW_ORIENTATIONS,
-  PREVIEW_REFUSED_TEXT,
+  previewMixedText,
+  previewMixedUpgradeText,
+  previewRefusedText,
   previewUrlOf,
   previewUrlProblem,
   previewUrlSave,
@@ -71,7 +72,8 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
   const origin = window.location.origin
   const secure = pageSecure()
 
-  const why = editing ? '编辑主屏时不能预览' : blockKey === null ? '当前布局的主屏上没有这个应用的块；放上去以后可以从这里预览' : null
+  useLocale()
+  const why = editing ? t('previewSec.editingBlocked') : blockKey === null ? t('previewSec.notOnBoard') : null
 
   const saveUrl = (): void => {
     if (upgrading) return
@@ -109,7 +111,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
       if (!updated) return
       const nextUrl = updated.remote_url ? upgradePreviewUrl(raw, updated.remote_url) : null
       if (!nextUrl) {
-        toastError(new Error('应用已暴露，但未获取到 HTTPS 远程地址'))
+        toastError(new Error(t('previewSec.noHttpsRemote')))
         return
       }
       setUrl(nextUrl)
@@ -126,8 +128,8 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
   const copyForAgent = (): void => {
     void copyAsyncText(() => api.agentPrompt(app.id, 'preview'))
       .then(({ ok, text }) => {
-        if (ok) showToast('已复制给 Agent 的提示词')
-        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+        if (ok) showToast(t('home.empty.promptCopied'))
+        else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
       })
       .catch(toastError)
   }
@@ -139,22 +141,22 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
   return (
     <section>
       <SectionHead
-        title="预览"
+        title={t('previewSec.title')}
         right={
           <button type="button" className="btn sm" onClick={copyForAgent}>
             <CopyIcon />
-            复制给 Agent
+            {t('previewSec.copyAgent')}
           </button>
         }
       />
       <div className="st-card">
         <Lead
           icon={<EyeIcon />}
-          title="交互预览"
-          desc="触发时才加载，预览中可点击与滑动"
+          title={t('previewSec.interactive')}
+          desc={t('previewSec.interactiveDesc')}
           right={
             <button type="button" className="btn sm" disabled={why !== null} title={why ?? undefined} onClick={onPreview}>
-              打开预览
+              {t('previewSec.openPreview')}
               <ExternalIcon />
             </button>
           }
@@ -163,13 +165,13 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
         {settings && (
           <div className="st-form">
             <div className="st-frow">
-              <label htmlFor={urlId}>预览地址</label>
+              <label htmlFor={urlId}>{t('previewSec.urlLabel')}</label>
               <div className="st-field st-fld">
                 <input
                   id={urlId}
                   className="st-inp"
                   inputMode="url"
-                  placeholder="填写后空格预览将显示该交互页面"
+                  placeholder={t('previewSec.urlPlaceholder')}
                   value={url}
                   aria-invalid={urlErr || isRefused || undefined}
                   onChange={(e) => {
@@ -188,10 +190,10 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
                 {urlErr ? (
                   <div className="st-fe">{previewUrlProblem(trimmedUrl, app.id)}</div>
                 ) : isRefused ? (
-                  <div className="st-fe">{PREVIEW_REFUSED_TEXT}</div>
+                  <div className="st-fe">{previewRefusedText()}</div>
                 ) : mixed === 'upgrade' ? (
                   <div className="st-fe">
-                    <div>{PREVIEW_MIXED_UPGRADE_TEXT}</div>
+                    <div>{previewMixedUpgradeText()}</div>
                     <div style={{ marginTop: 6 }}>
                       <button
                         type="button"
@@ -200,26 +202,26 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => void upgradeAndSave()}
                       >
-                        {upgrading ? '正在切换并保存…' : '改用 https 并保存'}
+                        {upgrading ? t('previewSec.upgrading') : t('previewSec.upgradeBtn')}
                       </button>
                     </div>
                   </div>
                 ) : mixed === 'blocked' ? (
                   <div className="st-fe">
-                    {PREVIEW_MIXED_TEXT}，或点右上角「复制给 Agent」生成同源托管预览页
+                    {t('previewSec.mixedExtra', { msg: previewMixedText() })}
                   </div>
                 ) : hosted ? (
                   <div className="st-subhint">
-                    <span className="st-pill acc">Hearth 托管预览页</span> 登录墙应用可交给 Agent 用集成 API 生成交互预览
+                    <span className="st-pill acc">{t('previewSec.hostedBadge')}</span> {t('previewSec.hostedHint')}
                   </div>
                 ) : (
-                  <div className="st-subhint">未设置时，空格预览显示应用卡片或组件</div>
+                  <div className="st-subhint">{t('previewSec.defaultHint')}</div>
                 )}
               </div>
             </div>
             <div className="st-frow">
               <div className="st-lb" id={segId}>
-                画幅方向
+                {t('previewSec.orientLabel')}
               </div>
               <div className="pn-seg" role="radiogroup" aria-labelledby={segId}>
                 {PREVIEW_ORIENTATIONS.map((o) => (
@@ -240,7 +242,7 @@ export function PreviewSection({ app, blockKey, editing, settings, onPreview, ca
           </div>
         )}
       </div>
-      <Footnote>主屏卡片仍是单击在新标签页打开；预览不会抢占主屏的交互。</Footnote>
+      <Footnote>{t('previewSec.footnote')}</Footnote>
     </section>
   )
 }

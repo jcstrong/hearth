@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security, Limits &amp; FAQ — Hearth Docs</title>
+<meta name="description" content="Hearth V0.1 security boundaries, platform limits, frequently asked questions, and V0.2 roadmap.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/faq.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/faq.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/faq.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/faq.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/faq.html">
+<meta property="og:title" content="Security, Limits &amp; FAQ — Hearth Docs">
+<meta property="og:description" content="Hearth V0.1 security boundaries, platform limits, frequently asked questions, and V0.2 roadmap.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/faq.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html" aria-current="page">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Reference</p>
+    <h1>Security, Limits &amp; FAQ</h1>
+    <p class="doc-lede">What Hearth V0.1 does—and what it intentionally leaves out—clearly documented.</p>
+
+    <h2 id="security">Security Boundaries</h2>
+    <ul>
+      <li><strong>No login or access password</strong>: Any device that can reach Hearth or its app ports has full read/write control, including publishing pages, removing apps, changing settings, and reading notifications. "Trusted LAN" means you trust every device on that network segment.</li>
+      <li><strong>Private networks only</strong>: Run on a trusted LAN or private Tailscale tailnet. Never expose Hearth via port forwarding, FRP, Cloudflare Tunnel, or Tailscale Funnel.</li>
+      <li><strong>CSRF protection</strong>: Browser write requests must pass same-origin checks and use <code>application/json</code>. This stops malicious websites from mutating Hearth through your browser, though it does not stop direct requests from other hosts on the LAN or DNS rebinding.</li>
+      <li><strong>Secrets</strong>: External API keys are write-only across all interfaces; the SQLite file itself is unencrypted and protected by <code>0700</code> directory permissions. Processes running as the same Linux user can read it.</li>
+      <li><strong>Service sandboxing</strong>: The systemd unit enables <code>NoNewPrivileges</code>, <code>PrivateTmp</code>, and <code>ProtectSystem=strict</code> so Hearth cannot write outside its data directory.</li>
+    </ul>
+    <p>See <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">SECURITY.md</a> for full details and vulnerability reporting.</p>
+
+    <h2 id="limits">Platform Limits</h2>
+    <ul>
+      <li>Supports Linux (<code>amd64</code> / <code>arm64</code>) with <code>systemd --user</code>. NAS systems without user-level systemd (such as Synology DSM or QNAP QTS) must run <code>hearth serve</code> manually.</li>
+      <li>Service discovery probes <code>http://</code> root paths; self-signed HTTPS and subpaths require manual addition.</li>
+      <li>Web Push requires HTTPS; use Bark on LAN-only setups.</li>
+    </ul>
+
+    <h2 id="faq">Frequently Asked Questions</h2>
+
+    <h3>Why did Hearth stop after my SSH session closed?</h3>
+    <p><code>systemd --user</code> stops user services when the last login session exits unless <code>linger</code> is enabled. Run <code>sudo loginctl enable-linger $USER</code> once so Hearth stays running and starts at boot.</p>
+
+    <h3>Why doesn't the installer use root or sudo?</h3>
+    <p>Hearth runs as a normal user service with config, database, and hosted sites under <code>~/.local/share/hearth</code>. It needs no root privileges, keeping its blast radius minimal.</p>
+
+    <h3>Why can't some services be framed as a web crop widget?</h3>
+    <p>Many web apps send <code>X-Frame-Options</code> or CSP headers blocking framing, or browsers block <code>http://</code> embeds on an <code>https://</code> board. Ask your Agent to build a template or custom HTML widget instead.</p>
+
+    <h3>Can widgets still be checked without Chrome on the host?</h3>
+    <p>Yes. Headless render checks are marked pending without blocking; the next time you open your board in a browser, the widget reports its layout measurements back to Hearth automatically.</p>
+
+    <h3>Does Hearth call an LLM or upload my data?</h3>
+    <p>No. Hearth bundles no LLM and makes no model API calls. Your own Agent talks to your model provider based on the permissions you grant it.</p>
+
+    <h2 id="roadmap">V0.2 Roadmap</h2>
+    <ul>
+      <li>Optional access password / PIN and long-lived sessions for always-on displays.</li>
+      <li>Official Docker image &amp; Compose setup for Synology, fnOS, QNAP, and Unraid.</li>
+      <li>Discovery support for self-signed HTTPS ports and common subpaths.</li>
+      <li>macOS daemon support (<code>launchd</code>) and full multi-language support.</li>
+    </ul>
+    <p>See the <a href="https://github.com/jcstrong/hearth/blob/main/docs/roadmap.md">Roadmap</a> or share what you'd like next in <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="agent.html"><span>Previous</span><b>Connect Agent</b></a>
+      <a class="pg next" href="../"><span>Back to</span><b>Home</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

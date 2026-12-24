@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { copyText } from '../lib/clipboard'
 import { CopyIcon } from '../settings/icons'
 import { dismissToast, useStore } from '../state/store'
 
 export function Toast() {
+  useLocale()
   const toast = useStore((s) => s.ui.toast)
   const id = toast?.id
   const timeout = toast?.timeout
@@ -25,8 +27,8 @@ export function Toast() {
         <button
           type="button"
           className="toast-copy"
-          aria-label={copied ? '已复制' : '复制错误信息'}
-          title={copied ? '已复制' : '复制错误信息'}
+          aria-label={copied ? t('common.copied') : t('toast.copyError')}
+          title={copied ? t('common.copied') : t('toast.copyError')}
           onClick={() => {
             void copyText(toast.copyText ?? toast.message).then((ok) => {
               if (ok) setCopiedId(toast.id)

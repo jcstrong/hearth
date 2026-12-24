@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { lanAddress, resolveOpenTarget } from '../lib/open'
 import { ApiError } from '../lib/api'
 import type { AppMetaPatch, HomeApp, PreviewOrientation, WidgetDecl } from '../lib/types'
@@ -9,9 +10,9 @@ import { validLinkUrl } from './appform'
 // Pure; the page does the rest.
 
 export const PREVIEW_ORIENTATIONS: readonly { value: PreviewOrientation; label: string }[] = [
-  { value: 'auto', label: '自动' },
-  { value: 'portrait', label: '竖屏' },
-  { value: 'landscape', label: '横屏' },
+  { value: 'auto', get label() { return t('preview.orient.auto') } },
+  { value: 'portrait', get label() { return t('preview.orient.portrait') } },
+  { value: 'landscape', get label() { return t('preview.orient.landscape') } },
 ]
 
 /**
@@ -44,13 +45,14 @@ export function isHostedPreviewPath(url: string, appId?: string): boolean {
 /** Why a typed preview address cannot be saved, or null. Empty is fine. */
 export function previewUrlProblem(url: string, appId?: string): string | null {
   if (url === '' || validLinkUrl(url) || isHostedPreviewPath(url, appId)) return null
-  return '填完整的 http(s) 地址（如 http://192.168.1.10:8096/），或托管预览路径 /w/' + (appId || '<app_id>') + '/<name>'
+  return t('preview.urlProblem', { appId: appId || '<app_id>' })
 }
 
 /** The code the server refuses a preview address with: it saw the page refuse to be framed. */
 export const PREVIEW_REFUSED_CODE = 'preview_not_embeddable'
 /** Said under the address field while it holds an address the server refused to keep. */
 export const PREVIEW_REFUSED_TEXT = '该页面不允许被嵌入，无法配置为预览'
+export const previewRefusedText = (): string => t('preview.refused')
 
 /** Whether a failed write is the server refusing the preview address; nothing was saved then. */
 export function previewRefused(e: unknown): boolean {
@@ -59,8 +61,10 @@ export function previewRefused(e: unknown): boolean {
 
 /** Said under the address field after an address that this page cannot show was not kept. */
 export const PREVIEW_MIXED_TEXT = '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；这个地址没有保存，请填 HTTPS 地址'
+export const previewMixedText = (): string => t('preview.mixed')
 /** Said when an HTTP preview URL belongs to this exposable app and can be upgraded via Tailscale. */
 export const PREVIEW_MIXED_UPGRADE_TEXT = '主屏通过 HTTPS 打开，HTTP 页面会被浏览器拦截；可先改用 https 后再保存'
+export const previewMixedUpgradeText = (): string => t('preview.mixedUpgrade')
 
 function originOfUrl(raw: string | undefined): string | null {
   if (!raw) return null

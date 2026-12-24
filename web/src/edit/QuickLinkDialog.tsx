@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { t, useLocale } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { openSettings, refreshApps, showToast, toHerr } from '../state/store'
 import { markAdopted } from './add'
@@ -12,6 +13,7 @@ import { addFromLibrary } from './session'
  * page title and favicon on the server, and places the icon onto the board.
  */
 export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -47,22 +49,22 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
   const scope = classifyQuickLink(url)
   const hint =
     scope === 'lan'
-      ? '将识别为局域网地址，自动获取名称与图标'
+      ? t('edit.qlink.hintLan')
       : scope === 'remote'
-        ? '将识别为远程地址，自动获取名称与图标'
-        : '自动识别名称、图标及局域网/远程地址，添加后可在应用设置中修改'
+        ? t('edit.qlink.hintRemote')
+        : t('edit.qlink.hintDefault')
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     const trimmed = url.trim()
     if (trimmed === '') {
-      setErr('请输入网址')
+      setErr(t('edit.qlink.errEmpty'))
       inputRef.current?.focus()
       return
     }
     if (normalizeQuickLinkUrl(trimmed) === null) {
-      setErr('请输入有效的 http(s) 网址或局域网地址')
+      setErr(t('edit.qlink.errInvalid'))
       inputRef.current?.focus()
       return
     }
@@ -75,8 +77,8 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
         await refreshApps()
         addFromLibrary({ kind: 'app', appId: app.id })
         onClose()
-        showToast(`已添加「${app.name}」`, {
-          actionLabel: '应用设置',
+        showToast(t('edit.qlink.added', { name: app.name }), {
+          actionLabel: t('home.settings'),
           timeout: 6000,
           onAction: () => openSettings({ page: 'app', appId: app.id }),
         })
@@ -84,9 +86,9 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
       .catch((e: unknown) => {
         setBusy(false)
         if (e instanceof ApiError && e.code === 'invalid_url') {
-          setErr('请输入有效的 http(s) 网址或局域网地址')
+          setErr(t('edit.qlink.errInvalid'))
         } else if (e instanceof ApiError && e.code === 'app_already_exists_for_url') {
-          setErr('该地址已存在对应的应用')
+          setErr(t('edit.qlink.errExists'))
         } else {
           setErr(toHerr(e).message)
         }
@@ -109,7 +111,7 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
         onSubmit={submit}
         noValidate
       >
-        <h2 id="ed-qlink-title">添加链接</h2>
+        <h2 id="ed-qlink-title">{t('edit.qlink.title')}</h2>
         <div className="ed-qlink-field">
           <input
             ref={inputRef}
@@ -118,9 +120,9 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
             autoComplete="off"
             spellCheck={false}
             className="ed-qlink-input"
-            aria-label="网址"
+            aria-label={t('edit.qlink.url')}
             aria-invalid={err !== null || undefined}
-            placeholder="例如 https://github.com 或 192.168.1.10:8080"
+            placeholder={t('edit.qlink.placeholder')}
             value={url}
             disabled={busy}
             onChange={(e) => {
@@ -134,17 +136,17 @@ export function QuickLinkDialog({ open, onClose }: { open: boolean; onClose: () 
             </p>
           ) : (
             <p className="ed-qlink-hint">
-              {scope !== null && <span className="ed-qlink-badge">{scope === 'lan' ? '局域网' : '远程'}</span>}
+              {scope !== null && <span className="ed-qlink-badge">{scope === 'lan' ? t('edit.qlink.lan') : t('edit.qlink.remote')}</span>}
               {hint}
             </p>
           )}
         </div>
         <div className="ed-actions">
           <button type="button" className="btn" disabled={busy} onClick={onClose}>
-            取消
+            {t('common.cancel')}
           </button>
           <button type="submit" className="btn pri" disabled={busy}>
-            {busy ? '识别中…' : '添加'}
+            {busy ? t('edit.qlink.adding') : t('edit.qlink.add')}
           </button>
         </div>
       </form>

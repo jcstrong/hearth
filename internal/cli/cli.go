@@ -26,6 +26,7 @@ import (
 	"github.com/jcstrong/hearth/internal/api"
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/icons"
 	"github.com/jcstrong/hearth/internal/lanproxy"
 	"github.com/jcstrong/hearth/internal/mcpserver"
@@ -65,8 +66,10 @@ func NewRootCmd(out, errOut io.Writer) *cobra.Command {
 	}
 	root.SetOut(out)
 	root.SetErr(errOut)
+	var lang string
 	root.PersistentFlags().StringVar(&cfg.DataDir, "data-dir", cfg.DataDir, "directory holding hearth.db (env HEARTH_DATA_DIR)")
 	root.PersistentFlags().StringVar(&cfg.LogLevel, "log-level", cfg.LogLevel, "debug, info, warn or error (env HEARTH_LOG_LEVEL)")
+	root.PersistentFlags().StringVar(&lang, "lang", "", "CLI output language: zh-CN or en (env HEARTH_LANG)")
 	// Every command that looks at Tailscale takes it: serve's reconcile, app expose and unexpose.
 	root.PersistentFlags().StringVar(&cfg.TailscaleSocket, "tailscale-socket", cfg.TailscaleSocket,
 		"where tailscaled's LocalAPI socket is (default /var/run/tailscale/tailscaled.sock) (env HEARTH_TAILSCALE_SOCKET)")
@@ -534,7 +537,7 @@ func printUnpublishPlan(w io.Writer, p *service.UnpublishPlan) error {
 		}
 	}
 	if p.ListedAsDeleted {
-		if _, err := fmt.Fprintln(w, "  leave it under 已删除 (its discovery candidate stays with it)"); err != nil {
+		if _, err := fmt.Fprintf(w, "  leave it under %s (its discovery candidate stays with it)\n", i18n.T(i18n.DefaultLocale, "cli.unpublish.deleted")); err != nil {
 			return err
 		}
 	}

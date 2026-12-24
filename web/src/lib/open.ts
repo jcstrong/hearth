@@ -1,6 +1,10 @@
+import { t } from '../i18n'
 import type { HomeApp } from './types'
 
 /** Said (as a toast, or on a preview card) of an app that has no address this page can open. */
+export function noAddressMessage(): string {
+  return t('open.noAddress')
+}
 export const NO_ADDRESS_MESSAGE = '这个应用没有可以打开的地址'
 
 export type OpenTarget = { url: string } | { reason: string }

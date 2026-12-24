@@ -1,6 +1,7 @@
 // Web Push logic that needs neither the browser nor the store: what the
 // settings page shows for this browser, the names devices get, and the lines
 // of the subscription list. The browser itself is talked to in pushWeb.ts.
+import { t } from '../i18n'
 import type { PushSubscriptionInfo } from '../lib/types'
 
 /** Why this browser cannot get Web Push here. */
@@ -53,10 +54,10 @@ export interface ClientHints {
 
 /** The browser, read off its user agent; in-app browsers by their host app. */
 export function browserName(userAgent: string): string {
-  if (/MicroMessenger/i.test(userAgent)) return '微信'
-  if (/HuaweiBrowser\//.test(userAgent)) return '华为浏览器'
-  if (/QQBrowser\//.test(userAgent)) return 'QQ 浏览器'
-  if (/UCBrowser\//.test(userAgent)) return 'UC 浏览器'
+  if (/MicroMessenger/i.test(userAgent)) return t('push.browser.wechat')
+  if (/HuaweiBrowser\//.test(userAgent)) return t('push.browser.huawei')
+  if (/QQBrowser\//.test(userAgent)) return t('push.browser.qq')
+  if (/UCBrowser\//.test(userAgent)) return t('push.browser.uc')
   if (/Edg(e|A|iOS)?\//.test(userAgent)) return 'Edge'
   if (/OPR\/|Opera/.test(userAgent)) return 'Opera'
   if (/SamsungBrowser\//.test(userAgent)) return 'Samsung Internet'
@@ -64,7 +65,7 @@ export function browserName(userAgent: string): string {
   if (/CriOS/.test(userAgent)) return 'Chrome'
   if (/Chrome\//.test(userAgent)) return 'Chrome'
   if (/Safari\//.test(userAgent)) return 'Safari'
-  return '浏览器'
+  return t('push.browser.generic')
 }
 
 /** The system, read off the user agent. */
@@ -78,7 +79,7 @@ export function osName(userAgent: string): string {
   if (/Android/.test(userAgent)) return 'Android'
   if (/CrOS/.test(userAgent)) return 'ChromeOS'
   if (/Linux/.test(userAgent)) return 'Linux'
-  return '未知系统'
+  return t('push.os.unknown')
 }
 
 /** What the lists call a device by default: the browser and the system, "Chrome · macOS". */
@@ -94,8 +95,8 @@ export function deviceName(h: ClientHints): string {
  */
 export function clientLabel(h: ClientHints): string {
   const apple = appleDevice(h.userAgent, h.touchPoints)
-  if (apple === 'iphone') return 'iPhone · 添加到主屏幕'
-  if (apple === 'ipad') return 'iPad · 添加到主屏幕'
+  if (apple === 'iphone') return t('push.client.iphone')
+  if (apple === 'ipad') return t('push.client.ipad')
   return deviceName(h)
 }
 
@@ -167,14 +168,28 @@ export function deviceState(blocker: PushBlocker | null, own: PushSubscriptionIn
 
 /** The line under the Web Push card: what to do from here. */
 export function pushFootnote(state: DeviceState): string {
-  if (state === 'off' || state === 'first') return '打开「此设备」后，浏览器会询问是否允许通知；允许后这台设备就能收到推送。'
-  return '每台设备各自开启：在那台设备上打开「设置 › 通知」，打开 Web Push。'
+  if (state === 'off' || state === 'first') return t('push.footnote.thisDevice')
+  return t('push.footnote.perDevice')
 }
 
 /** The two guides that start folded behind the question mark of the "此设备" row, with what the row says meanwhile. */
 export const FOLDED: Partial<Record<PushBlocker, { label: string; why: string }>> = {
-  ios: { label: '需添加到主屏幕', why: '要先「添加到主屏幕」，才能开启' },
-  denied: { label: '需允许通知', why: '要先在浏览器设置里允许通知，才能开启' },
+  ios: {
+    get label() {
+      return t('push.folded.iosLabel')
+    },
+    get why() {
+      return t('push.folded.iosWhy')
+    },
+  },
+  denied: {
+    get label() {
+      return t('push.folded.deniedLabel')
+    },
+    get why() {
+      return t('push.folded.deniedWhy')
+    },
+  },
 }
 
 /** The word for the Apple device in the add-to-home-screen guide. */
@@ -188,18 +203,18 @@ export function homeScreenDevice(h: ClientHints): 'iPhone' | 'iPad' {
  * system settings; everywhere else it is the site's, in the browser.
  */
 export function permissionStep(h: ClientHints): { where: string; how: string } {
-  if (appleDevice(h.userAgent, h.touchPoints)) return { where: 'iPhone / iPad', how: '系统设置 › 通知 › Hearth' }
+  if (appleDevice(h.userAgent, h.touchPoints)) return { where: 'iPhone / iPad', how: t('push.perm.iosHow') }
   const browser = browserName(h.userAgent)
   switch (browser) {
     case 'Safari':
-      return { where: 'Safari', how: '设置 › 网站 › 通知 › Hearth → 允许' }
+      return { where: 'Safari', how: t('push.perm.safariHow') }
     case 'Firefox':
-      return { where: 'Firefox', how: '点地址栏左侧的锁图标 → 清除「屏蔽通知」→ 刷新页面' }
+      return { where: 'Firefox', how: t('push.perm.firefoxHow') }
     case 'Chrome':
     case 'Edge':
-      return { where: browser, how: '点地址栏左侧的锁图标 → 通知 → 允许' }
+      return { where: browser, how: t('push.perm.chromeHow') }
     default:
-      return { where: browser, how: '在这个浏览器的网站设置里，把 Hearth 的「通知」改为允许' }
+      return { where: browser, how: t('push.perm.defaultHow') }
   }
 }
 
@@ -209,23 +224,23 @@ export function permissionStep(h: ClientHints): { where: string; how: string } {
 export function ago(ms: number, now: number): string {
   const diff = Math.max(0, now - ms)
   const minute = 60_000
-  if (diff < minute) return '刚刚'
-  if (diff < 60 * minute) return `${Math.floor(diff / minute)} 分钟前`
-  if (diff < 24 * 60 * minute) return `${Math.floor(diff / (60 * minute))} 小时前`
-  return `${Math.floor(diff / (24 * 60 * minute))} 天前`
+  if (diff < minute) return t('crop.ago.justNow')
+  if (diff < 60 * minute) return t('crop.ago.minutes', { count: Math.floor(diff / minute) })
+  if (diff < 24 * 60 * minute) return t('crop.ago.hours', { count: Math.floor(diff / (60 * minute)) })
+  return t('crop.ago.days', { count: Math.floor(diff / (24 * 60 * minute)) })
 }
 
 /** The status at the right of a subscription row. */
 export function subscriptionStatus(s: PushSubscriptionInfo, now: number): { text: string; bad: boolean } {
-  if (s.last_error) return { text: '最近投递失败', bad: true }
-  if (!s.last_ok_at) return { text: '还没推送过', bad: false }
-  return { text: `${ago(s.last_ok_at, now)}送达`, bad: false }
+  if (s.last_error) return { text: t('push.status.failed'), bad: true }
+  if (!s.last_ok_at) return { text: t('push.status.never'), bad: false }
+  return { text: t('push.status.delivered', { ago: ago(s.last_ok_at, now) }), bad: false }
 }
 
-/** Translates a backend Web Push delivery error into concise Chinese while keeping the underlying cause. */
+/** Translates a backend Web Push delivery error into concise localized text while keeping the underlying cause. */
 export function formatPushError(raw: string): string {
   const s = raw.trim()
-  if (!s) return '未知错误'
+  if (!s) return t('push.err.unknown')
   const unreachedPrefix = 'the push service did not take the push: '
   if (s.startsWith(unreachedPrefix)) {
     const rest = s.slice(unreachedPrefix.length)
@@ -236,7 +251,7 @@ export function formatPushError(raw: string): string {
     let hasEnvProxy = false
     const translated = outcomes.map((part) => {
       if (part.startsWith('directly, without a proxy: ')) {
-        return `直连推送服务失败（未走代理：${part.slice('directly, without a proxy: '.length)}）`
+        return t('push.err.direct', { detail: part.slice('directly, without a proxy: '.length) })
       }
       onlyDirect = false
       const envPrefix = 'through the proxy given by HTTPS_PROXY ('
@@ -244,7 +259,7 @@ export function formatPushError(raw: string): string {
         const close = part.indexOf('): ', envPrefix.length)
         if (close >= 0) {
           hasEnvProxy = true
-          return `经环境变量代理 ${part.slice(envPrefix.length, close)} 连接失败（${part.slice(close + 3)}）`
+          return t('push.err.envProxy', { proxy: part.slice(envPrefix.length, close), detail: part.slice(close + 3) })
         }
       }
       const pushPrefix = 'through the push proxy '
@@ -252,7 +267,8 @@ export function formatPushError(raw: string): string {
         const sep = part.indexOf(': ', pushPrefix.length)
         if (sep >= 0) {
           const proxy = part.slice(pushPrefix.length, sep)
-          return proxy ? `经推送代理 ${proxy} 连接失败（${part.slice(sep + 2)}）` : `经推送代理连接失败（${part.slice(sep + 2)}）`
+          const detail = part.slice(sep + 2)
+          return proxy ? t('push.err.pushProxy', { proxy, detail }) : t('push.err.pushProxyNoAddr', { detail })
         }
       }
       const autoPrefix = 'through the auto-discovered local proxy '
@@ -260,27 +276,28 @@ export function formatPushError(raw: string): string {
         const sep = part.indexOf(': ', autoPrefix.length)
         if (sep >= 0) {
           const proxy = part.slice(autoPrefix.length, sep)
-          return proxy ? `经自动探测本地代理 ${proxy} 连接失败（${part.slice(sep + 2)}）` : `经自动探测本地代理连接失败（${part.slice(sep + 2)}）`
+          const detail = part.slice(sep + 2)
+          return proxy ? t('push.err.autoProxy', { proxy, detail }) : t('push.err.autoProxyNoAddr', { detail })
         }
       }
       return part
     })
-    let hint = '。请检查推送代理及服务器网络是否可达'
+    let hint = t('push.err.hintDefault')
     if (onlyDirect) {
-      hint = '。请检查服务器网络，或在启动 hearth serve 时配置 HTTPS_PROXY'
+      hint = t('push.err.hintDirect')
     } else if (hasEnvProxy) {
-      hint = '。请检查 HTTPS_PROXY 指向的代理是否可用'
+      hint = t('push.err.hintEnv')
     }
-    return translated.join('；随后') + hint
+    return translated.join(t('push.err.joiner')) + hint
   }
   const answeredPrefix = 'push service answered HTTP '
   if (s.startsWith(answeredPrefix)) {
     // The browser subscribed with another key: the server signs with the key
     // it holds now, and the push service refuses the two that do not match.
     if (s.includes('VapidPkHashMismatch')) {
-      return '这个浏览器拿的是旧的推送密钥，请把「此设备接收推送」关掉再打开，让它用现在的密钥重新订阅'
+      return t('push.err.vapidMismatch')
     }
-    return `推送服务返回 HTTP ${s.slice(answeredPrefix.length)}`
+    return t('push.err.httpStatus', { status: s.slice(answeredPrefix.length) })
   }
   return s
 }
@@ -302,7 +319,7 @@ export function subscriptionMeta(s: PushSubscriptionInfo): string {
   if (client && client !== s.name) return client
   if (!s.client && s.user_agent) {
     const fromAgent = deviceName({ userAgent: s.user_agent, touchPoints: 0 })
-    if (fromAgent !== s.name && !fromAgent.endsWith('未知系统')) return fromAgent
+    if (fromAgent !== s.name && !fromAgent.endsWith(t('push.os.unknown'))) return fromAgent
   }
   return ''
 }

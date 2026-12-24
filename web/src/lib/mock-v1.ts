@@ -2,6 +2,7 @@
 // validators and the pure views of the V1 routes. mock.ts owns the db and the
 // route table and calls into this file; nothing here imports mock.ts, so the
 // two never form an import cycle.
+import { getLocale } from '../i18n'
 import { BUILTIN_APPS, HOSTSTAT_CHECK } from './mock-builtin'
 import { libIconUrl } from './favicon'
 import { MOCK_HOSTNAME, MOCK_LAN_IP, networkScenario } from './mock-network'
@@ -83,7 +84,7 @@ export interface V1Data {
   dnd_windows?: DndWindow[]
   /** False while /api/notify/dnd is to answer with the single shape of an older server (__hearthMock.dndShape). */
   dnd_multi?: boolean
-  settings: { display_name: string; favicon: string; version: number }
+  settings: { display_name: string; favicon: string; locale?: string; version: number }
   diag: 'ok' | 'warn' | 'bad'
   /** Ids of deleted apps: a new id must not reuse them. */
   deleted_ids: string[]
@@ -470,7 +471,7 @@ export function freshV1(now: number, icon: IconFor, appName: (id: string) => str
     // As the server does: one window, answered as a list of one.
     dnd_windows: [{ start: '00:30', end: '07:30' }],
     dnd_multi: true,
-    settings: { display_name: '', favicon: '', version: 0 },
+    settings: { display_name: '', favicon: '', locale: 'auto', version: 0 },
     diag: 'warn',
     deleted_ids: [],
   }
@@ -662,17 +663,25 @@ export function silencedCount(d: Pick<V1Data, 'notifications'>): number {
 }
 
 export function settingsView(d: V1Data, faviconHref: string): Settings {
-  return { display_name: d.settings.display_name, favicon: d.settings.favicon, favicon_href: faviconHref, hostname: HOSTNAME, version: d.settings.version }
+  return {
+    display_name: d.settings.display_name,
+    favicon: d.settings.favicon,
+    favicon_href: faviconHref,
+    hostname: HOSTNAME,
+    locale: d.settings.locale || 'auto',
+    version: d.settings.version,
+  }
 }
 
 /** The Tailscale row of the diagnostics, second under the outlets, as the server takes it from a look at tailscaled: never more than off, so it never moves the summary. It follows the network scenario, as on the server it follows the network page. */
 function tailnetCheck(): DiagnosticCheck {
+  const en = getLocale() === 'en'
   const off: DiagnosticCheck = {
     id: 'tailscale',
     title: 'Tailscale',
     status: 'off',
-    detail: '远程访问、预览 等功能可能需要Tailscale推荐安装',
-    action: { kind: 'settings', page: 'network', label: '去配置' },
+    detail: en ? 'Tailscale is recommended for remote access and previews' : '远程访问、预览 等功能可能需要Tailscale推荐安装',
+    action: { kind: 'settings', page: 'network', label: en ? 'Configure' : '去配置' },
   }
   switch (networkScenario().ts) {
     case 'connected':
@@ -692,14 +701,15 @@ function tailnetCheck(): DiagnosticCheck {
 
 /** The diagnostic checks, matching diagnostics.json; `level` switches the summary. Tailscale is the second and never more than off: a machine without it, or without the permission to change its serve config, is not broken. The two about the systemd service exist only on the server. */
 export function diagnosticsView(level: V1Data['diag'], now: number): Diagnostics {
+  const en = getLocale() === 'en'
   const checks: DiagnosticCheck[] = [
-    { id: 'bark', title: '通知出口', status: 'ok', detail: '1 个推送订阅、1 台 Bark 设备' },
+    { id: 'bark', title: en ? 'Notification Outlet' : '通知出口', status: 'ok', detail: en ? '1 push subscription, 1 Bark device' : '1 个推送订阅、1 台 Bark 设备' },
     tailnetCheck(),
-    { id: 'docker', title: 'Docker', status: 'ok', detail: '12 个运行中的容器' },
-    { id: 'ports', title: '端口扫描', status: 'ok', detail: '上次扫描 2026-11-16 09:30，6 个候选' },
-    { id: 'static', title: '静态页面托管', status: 'ok', detail: '1 个静态页面' },
-    { id: 'apps', title: '应用健康', status: 'ok', detail: '8 个应用' },
-    { id: 'widgets', title: '组件与预览', status: 'ok', detail: '5 个组件正常' },
+    { id: 'docker', title: 'Docker', status: 'ok', detail: en ? '12 running containers' : '12 个运行中的容器' },
+    { id: 'ports', title: en ? 'Port Scan' : '端口扫描', status: 'ok', detail: en ? 'Last scan 2026-11-16 09:30, 6 candidates' : '上次扫描 2026-11-16 09:30，6 个候选' },
+    { id: 'static', title: en ? 'Static Hosting' : '静态页面托管', status: 'ok', detail: en ? '1 static page' : '1 个静态页面' },
+    { id: 'apps', title: en ? 'App Health' : '应用健康', status: 'ok', detail: en ? '8 apps' : '8 个应用' },
+    { id: 'widgets', title: en ? 'Widgets & Previews' : '组件与预览', status: 'ok', detail: en ? '5 widgets healthy' : '5 个组件正常' },
     HOSTSTAT_CHECK,
   ]
   const set = (id: string, c: Partial<DiagnosticCheck>) => {
@@ -709,17 +719,17 @@ export function diagnosticsView(level: V1Data['diag'], now: number): Diagnostics
   if (level === 'warn') {
     set('bark', {
       status: 'warn',
-      detail: '最近一次投递失败：bark: HTTP 500',
-      fix_hint: '在 设置 › 通知 给对应设备发送测试',
-      action: { kind: 'settings', page: 'notify', label: '打开通知设置' },
+      detail: en ? 'Last delivery failed: bark: HTTP 500' : '最近一次投递失败：bark: HTTP 500',
+      fix_hint: en ? 'Send a test notification to this device in Settings › Notifications' : '在 设置 › 通知 给对应设备发送测试',
+      action: { kind: 'settings', page: 'notify', label: en ? 'Notification Settings' : '打开通知设置' },
     })
   }
   if (level === 'bad') {
     set('static', {
       status: 'bad',
-      detail: '1 个没有在托管：家庭日报',
-      fix_hint: '确认 hearth serve 正在运行，静态页面由它托管',
-      action: { kind: 'settings', page: 'apps', label: '前往应用管理' },
+      detail: en ? '1 unhosted static app: Family Daily' : '1 个没有在托管：家庭日报',
+      fix_hint: en ? 'Ensure hearth serve is running to host static pages' : '确认 hearth serve 正在运行，静态页面由它托管',
+      action: { kind: 'settings', page: 'apps', label: en ? 'Manage Apps' : '前往应用管理' },
     })
   }
   return {
@@ -866,8 +876,54 @@ export function agentPromptText(
   size?: string,
   iconCtx?: AgentIconPromptContext,
 ): string {
+  const en = getLocale() === 'en'
   const sz = size === undefined || size === '' || size === 'icon' ? 'm' : size
   const ticket = encodeMockTicket(task, appId, sz)
+  if (en) {
+    if (task === 'icon') {
+      const kind = iconCtx?.kind ?? 'service'
+      const iconSummary = iconCtx?.iconSummary || `Default monogram "${Array.from(name.trim())[0] ?? 'A'}"`
+      const desc = truncatePromptDesc(iconCtx?.description, 60)
+      const info =
+        `App info: app_id=${appId} | kind=${kind} | current_icon=${iconSummary}` + (desc ? ` | desc=${desc}` : '')
+      return [
+        `[Hearth Task] ${ticket} (Create an app icon for "${name}"). See \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL} if not connected or for specs.`,
+        info,
+        '',
+        'Icon requirements (edit or remove as needed):',
+        '- Style preference (minimal geometric / brand emblem / soft flat / line icon):',
+        '- Primary color or motif:',
+        '- Dark & monochrome variants (provided alongside by default):',
+      ].join('\n')
+    }
+    let header: string
+    let template: string[]
+    if (task === 'widget') {
+      header = `[Hearth Task] ${ticket} (Build a ${sz.toUpperCase()} home widget for "${name}"). See \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL} if not connected or for specs.`
+      template = [
+        'Requirements (edit or remove as needed):',
+        '- The 1 piece of info I want at a glance:',
+        '- Style preference or reference (content only by default; specify if keeping layout):',
+        '- Data source / refresh interval:',
+      ]
+    } else if (task === 'preview') {
+      header = `[Hearth Task] ${ticket} (Build an interactive preview page for "${name}"). See \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL} if not connected or for specs.`
+      template = [
+        'Requirements (edit or remove as needed):',
+        '- Content and read-only interactions (filter / tabs / external links):',
+        '- Style preference & aspect (portrait / landscape):',
+      ]
+    } else {
+      header = `[Hearth Task] ${ticket} (Review or enhance "${name}"). See \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL} if not connected or for specs.`
+      template = [
+        'Requirements (edit or remove as needed):',
+        '- Widget / interactive preview / data source / notification needs:',
+        '- Most important 1 piece of info (if building a widget):',
+        '- Style preference or reference (content only by default; specify if keeping layout):',
+      ]
+    }
+    return [header, '', ...template].join('\n')
+  }
   if (task === 'icon') {
     const kind = mockKindLabel(iconCtx?.kind)
     const iconSummary = iconCtx?.iconSummary || `默认首字「${Array.from(name.trim())[0] ?? 'A'}」`
@@ -915,6 +971,7 @@ export function agentPromptText(
 
 /** The mock's copy of GET /api/agent/connect (internal/service/agent_connect.go). */
 export function agentConnectView(displayName?: string): AgentConnectInfo {
+  const en = getLocale() === 'en'
   const host = HOSTNAME
   const name = displayName || host
   const exe = MOCK_AGENT_EXE
@@ -934,25 +991,46 @@ export function agentConnectView(displayName?: string): AgentConnectInfo {
     mcp_command_local: mcpLocal,
     mcp_command_ssh: mcpSSH,
     skill_command: skillCmd,
-    connect_prompt: [
-      `【Hearth 接入】连接我的 Hearth（${name} / ${host}）`,
-      `- 宿主机地址：${lanUrl} ｜ 远程：${remoteUrl}`,
-      `- 二进制路径：${exe}`,
-      `- 接入规范：本地 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
-      '',
-      '请按上述文档完成免密连接（跨机走 SSH 免密自愈，严禁索要密码）、挂载 Hearth MCP 并持久化 Skill，完成后调用 `app_list` 向我确认就绪。',
-    ].join('\n'),
-    publish_prompt: [
-      `【Hearth 任务】${publishTicket}（新建并发布网页应用）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
-      `宿主机：${name}（${host}）｜ 地址：${lanUrl} ｜ 远程：${remoteUrl}`,
-      '',
-      '我想做的应用（可按需填写或删去）：',
-      '- 名称与用途：',
-      '- 核心功能：',
-      '- 界面样式与主屏卡片（风格、是否要 S/M/L/XL 卡片）：',
-      '- 数据来源（API / CLI / 本地文件，无则留空）：',
-      '- 是否需要手机提醒（触发条件，不需要可留空）：',
-    ].join('\n'),
+    connect_prompt: en
+      ? [
+          `[Hearth Connect] Connect to my Hearth (${name} / ${host})`,
+          `- Host URL: ${lanUrl} | Remote: ${remoteUrl}`,
+          `- Binary path: ${exe}`,
+          `- Guide: local \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL}`,
+          '',
+          'Follow the guide above to set up passwordless SSH (never ask for passwords), attach Hearth MCP, and persist the Skill, then call `app_list` to confirm ready.',
+        ].join('\n')
+      : [
+          `【Hearth 接入】连接我的 Hearth（${name} / ${host}）`,
+          `- 宿主机地址：${lanUrl} ｜ 远程：${remoteUrl}`,
+          `- 二进制路径：${exe}`,
+          `- 接入规范：本地 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
+          '',
+          '请按上述文档完成免密连接（跨机走 SSH 免密自愈，严禁索要密码）、挂载 Hearth MCP 并持久化 Skill，完成后调用 `app_list` 向我确认就绪。',
+        ].join('\n'),
+    publish_prompt: en
+      ? [
+          `[Hearth Task] ${publishTicket} (Create and publish a web app). See \`${AGENT_DOC_LOCAL_PATH}\` or ${AGENT_DOC_SITE_URL} if not connected or for specs.`,
+          `Host: ${name} (${host}) | URL: ${lanUrl} | Remote: ${remoteUrl}`,
+          '',
+          'App I want to build (edit or remove as needed):',
+          '- Name & purpose:',
+          '- Core features:',
+          '- UI style & home widget (style, S/M/L/XL card sizes):',
+          '- Data source (API / CLI / local file, or leave blank):',
+          '- Mobile alerts needed (trigger condition, or leave blank):',
+        ].join('\n')
+      : [
+          `【Hearth 任务】${publishTicket}（新建并发布网页应用）。未接入或需查规范见 \`${AGENT_DOC_LOCAL_PATH}\` 或 ${AGENT_DOC_SITE_URL}`,
+          `宿主机：${name}（${host}）｜ 地址：${lanUrl} ｜ 远程：${remoteUrl}`,
+          '',
+          '我想做的应用（可按需填写或删去）：',
+          '- 名称与用途：',
+          '- 核心功能：',
+          '- 界面样式与主屏卡片（风格、是否要 S/M/L/XL 卡片）：',
+          '- 数据来源（API / CLI / 本地文件，无则留空）：',
+          '- 是否需要手机提醒（触发条件，不需要可留空）：',
+        ].join('\n'),
   }
 }
 

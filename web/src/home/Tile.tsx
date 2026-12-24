@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 import { useDrag } from '../edit/useDrag'
+import { t, useLocale } from '../i18n'
 import { AppIcon } from '../icon/AppIcon'
 import { openApp } from '../lib/open'
 import type { HomeApp, LayoutItem } from '../lib/types'
@@ -45,6 +46,7 @@ interface Press {
  * edit mode, as a dashed frame.
  */
 export const Tile = memo(function Tile({ item, app, left, top, width, height, editing }: TileProps) {
+  useLocale()
   const drag = useDrag(item.key)
   const menuOpen = useStore((s) => s.ui.menu?.key === item.key)
   const previewing = useStore((s) => s.ui.preview !== null && 'key' in s.ui.preview && s.ui.preview.key === item.key)
@@ -88,15 +90,15 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
           onContextMenu={onSpacerContextMenu}
           onFocus={() => setUI({ focusKey: item.key })}
         >
-          <span className="del" role="button" aria-label="移除留白块">
+          <span className="del" role="button" aria-label={t('tile.spacerRemove')}>
             −
           </span>
           {/* The whole frame is the way to add something right after this block. */}
           <button
             type="button"
             className="sp-add"
-            aria-label="添加到这个留白块之后"
-            title="添加应用"
+            aria-label={t('tile.spacerAddAfter')}
+            title={t('tile.addApp')}
             onClick={(e) => {
               e.stopPropagation()
               openLibrary(item.key)
@@ -186,7 +188,7 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
         onFocus={focus}
       >
         {editing && (
-          <span className="del" role="button" aria-label={`移除 ${app.name}`}>
+          <span className="del" role="button" aria-label={t('tile.removeApp', { name: app.name })}>
             −
           </span>
         )}
@@ -195,7 +197,7 @@ export const Tile = memo(function Tile({ item, app, left, top, width, height, ed
             <div className="logo">
               <AppIcon icon={app.icon} />
             </div>
-            <div className="lbl">{stopped ? '已停止' : app.name}</div>
+            <div className="lbl">{stopped ? t('status.down') : app.name}</div>
             {unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
           </>
         ) : content ? (

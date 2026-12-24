@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { t, useLocale } from '../i18n'
 import type { Snapshot } from '../lib/types'
 import { refreshSnapshots, useStore } from '../state/store'
 import { formatTime } from './format'
@@ -14,6 +15,7 @@ import './snapshots.css'
  * where restoring is confirmed.
  */
 export function SnapshotsPanel() {
+  useLocale()
   const snapshots = useStore((s) => s.snapshots)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const closePreview = useCallback(() => setPreviewId(null), [])
@@ -22,15 +24,15 @@ export function SnapshotsPanel() {
     void refreshSnapshots()
   }, [])
 
-  if (snapshots === null) return <p className="pn-note">正在加载…</p>
+  if (snapshots === null) return <p className="pn-note">{t('common.loading')}</p>
 
   return (
-    <section className="sn" aria-label="布局快照">
+    <section className="sn" aria-label={t('panel.snapshots')}>
       {snapshots.length === 0 ? (
-        <p className="pn-note">主屏停止变动 10 分钟后会自动留下第一份布局快照，最多保留 10 份。</p>
+        <p className="pn-note">{t('snapshots.empty')}</p>
       ) : (
         <>
-          <p className="sn-hint">主屏停止变动 10 分钟后自动留档，最多保留 10 份；点预览可查看各端布局与外观。</p>
+          <p className="sn-hint">{t('snapshots.hint')}</p>
           <ul className="sn-list">
             {snapshots.map((s) => (
               <SnapshotRow key={s.id} snapshot={s} onPreview={() => setPreviewId(s.id)} />
@@ -51,24 +53,24 @@ function SnapshotRow({ snapshot: s, onPreview }: { snapshot: Snapshot; onPreview
     <li className={current ? 'sn-row is-current' : 'sn-row'}>
       <div className="sn-main">
         <div className="sn-meta">
-          <span title="这份状态最近一次是主屏的时间">{formatTime(s.updated_at, Date.now())}</span>
-          {current && <span className="sn-cur">当前</span>}
+          <span title={t('snapshots.lastTimeTitle')}>{formatTime(s.updated_at, Date.now())}</span>
+          {current && <span className="sn-cur">{t('snapshots.currentTag')}</span>}
           {origin && <span className="sn-tag">{origin}</span>}
         </div>
         <div className="sn-summary">{s.summary}</div>
       </div>
       <div className="sn-actions">
-        <button type="button" className="sn-link" aria-label={`预览快照：${s.summary}`} onClick={onPreview}>
-          预览
+        <button type="button" className="sn-link" aria-label={t('snapshots.previewAria', { summary: s.summary })} onClick={onPreview}>
+          {t('snapshots.preview')}
         </button>
         <button
           type="button"
           className="btn"
           disabled={current}
-          title={current ? '主屏现在就是这份快照' : undefined}
+          title={current ? t('snapshots.alreadyCurrent') : undefined}
           onClick={onPreview}
         >
-          还原
+          {t('snapshots.restore')}
         </button>
       </div>
     </li>

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import type { BarkDevice } from '../lib/types'
 import { toastError } from '../panels/revert'
@@ -70,7 +71,7 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
       .then((dev) => {
         closeForm()
         setDevices((list) => [...(list ?? []).filter((d) => d.name !== dev.name), dev])
-        showToast(`已添加 ${dev.name}`)
+        showToast(t('bark.added', { name: dev.name }))
       })
       .catch(toastError)
       .finally(() => setBusy(null))
@@ -94,25 +95,26 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
       .testBarkDevice(device)
       .then((deliveries) => {
         const failed = deliveries.find((d) => d.status === 'failed')
-        if (failed) showToast(`发送失败：${failed.error ?? ''}`, { copyable: true })
-        else showToast(`已发送到 ${device}`)
+        if (failed) showToast(t('parts.sendFailed', { error: failed.error ?? '' }), { copyable: true })
+        else showToast(t('bark.sentTo', { device }))
       })
       .catch(toastError)
       .finally(() => setBusy(null))
   }
 
+  useLocale()
   return (
     <>
       <div className="st-card">
         <Lead
           icon={<BarkIcon />}
           title="Bark"
-          pill={<span className="st-pill">可选</span>}
-          desc="已经在用 Bark App？可以同时再推一份，与 Web Push 互不影响"
+          pill={<span className="st-pill">{t('bark.optional')}</span>}
+          desc={t('bark.desc')}
           right={
             <LeadRight>
               <button type="button" className="btn sm" ref={addButton} aria-expanded={form} onClick={() => setForm((v) => !v)}>
-                {form ? '收起' : '添加设备'}
+                {form ? t('bark.collapse') : t('bark.addDevice')}
               </button>
             </LeadRight>
           }
@@ -120,7 +122,7 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
         {form && (
           <form className="st-pform" onSubmit={add} noValidate>
             <div className="st-fld">
-              <label htmlFor="nv-name">名称</label>
+              <label htmlFor="nv-name">{t('bark.name')}</label>
               <input
                 id="nv-name"
                 className="st-inp"
@@ -134,10 +136,10 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
                   setFormErr((err) => ({ ...err, name: false }))
                 }}
               />
-              {formErr.name ? <div className="st-fe">只能用小写字母、数字和 -</div> : <div className="st-hint">只用小写字母、数字和 -</div>}
+              {formErr.name ? <div className="st-fe">{t('bark.nameErr')}</div> : <div className="st-hint">{t('bark.nameHint')}</div>}
             </div>
             <div className="st-fld">
-              <label htmlFor="nv-key">设备 key</label>
+              <label htmlFor="nv-key">{t('bark.key')}</label>
               <input
                 id="nv-key"
                 className="st-inp"
@@ -150,14 +152,14 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
                   setFormErr((err) => ({ ...err, key: false }))
                 }}
               />
-              {formErr.key && <div className="st-fe">只填 Bark App 里地址 api.day.app/ 后面的那一段</div>}
+              {formErr.key && <div className="st-fe">{t('bark.keyErr')}</div>}
             </div>
             <div className="st-fld st-wide">
-              <label htmlFor="nv-server">服务器（可选）</label>
+              <label htmlFor="nv-server">{t('bark.server')}</label>
               <input
                 id="nv-server"
                 className="st-inp"
-                placeholder="https://api.day.app（自建服务器填它的地址）"
+                placeholder={t('bark.serverPlaceholder')}
                 autoComplete="off"
                 value={server}
                 aria-invalid={formErr.server || undefined}
@@ -166,14 +168,14 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
                   setFormErr((err) => ({ ...err, server: false }))
                 }}
               />
-              {formErr.server && <div className="st-fe">填完整的 http(s) 地址</div>}
+              {formErr.server && <div className="st-fe">{t('bark.serverErr')}</div>}
             </div>
             <div className="st-actions">
               <button type="submit" className="btn pri" disabled={busy !== null}>
-                添加设备
+                {t('bark.addDevice')}
               </button>
               <button type="button" className="btn" onClick={closeForm}>
-                取消
+                {t('common.cancel')}
               </button>
             </div>
           </form>
@@ -190,7 +192,7 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
                     <button
                       type="button"
                       className="st-ibtn"
-                      aria-label="更多操作"
+                      aria-label={t('bark.moreActions')}
                       aria-expanded={isOpen}
                       onClick={() => setOpen(isOpen ? null : d.name)}
                     >
@@ -203,10 +205,10 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
                 <div className="st-sub">
                   <div className="st-ctl">
                     <button type="button" className="btn sm" disabled={busy !== null} onClick={() => test(d.name)}>
-                      发送测试
+                      {t('bark.sendTest')}
                     </button>
                     <button type="button" className="btn sm danger" onClick={() => remove(d.name)}>
-                      移除
+                      {t('common.remove')}
                     </button>
                   </div>
                 </div>
@@ -215,7 +217,7 @@ export function BarkSection({ now = Date.now() }: { now?: number }) {
           )
         })}
       </div>
-      <Footnote>支持自建服务器。agent 和网页不直接调用 Bark，仍走 Hearth 的通知入口。</Footnote>
+      <Footnote>{t('bark.footnote')}</Footnote>
     </>
   )
 }

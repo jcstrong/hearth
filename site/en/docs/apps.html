@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing Apps — Hearth Docs</title>
+<meta name="description" content="Publish Agent-built static pages or local services to Hearth: ports, addresses, app profiles, and secrets.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/apps.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/apps.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/apps.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/apps.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/apps.html">
+<meta property="og:title" content="Publishing Apps — Hearth Docs">
+<meta property="og:description" content="Publish Agent-built static pages or local services to Hearth: ports, addresses, app profiles, and secrets.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/apps.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html" aria-current="page">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Guides</p>
+    <h1>Publishing Apps</h1>
+    <p class="doc-lede">Stop losing AI-built tools on random localhost ports. Publishing to Hearth gives every app a fixed address, a spot on your home screen, and a profile so the next Agent session can pick up immediately.</p>
+
+    <h2 id="how">How to Publish</h2>
+    <p>The easiest way is clicking <strong>Ask Agent to Create</strong> in <strong>Add App</strong> and describing what you want:</p>
+    <ul class="quote-list">
+      <li>"Build a domain &amp; SSL certificate expiry monitor, publish it to Hearth with an S countdown widget, and notify me 7 days before expiry."</li>
+      <li>"Build a disk usage monitor that alerts me when free space drops below 20 GB."</li>
+    </ul>
+    <p>Your Agent picks the right hosting mode:</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th>Kind</th><th>Best for</th><th>What Hearth manages</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Static Site</strong></td><td>Frontend-only tools, calculators, reference pages</td><td>Hosts the directory, keeps the last 3 versions, assigns a LAN URL</td></tr>
+          <tr><td><strong>Local Service</strong></td><td>Apps that store data, run scheduled checks, or invoke host CLIs</td><td>Service binds only <code>127.0.0.1</code>; Hearth assigns a LAN port and proxies HTTP/WS/SSE</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Both automatically place an icon on your board. With Tailscale enabled, each app also gets an <code>https://</code> remote URL—see <a href="network.html">Remote Access</a>.</p>
+
+    <h3>Publishing via CLI</h3>
+    <div class="code">
+      <pre id="publish-cmd"><code># Static site: directory containing index.html
+hearth app publish --static ~/apps/ssl-watch --id ssl-watch --name "SSL Watch"
+
+# Local service: run as a systemd user unit listening on 127.0.0.1
+hearth app publish --port 9301 --id disk-watch --name "Disk Watch" --service-unit disk-watch.service
+
+# Localhost-only, without LAN or Tailscale exposure
+hearth app publish --port 9301 --id disk-watch --name "Disk Watch" --no-expose</code></pre>
+      <button type="button" class="copy" data-copy-from="publish-cmd"><span>Copy</span></button>
+    </div>
+
+    <h2 id="profile">App Profiles</h2>
+    <p>Every app keeps a structured profile: description, source directory, systemd unit, and its data sources (third-party APIs, host commands, local files, or databases).</p>
+    <p>View and edit it under <strong>App Settings… › Data Sources &amp; Integrations</strong>. Next time you want a new feature, a fresh Agent session reads that profile instead of searching old chat history.</p>
+
+    <h2 id="secrets">Secrets &amp; Read-Only Proxy</h2>
+    <ul>
+      <li><strong>Write-only secrets</strong>: Once stored in Hearth, external API keys only return a masked suffix across UI, CLI, MCP, and REST—never logged, never included in snapshots or prompts.</li>
+      <li><strong>Same-origin read-only proxy</strong>: Pages and widgets fetch via <code>/api/apps/&lt;app&gt;/integrations/&lt;name&gt;/proxy/…</code>, and Hearth injects auth headers server-side. Only <code>GET</code> and <code>HEAD</code> are allowed (10s timeout, 8 MiB limit).</li>
+      <li><strong>Note</strong>: "Write-only" describes Hearth's API boundary. The SQLite file <code>hearth.db</code> itself is unencrypted on disk and protected by <code>0700</code> directory permissions.</li>
+    </ul>
+
+    <h2 id="manage">Managing Apps</h2>
+    <ul>
+      <li><code>hearth app list</code> lists all apps; <code>hearth app meta &lt;id&gt;</code> updates an app's profile.</li>
+      <li><code>hearth app unpublish &lt;id&gt;</code> removes a published app.</li>
+      <li>All ports assigned to an app are visible in its App Settings.</li>
+    </ul>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="widgets.html"><span>Previous</span><b>Widgets &amp; Previews</b></a>
+      <a class="pg next" href="notifications.html"><span>Next</span><b>Notifications</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

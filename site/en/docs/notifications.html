@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications — Hearth Docs</title>
+<meta name="description" content="One notification hub: Hearth delivers alerts from scripts and web apps to your phone via Web Push or Bark.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/notifications.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/notifications.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/notifications.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/notifications.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/notifications.html">
+<meta property="og:title" content="Notifications — Hearth Docs">
+<meta property="og:description" content="One notification hub: Hearth delivers alerts from scripts and web apps to your phone via Web Push or Bark.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/notifications.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html" aria-current="page">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Guides</p>
+    <h1>Notifications</h1>
+    <p class="doc-lede">Send alerts from scripts, cron checks, and web apps to one Hearth endpoint. Hearth handles delivery, retries, quiet hours, and per-app muting in one place.</p>
+
+    <h2 id="send">Sending Alerts</h2>
+    <ul>
+      <li><strong>From the host</strong>: Use the CLI directly—no key required.
+    <div class="code">
+      <pre id="notify-cmd"><code>hearth notify send --app ssl-watch --title "Certificate Expiring" --body "example.com has 7 days left" --url "/?renew=1"</code></pre>
+      <button type="button" class="copy" data-copy-from="notify-cmd"><span>Copy</span></button>
+    </div>
+      </li>
+      <li><strong>Over HTTP</strong>: <code>POST /api/notify</code> with the app's <code>notify_key</code> as Bearer token—ideal for containers or remote hosts.</li>
+      <li><strong>Bark-compatible</strong>: Swap existing Bark URLs to <code>http://&lt;host&gt;:7700/bark/&lt;notify_key&gt;/&lt;title&gt;/&lt;body&gt;</code> with zero code changes. Run <code>hearth bark scan</code> to find scripts still calling Bark directly.</li>
+    </ul>
+
+    <h2 id="deliver">Delivery Channels</h2>
+    <ul>
+      <li><strong>Bark</strong>: Add your Bark device in <strong>Settings › Notifications</strong> for reliable LAN-friendly iOS push.</li>
+      <li><strong>Web Push</strong>: Native browser push (requires HTTPS, such as via Tailscale). On iOS/iPadOS, add Hearth to your Home Screen first.</li>
+      <li><strong>Notification Center</strong>: Every alert stays in the top-right bell with live unread sync.</li>
+    </ul>
+    <p>Failed deliveries retry with exponential backoff (from 30s up to 15m, for up to 24h), and expired subscriptions are cleaned up. In networks where Google push endpoints are throttled, Hearth can probe common local proxy ports under <strong>Settings › Diagnostics</strong>.</p>
+
+    <h2 id="manage">Quiet Hours, Mute &amp; Deduplication</h2>
+    <ul>
+      <li><strong>Quiet hours</strong>: Up to 12 schedules (midnight-spanning supported; default 00:30–07:30). Alerts during quiet hours stay in the Notification Center and arrive as a summary digest when quiet hours end.</li>
+      <li><strong>Per-app mute</strong>: Mute noisy apps for 1 hour, 8 hours, or indefinitely.</li>
+      <li><strong>Deduplication</strong>: Pass a <code>dedupe_key</code> to suppress duplicate pushes within a window (default 1 day, configurable from 60s to 7d).</li>
+      <li><strong>Smart links</strong>: Use a relative <code>url</code>; tapping the notification resolves to the LAN or Tailscale address that works from where you are.</li>
+    </ul>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="apps.html"><span>Previous</span><b>Publishing Apps</b></a>
+      <a class="pg next" href="network.html"><span>Next</span><b>Remote Access</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

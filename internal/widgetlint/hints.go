@@ -22,4 +22,21 @@ const (
 	hintImgSrc = "远程访问（Tailscale HTTPS）下明文 http:// 会触发 Mixed Content，本机/私网 IP 跨机不可达；" +
 		"改用同源代理路径 /api/apps/<id>/integrations/<name>/proxy/<path>、托管目录相对路径或公共 https:// 图片地址"
 	hintCardInteractive = "主屏卡片外层是 pointer-events: none，交互控件收不到点击；去掉按钮与表单控件，把交互放到预览页（widget_set --as-preview）"
+
+	hintColourEN = "Use kit tokens instead: var(--t1) / var(--t2) / var(--t3) for text, var(--accent) for accent, " +
+		"var(--ok) / var(--warn) / var(--bad) for status, var(--card-2) / var(--line-2) / var(--track) for surfaces/borders, " +
+		"and var(--scrim) / var(--plate) for overlays on images"
+	hintOversizeWidthEN  = "Lay out for the logical canvas (s 212×212, m 436×212, l 436×436, xl 660×436): let the outer container fill width (width: 100% or flex) instead of hardcoding a wider px value"
+	hintOversizeHeightEN = "Let height flex (flex: 1; min-height: 0) or stay within the canvas height; trim content if it overflows"
+	hintScrollbarEN      = "Do not scroll inside cards: remove auto / scroll (kit sets overflow: hidden on html, body) and trim content if needed"
+	hintFontEN           = "Do not load external fonts: use kit's default font stack (omit font-family or use var(--font)); " +
+		"if a custom font is required, place the font file in the hosted directory and reference it via relative URL in @font-face"
+	hintStylesheetEN    = "Remove it: use kit's font stack and put styles in an inline <style> or a relative stylesheet in the hosted directory"
+	hintFileEN          = "Place assets in the hosted directory and reference them via relative url(); small images can use data: URLs"
+	hintScriptEN        = "Put scripts in an inline <script> or a relative file in the hosted directory"
+	hintIdleAnimationEN = "Remove infinite: cards stay lit on the home screen, so endless animations waste battery and distract; " +
+		"animate only once (finite count) when data updates"
+	hintImgSrcEN = "Plain http:// triggers Mixed Content under Tailscale HTTPS, and localhost/private IPs fail remotely; " +
+		"use /api/apps/<id>/integrations/<name>/proxy/<path>, a relative path in the hosted directory, or a public https:// URL"
+	hintCardInteractiveEN = "Home cards wrap content in pointer-events: none, so interactive controls cannot receive clicks; remove buttons/inputs and move interactions to the preview page (widget_set --as-preview)"
 )

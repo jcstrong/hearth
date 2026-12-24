@@ -8,6 +8,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/service"
 )
 
@@ -87,9 +88,10 @@ user to open the home screen once instead. Needs hearth serve running.
 				if err != nil {
 					return err
 				}
+				loc := cliLocale(cmd)
 				if !asJSON {
 					for _, f := range res.LintFindings {
-						fmt.Fprintf(cmd.OutOrStdout(), "WARN lint %s @ %s:%d：%s。怎么改：%s\n", f.Code, f.File, f.Line, f.Message, f.FixHint)
+						fmt.Fprintln(cmd.OutOrStdout(), i18n.T(loc, "cli.shoot.warnLint", f.Code, f.File, f.Line, f.Message, f.FixHint))
 					}
 					for _, shot := range res.Shots {
 						fmt.Fprintln(cmd.OutOrStdout(), shootLine(shot))
@@ -99,7 +101,7 @@ user to open the home screen once instead. Needs hearth serve running.
 					if asJSON {
 						return writeJSON(cmd.OutOrStdout(), res)
 					}
-					_, perr := fmt.Fprintln(cmd.OutOrStdout(), "PENDING 没有找到 Chrome/Chromium：请用户打开一次主屏")
+					_, perr := fmt.Fprintln(cmd.OutOrStdout(), i18n.T(loc, "cli.shoot.pendingChrome"))
 					return perr
 				}
 				if asJSON {

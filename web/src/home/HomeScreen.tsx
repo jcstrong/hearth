@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { t, useLocale } from '../i18n'
 import { TOPBAR_BLOCK, TOOLBAR_BLOCK, boardMetrics, chooseLayout, horizontalMinHeight, maxPinnedRow } from '../grid/metrics'
 import { switchLayoutWhileEditing } from '../edit/session'
 import { loadLayout, showToast, useStore } from '../state/store'
@@ -67,7 +68,7 @@ export function HomeScreen() {
   useEffect(() => {
     if (!forced || told.current) return
     told.current = true
-    showToast(`窗口高度不足 ${horizontalMinHeight(gapSetting, bandRowsSetting)}px，已临时改用纵向排列`)
+    showToast(t('home.heightForced', { height: horizontalMinHeight(gapSetting, bandRowsSetting) }))
   }, [forced, gapSetting, bandRowsSetting])
 
   const shownId = layout?.id ?? wantedId
@@ -90,6 +91,7 @@ export function HomeScreen() {
     [cls, shownId, box, gapSetting, bandRowsSetting, pinnedMaxRow, above],
   )
 
+  useLocale()
   const style = { '--bleed': `${TOP_BLEED}px` } as CSSProperties
   if (boot !== 'ready' || !flowSetting) return <main ref={ref} className="home" aria-busy="true" style={style} />
 
@@ -99,11 +101,11 @@ export function HomeScreen() {
       <Topbar metrics={metrics} sideways={sideways} />
       {failed ? (
         <div className="boot-error layout-error" role="alert">
-          <h1>无法加载主屏布局</h1>
+          <h1>{t('home.layoutError')}</h1>
           <p>{layoutError.message}</p>
           {layoutError.fix_hint && <p>{layoutError.fix_hint}</p>}
           <button type="button" className="btn pri" onClick={() => void loadLayout(wantedId)}>
-            重试
+            {t('common.retry')}
           </button>
         </div>
       ) : (

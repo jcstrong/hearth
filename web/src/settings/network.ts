@@ -1,3 +1,4 @@
+import { intlLocale, t } from '../i18n'
 import type {
   AppNetwork,
   AppRemoteState,
@@ -95,30 +96,30 @@ export const OPERATOR_FIX = 'sudo tailscale set --operator=$USER'
 export function tailnetPill(state: TailnetStateName): Pill {
   switch (state) {
     case 'connected':
-      return { label: '已连接', tone: 'ok' }
+      return { label: t('net.ts.connected'), tone: 'ok' }
     case 'no_https':
-      return { label: '已连接', tone: 'ok' }
+      return { label: t('net.ts.connected'), tone: 'ok' }
     case 'not_running':
-      return { label: '未连接', tone: 'warn', title: '已安装，但还没有登录，或已经停止' }
+      return { label: t('net.ts.notRunning'), tone: 'warn', title: t('net.ts.notRunningTitle') }
     case 'denied':
-      return { label: '无权限', tone: 'bad', title: '已安装，但当前用户不是 operator' }
+      return { label: t('net.ts.denied'), tone: 'bad', title: t('net.ts.deniedTitle') }
     default:
       // Not a problem: a machine without Tailscale is the normal case.
-      return { label: '未配置', tone: 'off' }
+      return { label: t('net.ts.unconfigured'), tone: 'off' }
   }
 }
 
 /** The title row of the Tailscale card. */
 export function tailnetLead(net: NetworkState, dnsName: string): { title: string; desc: string } {
   const ts = net.tailscale
-  if (ts.state === 'connected') return { title: 'Tailscale', desc: `已连接 · ${dnsName}` }
+  if (ts.state === 'connected') return { title: 'Tailscale', desc: t('net.ts.leadConnected', { dnsName }) }
   // What the server says about it, in its words; the fallbacks only cover an old server.
   const fallback: Record<TailnetStateName, string> = {
-    connected: '已连接',
-    no_https: '已连接，但没有开启 HTTPS 证书',
-    not_running: '已安装，但还没有登录，或已经停止',
-    denied: '已安装，但 Hearth 没有权限读写它的 serve 配置',
-    unconfigured: '连不上 Tailscale 的本地接口：没有安装，或没有在运行',
+    connected: t('net.ts.connected'),
+    no_https: t('net.ts.noHttps'),
+    not_running: t('net.ts.notRunningTitle'),
+    denied: t('net.ts.deniedDesc'),
+    unconfigured: t('net.ts.unconfiguredDesc'),
   }
   return { title: 'Tailscale', desc: ts.detail || fallback[ts.state] }
 }
@@ -137,24 +138,24 @@ export function tailnetGuide(ts: TailnetInfo): TailnetGuide | null {
   switch (ts.state) {
     case 'denied':
       return {
-        warn: 'Hearth 通过 Tailscale 的本地接口读写 serve 配置，当前用户需要是 operator',
-        text: '局域网访问不受影响；已经写入的条目继续有效，但 Hearth 不会再维护它们。',
+        warn: t('net.ts.guideDeniedWarn'),
+        text: t('net.ts.guideDeniedText'),
         fix: ts.fix || OPERATOR_FIX,
-        footnote: '把运行 Hearth 的用户设为 operator 后点「重新检查」。',
+        footnote: t('net.ts.guideDeniedFoot'),
       }
     case 'not_running':
       return {
-        warn: '已安装，但还没有登录，或已经停止',
-        text: '登录后，Hearth 会把它自己和已发布的应用一并暴露到你的 tailnet。',
+        warn: t('net.ts.notRunningTitle'),
+        text: t('net.ts.guideNotRunningText'),
         fix: ts.fix || 'tailscale up',
-        footnote: '运行上面的命令登录，再点「重新检查」。',
+        footnote: t('net.ts.guideNotRunningFoot'),
       }
     case 'unconfigured':
       return {
         warn: '',
-        text: '不配置也能在局域网里正常使用。配置后，Hearth 会把它自己和已发布的应用一并暴露到你的 tailnet。',
+        text: t('net.ts.guideUnconfText'),
         fix: ts.fix || OPERATOR_FIX,
-        footnote: '装好并登录 Tailscale 后，把运行 Hearth 的用户设为 operator，再回来重新检查。',
+        footnote: t('net.ts.guideUnconfFoot'),
       }
     default:
       return null
@@ -185,7 +186,7 @@ export function selfView(net: NetworkState): SelfView {
   const none: SelfView = { state: hearth.remote_state, url: '', manual: false, pill: null, note: '', action: null, fix: '' }
   if (!tailnetUsable(net.tailscale)) return none
   const url = hearth.remote_url ?? ''
-  const funnel = net.warnings?.find((w) => w.includes('Hearth 的远程地址没有写入'))
+  const funnel = net.warnings?.find((w) => w.includes('Funnel') || w.includes('Hearth 的远程地址没有写入'))
   switch (hearth.remote_state) {
     case 'ok':
       return { ...none, url }
@@ -194,7 +195,7 @@ export function selfView(net: NetworkState): SelfView {
         ...none,
         url,
         manual: true,
-        note: '这条 serve 条目是你手动添加的，Hearth 只读识别，不会改动它。',
+        note: t('net.self.manualNote'),
       }
     case 'broken':
       if (!hearth.managed) {
@@ -202,39 +203,39 @@ export function selfView(net: NetworkState): SelfView {
           ...none,
           url,
           manual: true,
-          pill: { label: '指向的端口没有服务', tone: 'warn', title: '条目在，但它转发到的本机端口上没有服务在监听' },
-          note: '这条是你手动添加的 serve 条目，Hearth 只读识别，不会改动它；请确认它指向的端口上有服务在监听。',
+          pill: { label: t('net.self.brokenLabel'), tone: 'warn', title: t('net.self.brokenTitle') },
+          note: t('net.self.brokenManualNote'),
         }
       }
       return {
         ...none,
         url,
-        pill: { label: '指向的端口没有服务', tone: 'warn', title: '条目在，但它转发到的本机端口上没有服务在监听' },
-        note: '确认 Hearth 正在运行后重新写入。',
+        pill: { label: t('net.self.brokenLabel'), tone: 'warn', title: t('net.self.brokenTitle') },
+        note: t('net.self.brokenNote'),
         action: 'reexpose',
       }
     case 'removed':
       return {
         ...none,
-        pill: { label: '条目已被移除', tone: 'warn', title: '这条 serve 条目被手动移除，Hearth 不会自动补回' },
-        note: '手动移除的条目不会自动补回。',
+        pill: { label: t('net.self.removedLabel'), tone: 'warn', title: t('net.self.removedTitle') },
+        note: t('net.self.removedNote'),
         action: 'reexpose',
       }
     case 'changed':
       return {
         ...none,
-        pill: { label: '条目被手动改了指向', tone: 'warn' },
-        note: 'Hearth 不再维护它；下一次对账时会在另一个端口新建一条。',
+        pill: { label: t('net.self.changedLabel'), tone: 'warn' },
+        note: t('net.self.changedNote'),
       }
     case 'funnel':
       return {
         ...none,
-        pill: { label: '端口开着 Funnel', tone: 'bad' },
-        note: funnel ?? '这个端口允许 Funnel（对公网开放）。Hearth 没有登录，不会把自己写到这个端口。',
+        pill: { label: t('net.self.funnelLabel'), tone: 'bad' },
+        note: funnel ?? t('net.self.funnelNote'),
         fix: hearth.remote_port ? `tailscale funnel --https=${hearth.remote_port} off` : '',
       }
     default:
-      return { ...none, pill: { label: '等待写入', tone: 'off', title: '下一次对账时写入，最多一分钟' } }
+      return { ...none, pill: { label: t('net.self.pendingLabel'), tone: 'off', title: t('net.self.pendingTitle') } }
   }
 }
 
@@ -270,42 +271,42 @@ export function remoteCell(app: AppNetwork, usable: boolean): RemoteCell {
         pill,
         port,
         url: r.url,
-        note: isHttpDirect ? '经 Tailscale IP 直连，不经 tailscale serve。' : '经你手动添加的 serve 条目暴露，Hearth 不改动它。',
+        note: isHttpDirect ? t('net.app.httpDirectNote') : t('net.app.manualNote'),
         action: isHttpDirect && isLocalApp ? 'upgrade' : null,
         unexpose: false,
       }
     }
     case 'broken':
-      return { kind: 'address', pill, port, url: r.url, note: '条目在，但应用没有在运行。', action: null, unexpose: true }
+      return { kind: 'address', pill, port, url: r.url, note: t('net.app.brokenNote'), action: null, unexpose: true }
     case 'changed':
-      return { kind: 'pill', pill, port, note: 'Hearth 不再维护这条条目。', action: null, unexpose: true }
+      return { kind: 'pill', pill, port, note: t('net.app.changedNote'), action: null, unexpose: true }
     case 'removed':
-      return { kind: 'button', pill, note: '手动移除的条目不会自动补回。', action: 'reexpose', unexpose: true }
+      return { kind: 'button', pill, note: t('net.self.removedNote'), action: 'reexpose', unexpose: true }
     case 'manual_pending':
     case 'no_expose':
       return { kind: 'button', pill, action: 'expose', unexpose: false }
     case 'funnel':
-      return { kind: 'pill', pill, port, note: `端口 ${port ?? ''} 上开着 Funnel（对公网开放），Hearth 没有把应用写到上面。`, action: null, unexpose: false }
+      return { kind: 'pill', pill, port, note: t('net.app.funnelNote', { port: port ?? '' }), action: null, unexpose: false }
     case 'auto_pending':
-      return { kind: 'pill', pill, note: 'Tailscale 可用后由 hearth serve 自动暴露，无需操作。', action: null, unexpose: false }
+      return { kind: 'pill', pill, note: t('net.app.autoPendingNote'), action: null, unexpose: false }
     default:
       return { kind: 'pill', pill, action: null, unexpose: false }
   }
 }
 
 const STATE_PILL: Record<AppRemoteState, Pill> = {
-  exposed: { label: '已暴露', tone: 'ok' },
+  get exposed(): Pill { return { label: t('net.pill.exposed'), tone: 'ok' } },
   // A user-made entry is exposed all the same; the word beside it says whose it is.
-  manual: { label: '已暴露', tone: 'ok', title: '经一条不是 Hearth 创建的 serve 条目暴露' },
-  broken: { label: '打不开', tone: 'warn', title: '条目在，但应用没有在运行' },
-  changed: { label: '被手动改过', tone: 'warn', title: '这条条目被手动改了指向，Hearth 不再维护它' },
-  removed: { label: '已移除', tone: 'warn', title: '这条 serve 条目被手动移除，Hearth 不会自动补回' },
-  funnel: { label: '未写入', tone: 'bad', title: '这个端口允许 Funnel（对公网开放），Hearth 没有把应用写到上面' },
-  no_expose: { label: '不暴露', tone: 'off', title: '不自动暴露到 tailnet，需要时可手动暴露' },
-  self: { label: '随 Hearth 地址', tone: 'off', title: '官方应用由 Hearth 自己的地址提供' },
-  external: { label: '外部链接', tone: 'off', title: '外部链接直接打开原地址' },
-  auto_pending: { label: '等待暴露', tone: 'off', title: 'Tailscale 可用后由 hearth serve 自动暴露' },
-  manual_pending: { label: '未暴露', tone: 'off', title: '链接应用要点「暴露」才暴露' },
+  get manual(): Pill { return { label: t('net.pill.exposed'), tone: 'ok', title: t('net.pill.manualTitle') } },
+  get broken(): Pill { return { label: t('net.pill.broken'), tone: 'warn', title: t('net.pill.brokenTitle') } },
+  get changed(): Pill { return { label: t('net.pill.changed'), tone: 'warn', title: t('net.pill.changedTitle') } },
+  get removed(): Pill { return { label: t('net.pill.removed'), tone: 'warn', title: t('net.self.removedTitle') } },
+  get funnel(): Pill { return { label: t('net.pill.funnel'), tone: 'bad', title: t('net.pill.funnelTitle') } },
+  get no_expose(): Pill { return { label: t('net.pill.noExpose'), tone: 'off', title: t('net.pill.noExposeTitle') } },
+  get self(): Pill { return { label: t('appform.lan.sameHearth'), tone: 'off', title: t('net.pill.selfTitle') } },
+  get external(): Pill { return { label: t('net.pill.external'), tone: 'off', title: t('net.pill.externalTitle') } },
+  get auto_pending(): Pill { return { label: t('net.pill.autoPending'), tone: 'off', title: t('net.app.autoPendingNote') } },
+  get manual_pending(): Pill { return { label: t('addr.unexposed'), tone: 'off', title: t('net.pill.manualPendingTitle') } },
 }
 
 /** The tailnet port of a remote address, for an old server that sends no port. */
@@ -331,7 +332,7 @@ export function lanCell(app: AppNetwork, host: string): LanCell {
     // Without a host to write it with (no address of this machine is known), the port alone still tells where it is.
     return host
       ? { kind: 'address', text: `${host}:${app.lan_port}`, url: `http://${host}:${app.lan_port}/` }
-      : { kind: 'text', text: `端口 ${app.lan_port}` }
+      : { kind: 'text', text: t('net.lan.port', { port: app.lan_port }) }
   }
   if (app.local_url) {
     try {
@@ -343,32 +344,35 @@ export function lanCell(app: AppNetwork, host: string): LanCell {
       // ignore invalid URL
     }
   }
-  if (app.remote.state === 'external') return { kind: 'text', text: '不经 Hearth' }
-  return { kind: 'text', text: '同 Hearth' }
+  if (app.remote.state === 'external') return { kind: 'text', text: t('appform.lan.noHearth') }
+  return { kind: 'text', text: t('net.lan.sameHearth') }
 }
 
-/** The apps of the table, by name. */
+/** What stands at the right of the table, by name. */
 export function sortApps(apps: AppNetwork[]): AppNetwork[] {
-  return [...apps].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+  return [...apps].sort((a, b) => a.name.localeCompare(b.name, intlLocale()))
 }
 
 /** The sentence beside the table's title. */
 export function appsMeta(apps: AppNetwork[], usable: boolean): string {
   const exposed = apps.filter((a) => a.remote.state === 'exposed' || a.remote.state === 'manual').length
-  return usable && exposed > 0 ? `${apps.length} 个应用 · ${exposed} 个已暴露到 tailnet` : `${apps.length} 个应用`
+  return usable && exposed > 0
+    ? t('net.appsMetaExposed', { total: apps.length, exposed })
+    : t('net.appsMetaTotal', { total: apps.length })
 }
 
 /** The footnote under the table. */
 export function appsFootnote(usable: boolean, state: TailnetStateName): string {
-  if (usable) return '局域网端口由 Hearth 分配并转发到应用。tailnet 一列只有 Hearth 自己创建的条目会被改动。'
-  const lan = '局域网端口由 Hearth 分配并转发到应用。'
-  if (state === 'no_https') return `${lan}开启 HTTPS 证书后，已发布的应用才会暴露到 tailnet。`
-  if (state === 'denied') return `${lan}Hearth 现在读不到 Tailscale 的配置，远程一列暂时无法显示。`
-  return `${lan}配置 Tailscale 后，这里会出现每个应用的远程地址。`
+  if (usable) return t('net.appsFootUsable')
+  const lan = t('net.appsFootLan')
+  if (state === 'no_https') return t('net.appsFootNoHttps', { lan })
+  if (state === 'denied') return t('net.appsFootDenied', { lan })
+  return t('net.appsFootUnconf', { lan })
 }
 
 /** The line under the LAN card. */
 export const LAN_FOOTNOTE = '每个应用有自己的访问端口（8500–8599），由 Hearth 转发到应用；下面就是手机上要打开的地址。'
+export const lanFootnote = (): string => t('net.lanFootnote')
 
 /** The warning at the top of the page: only one thing at a time, the most pressing. */
 export interface Banner {
@@ -381,24 +385,24 @@ export interface Banner {
 export function bannerOf(net: NetworkState, lan: LanView): Banner | null {
   const ts = net.tailscale
   if (ts.state === 'denied') {
-    return { tone: 'bad', title: 'Hearth 没有 Tailscale 权限', desc: '远程地址和应用条目不会再自动维护', action: 'recheck' }
+    return { tone: 'bad', title: t('net.banner.deniedTitle'), desc: t('net.banner.deniedDesc'), action: 'recheck' }
   }
   if (!lan.reachable) {
-    return { tone: 'warn', title: '局域网设备访问不到 Hearth', desc: `现在只监听 ${lan.listen}`, action: 'copy-command' }
+    return { tone: 'warn', title: t('net.banner.lanTitle'), desc: t('net.banner.lanDesc', { listen: lan.listen }), action: 'copy-command' }
   }
   if (tailnetUsable(ts)) {
     const self = net.hearth.remote_state
     if (self === 'funnel') {
-      const funnel = net.warnings?.find((w) => w.includes('Hearth 的远程地址没有写入'))
-      return { tone: 'bad', title: 'Hearth 的远程地址没有写入', desc: funnel ?? '端口上开着 Funnel（对公网开放）', action: null }
+      const funnel = net.warnings?.find((w) => w.includes('Funnel') || w.includes('Hearth 的远程地址没有写入'))
+      return { tone: 'bad', title: t('net.banner.funnelTitle'), desc: funnel ?? t('net.banner.funnelDesc'), action: null }
     }
     // A user-made entry is not Hearth's to rewrite, so nothing urges the
     // user to; the Tailscale card says what is wrong with it.
     if ((self === 'removed' || self === 'broken') && net.hearth.managed) {
       return {
         tone: 'warn',
-        title: self === 'removed' ? 'Hearth 还没有远程地址' : 'Hearth 的远程地址打不开',
-        desc: self === 'removed' ? '条目被手动移除后，Hearth 不会自动补回' : '条目指向的本机端口没有服务在监听',
+        title: self === 'removed' ? t('net.banner.removedTitle') : t('net.banner.brokenTitle'),
+        desc: self === 'removed' ? t('net.self.removedNote') : t('net.self.brokenTitle'),
         action: 'reexpose',
       }
     }
@@ -410,19 +414,19 @@ export function bannerOf(net: NetworkState, lan: LanView): Banner | null {
 export function kindLabel(app: Pick<AppNetwork, 'kind'>): string {
   switch (app.kind) {
     case 'link':
-      return '链接'
+      return t('appform.kind.link')
     case 'static':
-      return '静态页面'
+      return t('appform.kind.static')
     case 'builtin':
-      return '官方'
+      return t('appform.kind.builtin')
     default:
-      return '本机服务'
+      return t('appform.kind.service')
   }
 }
 
 /** hearth for the banner's "what is listened on" line, in the sample's wording. */
 export function listenText(hearth: HearthNetwork): string {
   return hearth.lan_reachable
-    ? `监听 ${hearth.listen} · 同一网络里的手机和电脑直接打开`
-    : `只监听 ${hearth.listen} · 局域网里的设备访问不到`
+    ? t('net.listenReachable', { listen: hearth.listen })
+    : t('net.listenLocalOnly', { listen: hearth.listen })
 }

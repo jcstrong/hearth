@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { AppIcon } from '../icon/AppIcon'
 import { MenuShell, type MenuClose } from '../home/ContextMenu'
 import { refocus } from '../home/keyboard'
@@ -91,8 +92,8 @@ async function adoptAndCopyForAgent(c: Candidate): Promise<void> {
       void refreshCandidates()
       return api.agentPrompt(app.id, 'widget')
     })
-    if (ok) showToast('已采纳并复制组件需求')
-    else showToast('已采纳，但复制失败，点此重试复制', { copyable: true, copyText: text })
+    if (ok) showToast(t('edit.lib.adoptedCopied'))
+    else showToast(t('edit.lib.adoptedCopyFailed'), { copyable: true, copyText: text })
   } catch (e) {
     toastError(e)
   }
@@ -106,7 +107,7 @@ async function restoreDeleted(app: DeletedApp): Promise<void> {
   addFromLibrary({ kind: 'app', appId: app.id })
   void refreshDeleted()
   void refreshCandidates()
-  showToast(`已采纳「${app.name}」`)
+  showToast(t('edit.lib.adopted', { name: app.name }))
 }
 
 /** A candidate is not an app yet: deleting it moves it under「发现 · 未采纳」, nothing of it is lost. */
@@ -115,7 +116,7 @@ async function removeCandidate(c: Candidate): Promise<void> {
   try {
     await api.deleteCandidate(c.id)
     await Promise.all([refreshCandidates(), refreshDeleted()])
-    showToast(`已删除「${c.name}」，可在「发现 · 未采纳」里恢复`)
+    showToast(t('edit.lib.deletedCand', { name: c.name }))
   } catch (e) {
     toastError(e)
   }
@@ -148,7 +149,7 @@ async function adoptUnadopted(target: { kind: 'candidate'; c: Candidate } | { ki
     if (target.kind === 'candidate') {
       await api.restoreCandidate(target.c.id)
       await refreshCandidates()
-      showToast(`已采纳「${target.c.name}」，移入「发现 · ${candidateTag(target.c)}」`)
+      showToast(t('edit.lib.adoptedInto', { name: target.c.name, dest: t('edit.lib.foundSection', { tag: candidateTag(target.c) }) }))
       return
     }
     const { app } = target
@@ -156,14 +157,15 @@ async function adoptUnadopted(target: { kind: 'candidate'; c: Candidate } | { ki
     if (app.source !== 'discovered') markAdopted(app.id)
     await Promise.all([refreshApps(), refreshDeleted()])
     void refreshCandidates()
-    const dest = app.source === 'discovered' ? `发现 · ${appSource(app).tag}` : '我的应用'
-    showToast(`已采纳「${app.name}」，移入「${dest}」`)
+    const dest = app.source === 'discovered' ? t('edit.lib.foundSection', { tag: appSource(app).tag }) : t('edit.lib.mine')
+    showToast(t('edit.lib.adoptedInto', { name: app.name, dest }))
   } catch (e) {
     toastError(e)
   }
 }
 
 export function LibraryPanel() {
+  useLocale()
   const open = useStore((s) => s.ui.panel === 'library')
   const editing = useStore((s) => s.edit !== null)
 
@@ -179,8 +181,8 @@ export function LibraryPanel() {
 function copyAgentCreatePrompt(): void {
   void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
     .then(({ ok, text }) => {
-      if (ok) showToast('已复制创建应用提示词')
-      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      if (ok) showToast(t('edit.lib.promptCopied'))
+      else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
     })
     .catch(toastError)
 }
@@ -276,8 +278,8 @@ function Library() {
   const anchor = useMemo(() => {
     const it = focusKey ? items?.find((x) => x.key === focusKey) : undefined
     if (!it) return null
-    if (it.kind === 'spacer') return '所选留白块'
-    return `「${apps.find((a) => a.id === it.app_id)?.name ?? it.app_id}」`
+    if (it.kind === 'spacer') return t('edit.lib.selectedSpacer')
+    return t('edit.lib.anchorName', { name: apps.find((a) => a.id === it.app_id)?.name ?? it.app_id ?? '' })
   }, [focusKey, items, apps])
 
   useEffect(() => {
@@ -297,7 +299,7 @@ function Library() {
     try {
       const res = await api.scan()
       setState({ candidates: res.candidates })
-      showToast(`扫描完成，发现 ${newFoundCount(res.candidates)} 个新应用`)
+      showToast(t('edit.lib.scanDone', { count: newFoundCount(res.candidates) }))
     } catch (e) {
       toastError(e)
     } finally {
@@ -363,16 +365,16 @@ function Library() {
   }
 
   return (
-    <aside ref={ref} className="drawer lib" role="dialog" aria-label="添加应用">
+    <aside ref={ref} className="drawer lib" role="dialog" aria-label={t('edit.toolbar.addApp')}>
       <header className="dr-head">
         <div className="lib-head">
-          <h2 className="lib-title">添加应用</h2>
-          <p className="lib-where">{anchor ? `添加到${anchor}之后` : '添加到末尾'}</p>
+          <h2 className="lib-title">{t('edit.toolbar.addApp')}</h2>
+          <p className="lib-where">{anchor ? t('edit.lib.addAfter', { anchor }) : t('edit.lib.addEnd')}</p>
         </div>
         <button
           type="button"
           className="dr-close"
-          aria-label="关闭"
+          aria-label={t('common.close')}
           onClick={() => {
             setUI({ panel: null, libraryMenu: null })
           }}
@@ -383,10 +385,10 @@ function Library() {
       <div className="dr-body">
         {section(
           'ports',
-          '发现 · 端口',
+          t('edit.lib.foundPorts'),
           sections.ports.length,
           <button type="button" className="add-action" disabled={scanning} onClick={() => void rescan()}>
-            {scanning ? '扫描中…' : '重新扫描'}
+            {scanning ? t('edit.lib.scanning') : t('edit.lib.rescan')}
           </button>,
           sections.ports.length > 0 ? (
             <div className="add-grid">
@@ -395,14 +397,14 @@ function Library() {
               ))}
             </div>
           ) : (
-            <p className="add-empty">没有新发现。</p>
+            <p className="add-empty">{t('edit.lib.noNewFound')}</p>
           ),
         )}
 
         {sections.docker.length > 0 &&
           section(
             'docker',
-            '发现 · Docker',
+            t('edit.lib.foundDocker'),
             sections.docker.length,
             null,
             <div className="add-grid">
@@ -414,7 +416,7 @@ function Library() {
 
         {section(
           'mine',
-          '我的应用',
+          t('edit.lib.mine'),
           sections.mine.length,
           null,
           <div className="add-grid">
@@ -429,7 +431,7 @@ function Library() {
                   ＋
                 </i>
               </span>
-              <span className="nm">手动添加</span>
+              <span className="nm">{t('edit.lib.manualAdd')}</span>
               <span className="mt" aria-hidden="true" />
             </button>
             <button
@@ -443,8 +445,8 @@ function Library() {
                   ✦
                 </i>
               </span>
-              <span className="nm">让 Agent 创建</span>
-              <span className="mt">API · CLI · 网页</span>
+              <span className="nm">{t('edit.lib.agentCreate')}</span>
+              <span className="mt">{t('edit.lib.agentCreateMeta')}</span>
             </button>
             {sections.mine.map(({ app, source }) => (
               <Cell
@@ -463,7 +465,7 @@ function Library() {
         {sections.official.length > 0 &&
           section(
             'official',
-            '官方',
+            t('edit.lib.official'),
             sections.official.length,
             null,
             <div className="add-grid">
@@ -475,7 +477,7 @@ function Library() {
 
         {section(
           'spacer',
-          '留白',
+          t('edit.lib.spacer'),
           2,
           null,
           <div className="add-grid">
@@ -485,7 +487,7 @@ function Library() {
                   ＋
                 </i>
               </span>
-              <span className="nm">1×1 留白</span>
+              <span className="nm">{t('edit.lib.spacer1x1')}</span>
               <span className="mt" aria-hidden="true" />
             </button>
             <button type="button" className="add-it" onClick={() => addFromLibrary({ kind: 'spacer', size: 's' })}>
@@ -494,7 +496,7 @@ function Library() {
                   ＋
                 </i>
               </span>
-              <span className="nm">2×2 留白</span>
+              <span className="nm">{t('edit.lib.spacer2x2')}</span>
               <span className="mt" aria-hidden="true" />
             </button>
           </div>,
@@ -503,7 +505,7 @@ function Library() {
         {sections.unadopted.length > 0 &&
           section(
             'unadopted',
-            '发现 · 未采纳',
+            t('edit.lib.foundUnadopted'),
             sections.unadopted.length,
             null,
             <div className="add-grid">
@@ -559,12 +561,12 @@ export function LibraryMenu() {
       <MenuShell x={menu.x} y={menu.y} label={app.name} close={close}>
         <MenuHead icon={app.icon} name={app.name} detail={sourceLine(appSource(app))} />
         <hr />
-        <p className="note">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件。之后可在「发现 · 未采纳」里恢复，组件与集成的密钥不会一起恢复。</p>
+        <p className="note">{t('edit.lib.deleteNote')}</p>
         <button type="button" role="menuitem" className="mi" onClick={() => setConfirmDelete(false)}>
-          取消
+          {t('common.cancel')}
         </button>
         <button type="button" role="menuitem" className="mi danger" onClick={() => void deleteLiveApp(app)}>
-          删除
+          {t('common.delete')}
         </button>
       </MenuShell>
     )
@@ -595,7 +597,7 @@ async function deleteLiveApp(app: HomeApp): Promise<void> {
     void refreshCandidates()
     const layout = getState().layout
     if (layout) void loadLayout(layout.id)
-    showToast(`已删除「${app.name}」，可在「发现 · 未采纳」里恢复`)
+    showToast(t('edit.lib.deletedApp', { name: app.name }))
   } catch (e) {
     toastError(e)
   }
@@ -618,7 +620,7 @@ function MenuHead({ icon, name, detail }: { icon: HomeApp['icon']; name: string;
 /** Copies from a menu entry: the menu closes, and the toast says what was copied. */
 async function copyFromMenu(text: string, what: string): Promise<void> {
   closeLibraryMenu()
-  showToast((await copyText(text)) ? `已复制${what}` : '复制失败，请手动复制')
+  showToast((await copyText(text)) ? t('edit.lib.copiedWhat', { what }) : t('menu.copyFailed'))
 }
 
 function CopyAddressItem({ address }: { address: string }) {
@@ -628,9 +630,9 @@ function CopyAddressItem({ address }: { address: string }) {
       role="menuitem"
       className="mi"
       aria-disabled={!address || undefined}
-      onClick={address ? () => void copyFromMenu(address, '地址') : undefined}
+      onClick={address ? () => void copyFromMenu(address, t('edit.lib.address')) : undefined}
     >
-      复制地址{address && <span className="r">{shortUrl(address)}</span>}
+      {t('edit.lib.copyAddress')}{address && <span className="r">{shortUrl(address)}</span>}
     </button>
   )
 }
@@ -652,7 +654,7 @@ function UnadoptedEntries({ target }: { target: { kind: 'candidate'; c: Candidat
   const detail = isCand
     ? target.c.source === 'docker'
       ? `Docker · ${target.c.container ?? ''}`
-      : `端口 · ${localHost(target.c)}`
+      : `${t('source.port')} · ${localHost(target.c)}`
     : sourceLine(appSource(target.app))
   const address = isCand
     ? candidateAddress(target.c)
@@ -662,7 +664,7 @@ function UnadoptedEntries({ target }: { target: { kind: 'candidate'; c: Candidat
       <MenuHead icon={icon} name={name} detail={detail} />
       <hr />
       <button type="button" role="menuitem" className="mi" onClick={() => void adoptUnadopted(target)}>
-        采纳
+        {t('edit.lib.adopt')}
       </button>
       <CopyAddressItem address={address} />
     </>
@@ -673,7 +675,7 @@ function UnadoptedEntries({ target }: { target: { kind: 'candidate'; c: Candidat
 function CandidateEntries({ c }: { c: Candidate }) {
   const { adopting, adopt } = useAdopt()
   const address = candidateAddress(c)
-  const detail = c.source === 'docker' ? `Docker · ${c.container ?? ''}` : `端口 · ${localHost(c)}`
+  const detail = c.source === 'docker' ? `Docker · ${c.container ?? ''}` : `${t('source.port')} · ${localHost(c)}`
   return (
     <>
       <MenuHead icon={c.icon} name={c.name} detail={detail} />
@@ -688,7 +690,7 @@ function CandidateEntries({ c }: { c: Candidate }) {
           void adopt(c)
         }}
       >
-        添加到主屏
+        {t('edit.lib.addToHome')}
       </button>
       <button
         type="button"
@@ -700,15 +702,15 @@ function CandidateEntries({ c }: { c: Candidate }) {
           void adoptAndCopyForAgent(c)
         }}
       >
-        采纳并复制给 Agent
+        {t('edit.lib.adoptAndCopy')}
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void openCandidateSettings(c)}>
-        应用设置…
+        {t('menu.appSettings')}
       </button>
       <CopyAddressItem address={address} />
       <hr />
       <button type="button" role="menuitem" className="mi danger" onClick={() => void removeCandidate(c)}>
-        删除
+        {t('common.delete')}
       </button>
     </>
   )
@@ -722,7 +724,7 @@ function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => vo
   const address = libraryAppAddress(app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
   return (
     <>
-      <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? '官方应用' : sourceLine(appSource(app))} />
+      <MenuHead icon={app.icon} name={app.name} detail={app.kind === 'builtin' ? t('edit.lib.officialApp') : sourceLine(appSource(app))} />
       <hr />
       <button
         type="button"
@@ -733,7 +735,7 @@ function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => vo
           addFromLibrary({ kind: 'app', appId: app.id })
         }}
       >
-        添加到主屏
+        {t('edit.lib.addToHome')}
       </button>
       <button
         type="button"
@@ -745,14 +747,14 @@ function AppEntries({ app, onAskDelete }: { app: HomeApp; onAskDelete?: () => vo
           openSettings({ page: 'app', appId: app.id }, { selector: `.add-it[data-add="${CSS.escape(app.id)}"]` })
         }}
       >
-        应用设置…
+        {t('menu.appSettings')}
       </button>
       <CopyAddressItem address={address} />
       {onAskDelete && (
         <>
           <hr />
           <button type="button" role="menuitem" className="mi danger" onClick={onAskDelete}>
-            删除
+            {t('common.delete')}
           </button>
         </>
       )}

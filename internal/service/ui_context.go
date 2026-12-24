@@ -99,7 +99,7 @@ func (s *UIService) Spec(ctx context.Context) (UISpec, error) {
 			Flow:   []string{"horizontal", "vertical"},
 		},
 		AgentWritable: append([]string(nil), agentWritableParams...),
-		Palettes:      paletteInfos(custom, set),
+		Palettes:      paletteInfos(custom, set, s.locale(ctx)),
 		Limits: SpecLimits{
 			NeutralChromaMax: uikit.MaxNeutralChroma, AccentChromaMax: uikit.MaxAccentChroma,
 			ContrastTextMin: 4.5, ContrastUIMin: 3.0,
@@ -282,7 +282,7 @@ func (s *UIService) AppContext(ctx context.Context, appID string) (AppContext, e
 		Widgets: widgetNames,
 		// The prompt an entry point copies is the adapt task's short text;
 		// the facts stay in the fields above, the briefing carries the rest.
-		Prompt:        agentPromptText(app.ID, app.Name, TaskAdapt, "", s.d.SelfExe, TicketInstanceCode(s.instanceSeed(ctx))),
+		Prompt:        agentPromptTextLocale(app.ID, app.Name, TaskAdapt, "", s.d.SelfExe, TicketInstanceCode(s.instanceSeed(ctx)), s.locale(ctx)),
 		WidgetReports: reports,
 		CreatedAt:     app.CreatedAt * 1000, Integrations: integrations,
 		Notify: notify, Exposure: exposure,

@@ -17,6 +17,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -318,16 +319,17 @@ for the data shapes, the checks and the canvas.`,
 				}
 				req.StaticPath = abs
 			}
-			svc, st, err := openServices(cmd.Context(), *cfg)
+			ctx := cliCtx(cmd)
+			svc, st, err := openServices(ctx, *cfg)
 			if err != nil {
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			res, err := svc.UI.UpsertWidget(cmd.Context(), f.actor(), args[0], req, f.dryRun)
+			res, err := svc.UI.UpsertWidget(ctx, f.actor(), args[0], req, f.dryRun)
 			if err != nil {
 				return err
 			}
-			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, fmt.Sprintf("配置 %s 的组件 %s", args[0], args[1]))
+			return printWriteV1Loc(cmd.OutOrStdout(), res, f.asJSON, i18n.T(cliLocale(cmd), "cli.v1.widgetConfig", args[0], args[1]), cliLocale(cmd))
 		},
 	}
 	f.addWrite(cmd, true)
@@ -436,16 +438,17 @@ func newAppWidgetRmCmd(cfg *config.Config) *cobra.Command {
 		Example: `  hearth app widget rm app-58090 player`,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			svc, st, err := openServices(cmd.Context(), *cfg)
+			ctx := cliCtx(cmd)
+			svc, st, err := openServices(ctx, *cfg)
 			if err != nil {
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			res, err := svc.UI.RemoveWidget(cmd.Context(), f.actor(), args[0], args[1], f.dryRun)
+			res, err := svc.UI.RemoveWidget(ctx, f.actor(), args[0], args[1], f.dryRun)
 			if err != nil {
 				return err
 			}
-			return printWriteV1(cmd.OutOrStdout(), res, f.asJSON, fmt.Sprintf("移除 %s 的组件 %s", args[0], args[1]))
+			return printWriteV1Loc(cmd.OutOrStdout(), res, f.asJSON, i18n.T(cliLocale(cmd), "cli.v1.widgetRemove", args[0], args[1]), cliLocale(cmd))
 		},
 	}
 	f.addWrite(cmd, true)
@@ -976,7 +979,7 @@ func newAppRotateKeyCmd(cfg *config.Config) *cobra.Command {
 			if f.asJSON {
 				return writeJSON(cmd.OutOrStdout(), map[string]string{"notify_key": key})
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "notify_key: %s（只显示这一次）\n", key)
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), i18n.T(cliLocale(cmd), "cli.v1.notifyKeyOnce", key))
 			return err
 		},
 	}
@@ -1107,7 +1110,7 @@ func printCandidates(w io.Writer, cs []service.Candidate) error {
 		}
 		added := "-"
 		if c.AppID != "" {
-			added = "已添加为 " + c.AppID
+			added = i18n.T(i18n.DefaultLocale, "cli.v1.addedAs", c.AppID)
 		}
 		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.ID, c.Name, u, added); err != nil {
 			return err
@@ -1362,12 +1365,16 @@ func newLayoutPlaceV1Cmd(cfg *config.Config) *cobra.Command {
 // printWriteV1 prints a V1 write result: `applied <change_id>`, or
 // `dry run: <summary>` on a dry run.
 func printWriteV1[T any](w io.Writer, res service.WriteResult[T], asJSON bool, drySummary string) error {
+	return printWriteV1Loc(w, res, asJSON, drySummary, i18n.DefaultLocale)
+}
+
+func printWriteV1Loc[T any](w io.Writer, res service.WriteResult[T], asJSON bool, drySummary string, loc i18n.Locale) error {
 	if asJSON {
 		return writeJSON(w, res)
 	}
 	if res.Status == service.StatusDryRun {
 		if drySummary == "" {
-			drySummary = "没有变化"
+			drySummary = i18n.T(loc, "cli.v1.noChange")
 		}
 		if _, err := fmt.Fprintf(w, "dry run: %s\n", drySummary); err != nil {
 			return err
@@ -1408,15 +1415,23 @@ func metaDrySummary(res service.WriteResult[service.HomeApp]) string {
 
 // cropDrySummary mirrors the summary of SetWidgetCrop for the dry-run line,
 // the same way: a clear that changes nothing reports the service's warning.
-func cropDrySummary(appID, name string, size uikit.Size, res service.WriteResult[service.HomeApp]) string {
+func cropDrySummary(appID, name string, size uikit.Size, res service.WriteResult[service.HomeApp], loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	if len(res.Warnings) > 0 {
 		return res.Warnings[0]
 	}
-	return fmt.Sprintf("清除 %s 的组件 %s 在 %s 上的框选", appID, name, strings.ToUpper(string(size)))
+	return i18n.T(l, "cli.v1.clearCrop", appID, name, strings.ToUpper(string(size)))
 }
 
 // settingsDrySummary mirrors SetSettings' summary the same way.
-func settingsDrySummary(before service.Settings, p service.SettingsPatch, res service.WriteResult[service.Settings]) string {
+func settingsDrySummary(before service.Settings, p service.SettingsPatch, res service.WriteResult[service.Settings], loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	if len(res.Warnings) > 0 {
 		return res.Warnings[0]
 	}
@@ -1424,15 +1439,15 @@ func settingsDrySummary(before service.Settings, p service.SettingsPatch, res se
 	faviconChanged := p.Favicon != nil && *p.Favicon != before.Favicon
 	switch {
 	case nameChanged && faviconChanged:
-		return "修改主屏设置"
+		return i18n.T(l, "settings.summary.update")
 	case nameChanged:
 		shown := strings.TrimSpace(*p.DisplayName)
 		if shown == "" {
 			shown = before.Hostname
 		}
-		return "主屏名称改为 " + shown
+		return i18n.T(l, "settings.summary.name", shown)
 	case faviconChanged:
-		return "更换 Favicon"
+		return i18n.T(l, "settings.summary.favicon")
 	}
 	return ""
 }

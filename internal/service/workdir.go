@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 )
 
 // The code directory of an app (apps.workdir) is where on this machine what
@@ -67,28 +68,36 @@ func normalizeWorkdir(v string) (string, error) {
 // given, or when the disk does not say. A warning and not a refusal: nothing
 // in Hearth reads the directory, and the disk it is on may simply not be
 // mounted now.
-func workdirWarning(dir string) string {
+func workdirWarning(dir string, loc ...i18n.Locale) string {
 	if dir == "" {
 		return ""
+	}
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
 	}
 	fi, err := os.Stat(dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "代码目录 " + dir + " 在这台机器上不存在，请核对路径"
+		return i18n.T(l, "workdir.warn.notExist", dir)
 	case err == nil && !fi.IsDir():
-		return "代码目录 " + dir + " 不是一个目录，请核对路径"
+		return i18n.T(l, "workdir.warn.notDir", dir)
 	}
 	return ""
 }
 
 // workdirSummary is the change summary of a write that only changes the code
 // directory of the app called name.
-func workdirSummary(name, from, to string) string {
+func workdirSummary(name, from, to string, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	switch {
 	case from == "":
-		return "登记 " + name + " 的代码目录"
+		return i18n.T(l, "workdir.summary.set", name)
 	case to == "":
-		return "清除 " + name + " 的代码目录"
+		return i18n.T(l, "workdir.summary.clear", name)
 	}
-	return "修改 " + name + " 的代码目录"
+	return i18n.T(l, "workdir.summary.update", name)
 }

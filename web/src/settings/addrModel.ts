@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { lanAddress } from '../lib/open'
 import type { AppMetaPatch, HomeApp } from '../lib/types'
 import { validLinkUrl } from './appform'
@@ -185,42 +186,42 @@ export function buildAddressItems(
   if (lanUrl !== '' || canEdit) {
     items.push({
       id: 'lan',
-      label: '局域网',
+      label: t('addr.lan'),
       url: lanUrl,
       editable: canEdit,
       field: lanField,
       allowClear: lanField !== 'url' || hasOtherUsable('lan'),
       placeholder: 'http://192.168.1.10:8080/',
-      emptyText: '未配置',
-      hint: '局域网内可直接打开的地址',
+      emptyText: t('addr.unset'),
+      hint: t('addr.lanHint'),
     })
   }
 
   items.push({
     id: 'remote',
-    label: '远程',
+    label: t('addr.remote'),
     url: remoteUrl,
     editable: canEdit,
     field: remoteField,
     allowClear: remoteField !== 'url' || hasOtherUsable('remote'),
     placeholder: 'https://…',
-    emptyText: canEdit ? '未配置' : '未暴露',
-    hint: 'Tailnet 或公网远程访问地址',
+    emptyText: canEdit ? t('addr.unset') : t('addr.unexposed'),
+    hint: t('addr.remoteHint'),
   })
 
   if (hearthUrl !== '') {
     items.push({
       id: 'hearth',
-      label: 'Hearth 访问端口',
+      label: t('addr.hearthPort'),
       url: hearthUrl,
       editable: false,
-      hint: '由 Hearth 分配的局域网访问端口，转发到本机应用',
+      hint: t('addr.hearthPortHint'),
     })
   }
 
   others.forEach((u, i) => {
     const id: AddressTabId = others.length === 1 ? 'other' : `other-${i + 1}`
-    const label = others.length === 1 ? '其他' : `其他${i + 1}`
+    const label = others.length === 1 ? t('addr.other') : t('addr.otherN', { n: i + 1 })
     const unusable = isUnusableAddress(u)
     items.push({
       id,
@@ -228,9 +229,7 @@ export function buildAddressItems(
       url: u,
       editable: false,
       unusable,
-      hint: unusable
-        ? '仅本机可用或不可直接访问的地址（扫描/发布时自动填入）'
-        : '该应用的其他可用地址（如原 HTTP 远程地址或扫描合并的其他端口地址）',
+      hint: unusable ? t('addr.otherUnusableHint') : t('addr.otherUsableHint'),
     })
   })
 
@@ -268,11 +267,11 @@ export function patchForAddressEdit(item: AddressRailItem, rawValue: string): Ad
   const value = rawValue.trim()
   if (value === item.url) return { ok: true, patch: null }
   if (value === '') {
-    if (!item.allowClear) return { ok: false, error: '至少保留一个有效地址' }
+    if (!item.allowClear) return { ok: false, error: t('addr.err.keepOne') }
     return { ok: true, patch: { [item.field]: '' } }
   }
   if (!validLinkUrl(value)) {
-    return { ok: false, error: '地址格式不正确，未保存' }
+    return { ok: false, error: t('addr.err.invalid') }
   }
   if (item.id === 'lan' && item.field === 'url') {
     return { ok: true, patch: { local_url: value, url: value } }

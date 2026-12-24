@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { BarkDevice, DndState, DndWindow, HomeApp, RecentNotifications } from '../lib/types'
 import { formatTime } from '../panels/format'
 import { failureSource } from '../notify/outlet'
@@ -27,9 +28,9 @@ export interface NotifyBanner {
 export function notifyBanner(outlet: RecentNotifications['outlet'] | null | undefined): NotifyBanner | null {
   if (!outlet) return null
   const failure = outlet.last_failure
-  if (failure) return { tone: 'bad', title: '最近一次推送失败', detail: failureDetail(failure) }
+  if (failure) return { tone: 'bad', title: t('notifySettings.bannerFailed'), detail: failureDetail(failure) }
   if (!outlet.configured) {
-    return { tone: 'warn', title: '还没有设备接收推送', detail: '通知只会留在通知中心，不会推到手机或电脑' }
+    return { tone: 'warn', title: t('notifySettings.bannerUnconfTitle'), detail: t('notifySettings.bannerUnconfDesc') }
   }
   return null
 }
@@ -77,10 +78,10 @@ export function appNotifyMeta(app: NotifyAppSummary, now: number): string | unde
   const parts: string[] = []
   const note = app.notify_note?.trim()
   if (note) parts.push(note)
-  if (app.unread !== undefined && app.unread > 0) parts.push(`${app.unread} 条未读`)
+  if (app.unread !== undefined && app.unread > 0) parts.push(t('notifySettings.unread', { count: app.unread }))
   if (app.notify_7d !== undefined) {
-    if (app.notify_7d > 0) parts.push(`近 7 天 ${app.notify_7d} 条${app.notify_last_at ? ` · ${formatTime(app.notify_last_at, now)}` : ''}`)
-    else if (!note) parts.push('近 7 天没有通知')
+    if (app.notify_7d > 0) parts.push(t('notifySettings.7dCount', { count: app.notify_7d }) + (app.notify_last_at ? ` · ${formatTime(app.notify_last_at, now)}` : ''))
+    else if (!note) parts.push(t('notifySettings.7dNone'))
   }
   return parts.length > 0 ? parts.join(' · ') : undefined
 }
@@ -92,10 +93,10 @@ export function appNotifyMeta(app: NotifyAppSummary, now: number): string | unde
 export function barkDeviceDesc(d: Pick<BarkDevice, 'server' | 'key_hint' | 'sent_7d' | 'last_at'>, now: number): string {
   const parts = [`${d.server} · ${d.key_hint}…`]
   if (d.sent_7d !== undefined) {
-    parts.push(d.sent_7d > 0 ? `近 7 天 ${d.sent_7d} 条` : '近 7 天未发送')
+    parts.push(d.sent_7d > 0 ? t('notifySettings.7dCount', { count: d.sent_7d }) : t('notifySettings.7dUnsent'))
   }
   if (d.last_at) {
-    parts.push(`最近送达 ${formatTime(d.last_at, now)}`)
+    parts.push(t('notifySettings.lastSent', { time: formatTime(d.last_at, now) }))
   }
   return parts.join(' · ')
 }
@@ -165,11 +166,11 @@ export function mutePill(mutedUntil: number | undefined, now: number): string | 
     case 'off':
       return null
     case '1h':
-      return '静音 1 小时'
+      return t('appform.muteStatus.1h')
     case '8h':
-      return '静音 8 小时'
+      return t('appform.muteStatus.8h')
     case 'forever':
-      return '一直静音'
+      return t('appform.muteStatus.forever')
     default:
       return muteText(mutedUntil, now)
   }
@@ -182,10 +183,10 @@ export function mutedCount(apps: readonly Pick<HomeApp, 'muted_until'>[], now: n
 
 /** The four parts of the 静音 control, in order; which one is chosen follows muteChoice. */
 export const MUTE_OPTIONS: readonly { choice: Exclude<MuteChoice, 'custom'>; label: string }[] = [
-  { choice: 'off', label: '关闭' },
-  { choice: '1h', label: '1 小时' },
-  { choice: '8h', label: '8 小时' },
-  { choice: 'forever', label: '直到取消' },
+  { choice: 'off', get label() { return t('notifySettings.muteOff') } },
+  { choice: '1h', get label() { return t('notifySettings.mute1h') } },
+  { choice: '8h', get label() { return t('notifySettings.mute8h') } },
+  { choice: 'forever', get label() { return t('notifySettings.muteForever') } },
 ]
 
 /** The 接入方式 card, for the address Hearth is open at. */
@@ -208,8 +209,8 @@ export function howToNotify(origin: string): HowTo {
       `curl -X POST ${base}/api/notify \\`,
       '  -H "Authorization: Bearer $HEARTH_NOTIFY_KEY" \\',
       '  -H "Content-Type: application/json" \\',
-      `  -d '{"title":"备份完成","body":"耗时 3 分钟"}'`,
+      `  -d '${t('notifySettings.samplePayload')}'`,
     ].join('\n'),
-    barkNote: { before: '已有的 Bark 脚本不用改：把服务器指向 ', server: `${base}/bark`, after: '，设备 key 换成应用的通知 key。' },
+    barkNote: { before: t('notifySettings.barkNoteBefore'), server: `${base}/bark`, after: t('notifySettings.barkNoteAfter') },
   }
 }

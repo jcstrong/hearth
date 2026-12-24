@@ -78,6 +78,9 @@ type Options struct {
 	// the package root. With nil, the entry page alone is checked and the
 	// stylesheets it links in its own package are not followed.
 	Read func(name string) ([]byte, bool)
+	// Lang selects the language for finding messages and fix hints ("zh-CN" or "en").
+	// Empty defaults to "zh-CN".
+	Lang string
 }
 
 // The logical canvas is the card as the samples were drawn: a cell of 100px
@@ -201,6 +204,17 @@ func newLinter(opt Options) *linter {
 		minHeight:     minH,
 		seen:          map[string]bool{},
 	}
+}
+
+func (l *linter) isEN() bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(l.opt.Lang)), "en")
+}
+
+func (l *linter) tr(zh, en string) string {
+	if l.isEN() {
+		return en
+	}
+	return zh
 }
 
 // add notes a finding unless the list is full.

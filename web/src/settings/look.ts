@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { ThemeParams } from '../lib/types'
 
 // Names of the look's settings as the appearance panel and the general page
@@ -5,35 +6,36 @@ import type { ThemeParams } from '../lib/types'
 
 /** The mode choices, in the order they are offered. Night is among the forced looks: it is picked by hand, "system" never turns into it. */
 export const MODES: { value: ThemeParams['mode']; label: string }[] = [
-  { value: 'system', label: '跟随系统' },
-  { value: 'light', label: '亮色' },
-  { value: 'dark', label: '暗色' },
-  { value: 'night', label: '夜间' },
+  { value: 'system', get label() { return t('look.mode.system') } },
+  { value: 'light', get label() { return t('look.mode.light') } },
+  { value: 'dark', get label() { return t('look.mode.dark') } },
+  { value: 'night', get label() { return t('look.mode.night') } },
 ]
 export const CARDS: { value: ThemeParams['card']; label: string }[] = [
-  { value: 'tonal', label: '色阶' },
-  { value: 'raised', label: '浮起' },
-  { value: 'outline', label: '描边' },
+  { value: 'tonal', get label() { return t('look.card.tonal') } },
+  { value: 'raised', get label() { return t('look.card.raised') } },
+  { value: 'outline', get label() { return t('look.card.outline') } },
 ]
 export const ICONS: { value: ThemeParams['icons']; label: string }[] = [
-  { value: 'color', label: '原色' },
-  { value: 'mono', label: '单色' },
+  { value: 'color', get label() { return t('look.icon.color') } },
+  { value: 'mono', get label() { return t('look.icon.mono') } },
 ]
 export const FLOWS: { value: ThemeParams['flow']; label: string }[] = [
-  { value: 'horizontal', label: '横向滚动' },
-  { value: 'vertical', label: '纵向滚动' },
+  { value: 'horizontal', get label() { return t('look.flow.horizontal') } },
+  { value: 'vertical', get label() { return t('look.flow.vertical') } },
 ]
 export const BAND_ROWS_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: '自适应' },
-  { value: 4, label: '4 行' },
-  { value: 5, label: '5 行' },
-  { value: 6, label: '6 行' },
-  { value: 7, label: '7 行' },
-  { value: 8, label: '8 行' },
+  { value: 0, get label() { return t('look.bandRows.auto') } },
+  { value: 4, get label() { return t('look.bandRows.n', { count: 4 }) } },
+  { value: 5, get label() { return t('look.bandRows.n', { count: 5 }) } },
+  { value: 6, get label() { return t('look.bandRows.n', { count: 6 }) } },
+  { value: 7, get label() { return t('look.bandRows.n', { count: 7 }) } },
+  { value: 8, get label() { return t('look.bandRows.n', { count: 8 }) } },
 ]
 
 /** Said under the mode buttons: night does not follow anything. */
 export const NIGHT_HINT = '夜间是纯黑画布，手动选择，不随系统切换。'
+export const nightHint = (): string => t('look.nightHint')
 
 export function modeLabel(mode: ThemeParams['mode']): string {
   return MODES.find((m) => m.value === mode)?.label ?? mode
@@ -44,7 +46,7 @@ export function cardLabel(card: ThemeParams['card']): string {
 
 /** The neutral's name: the palette's, or「随方案」for auto. */
 export function neutralLabel(id: string, names: Readonly<Record<string, string>>): string {
-  return id === 'auto' ? '随方案' : (names[id] ?? id)
+  return id === 'auto' ? t('appearance.neutralAuto') : (names[id] ?? id)
 }
 
 /**
@@ -52,5 +54,5 @@ export function neutralLabel(id: string, names: Readonly<Record<string, string>>
  * e.g. "纸墨 · 色阶 · 圆角 12 · 间距 12".
  */
 export function lookSummary(p: ThemeParams, schemeName: string): string {
-  return `${schemeName} · ${cardLabel(p.card)} · 圆角 ${p.radius} · 间距 ${p.gap}`
+  return t('look.summary', { scheme: schemeName, card: cardLabel(p.card), radius: p.radius, gap: p.gap })
 }

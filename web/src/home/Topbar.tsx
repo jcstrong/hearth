@@ -1,4 +1,5 @@
 import type { BoardMetrics } from '../grid/metrics'
+import { t, useLocale } from '../i18n'
 import { EditToolbar } from '../edit/EditToolbar'
 import { displayName } from '../lib/favicon'
 import type { Diagnostics } from '../lib/types'
@@ -31,9 +32,15 @@ export function HearthLogo({ size = 22 }: { size?: number }) {
 
 /** The health point's label and tone per diagnostics summary. */
 export const HEALTH_TEXT: Record<Diagnostics['summary'], string> = {
-  ok: '一切正常',
-  warn: '有需要注意的项',
-  bad: '有问题需要处理',
+  get ok() {
+    return t('health.ok')
+  },
+  get warn() {
+    return t('health.warn')
+  },
+  get bad() {
+    return t('health.bad')
+  },
 }
 export const HEALTH_TONE: Record<Diagnostics['summary'], string> = { ok: '', warn: 'warn', bad: 'bad' }
 
@@ -49,6 +56,7 @@ export const HEALTH_TONE: Record<Diagnostics['summary'], string> = { ok: '', war
  * side margins follow the board so both line up.
  */
 export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'padTop' | 'padLeft' | 'padRight'>; sideways: boolean }) {
+  useLocale()
   useHeadSync()
   const settings = useStore((s) => s.settings)
   const system = useStore((s) => s.system)
@@ -79,7 +87,7 @@ export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'pad
                 type="button"
                 className="hp"
                 data-health
-                aria-label={`健康状态：${HEALTH_TEXT[summary]}`}
+                aria-label={t('health.label', { status: HEALTH_TEXT[summary] })}
                 title={HEALTH_TEXT[summary]}
                 onClick={() => openSettings({ page: 'diagnostics' }, { selector: '.home-head [data-health]' })}
               >
@@ -89,7 +97,7 @@ export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'pad
             {connection === 'down' && (
               <span className="conn" role="status">
                 <i className="dot warn" aria-hidden="true" />
-                <span className="conn-t">连接中断，正在重试</span>
+                <span className="conn-t">{t('conn.retrying')}</span>
               </span>
             )}
           </div>
@@ -102,7 +110,7 @@ export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'pad
               type="button"
               className="ib"
               data-bell-toggle
-              aria-label="通知"
+              aria-label={t('home.notify')}
               aria-expanded={bell}
               onClick={() => (bell ? closeBell() : void openBell())}
             >
@@ -113,8 +121,8 @@ export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'pad
               type="button"
               className="ib"
               data-settings
-              aria-label="设置"
-              title="设置"
+              aria-label={t('home.settings')}
+              title={t('home.settings')}
               onClick={() => openSettings({ page: 'general' }, { selector: '.home-head [data-settings]' })}
             >
               <GearIcon />
@@ -122,8 +130,8 @@ export function Topbar({ metrics, sideways }: { metrics: Pick<BoardMetrics, 'pad
             <button
               type="button"
               className="ib"
-              aria-label="编辑主屏"
-              title="编辑主屏"
+              aria-label={t('home.edit')}
+              title={t('home.edit')}
               disabled={!hasLayout}
               onClick={() => enterEdit()}
             >

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/version"
 )
@@ -78,7 +79,19 @@ func NewHandlerWith(svc *service.Services, logger *slog.Logger, opts Options) ht
 	// Everything else: API/Bark/healthz leftovers get a JSON 404, the rest is
 	// the front end (unknown paths fall back to index.html).
 	mux.HandleFunc("/", h.fallback)
-	return guard(mux)
+	return guard(withLocale(mux))
+}
+
+func withLocale(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := i18n.WithRequestLocale(
+			r.Context(),
+			r.URL.Query().Get("lang"),
+			r.Header.Get("X-Hearth-Locale"),
+			r.Header.Get("Accept-Language"),
+		)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func (h *handler) healthz(w http.ResponseWriter, _ *http.Request) {

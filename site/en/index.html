@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en" class="is-landing" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth — Just vibe. Hearth handles the rest.</title>
+<meta name="description" content="Connect your Coding Agent to grow live widgets, quick previews, and notifications for any Hearth app in one sentence. Automatically discovers local ports and Docker services, hosts the mini-apps you and AI build, and turns any web page into a Hearth app.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gethearth.pages.dev/en/">
+<meta property="og:title" content="Hearth — Just vibe. Hearth handles the rest.">
+<meta property="og:description" content="Connect your Coding Agent to grow live widgets, quick previews, and notifications for any Hearth app in one sentence. Automatically discovers local ports and Docker services, hosts the mini-apps you and AI build, and turns any web page into a Hearth app.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hearth — Just vibe. Hearth handles the rest.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hearth — Just vibe. Hearth handles the rest.">
+<meta name="twitter:description" content="Connect your Coding Agent to grow live widgets, quick previews, and notifications for any Hearth app in one sentence. Automatically discovers local ports and Docker services, hosts the mini-apps you and AI build, and turns any web page into a Hearth app.">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0D11">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<script src="../lang.js"></script>
+<script>
+/* Apply stored site mode before first paint, synced to the product board. */
+(function () {
+  var root = document.documentElement, sm = '';
+  root.className += ' js';
+  try {
+    sm = localStorage.getItem('hearth-site-mode');
+  } catch (e) {}
+  if (sm === 'light' || sm === 'dark') {
+    root.setAttribute('data-site-mode', sm);
+    root.setAttribute('data-mode', sm);
+  }
+})();
+</script>
+</head>
+<body class="landing">
+
+<header class="top">
+  <div class="top-row">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+        <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+      </svg>
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="docs/agent.html">Agent</a>
+      <a href="#screen">Demo</a>
+      <a href="#install">Quick Start</a>
+      <a href="docs/">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Site appearance">
+        <button type="button" data-set-site-mode="light" aria-pressed="false" aria-label="Light mode" title="Light mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-site-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+      </div>
+      <a class="btn btn-sm btn-gh" href="https://github.com/jcstrong/hearth" aria-label="GitHub repository">
+        <svg class="ico-gh" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.46-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.72 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>
+        <span class="gh">GitHub</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================== Hero ============================== -->
+<div class="hero-band">
+<section class="wrap hero">
+  <div class="hero-head">
+    <p class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>Open Source · Self-Hosted · BYOA · Single Binary</p>
+    <h1>Just vibe.<br><em>Hearth</em> handles the rest.</h1>
+    <p class="lede">Connect your Coding Agent to grow live widgets, quick previews, and notifications for any Hearth app in one sentence. Automatically discovers local ports and Docker services, hosts the mini-apps you and AI build, and turns any web page into a Hearth app.</p>
+    <div class="cta">
+      <a class="btn btn-primary btn-hero" href="#install">
+        <span>Quick Start</span>
+        <svg class="ico-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="btn btn-hero" href="docs/">
+        <svg class="ico-doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5v17H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 18.5A2.5 2.5 0 0 1 7 16h11.5"/></svg>
+        <span>Read Docs</span>
+      </a>
+    </div>
+  </div>
+
+  <figure class="hero-screen" id="screen">
+        <div class="screen screen-desk" data-cols="12">
+      <div class="hs-top">
+        <div class="hs-brand">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+          </svg>
+          <span class="hs-host">Jun's Hearth</span>
+          <button type="button" class="hs-hp" data-hs-health aria-label="Health: all systems normal" title="All systems normal" aria-disabled="true">
+            <span class="dot"></span>
+          </button>
+        </div>
+        <div class="hs-tb">
+          <button type="button" class="hs-ib" data-hs-bell aria-label="Notifications" title="Notifications" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+            <span class="n">2</span>
+          </button>
+          <button type="button" class="hs-ib" data-hs-settings aria-label="Settings" title="Settings" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </button>
+          <button type="button" class="hs-ib" data-hs-appearance aria-label="Edit home &amp; appearance" title="Appearance &amp; Home" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14.5l.75 1.95 1.95.75-1.95.75-.75 1.95-.75-1.95-1.95-.75 1.95-.75z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="hs-scroll-wrap">
+        <div class="hs-scroller" id="hs-scroller" data-fade-right>
+          <div class="hs-shot" id="hs-shot" role="group" aria-label="Hearth Home Screen Screenshot">
+            <img class="hs-shot-img is-light" src="../assets/shots/board-light.webp" srcset="../assets/shots/board-light.webp 1x, ../assets/shots/board-light@2x.webp 2x" width="2036" height="782" alt="Hearth desktop home screen: built-in System and Containers widgets, Agent-built live widgets for Certificate Expiry, Daily Backup Check, and Home Power, plus self-hosted service icons" decoding="async" draggable="false">
+            <img class="hs-shot-img is-dark" src="../assets/shots/board-dark.webp" srcset="../assets/shots/board-dark.webp 1x, ../assets/shots/board-dark@2x.webp 2x" width="2036" height="782" alt="" aria-hidden="true" decoding="async" draggable="false">
+            <img class="hs-shot-img is-phone is-light" src="../assets/shots/board-phone-light.webp" width="764" height="1576" alt="" aria-hidden="true" decoding="async" draggable="false">
+            <img class="hs-shot-img is-phone is-dark" src="../assets/shots/board-phone-dark.webp" width="764" height="1576" alt="" aria-hidden="true" decoding="async" draggable="false">
+          <button type="button" class="tile hs-hot" data-app="system" data-ql="system" data-size="xl" data-name="System" style="--x:1.572%;--y:2.430%;--w:35.953%;--h:61.893%" aria-label="System, Space to preview"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot" data-app="containers" data-ql="containers" data-size="m" data-name="Containers" style="--x:38.114%;--y:2.430%;--w:23.772%;--h:30.179%" aria-label="Containers, Space to preview"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="certs" data-ql="certs" data-size="s" data-name="Certificate Expiry" style="--x:62.475%;--y:2.430%;--w:11.591%;--h:30.179%" aria-label="Certificate Expiry, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>C</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="backup" data-ql="backup" data-size="m" data-name="Daily Backup Check" style="--x:38.114%;--y:34.143%;--w:23.772%;--h:30.179%" aria-label="Daily Backup Check, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF" aria-hidden="true"><b>B</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="power" data-ql="power" data-size="s" data-name="Home Power" style="--x:62.475%;--y:34.143%;--w:11.591%;--h:30.179%" aria-label="Home Power, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>P</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="ups" data-ql="ups" data-size="s" data-name="UPS Power" style="--x:1.572%;--y:65.857%;--w:11.591%;--h:30.179%" aria-label="UPS Power, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#D8F3E1;--mg-fg-l:#126133;--mg-bg-d:#133522;--mg-fg-d:#87E0A7" aria-hidden="true"><b>U</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="speedtest" data-ql="speedtest" data-size="s" data-name="Speedtest" style="--x:13.752%;--y:65.857%;--w:11.591%;--h:30.179%" aria-label="Speedtest, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#F9DFE7;--mg-fg-l:#8A264A;--mg-bg-d:#3F1A28;--mg-fg-d:#F59EB9" aria-hidden="true"><b>S</b></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="downloads" data-ql="downloads" data-size="m" data-name="Downloads" style="--x:25.933%;--y:65.857%;--w:23.772%;--h:30.179%" aria-label="Downloads, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#DCEAFF;--mg-fg-l:#1D4F9C;--mg-bg-d:#182B4D;--mg-fg-d:#9BC2FF" aria-hidden="true"><b>D</b></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="immich" data-size="icon" data-name="Immich" style="--x:50.295%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Immich, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/immich.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="qbittorrent" data-size="icon" data-name="qBittorrent" style="--x:56.385%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="qBittorrent, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/qbittorrent.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="home-assistant" data-size="icon" data-name="Home Assistant" style="--x:62.475%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Home Assistant, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/home-assistant.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="nextcloud" data-size="icon" data-name="Nextcloud" style="--x:68.566%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Nextcloud, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/nextcloud.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="portainer" data-size="icon" data-name="Portainer" style="--x:50.295%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Portainer, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/portainer.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="grafana" data-size="icon" data-name="Grafana" style="--x:56.385%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Grafana, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/grafana.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="pi-hole" data-size="icon" data-name="Pi-hole" style="--x:62.475%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Pi-hole, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/pi-hole.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="tailscale" data-size="icon" data-name="Tailscale" style="--x:68.566%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Tailscale, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/tailscale.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot is-agent" data-app="media" data-ql="media" data-size="l" data-name="Media Library" style="--x:74.656%;--y:2.430%;--w:23.772%;--h:61.893%" aria-label="Media Library, Space to preview"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/jellyfin.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="syncthing" data-size="icon" data-name="Syncthing" style="--x:74.656%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Syncthing, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/syncthing.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="sonarr" data-size="icon" data-name="Sonarr" style="--x:80.747%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Sonarr, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/sonarr.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="navidrome" data-size="icon" data-name="Navidrome" style="--x:86.837%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Navidrome, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/navidrome.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="gitea" data-size="icon" data-name="Gitea" style="--x:92.927%;--y:65.857%;--w:5.501%;--h:14.322%" aria-label="Gitea, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/gitea.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="paperless" data-size="icon" data-name="Paperless" style="--x:74.656%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Paperless, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/paperless-ngx.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="vaultwarden" data-size="icon" data-name="Vaultwarden" style="--x:80.747%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Vaultwarden, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/vaultwarden.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="uptime-kuma" data-size="icon" data-name="Uptime Kuma" style="--x:86.837%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Uptime Kuma, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/uptime-kuma.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot icon" data-app="radarr" data-size="icon" data-name="Radarr" style="--x:92.927%;--y:81.714%;--w:5.501%;--h:14.322%" aria-label="Radarr, Space to preview, Enter to open"><span class="hs-hot-ic"><span class="logo"><img src="../assets/icons/radarr.svg" alt=""></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone" data-app="system" data-ql="system" data-size="l" data-name="System" style="--x:4.103%;--y:1.269%;--w:91.795%;--h:45.431%" aria-label="System, Space to preview"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/><path class="acc" d="M7 12.5l2.5-3 2 3 2.5-4 3 4"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone" data-app="containers" data-ql="containers" data-size="m" data-name="Containers" style="--x:4.103%;--y:47.843%;--w:91.795%;--h:22.208%" aria-label="Containers, Space to preview"><span class="hs-hot-ic"><span class="builtin"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone is-agent" data-app="certs" data-ql="certs" data-size="s" data-name="Certificate Expiry" style="--x:4.103%;--y:71.193%;--w:44.872%;--h:22.208%" aria-label="Certificate Expiry, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF" aria-hidden="true"><b>C</b></span></span></button>
+          <button type="button" class="tile hs-hot hs-hot-phone is-agent" data-app="power" data-ql="power" data-size="s" data-name="Home Power" style="--x:51.282%;--y:71.193%;--w:44.872%;--h:22.208%" aria-label="Home Power, Space to preview"><span class="hs-hot-ic"><span class="builtin glyph" style="--mg-bg-l:#FBE5C8;--mg-fg-l:#8A4B00;--mg-bg-d:#3F2B12;--mg-fg-d:#F8C987" aria-hidden="true"><b>P</b></span></span></button>
+          </div>
+        </div>
+
+        <button type="button" class="hs-scroll-cue is-left" id="hs-cue-left" aria-label="Scroll board left" title="Scroll left" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="hs-scroll-cue" id="hs-cue-right" aria-label="Scroll right for more widgets" title="Scroll right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+        </button>
+        <div class="hs-pos" id="hs-pos" role="presentation" aria-hidden="true">
+          <span class="thumb" id="hs-pos-thumb"></span>
+        </div>
+      </div>
+        </div>
+    <figcaption class="screen-cap">
+      <span class="cap-text">Live screenshot · Hover and press Space to preview, scroll or drag horizontally, right-click for menu.</span>
+    </figcaption>
+  </figure>
+</section>
+</div>
+
+<!-- ============================== 01 Agent ============================== -->
+<section class="wrap sec" id="agent">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">01 / Agent</p>
+      <h2>Make vibe-coded web apps actually stick</h2>
+      <p>No built-in LLM, no model API keys required. Connect your own Coding Agent via MCP or CLI to turn any web page or mini-tool into a Hearth app—with hosting, app profiles, live widgets, Spacebar previews, and mobile notifications.</p>
+    </div>
+    <div class="sec-visual">
+      <div class="agent-panel">
+        <div class="terminal"><span class="ps">MCP</span> <span class="cmd">~/.local/bin/hearth mcp</span> <span class="flag"># stdio · any MCP client</span></div>
+        <ul class="prompts">
+          <li><span class="who">You</span>"Build a domain &amp; SSL expiry check page, publish it to Hearth, and notify me 7 days before expiry."</li>
+          <li><span class="who">You</span>"Add an S widget for Photos showing total count and this week's uploads, and place it on the first row."</li>
+          <li><span class="who">You</span>"Build an L widget for my media library with a Spacebar preview where clicking an item resumes playback."</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <dl class="feats">
+    <div><span class="feat-idx">01</span><dt>Central Hosting &amp; Remote Access</dt><dd>Static sites are hosted directly (last 3 versions kept). Backends listen on <code>127.0.0.1</code> while Hearth assigns a fixed LAN proxy port (WS / SSE supported). Enable Tailscale for automatic <code>https://</code> URLs without touching your manual <code>tailscale serve</code> rules.</dd></div>
+    <div><span class="feat-idx">02</span><dt>App Profiles &amp; Secret Isolation</dt><dd>Source paths, systemd units, and data sources live in one profile so a fresh Agent session can pick up immediately. External API keys are write-only across every interface—never in page code or prompts, fetched safely via Hearth's same-origin proxy.</dd></div>
+    <div><span class="feat-idx">03</span><dt>Live Widgets &amp; Space Previews</dt><dd>Connect APIs, host CLIs, or local files as data sources, then ask your Agent to generate S / M / L / XL live board cards and interactive Spacebar preview overlays.</dd></div>
+    <div><span class="feat-idx">04</span><dt>Unified Notification Hub</dt><dd>One target (HTTP / <code>hearth notify send</code> / Bark-compatible) delivers simultaneously to Bark, PWA Web Push, and the board Notification Center—with quiet hours, per-app mute, and deduplication.</dd></div>
+  </dl>
+
+  <div class="sec-grid guard">
+    <div class="sec-text">
+      <h3>AI builds it. Hearth keeps it clean.</h3>
+      <dl class="guard-list">
+        <div><dt>Specs before code</dt><dd>Task tickets carry Hearth's design tokens and size constraints so Agents don't guess.</dd></div>
+        <div><dt>Static &amp; render checks</dt><dd>Catches external links and hardcoded colors; runs headless Chromium checks for overflow.</dd></div>
+        <div><dt>Per-card isolation</dt><dd>Widgets run in sandboxed frames so a broken card never breaks the rest of your board.</dd></div>
+        <div><dt>Undo &amp; snapshots</dt><dd>Every edit supports undo; automatic layout snapshots are saved after 10 minutes of idle time.</dd></div>
+      </dl>
+    </div>
+    <div class="sec-visual">
+      <figure class="gen">
+        <img class="gen-anim" data-light="../assets/shots/prompt-to-preview-light.webp" data-dark="../assets/shots/prompt-to-preview-dark.webp" width="1200" height="1167" alt="Animation: selecting Plex on the board and pressing Space initially shows a plain app card; asking the Agent to build an interactive Recently Added preview page with blurred poster backgrounds passes render checks and upgrades the Spacebar preview." loading="lazy" decoding="async">
+        <img class="gen-still" data-light="../assets/shots/prompt-to-preview-light-still.webp" data-dark="../assets/shots/prompt-to-preview-dark-still.webp" width="1200" height="1167" alt="Animation: selecting Plex on the board and pressing Space initially shows a plain app card; asking the Agent to build an interactive Recently Added preview page with blurred poster backgrounds passes render checks and upgrades the Spacebar preview." loading="lazy" decoding="async">
+        <noscript><img src="../assets/shots/prompt-to-preview-dark-still.webp" width="1200" height="1167" alt="Plex Spacebar preview before and after Agent generation." loading="lazy" decoding="async"></noscript>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 02 Board & Discovery ============================== -->
+<section class="wrap sec" id="features">
+  <div class="sec-grid">
+    <div class="sec-text">
+      <p class="kicker">02 / Board &amp; Discovery</p>
+      <h2>More services, one clean entry point</h2>
+      <p>Scans local ports and Docker containers read-only, recognizing hundreds of self-hosted apps; turns any web page into a Hearth app alongside the mini-apps you and AI build. Mix icons with S / M / L / XL cards freely, with clean port partitioning.</p>
+    </div>
+    <div class="sec-visual">
+      <div class="sizes" role="img" aria-label="Five sizes: Icon 1×1, S 2×2, M 4×2, L 4×4, XL 6×4">
+        <figure><div class="mini" style="--c:1;--r:1"></div><figcaption>Icon<br>1×1</figcaption></figure>
+        <figure><div class="mini" style="--c:2;--r:2"></div><figcaption>S<br>2×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:2"></div><figcaption>M<br>4×2</figcaption></figure>
+        <figure><div class="mini" style="--c:4;--r:4"></div><figcaption>L<br>4×4</figcaption></figure>
+        <figure><div class="mini" style="--c:6;--r:4"></div><figcaption>XL<br>6×4</figcaption></figure>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-text sub-head">
+    <h3>Independent layouts per screen, ready for any stand</h3>
+  </div>
+  <div class="devices-stage">
+  <div class="devices">
+    <figure class="device ipad">
+      <div class="frame">
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="../assets/shots/ipad-light.webp" width="720" height="960" alt="Hearth on portrait iPad: 8-column layout with System and live widgets on top and service icons below" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="../assets/shots/ipad-dark.webp" width="720" height="960" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        </div>
+      </div>
+    </figure>
+
+    <figure class="device iphone">
+      <div class="frame">
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="../assets/shots/iphone-light.webp" width="480" height="1060" alt="Hearth on portrait iPhone: 4-column layout" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="../assets/shots/iphone-dark.webp" width="480" height="1060" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        </div>
+      </div>
+    </figure>
+
+    <figure class="device iphone landscape">
+      <div class="frame">
+        <div class="screen screen-shot">
+          <img class="shot is-light" src="../assets/shots/iphone-landscape-light.webp" width="1000" height="462" alt="Hearth on landscape iPhone: 8 columns × 4 rows with top bar tucked into the left rail" loading="lazy" decoding="async">
+          <img class="shot is-dark" src="../assets/shots/iphone-landscape-dark.webp" width="1000" height="462" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        </div>
+      </div>
+    </figure>
+  </div>
+  </div>
+</section>
+
+<!-- ============================== 03 Quick Start ============================== -->
+<section class="wrap sec" id="install">
+  <div class="sec-text">
+    <p class="kicker">03 / Quick Start</p>
+    <h2>Install Hearth and start vibing</h2>
+  </div>
+  <div class="install-paths">
+    <div class="path">
+      <div class="path-head"><span class="path-no">Recommended</span><span>Send to your Agent</span><a class="path-src" href="../skill.md" target="_blank" rel="noopener">skill.md <span aria-hidden="true">↗</span></a></div>
+      <div class="code is-wrap">
+<pre id="agent-prompt"><code>Follow this Skill to install Hearth on my Linux host and connect MCP for me.
+Skill URL: https://<wbr>gethearth.pages.dev/<wbr>skill.md</code></pre>
+        <button type="button" class="copy" data-copy-from="agent-prompt"><span>Copy</span></button>
+      </div>
+      <p class="path-note">Detects local vs. SSH automatically; if passwordless SSH isn't configured, it only asks you to run <code>ssh-copy-id</code>—never your password.</p>
+    </div>
+
+    <div class="path">
+      <div class="path-head"><span class="path-no">CLI</span><span>Manual install</span><a class="path-src" href="../install.sh" target="_blank" rel="noopener">install.sh <span aria-hidden="true">↗</span></a></div>
+      <div class="code is-wrap">
+<pre><code>curl -fsSL https://<wbr>gethearth.pages.dev/<wbr>install.sh | sh</code></pre>
+        <button type="button" class="copy" data-copy="curl -fsSL https://gethearth.pages.dev/install.sh | sh"><span>Copy</span></button>
+      </div>
+      <p class="path-note">Linux (<code>amd64</code> / <code>arm64</code> with <code>systemd --user</code>, no root): verifies sha256, installs to <code>~/.local/bin/hearth</code>, and starts a user service on port <code>7700</code>. Enable <code>loginctl enable-linger</code> on headless SSH hosts if prompted.</p>
+    </div>
+  </div>
+
+  <aside class="notice" role="note">
+    <b>V0.1 Security Boundary</b>
+    <p>This release has no built-in login or authentication: anyone who can reach the port has full control. Use Hearth only on a trusted LAN or private Tailscale tailnet—never expose it publicly via port forwarding, Tunnel, or Funnel. See <a href="docs/faq.html">Security &amp; FAQ</a>.</p>
+  </aside>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-cols">
+    <div class="foot-about">
+      <div class="foot-brand">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M3.5 10.2 12 3.5l8.5 6.7V19.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M12 10c1.7 1.5 2.9 3 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1 .5-1.8 1.1-2.5.1.8.6 1.4 1.2 1.6-.3-1.5.1-2.7.6-3.8z" fill="#D9581A"/>
+        </svg>
+        <span>Hearth</span>
+      </div>
+      <p>Open Source · Self-Hosted · BYOA · Single Binary (Apache-2.0).</p>
+      <p>App icons from <a href="https://github.com/homarr-labs/dashboard-icons">homarr-labs/dashboard-icons</a>.</p>
+    </div>
+    <nav aria-label="Documentation">
+      <span class="foot-label">Docs</span>
+      <a href="docs/">Quick Start</a>
+      <a href="docs/board.html">Board &amp; Layout</a>
+      <a href="docs/widgets.html">Widgets &amp; Previews</a>
+      <a href="docs/apps.html">Publishing Apps</a>
+      <a href="docs/notifications.html">Notifications</a>
+      <a href="docs/network.html">Remote Access</a>
+      <a href="docs/agent.html">Connect Agent</a>
+    </nav>
+    <nav aria-label="Project">
+      <span class="foot-label">Project</span>
+      <a href="https://github.com/jcstrong/hearth">GitHub</a>
+      <a href="https://github.com/jcstrong/hearth/releases">Releases</a>
+      <a href="https://github.com/jcstrong/hearth/blob/main/docs/roadmap.md">Roadmap</a>
+      <a href="https://github.com/jcstrong/hearth/blob/main/SECURITY.md">Security Policy</a>
+    </nav>
+  </div>
+</footer>
+
+<!-- ============================== Quick Look Templates (Demo) ============================== -->
+<template data-ql="system">
+  <div class="ql-pills" role="group" aria-label="Time range">
+    <button type="button" class="ql-pill" aria-pressed="true" data-chart="22,30,26,34,40,36,28,24,32,38,44,52,48,40,36,30,26,34,42,50,58,46,38,23" data-cap="Last 1 hour · sampled every 5 min"><span>Last 1h</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-chart="31,28,35,42,38,33,29,36,44,49,41,35,30,27,38,46,52,47,40,34,29,33,39,28" data-cap="Last 6 hours · sampled every 15 min"><span>Last 6h</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-chart="27,33,39,45,51,44,36,30,25,28,34,41,48,55,60,52,43,37,31,26,22,24,21,23" data-cap="Last 24 hours · sampled hourly"><span>Last 24h</span></button>
+  </div>
+  <div class="ql-chart" aria-hidden="true"></div>
+  <p class="ql-cap" data-ql-cap>Last 1 hour · sampled every 5 min</p>
+  <div class="metrics">
+    <div class="metric"><span class="m-l">CPU</span><span class="m-v">23<i>%</i></span><span class="bar"><i style="width:23%"></i></span></div>
+    <div class="metric"><span class="m-l">Memory</span><span class="m-v">5.8<i> / 16 GB</i></span><span class="bar"><i style="width:36%"></i></span></div>
+    <div class="metric"><span class="m-l">Load</span><span class="m-v">0.84</span><span class="bar"><i style="width:21%"></i></span></div>
+    <div class="metric"><span class="m-l">Disk</span><span class="m-v">38<i>%</i></span><span class="bar"><i style="width:38%"></i></span></div>
+  </div>
+</template>
+<template data-ql="containers">
+  <div class="ql-pills" role="group" aria-label="Filter">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>All 14</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="ok"><span>Running 12</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="exited"><span>Exited 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>jellyfin</span><em>Running · 1.2 GB</em></li>
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>immich-server</span><em>Running · 846 MB</em></li>
+    <li data-g="exited"><i class="dot exited" aria-hidden="true"></i><span>frigate</span><em>Exited · 3h ago</em></li>
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>home-assistant</span><em>Running · 412 MB</em></li>
+    <li data-g="exited"><i class="dot exited" aria-hidden="true"></i><span>watchtower</span><em>Exited · completed</em></li>
+  </ul>
+</template>
+<template data-ql="certs">
+  <div class="ql-pills" role="group" aria-label="Filter">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>All 3</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="warn"><span>Expiring &lt;30d 1</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="warn"><i class="dot warn" aria-hidden="true"></i><span>nas.example.com</span><em>23 days</em></li>
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>example.com</span><em>86 days</em></li>
+    <li data-g="ok"><i class="dot ok" aria-hidden="true"></i><span>git.example.com</span><em>118 days</em></li>
+  </ul>
+</template>
+<template data-ql="backup">
+  <div class="ql-pills" role="group" aria-label="Filter">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>All 4</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="sync"><span>Uploaded 2</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="skip"><span>Unchanged 2</span></button>
+  </div>
+  <div class="ql-stats">
+    <div class="ql-stat"><span>Streak</span><b>18 days</b></div>
+    <div class="ql-stat"><span>Duration</span><b>3m 12s</b></div>
+    <div class="ql-stat"><span>Archived</span><b>3.3 GB</b></div>
+    <div class="ql-stat"><span>Last run</span><b>Today 03:00</b></div>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="sync"><i class="dot ok" aria-hidden="true"></i><span>Photos · Immich Originals <small class="ql-sub">3.2 GB</small></span><em>2m 18s · verified</em></li>
+    <li data-g="sync"><i class="dot ok" aria-hidden="true"></i><span>Configs · Docker &amp; Nextcloud <small class="ql-sub">86 MB</small></span><em>34s · verified</em></li>
+    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>Repos · Gitea Mirror <small class="ql-sub">1.4 GB</small></span><em>12s · unchanged</em></li>
+    <li data-g="skip"><i class="dot ok" aria-hidden="true"></i><span>Music · FLAC Archive <small class="ql-sub">412 GB</small></span><em>8s · unchanged</em></li>
+  </ul>
+  <p class="ql-foot">Last run: today at 03:03 (restic check 0 errors) · Agent-generated preview</p>
+</template>
+<template data-ql="power">
+  <div class="ql-pills" role="group" aria-label="Range">
+    <button type="button" class="ql-pill" aria-pressed="true" data-chart="38,42,35,48,52,44,40,46,54,49,43,39,45,41" data-cap="Last 14 days · avg 8.9 kWh/day"><span>14 days</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-chart="62,58,51,47,44,42,48,55,61,50,45,41" data-cap="Last 12 months · 128 kWh this month (-8%)"><span>12 months</span></button>
+  </div>
+  <div class="ql-chart" aria-hidden="true"></div>
+  <p class="ql-cap" data-ql-cap>Last 14 days · avg 8.9 kWh/day</p>
+</template>
+<template data-ql="media">
+  <div class="ql-pills" role="group" aria-label="Filter">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>All 16</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="movie"><span>Movies 10</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="show"><span>Shows 4</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="home"><span>Home Videos 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>Dune: Part Two <small class="ql-sub">2024 · Movie</small></span><em>18 min left</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>Interstellar <small class="ql-sub">2014 · Movie</small></span><em>Watched</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>The Wandering Earth II <small class="ql-sub">2023 · Movie</small></span><em>Unwatched</em></li>
+    <li data-g="show"><i class="dot ok" aria-hidden="true"></i><span>3 Body Problem <small class="ql-sub">2023 · Series</small></span><em>S1E5 · 31 min left</em></li>
+    <li data-g="show"><i class="dot ok" aria-hidden="true"></i><span>Shōgun <small class="ql-sub">2024 · Series</small></span><em>S1E3</em></li>
+    <li data-g="home"><i class="dot ok" aria-hidden="true"></i><span>Birthday Party <small class="ql-sub">2026 · Home Video</small></span><em>12 min</em></li>
+    <li data-g="home"><i class="dot ok" aria-hidden="true"></i><span>Weekend Camping <small class="ql-sub">2026 · Home Video</small></span><em>48 min</em></li>
+    <li data-g="movie"><i class="dot ok" aria-hidden="true"></i><span>F1 <small class="ql-sub">2025 · Movie</small></span><em>Watched</em></li>
+  </ul>
+  <p class="ql-foot">Recently added · Agent-generated interactive preview, click an item to resume</p>
+</template>
+<template data-ql="ups">
+  <div class="metrics">
+    <div class="metric"><span class="m-l">Battery</span><span class="m-v">100<i>%</i></span><span class="bar"><i style="width:100%"></i></span></div>
+    <div class="metric"><span class="m-l">Load</span><span class="m-v">18<i>%</i></span><span class="bar"><i style="width:18%"></i></span></div>
+    <div class="metric"><span class="m-l">Power</span><span class="m-v">64<i> W</i></span><span class="bar"><i style="width:22%"></i></span></div>
+    <div class="metric"><span class="m-l">Runtime</span><span class="m-v">42<i> min</i></span><span class="bar"><i style="width:70%"></i></span></div>
+  </div>
+</template>
+<template data-ql="downloads">
+  <div class="ql-pills" role="group" aria-label="Status">
+    <button type="button" class="ql-pill" aria-pressed="true" data-show="all"><span>All 3</span></button>
+    <button type="button" class="ql-pill" aria-pressed="false" data-show="active"><span>Active 2</span></button>
+  </div>
+  <ul class="ql-rows">
+    <li data-g="active"><i class="dot ok" aria-hidden="true"></i><span>Ubuntu-24.04.iso</span><em>68% · 42.6 MB/s</em></li>
+    <li data-g="active"><i class="dot ok" aria-hidden="true"></i><span>4K Documentary Archive</span><em>Seeding · 6.4 MB/s</em></li>
+    <li data-g="done"><i class="dot ok" aria-hidden="true"></i><span>Family Photo Incremental</span><em>Completed</em></li>
+  </ul>
+</template>
+<template data-ql="speedtest">
+  <div class="metrics">
+    <div class="metric"><span class="m-l">Download</span><span class="m-v">942<i> Mbps</i></span><span class="bar"><i style="width:94%"></i></span></div>
+    <div class="metric"><span class="m-l">Upload</span><span class="m-v">118<i> Mbps</i></span><span class="bar"><i style="width:59%"></i></span></div>
+    <div class="metric"><span class="m-l">Latency</span><span class="m-v">6<i> ms</i></span><span class="bar"><i style="width:12%"></i></span></div>
+    <div class="metric"><span class="m-l">Jitter</span><span class="m-v">1.2<i> ms</i></span><span class="bar"><i style="width:8%"></i></span></div>
+  </div>
+</template>
+
+<!-- Hero board notification popover and context menu (mirrors web/src/) -->
+<div class="hs-pop-scrim" id="hs-pop-scrim" hidden></div>
+<div class="hs-bell" id="hs-bell" role="dialog" aria-label="Notifications" hidden>
+  <div class="hs-bell-head">
+    <b>Notifications</b>
+    <button type="button" data-hs-open-settings="notify" aria-disabled="true">Notification Settings</button>
+  </div>
+  <ul class="hs-bell-list">
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="Backup Completed">
+      <span class="hs-bell-ic glyph" style="--mg-bg-l:#C6F2F4;--mg-fg-l:#00656A;--mg-bg-d:#103A3C;--mg-fg-d:#6CE7EF">B</span>
+      <div>
+        <div class="hs-bell-t"><i class="new" aria-hidden="true"></i><span>Backup Completed</span></div>
+        <div class="hs-bell-b">Photos (3.2 GB) and Configs verified in 3 minutes.</div>
+        <div class="hs-bell-m">Daily Backup Check · 3 min ago · Web Push + Bark</div>
+      </div>
+    </li>
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="SSL Certificate Expiry">
+      <span class="hs-bell-ic glyph" style="--mg-bg-l:#E6E5FF;--mg-fg-l:#564C91;--mg-bg-d:#322F49;--mg-fg-d:#CECAFF">C</span>
+      <div>
+        <div class="hs-bell-t"><i class="new" aria-hidden="true"></i><span>SSL Certificate Expiry</span></div>
+        <div class="hs-bell-b">nas.example.com expires in 23 days; will remind again 7 days before expiry.</div>
+        <div class="hs-bell-m">Certificate Expiry · Today 09:00 · Bark</div>
+      </div>
+    </li>
+    <li class="hs-bell-row" role="button" tabindex="0" data-hs-bell-item="Container frigate exited">
+      <span class="hs-bell-ic"><svg viewBox="0 0 24 24"><path d="M4.5 10.5h3v3h-3zM8.5 10.5h3v3h-3zM12.5 10.5h3v3h-3zM8.5 6.5h3v3h-3zM12.5 6.5h3v3h-3z"/><path class="acc" d="M4.5 14.5c4 2.5 11 2.5 15 0"/></svg></span>
+      <div>
+        <div class="hs-bell-t"><span>Container frigate exited</span></div>
+        <div class="hs-bell-b">Exit code 0; click to open the Containers panel and view logs.</div>
+        <div class="hs-bell-m">Containers · 3 hours ago · Notification Center</div>
+      </div>
+    </li>
+  </ul>
+</div>
+
+<div class="hs-menu" id="hs-menu" role="menu" aria-label="App Menu" tabindex="-1" hidden></div>
+
+<div class="ql" id="quicklook" hidden>
+  <div class="ql-box" role="dialog" aria-modal="true" aria-label="Quick Preview" tabindex="-1">
+    <div class="ql-bar">
+      <span class="ql-ttl"><span class="ql-mini" aria-hidden="true"></span><span class="ql-name"></span><span class="ql-tag">Quick Preview</span></span>
+      <button type="button" class="btn btn-primary">Open App<span class="arrow" aria-hidden="true">↗</span><kbd>Enter</kbd></button>
+      <button type="button" class="btn">Close<kbd>Esc</kbd></button>
+    </div>
+    <div class="ql-page"></div>
+  </div>
+  <div class="ql-hint"><span class="with-keys"><kbd>Esc</kbd> / <kbd>Space</kbd> Close · <kbd>Enter</kbd> Open App</span><span class="no-keys">Tap outside to close</span></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="../demo.js"></script>
+</body>
+</html>

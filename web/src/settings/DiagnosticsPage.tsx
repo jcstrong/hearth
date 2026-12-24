@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
 import type { DiagAction, DiagnosticCheck, Diagnostics, HealthProbeReport, PushProbeReport } from '../lib/types'
@@ -8,10 +9,10 @@ import { CopyIcon } from './icons'
 import { Lead, SectionHead } from './parts'
 
 const STATUS_TEXT: Record<DiagnosticCheck['status'], string> = {
-  ok: '正常',
-  warn: '注意',
-  bad: '故障',
-  off: '未启用',
+  get ok() { return t('diag.status.ok') },
+  get warn() { return t('diag.status.warn') },
+  get bad() { return t('diag.status.bad') },
+  get off() { return t('diag.status.off') },
 }
 
 function formatBytes(n?: number): string {
@@ -24,7 +25,7 @@ function formatBytes(n?: number): string {
 function runAction(act: DiagAction): void {
   if (act.kind === 'command' && act.command) {
     void copyText(act.command)
-      .then(() => showToast('已复制命令'))
+      .then(() => showToast(t('diag.copiedCmd')))
       .catch(toastError)
     return
   }
@@ -46,31 +47,31 @@ function buildRedactedReport(
   healthReport: HealthProbeReport | null,
 ): string {
   const lines: string[] = [
-    `# Hearth 脱敏诊断报告 (${new Date(data.checked_at).toLocaleString()})`,
-    `总体状态: ${data.summary}`,
+    t('diag.report.title', { time: new Date(data.checked_at).toLocaleString() }),
+    t('diag.report.summary', { summary: data.summary }),
   ]
   if (data.runtime) {
     const rt = data.runtime
     lines.push(
-      `运行环境: version=${rt.version} os=${rt.os}/${rt.arch} listen=${rt.listen || '-'} db=${formatBytes(rt.db_bytes)}`,
-      `统计: apps=${rt.app_count} widgets=${rt.widget_count} push_subs=${rt.push_count} bark=${rt.bark_count}`,
-      `推送代理: configured=${rt.push_proxy || '无'} auto_healed=${rt.healed_proxy || '无'}`,
+      t('diag.report.env', { version: rt.version, os: rt.os, arch: rt.arch, listen: rt.listen || '-', db: formatBytes(rt.db_bytes) }),
+      t('diag.report.stats', { apps: rt.app_count, widgets: rt.widget_count, push: rt.push_count, bark: rt.bark_count }),
+      t('diag.report.proxy', { configured: rt.push_proxy || t('diag.report.none'), healed: rt.healed_proxy || t('diag.report.none') }),
     )
   }
-  lines.push('', '## 检查项')
+  lines.push('', t('diag.report.checks'))
   for (const c of data.checks) {
-    lines.push(`- [${c.status}] ${c.title} (${c.id}): ${c.detail}${c.fix_hint ? ` | 建议: ${c.fix_hint}` : ''}`)
+    lines.push(`- [${c.status}] ${c.title} (${c.id}): ${c.detail}${c.fix_hint ? t('diag.report.fixPrefix', { hint: c.fix_hint }) : ''}`)
   }
   if (pushReport) {
-    lines.push('', '## Web Push 探测结果')
-    if (pushReport.recommended_proxy) lines.push(`推荐推送代理: ${pushReport.recommended_proxy}`)
+    lines.push('', t('diag.report.pushTitle'))
+    if (pushReport.recommended_proxy) lines.push(t('diag.report.recProxy', { proxy: pushReport.recommended_proxy }))
     for (const r of pushReport.routes) {
-      const ts = r.targets.map((t) => `${t.name}=${t.ok ? `OK(${t.status ?? 200},${t.latency_ms ?? 0}ms)` : `FAIL(${t.error ?? 'err'})`}`).join('; ')
+      const ts = r.targets.map((tg) => `${tg.name}=${tg.ok ? `OK(${tg.status ?? 200},${tg.latency_ms ?? 0}ms)` : `FAIL(${tg.error ?? 'err'})`}`).join('; ')
       lines.push(`- ${r.label}: ${ts}`)
     }
   }
   if (healthReport) {
-    lines.push('', `## 即时健康探测: 共 ${healthReport.probed} 个 (正常 ${healthReport.up}, 异常 ${healthReport.down})`)
+    lines.push('', t('diag.report.healthTitle', { probed: healthReport.probed, up: healthReport.up, down: healthReport.down }))
   }
   return lines.join('\n')
 }
@@ -107,6 +108,7 @@ function CheckRow({ check: c }: { check: DiagnosticCheck }) {
 }
 
 export function DiagnosticsPage() {
+  useLocale()
   const [data, setData] = useState<Diagnostics | null>(null)
   const [loading, setLoading] = useState(false)
   const [probingPush, setProbingPush] = useState(false)
@@ -142,7 +144,7 @@ export function DiagnosticsPage() {
     api
       .savePush({ proxy })
       .then(() => {
-        showToast(`已将固定推送代理设为 ${proxy}`)
+        showToast(t('diag.proxySaved', { proxy }))
         refresh()
         return api.probePush().then(setPushReport)
       })
@@ -158,7 +160,7 @@ export function DiagnosticsPage() {
         setHealthReport(rep)
         refresh()
         void refreshApps()
-        showToast(`已重测 ${rep.probed} 个应用：${rep.up} 正常，${rep.down} 异常`)
+        showToast(t('diag.healthProbed', { probed: rep.probed, up: rep.up, down: rep.down }))
       })
       .catch(toastError)
       .finally(() => setProbingHealth(false))
@@ -167,7 +169,7 @@ export function DiagnosticsPage() {
   const onCopyReport = (): void => {
     if (!data) return
     void copyText(buildRedactedReport(data, pushReport, healthReport))
-      .then(() => showToast('已复制脱敏诊断报告'))
+      .then(() => showToast(t('diag.reportCopied')))
       .catch(toastError)
   }
 
@@ -180,33 +182,33 @@ export function DiagnosticsPage() {
         <div className="dg-banner-tx">
           <div className="dg-banner-tt">
             {data === null
-              ? '正在读取诊断…'
+              ? t('diag.banner.loading')
               : issues.length === 0
-                ? '运行正常，没有待处理异常'
-                : `发现 ${issues.length} 项需要关注或修复`}
+                ? t('diag.banner.ok')
+                : t('diag.banner.issues', { count: issues.length })}
           </div>
           <div className="dg-banner-ds">
             {data
-              ? `最近检查：${new Date(data.checked_at).toLocaleTimeString()}${
-                  data.runtime?.healed_proxy ? ` · 推送已自动自愈经 ${data.runtime.healed_proxy}` : ''
+              ? `${t('diag.banner.checkedAt', { time: new Date(data.checked_at).toLocaleTimeString() })}${
+                  data.runtime?.healed_proxy ? t('diag.banner.healed', { proxy: data.runtime.healed_proxy }) : ''
                 }`
-              : '正在检查通知、容器、端口、应用与组件状态'}
+              : t('diag.banner.checkingDesc')}
           </div>
         </div>
         <div className="dg-banner-act">
           <button type="button" className="btn sm" disabled={loading} onClick={refresh}>
-            {loading ? '检查中…' : '刷新检查'}
+            {loading ? t('diag.checking') : t('diag.refresh')}
           </button>
           <button type="button" className="btn sm" disabled={!data} onClick={onCopyReport}>
             <CopyIcon />
-            <span>复制脱敏报告</span>
+            <span>{t('diag.copyReport')}</span>
           </button>
         </div>
       </div>
 
       {issues.length > 0 && (
         <section>
-          <SectionHead title="异常与待修复" />
+          <SectionHead title={t('diag.section.issues')} />
           <div className="st-card">
             {issues.map((c) => (
               <CheckRow key={c.id} check={c} />
@@ -216,17 +218,17 @@ export function DiagnosticsPage() {
       )}
 
       <section>
-        <SectionHead title="主动探测" />
+        <SectionHead title={t('diag.section.probes')} />
         <div className="st-card">
           <div className="st-rowb">
             <div className="st-tx">
               <div className="st-tt">
-                <span className="st-nm">Web Push 推送网络探测</span>
+                <span className="st-nm">{t('diag.probePush.title')}</span>
               </div>
-              <div className="st-ds">实测服务器直连与本机常见本地代理到 FCM / Apple / Mozilla 推送网关的连通性</div>
+              <div className="st-ds">{t('diag.probePush.desc')}</div>
             </div>
             <button type="button" className="btn sm pri" disabled={probingPush} onClick={onProbePush}>
-              {probingPush ? '探测中…' : '探测推送连通性'}
+              {probingPush ? t('diag.probing') : t('diag.probePush.btn')}
             </button>
           </div>
           {pushReport && (
@@ -234,7 +236,7 @@ export function DiagnosticsPage() {
               {pushReport.recommended_proxy && pushReport.configured_proxy !== pushReport.recommended_proxy && (
                 <div className="dg-rec">
                   <span>
-                    直连 FCM 不可达，探测到本地代理 <code>{pushReport.recommended_proxy}</code> 可正常访问推送服务
+                    {t('diag.probePush.recHint')} <code>{pushReport.recommended_proxy}</code> {t('diag.probePush.recHintEnd')}
                   </span>
                   <button
                     type="button"
@@ -242,7 +244,7 @@ export function DiagnosticsPage() {
                     disabled={savingProxy}
                     onClick={() => onApplyRecommendedProxy(pushReport.recommended_proxy!)}
                   >
-                    {savingProxy ? '保存中…' : '设为固定推送代理'}
+                    {savingProxy ? t('common.saving') : t('diag.probePush.setProxy')}
                   </button>
                 </div>
               )}
@@ -254,11 +256,11 @@ export function DiagnosticsPage() {
                       <span className="dg-route-nm">{r.label}</span>
                     </div>
                     <div className="dg-targets">
-                      {r.targets.map((t) => (
-                        <div key={t.endpoint} className="dg-target">
-                          <span className="dg-target-nm">{t.name}</span>
-                          <span className={`dg-target-st ${t.ok ? 'ok' : 'bad'}`}>
-                            {t.ok ? `可达 · ${t.latency_ms ?? 0}ms` : t.error || '不可达'}
+                      {r.targets.map((tg) => (
+                        <div key={tg.endpoint} className="dg-target">
+                          <span className="dg-target-nm">{tg.name}</span>
+                          <span className={`dg-target-st ${tg.ok ? 'ok' : 'bad'}`}>
+                            {tg.ok ? t('diag.probePush.ok', { ms: tg.latency_ms ?? 0 }) : tg.error || t('diag.probePush.unreachable')}
                           </span>
                         </div>
                       ))}
@@ -272,19 +274,19 @@ export function DiagnosticsPage() {
           <div className="st-rowb">
             <div className="st-tx">
               <div className="st-tt">
-                <span className="st-nm">应用健康即时重测</span>
+                <span className="st-nm">{t('diag.probeHealth.title')}</span>
               </div>
-              <div className="st-ds">立即并发探测本机所有服务与静态应用端口，不等待后台周期巡检</div>
+              <div className="st-ds">{t('diag.probeHealth.desc')}</div>
             </div>
             <button type="button" className="btn sm" disabled={probingHealth} onClick={onProbeHealth}>
-              {probingHealth ? '探测中…' : '立即重测应用健康'}
+              {probingHealth ? t('diag.probing') : t('diag.probeHealth.btn')}
             </button>
           </div>
           {healthReport && (
             <div className="st-sub pad dg-probe-res">
               <div className="dg-health-sum">
                 <span>
-                  本次共探测 {healthReport.probed} 个应用：正常 {healthReport.up} 个，异常 {healthReport.down} 个
+                  {t('diag.probeHealth.summary', { probed: healthReport.probed, up: healthReport.up, down: healthReport.down })}
                 </span>
               </div>
             </div>
@@ -293,40 +295,40 @@ export function DiagnosticsPage() {
       </section>
 
       <section>
-        <SectionHead title="正常与运行概览" />
+        <SectionHead title={t('diag.section.overview')} />
         <div className="st-card">
-          {normal.length === 0 && !data && <Lead icon={<span className="st-dot ok" />} title="等待检查" desc="点击右上角刷新检查" />}
+          {normal.length === 0 && !data && <Lead icon={<span className="st-dot ok" />} title={t('diag.waitTitle')} desc={t('diag.waitDesc')} />}
           {normal.map((c) => (
             <CheckRow key={c.id} check={c} />
           ))}
           {data?.runtime && (
             <div className="dg-runtime">
               <div className="dg-rt-item">
-                <b>版本与平台</b>
+                <b>{t('diag.rt.version')}</b>
                 <span>
                   {data.runtime.version} · {data.runtime.os}/{data.runtime.arch}
                 </span>
               </div>
               <div className="dg-rt-item">
-                <b>监听与数据库</b>
+                <b>{t('diag.rt.listenDb')}</b>
                 <span>
-                  {data.runtime.listen || '未记录'} · {formatBytes(data.runtime.db_bytes)}
+                  {data.runtime.listen || t('diag.rt.unrecorded')} · {formatBytes(data.runtime.db_bytes)}
                 </span>
               </div>
               <div className="dg-rt-item">
-                <b>规模</b>
+                <b>{t('diag.rt.scale')}</b>
                 <span>
-                  {data.runtime.app_count} 应用 · {data.runtime.widget_count} 组件 · {data.runtime.push_count} Web Push · {data.runtime.bark_count} Bark
+                  {t('diag.rt.scaleVal', { apps: data.runtime.app_count, widgets: data.runtime.widget_count, push: data.runtime.push_count, bark: data.runtime.bark_count })}
                 </span>
               </div>
               <div className="dg-rt-item">
-                <b>推送代理</b>
+                <b>{t('diag.rt.proxy')}</b>
                 <span>
                   {data.runtime.push_proxy
-                    ? `固定 ${data.runtime.push_proxy}`
+                    ? t('diag.rt.proxyFixed', { proxy: data.runtime.push_proxy })
                     : data.runtime.healed_proxy
-                      ? `自动自愈 ${data.runtime.healed_proxy}`
-                      : '直连 / 环境变量'}
+                      ? t('diag.rt.proxyHealed', { proxy: data.runtime.healed_proxy })
+                      : t('diag.rt.proxyDirect')}
                 </span>
               </div>
             </div>

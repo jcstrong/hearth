@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { resolveMode, tokensFor } from '../design/theme'
 import { usePrefersDark } from '../icon/useIconMetrics'
@@ -31,7 +32,7 @@ const UNDO_MS = 8000
 async function undoRestore(id: string): Promise<void> {
   try {
     await restoreSnapshotAndRefresh(id)
-    showToast('已撤销这次还原')
+    showToast(t('snapshots.undoRestore'))
   } catch (e) {
     toastError(e)
   }
@@ -120,16 +121,16 @@ export function SnapshotPreview({ id, onClose }: { id: string; onClose: () => vo
     setBusy(true)
     try {
       const res = await restoreSnapshotAndRefresh(id)
-      const when = detail ? formatTime(detail.updated_at, Date.now()) : '这份快照'
+      const when = detail ? formatTime(detail.updated_at, Date.now()) : t('snapshots.thisSnapshot')
       onClose()
       if (res.result.changes.length === 0) {
-        showToast('主屏已经是这份快照')
+        showToast(t('snapshots.alreadyThis'))
         return
       }
       // The state the restore replaced was kept as a snapshot: one tap brings it back.
       const kept = res.result.pre_restore.id
-      showToast(`已还原到 ${when}`, {
-        actionLabel: '撤销',
+      showToast(t('snapshots.restoredTo', { when }), {
+        actionLabel: t('menu.undo'),
         timeout: UNDO_MS,
         onAction: () => void undoRestore(kept),
       })
@@ -140,14 +141,15 @@ export function SnapshotPreview({ id, onClose }: { id: string; onClose: () => vo
     }
   }
 
+  useLocale()
   const layouts = detail?.state.layouts ?? []
   const layout = layouts.find((l) => l.id === shown) ?? layouts[0]
   const current = detail?.current ?? false
   // The snapshot's tokens of the mode it is shown in, scoped to this dialog.
   const vars = detail ? (tokenVars(tokensFor(detail, resolveMode(detail.state.theme.mode, prefersDark))) as CSSProperties) : undefined
-  const heading = detail ? formatTime(detail.updated_at, Date.now()) : '快照预览'
+  const heading = detail ? formatTime(detail.updated_at, Date.now()) : t('snapshots.previewTitle')
   const sub = detail
-    ? [originLabel(detail.origin), detail.summary, current ? '主屏现在就是这份快照' : null].filter(Boolean).join(' · ')
+    ? [originLabel(detail.origin), detail.summary, current ? t('snapshots.alreadyCurrent') : null].filter(Boolean).join(' · ')
     : ''
 
   return (
@@ -158,13 +160,13 @@ export function SnapshotPreview({ id, onClose }: { id: string; onClose: () => vo
           if (e.target === e.currentTarget) onClose()
         }}
       />
-      <div ref={ref} className="snv" role="dialog" aria-modal="true" aria-label={`快照预览 ${heading}`} style={vars} onKeyDown={onKeyDown}>
+      <div ref={ref} className="snv" role="dialog" aria-modal="true" aria-label={t('snapshots.previewDialogAria', { heading })} style={vars} onKeyDown={onKeyDown}>
         <header className="snv-head">
           <div className="snv-heading">
             <h2>{heading}</h2>
             {sub && <p>{sub}</p>}
           </div>
-          <button type="button" className="dr-close snv-close" aria-label="关闭" onClick={onClose}>
+          <button type="button" className="dr-close snv-close" aria-label={t('common.close')} onClick={onClose}>
             ×
           </button>
         </header>
@@ -175,10 +177,10 @@ export function SnapshotPreview({ id, onClose }: { id: string; onClose: () => vo
               {error.fix_hint && <span>{error.fix_hint}</span>}
             </div>
           ) : !detail || !layout ? (
-            <p className="pn-note">正在读取快照…</p>
+            <p className="pn-note">{t('snapshots.reading')}</p>
           ) : (
             <>
-              <div className="snv-tabs" role="tablist" aria-label="布局">
+              <div className="snv-tabs" role="tablist" aria-label={t('snapshots.layoutsTablist')}>
                 {SNAPSHOT_LAYOUT_IDS.map((lid) => (
                   <button key={lid} type="button" role="tab" aria-selected={lid === layout.id} onClick={() => setShown(lid)}>
                     {layoutLabel(layouts.find((x) => x.id === lid) ?? { id: lid, stored: true })}
@@ -197,17 +199,17 @@ export function SnapshotPreview({ id, onClose }: { id: string; onClose: () => vo
                 ))}
               </dl>
               <p className="pn-note">
-                还原会改回布局、主题、配色、应用的名字与图标和主屏名称；应用的打开地址与组件声明不受影响。现在的状态会先存为一份快照。
+                {t('snapshots.restoreNote')}
               </p>
             </>
           )}
         </div>
         <footer className="snv-foot">
           <button type="button" className="btn" onClick={onClose}>
-            关闭
+            {t('common.close')}
           </button>
           <button type="button" className="btn pri" disabled={busy || !detail || current || error !== null} onClick={() => void restore()}>
-            {current ? '主屏现在就是这份快照' : '还原到这份快照'}
+            {current ? t('snapshots.alreadyCurrent') : t('snapshots.restoreButton')}
           </button>
         </footer>
       </div>

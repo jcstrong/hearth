@@ -4,13 +4,13 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/internal/widgetlint"
@@ -50,13 +50,13 @@ func lintSettingKey(appID, name string) string {
 // lintWarning is how one finding reads among the warnings of a write. The
 // warnings are plain lines, so a finding brings all of itself: its code,
 // where it is, what is wrong and what to do instead.
-func lintWarning(f widgetlint.Finding) string {
-	return fmt.Sprintf("lint %s @ %s:%d：%s。怎么改：%s", f.Code, f.File, f.Line, f.Message, f.FixHint)
+func lintWarning(loc i18n.Locale, f widgetlint.Finding) string {
+	return i18n.T(loc, "lint.warn.finding", f.Code, f.File, f.Line, f.Message, f.FixHint)
 }
 
 // lintPage checks the entry of a widget page against the sizes the widget is
 // declared for. nil when there is no HTML page to check.
-func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version int, sizes []uikit.Size, preview bool, previewOrientation string) *lintRun {
+func (s *UIService) lintPage(ctx context.Context, files pageFiles, appID, name, entry string, version int, sizes []uikit.Size, preview bool, previewOrientation string) *lintRun {
 	if ext := strings.ToLower(filepath.Ext(entry)); ext != ".html" && ext != ".htm" {
 		return nil
 	}
@@ -70,11 +70,13 @@ func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version
 	if sizes == nil {
 		sizes = []uikit.Size{}
 	}
+	loc := s.locale(ctx)
 	findings := widgetlint.HTML(entry, src, widgetlint.Options{
 		Sizes:              sizes,
 		Preview:            preview,
 		PreviewOrientation: previewOrientation,
 		Read:               files.read,
+		Lang:               string(loc),
 	})
 	if findings == nil {
 		findings = []widgetlint.Finding{}
@@ -85,11 +87,11 @@ func (s *UIService) lintPage(files pageFiles, appID, name, entry string, version
 	}}
 	for i, f := range findings {
 		if i == lintWarningMax {
-			run.lines = append(run.lines, fmt.Sprintf("lint：另有 %d 条发现没有逐条列出（一次最多列 %d 条），改完这些再登记一次可以看到其余的",
+			run.lines = append(run.lines, i18n.T(loc, "lint.warn.more",
 				len(findings)-i, lintWarningMax))
 			break
 		}
-		run.lines = append(run.lines, lintWarning(f))
+		run.lines = append(run.lines, lintWarning(loc, f))
 	}
 	return run
 }

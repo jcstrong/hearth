@@ -4,6 +4,7 @@
 // written against the server.
 //
 // Nothing here reads the DOM or the window, so the tests can call all of it.
+import { getLocale } from '../i18n'
 import type { DiagnosticCheck, HomeApp, IconMeta, Mode, Size, TokenSet, WidgetDecl } from './types'
 import { containersPageMockHtml, containersWidgetMockHtml } from './mock-containers'
 
@@ -14,14 +15,14 @@ export const BUILTIN_IDS: readonly BuiltinId[] = ['system', 'containers']
 /** What each official app's row says, as the server registers it at start. */
 export const BUILTIN_APPS: Record<BuiltinId, { name: string; description: string; widgets: WidgetDecl[] }> = {
   system: {
-    name: '机器状态',
-    description: '这台机器的处理器、内存、磁盘与网络',
+    get name() { return getLocale() === 'en' ? 'System' : '机器状态' },
+    get description() { return getLocale() === 'en' ? 'CPU, memory, disk, and network of this host' : '这台机器的处理器、内存、磁盘与网络' },
     // One page for every size: the icon size has none, the home screen draws it.
     widgets: [{ name: 'overview', source: 'page', sizes: ['s', 'm', 'l', 'xl'], refresh: 0, page: { hosting: 'builtin' } }],
   },
   containers: {
-    name: '容器',
-    description: '这台机器上的 Docker 容器，只读',
+    get name() { return getLocale() === 'en' ? 'Containers' : '容器' },
+    get description() { return getLocale() === 'en' ? 'Docker containers on this host (read-only)' : '这台机器上的 Docker 容器，只读' },
     widgets: [{ name: 'summary', source: 'page', sizes: ['m', 'l'], refresh: 0, page: { hosting: 'builtin' } }],
   },
 }

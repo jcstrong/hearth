@@ -6,6 +6,9 @@
 <title>Hearth — 尽管 Vibe，剩下的交给 Hearth</title>
 <meta name="description" content="接上你手头的 Agent，一句话给 Hearth 应用长出组件、预览和通知功能。自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用。">
 <link rel="canonical" href="https://gethearth.pages.dev/">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gethearth.pages.dev/">
 <meta property="og:title" content="Hearth — 尽管 Vibe，剩下的交给 Hearth">
@@ -24,6 +27,7 @@
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script src="lang.js"></script>
 <script>
 /* Apply stored site mode before first paint, synced to the product board. */
 (function () {
@@ -57,6 +61,7 @@
       <a href="docs/">文档</a>
     </nav>
     <div class="top-right">
+      <a class="lang-switch" href="en/" data-switch-lang="en" lang="en" hreflang="en" title="English">EN</a>
       <div class="mode" role="group" aria-label="网站明暗外观">
         <button type="button" data-set-site-mode="light" aria-pressed="false" aria-label="网站亮色" title="网站亮色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
         <button type="button" data-set-site-mode="dark" aria-pressed="false" aria-label="网站暗色" title="网站暗色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>

@@ -4,11 +4,39 @@
  */
 (function () {
   var root = document.documentElement;
+  var IS_EN = (root.lang || '').toLowerCase().indexOf('en') === 0;
   var SIZE_ORDER = ['icon', 's', 'm', 'l', 'xl'];
-  var SIZE_LABELS = { icon: '图标', s: 'S', m: 'M', l: 'L', xl: 'XL' };
+  var SIZE_LABELS = { icon: IS_EN ? 'Icon' : '图标', s: 'S', m: 'M', l: 'L', xl: 'XL' };
 
   /* Generic demo metadata for Hero apps (no private hosts or ports). */
-  var APPS = {
+  var APPS = IS_EN ? {
+    system: { id: 'system', name: 'System', kind: 'Official App', size: 'xl', sizes: ['s', 'm', 'l', 'xl'], addr: '/apps/system/', lan: 'http://192.168.1.20:7700/apps/system/', desc: 'Live CPU, memory, load, disk mounts, and network charts for this host.' },
+    containers: { id: 'containers', name: 'Containers', kind: 'Official App', size: 'm', sizes: ['s', 'm', 'l'], addr: '/apps/containers/', lan: 'http://192.168.1.20:7700/apps/containers/', desc: 'Read-only Docker container statuses and memory usage via Docker Socket.' },
+    certs: { id: 'certs', name: 'Certificate Expiry', kind: 'Agent Published', size: 's', sizes: ['s', 'm'], addr: 'certs.lan:8501', lan: 'http://certs.lan:8501/', desc: 'Daily TLS certificate check for personal domains with mobile alerts 7 days before expiry.' },
+    backup: { id: 'backup', name: 'Daily Backup Check', kind: 'Agent Published', size: 'm', sizes: ['s', 'm'], addr: 'backup.lan:8502', lan: 'http://backup.lan:8502/', desc: 'Summarizes nightly restic incremental backup logs and verification, alerting on failure.' },
+    power: { id: 'power', name: 'Home Power', kind: 'Agent Published', size: 's', sizes: ['s', 'm'], addr: 'power.lan:8503', lan: 'http://power.lan:8503/', desc: 'Aggregates Home Assistant smart plug metrics into daily and monthly cost trends.' },
+    media: { id: 'media', name: 'Media Library', kind: 'Agent Published', size: 'l', sizes: ['l'], addr: 'jellyfin.lan:8096', lan: 'http://jellyfin.lan:8096/', desc: 'Recently added Jellyfin movies and shows with an interactive preview to resume playback.' },
+    ups: { id: 'ups', name: 'UPS Power', kind: 'Agent Published', size: 's', sizes: ['s'], addr: 'ups.lan:8504', lan: 'http://ups.lan:8504/', desc: 'Reads NUT upsc battery charge, load wattage, and estimated runtime.' },
+    downloads: { id: 'downloads', name: 'Downloads', kind: 'Agent Published', size: 'm', sizes: ['m', 'l'], addr: 'downloads.lan:8505', lan: 'http://downloads.lan:8505/', desc: 'Aggregates active qBittorrent speeds and recently completed torrents.' },
+    speedtest: { id: 'speedtest', name: 'Speedtest', kind: 'Agent Published', size: 's', sizes: ['s'], addr: 'speedtest.lan:8506', lan: 'http://speedtest.lan:8506/', desc: 'Logs download/upload speeds and latency every 6 hours.' },
+    jellyfin: { id: 'jellyfin', name: 'Jellyfin', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8096', lan: 'http://192.168.1.20:8096/', desc: 'Home media server and cross-device streaming.' },
+    immich: { id: 'immich', name: 'Immich', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:2283', lan: 'http://192.168.1.20:2283/', desc: 'Self-hosted mobile photo backup and smart search.' },
+    qbittorrent: { id: 'qbittorrent', name: 'qBittorrent', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8080', lan: 'http://192.168.1.20:8080/', desc: 'Lightweight BitTorrent web client.' },
+    'home-assistant': { id: 'home-assistant', name: 'Home Assistant', kind: 'Discovered · Port', size: 'icon', sizes: [], addr: '192.168.1.20:8123', lan: 'http://192.168.1.20:8123/', desc: 'Whole-home smart automation hub.' },
+    nextcloud: { id: 'nextcloud', name: 'Nextcloud', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8088', lan: 'http://192.168.1.20:8088/', desc: 'Private cloud drive, calendar, and contacts sync.' },
+    portainer: { id: 'portainer', name: 'Portainer', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:9000', lan: 'http://192.168.1.20:9000/', desc: 'Docker container and Compose stack management UI.' },
+    grafana: { id: 'grafana', name: 'Grafana', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:3000', lan: 'http://192.168.1.20:3000/', desc: 'Time-series visualization and monitoring dashboards.' },
+    'pi-hole': { id: 'pi-hole', name: 'Pi-hole', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8053', lan: 'http://192.168.1.20:8053/admin', desc: 'LAN-wide DNS ad blocking and query analytics.' },
+    tailscale: { id: 'tailscale', name: 'Tailscale', kind: 'Discovered · Port', size: 'icon', sizes: [], addr: 'home.tailnet-name.ts.net', lan: 'http://192.168.1.20:5252/', desc: 'Private mesh VPN and zero-config remote HTTPS.' },
+    syncthing: { id: 'syncthing', name: 'Syncthing', kind: 'Discovered · Port', size: 'icon', sizes: [], addr: '192.168.1.20:8384', lan: 'http://192.168.1.20:8384/', desc: 'Continuous peer-to-peer file synchronization.' },
+    sonarr: { id: 'sonarr', name: 'Sonarr', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8989', lan: 'http://192.168.1.20:8989/', desc: 'Automated TV series tracking and organization.' },
+    navidrome: { id: 'navidrome', name: 'Navidrome', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:4533', lan: 'http://192.168.1.20:4533/', desc: 'Lightweight personal music streaming server.' },
+    gitea: { id: 'gitea', name: 'Gitea', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:3001', lan: 'http://192.168.1.20:3001/', desc: 'Self-hosted lightweight Git forge and CI.' },
+    paperless: { id: 'paperless', name: 'Paperless', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8010', lan: 'http://192.168.1.20:8010/', desc: 'OCR document archiving and full-text search.' },
+    vaultwarden: { id: 'vaultwarden', name: 'Vaultwarden', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:8222', lan: 'http://192.168.1.20:8222/', desc: 'Self-hosted Bitwarden-compatible password vault.' },
+    'uptime-kuma': { id: 'uptime-kuma', name: 'Uptime Kuma', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:3002', lan: 'http://192.168.1.20:3002/', desc: 'Self-hosted uptime monitoring and status pages.' },
+    radarr: { id: 'radarr', name: 'Radarr', kind: 'Discovered · Docker', size: 'icon', sizes: [], addr: '192.168.1.20:7878', lan: 'http://192.168.1.20:7878/', desc: 'Automated movie tracking and organization.' }
+  } : {
     system: { id: 'system', name: '机器状态', kind: '官方应用', size: 'xl', sizes: ['s', 'm', 'l', 'xl'], addr: '/apps/system/', lan: 'http://192.168.1.20:7700/apps/system/', desc: '实时查看主机 CPU、内存、负载、磁盘挂载与网络曲线。' },
     containers: { id: 'containers', name: '容器', kind: '官方应用', size: 'm', sizes: ['s', 'm', 'l'], addr: '/apps/containers/', lan: 'http://192.168.1.20:7700/apps/containers/', desc: '通过 Docker Socket 只读展示宿主机全部容器运行状态与内存排行。' },
     certs: { id: 'certs', name: '证书到期提醒', kind: 'Agent 发布', size: 's', sizes: ['s', 'm'], addr: 'certs.lan:8501', lan: 'http://certs.lan:8501/', desc: '每日巡检自用域名的 TLS 证书有效期，到期前 7 天自动推送手机提醒。' },
@@ -109,7 +137,7 @@
   }
 
   /* ==================== 2. Copy Buttons & Toast ==================== */
-  var DEMO_CTA_TOAST = '⬆️点击 快速开始 按钮体验你的Hearth⬆️';
+  var DEMO_CTA_TOAST = IS_EN ? '⬆️ Click Quick Start to try Hearth yourself ⬆️' : '⬆️点击 快速开始 按钮体验你的Hearth⬆️';
   var toast = document.getElementById('toast');
   var toastTimer = 0;
   function showToast(text) {
@@ -119,13 +147,19 @@
     toastTimer = setTimeout(function () { toast.hidden = true; }, 2800);
   }
   function copyText(text, okMsg) {
+    var fallback = IS_EN ? 'Demo: Copied' : '示意：已复制';
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { showToast(okMsg || '已复制'); }, function () { showToast(okMsg || '示意：已复制'); });
+      navigator.clipboard.writeText(text).then(function () { showToast(okMsg || (IS_EN ? 'Copied' : '已复制')); }, function () { showToast(okMsg || fallback); });
     } else {
-      showToast(okMsg || '示意：已复制');
+      showToast(okMsg || fallback);
     }
   }
   function openApp(app) {
+    if (IS_EN) {
+      var suffix = app && app.name ? '"' + app.name + '"' : 'the app';
+      showToast('Demo: In Hearth, this opens ' + suffix + ' in a new tab');
+      return;
+    }
     var suffix = app && app.name ? '「' + app.name + '」' : '应用';
     showToast('示意：在 Hearth 里，这一步会在新标签页打开' + suffix);
   }
@@ -137,7 +171,7 @@
       var label = btn.querySelector('span') || btn;
       var old = label.textContent;
       function done(ok) {
-        label.textContent = ok ? '已复制' : '复制失败，请手动复制';
+        label.textContent = ok ? (IS_EN ? 'Copied' : '已复制') : (IS_EN ? 'Copy failed — copy manually' : '复制失败，请手动复制');
         btn.disabled = true;
         setTimeout(function () { label.textContent = old; btn.disabled = false; }, 1400);
       }
@@ -361,7 +395,7 @@
     qlCurrentApp = app;
 
     box.querySelector('.ql-name').textContent = tileName(tile);
-    if (qlTag) qlTag.textContent = tpl ? (tile.classList.contains('is-agent') ? 'Agent 预览页' : '交互预览') : '应用概览';
+    if (qlTag) qlTag.textContent = tpl ? (tile.classList.contains('is-agent') ? (IS_EN ? 'Agent Preview' : 'Agent 预览页') : (IS_EN ? 'Quick Preview' : '交互预览')) : (IS_EN ? 'App Overview' : '应用概览');
 
     /* Clear any leftover inline style (--mg-*) before copying the new tile's icon */
     mini.removeAttribute('style');
@@ -392,14 +426,14 @@
           tileIconHTML(tile, 'hs-ac-logo') +
           '<div class="hs-ac-text">' +
             '<div class="hs-ac-name">' + esc(app.name) + '</div>' +
-            '<div class="hs-ac-status"><i class="dot ok" aria-hidden="true"></i><span>运行中 · ' + esc(app.kind) + '</span></div>' +
+            '<div class="hs-ac-status"><i class="dot ok" aria-hidden="true"></i><span>' + (IS_EN ? 'Running · ' : '运行中 · ') + esc(app.kind) + '</span></div>' +
             '<div class="hs-ac-desc">' + esc(app.desc) + '</div>' +
             '<div class="hs-ac-url">' + esc(app.lan) + '</div>' +
           '</div>' +
         '</div>';
     }
 
-    box.setAttribute('aria-label', '预览 ' + tileName(tile));
+    box.setAttribute('aria-label', (IS_EN ? 'Preview ' : '预览 ') + tileName(tile));
     qlCards.forEach(function (c) { c.setAttribute('aria-expanded', c === tile ? 'true' : 'false'); });
 
     /* Measure resting box without stale transform, then animate from the target tile */
@@ -457,7 +491,7 @@
     card.setAttribute('tabindex', '0');
     card.setAttribute('aria-haspopup', 'dialog');
     card.setAttribute('aria-expanded', 'false');
-    card.setAttribute('aria-label', tileName(card) + '，空格预览');
+    card.setAttribute('aria-label', tileName(card) + (IS_EN ? ', Space to preview' : '，空格预览'));
     card.addEventListener('click', function () {
       if (dragJustEnded) return;
       openQuickLook(card);
@@ -467,7 +501,7 @@
   [].slice.call(document.querySelectorAll('.hero-screen .tile.icon')).forEach(function (tile) {
     tile.setAttribute('role', 'button');
     tile.setAttribute('tabindex', '0');
-    tile.setAttribute('aria-label', tileName(tile) + '，空格预览，回车打开');
+    tile.setAttribute('aria-label', tileName(tile) + (IS_EN ? ', Space to preview, Enter to open' : '，空格预览，回车打开'));
     tile.addEventListener('click', function () {
       if (dragJustEnded) return;
       openApp(tileApp(tile));
@@ -550,7 +584,7 @@
   function demoHint() {
     if (hintTimer) return;
     hintTimer = setTimeout(function () { hintTimer = 0; }, 1600);
-    showToast('把鼠标移到一张卡片上，再按空格预览');
+    showToast(IS_EN ? 'Hover over a card and press Space to preview' : '把鼠标移到一张卡片上，再按空格预览');
   }
 
   /* ==================== 6. Topbar Popovers (Bell) ==================== */
@@ -612,9 +646,9 @@
   });
   [].slice.call(document.querySelectorAll('[data-hs-bell-item]')).forEach(function (row) {
     function act() {
-      var title = row.getAttribute('data-hs-bell-item') || '通知';
+      var title = row.getAttribute('data-hs-bell-item') || (IS_EN ? 'Notification' : '通知');
       closeTopPopovers();
-      showToast('示意：在 Hearth 里，点击「' + title + '」会直达对应应用页面');
+      showToast(IS_EN ? 'Demo: In Hearth, clicking "' + title + '" jumps directly to the app' : '示意：在 Hearth 里，点击「' + title + '」会直达对应应用页面');
     }
     row.addEventListener('click', act);
     row.addEventListener('keydown', function (e) {
@@ -668,7 +702,24 @@
       return '<button type="button" role="menuitemradio" aria-checked="' + (isOn ? 'true' : 'false') + '" class="' + cls + '" data-m-size="' + s + '">' + SIZE_LABELS[s] + '</button>';
     }).join('');
 
-    menuEl.innerHTML =
+    menuEl.innerHTML = IS_EN ? (
+      '<button type="button" role="menuitem" class="hs-m-hd" data-m-act="copy-addr" title="Click to copy address">' +
+        tileIconHTML(tile, 'hs-m-logo') +
+        '<div class="hs-m-text"><b>' + esc(app.name) + '</b><span><i class="dot ok" aria-hidden="true"></i>Running · ' + esc(app.addr) + '</span></div>' +
+      '</button>' +
+      '<hr>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="open">Open App<span class="r">↗</span></button>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="preview">Preview<span class="r">Space</span></button>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="copy-id">Copy App ID<span class="r">' + esc(app.id) + '</span></button>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="agent">Copy Prompt for Agent</button>' +
+      '<hr>' +
+      '<div class="hs-sz-label">Display As</div>' +
+      '<div class="hs-m-sizes" role="group" aria-label="Display As">' + sizesHtml + '</div>' +
+      '<hr>' +
+      '<button type="button" role="menuitem" class="hs-mi" data-m-act="settings" aria-disabled="true">App Settings…</button>' +
+      '<hr>' +
+      '<button type="button" role="menuitem" class="hs-mi danger" data-m-act="remove">Remove from Home</button>'
+    ) : (
       '<button type="button" role="menuitem" class="hs-m-hd" data-m-act="copy-addr" title="点击复制地址">' +
         tileIconHTML(tile, 'hs-m-logo') +
         '<div class="hs-m-text"><b>' + esc(app.name) + '</b><span><i class="dot ok" aria-hidden="true"></i>运行中 · ' + esc(app.addr) + '</span></div>' +
@@ -684,9 +735,10 @@
       '<hr>' +
       '<button type="button" role="menuitem" class="hs-mi" data-m-act="settings" aria-disabled="true">应用设置…</button>' +
       '<hr>' +
-      '<button type="button" role="menuitem" class="hs-mi danger" data-m-act="remove">从主屏移除</button>';
+      '<button type="button" role="menuitem" class="hs-mi danger" data-m-act="remove">从主屏移除</button>'
+    );
 
-    menuEl.setAttribute('aria-label', app.name + ' 菜单');
+    menuEl.setAttribute('aria-label', app.name + (IS_EN ? ' menu' : ' 菜单'));
     menuEl.style.visibility = 'hidden';
     menuEl.hidden = false;
     var p = placeMenu(x, y, menuEl.offsetWidth, menuEl.offsetHeight);
@@ -718,12 +770,14 @@
     var sz = btn.getAttribute('data-m-size');
     if (sz) {
       closeContextMenu(true);
-      showToast('示意：在 Hearth 里，已将「' + app.name + '」切换为 ' + SIZE_LABELS[sz] + ' 尺寸');
+      showToast(IS_EN
+        ? 'Demo: In Hearth, switched "' + app.name + '" to ' + SIZE_LABELS[sz] + ' size'
+        : '示意：在 Hearth 里，已将「' + app.name + '」切换为 ' + SIZE_LABELS[sz] + ' 尺寸');
       return;
     }
     if (act === 'copy-addr') {
       closeContextMenu(true);
-      copyText(app.lan, '已复制地址：' + app.addr);
+      copyText(app.lan, (IS_EN ? 'Copied address: ' : '已复制地址：') + app.addr);
     } else if (act === 'open') {
       closeContextMenu(true);
       openApp(app);
@@ -732,16 +786,21 @@
       openQuickLook(tile);
     } else if (act === 'copy-id') {
       closeContextMenu(true);
-      copyText(app.id, '已复制 App ID：' + app.id);
+      copyText(app.id, (IS_EN ? 'Copied App ID: ' : '已复制 App ID：') + app.id);
     } else if (act === 'agent') {
       closeContextMenu(true);
-      copyText('为 Hearth 应用 ' + app.id + '（' + app.name + '）制作或优化主屏组件与预览页（任务单 HT1-DEMO）。', '示意：已复制给 Agent 的提示词');
+      copyText(
+        IS_EN
+          ? 'Create or update the home widget and preview page for Hearth app ' + app.id + ' (' + app.name + ') (ticket HT1-DEMO).'
+          : '为 Hearth 应用 ' + app.id + '（' + app.name + '）制作或优化主屏组件与预览页（任务单 HT1-DEMO）。',
+        IS_EN ? 'Demo: Copied Agent prompt' : '示意：已复制给 Agent 的提示词'
+      );
     } else if (act === 'settings') {
       closeContextMenu(true);
       showToast(DEMO_CTA_TOAST);
     } else if (act === 'remove') {
       closeContextMenu(true);
-      showToast('示意：只读演示不修改主屏；正式版支持一键移除与 10 秒撤销');
+      showToast(IS_EN ? 'Demo: Read-only preview; the full app supports one-click removal with 10s undo' : '示意：只读演示不修改主屏；正式版支持一键移除与 10 秒撤销');
     }
   });
 

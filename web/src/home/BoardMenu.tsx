@@ -1,3 +1,4 @@
+import { t, useLocale } from '../i18n'
 import { enterEdit, closeBoardMenu, useStore } from '../state/store'
 import { MenuShell, type MenuClose } from './ContextMenu'
 import { refocus } from './keyboard'
@@ -8,6 +9,7 @@ import { refocus } from './keyboard'
  * held sideways has no top bar.
  */
 export function BoardMenu() {
+  useLocale()
   const menu = useStore((s) => s.ui.boardMenu)
   if (!menu) return null
   const close: MenuClose = (restoreFocus, opener) => {
@@ -15,7 +17,7 @@ export function BoardMenu() {
     if (restoreFocus) refocus(opener)
   }
   return (
-    <MenuShell x={menu.x} y={menu.y} label="主屏" close={close}>
+    <MenuShell x={menu.x} y={menu.y} label={t('home.board')} close={close}>
       <button
         type="button"
         role="menuitem"
@@ -25,7 +27,7 @@ export function BoardMenu() {
           enterEdit()
         }}
       >
-        编辑主屏
+        {t('home.edit')}
       </button>
     </MenuShell>
   )

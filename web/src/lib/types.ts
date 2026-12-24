@@ -655,12 +655,14 @@ export interface Settings {
   display_name: string
   favicon: string
   favicon_href: string
+  locale?: string
   hostname: string
   version: number
 }
 export interface SettingsPatch {
   display_name?: string
   favicon?: string
+  locale?: string
 }
 
 export type CheckStatus = 'ok' | 'warn' | 'bad' | 'off'

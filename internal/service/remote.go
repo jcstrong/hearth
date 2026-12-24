@@ -15,6 +15,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
@@ -873,8 +874,9 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 		byApp[r.AppID] = r
 	}
 
+	loc := resolveLocale(ctx, a.d.Store.Reads())
 	look := a.tailnetLookForUse(ctx)
-	out.Tailscale = tailnetStateOf(look)
+	out.Tailscale = tailnetStateOf(look, loc)
 	addr := a.d.addresses(ctx)
 	out.Hearth = HearthState{Listen: addr.Listen, LanReachable: addr.LanReachable, LanAddresses: addr.LanAddresses, RemoteState: SelfNone}
 
@@ -883,7 +885,7 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 		if sc, err = a.readServe(ctx); err != nil {
 			if errors.Is(err, tailscale.ErrDenied) {
 				look = classifyTailnet(look.Status, fmt.Errorf("%w: %v", tailscale.ErrDenied, err))
-				out.Tailscale = tailnetStateOf(look)
+				out.Tailscale = tailnetStateOf(look, loc)
 			} else {
 				return out, err
 			}
@@ -931,11 +933,11 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 	switch {
 	case v.State == SelfNone && v.Funnel:
 		out.Hearth.RemoteState = SelfFunnel
-		out.Warnings = append(out.Warnings, "Hearth 的远程地址没有写入：端口 "+strconv.Itoa(v.Port)+" 上开着 Funnel（对公网开放）。Hearth 没有登录，不会把自己写到这个端口。")
+		out.Warnings = append(out.Warnings, i18n.T(loc, "network.warn.selfFunnel", strconv.Itoa(v.Port)))
 	case (v.State == SelfOK || v.State == SelfManual) && sc.FunnelAllowed(v.Port):
-		out.Warnings = append(out.Warnings, "Hearth 的远程地址所在端口 "+strconv.Itoa(v.Port)+" 允许 Funnel，可能对公网开放。")
+		out.Warnings = append(out.Warnings, i18n.T(loc, "network.warn.selfFunnelAllowed", strconv.Itoa(v.Port)))
 	case v.State == SelfChanged:
-		out.Warnings = append(out.Warnings, "Hearth 原来的 serve 条目（端口 "+strconv.Itoa(v.Port)+"）被手动改了指向，Hearth 不再维护它。")
+		out.Warnings = append(out.Warnings, i18n.T(loc, "network.warn.selfChanged", strconv.Itoa(v.Port)))
 	}
 
 	serve := ServeState{Broken: []string{}}
@@ -956,10 +958,10 @@ func (s *NetworkService) State(ctx context.Context) (NetworkState, error) {
 		case RemoteBroken, RemoteChanged:
 			serve.Broken = append(serve.Broken, app.Name)
 		case RemoteFunnel:
-			out.Warnings = append(out.Warnings, "「"+app.Name+"」没有写入 tailnet 条目：端口 "+strconv.Itoa(r.Port)+" 上开着 Funnel（对公网开放）。")
+			out.Warnings = append(out.Warnings, i18n.T(loc, "network.warn.appFunnel", app.Name, strconv.Itoa(r.Port)))
 		case RemoteExposed:
 			if sc.FunnelAllowed(r.Port) {
-				out.Warnings = append(out.Warnings, "「"+app.Name+"」的远程地址所在端口 "+strconv.Itoa(r.Port)+" 允许 Funnel，可能对公网开放。")
+				out.Warnings = append(out.Warnings, i18n.T(loc, "network.warn.appFunnelAllowed", app.Name, strconv.Itoa(r.Port)))
 			}
 		}
 		out.Apps = append(out.Apps, AppNetwork{ID: app.ID, Name: app.Name, Kind: appKind(app), LocalURL: app.LocalURL, LanPort: lanPorts[app.ID], Remote: r})
@@ -1021,24 +1023,28 @@ func (a *AppService) viewApp(ctx context.Context, app App, row store.ManagedExpo
 }
 
 // tailnetStateOf puts a look into the page's words.
-func tailnetStateOf(l tailnetLook) TailnetState {
+func tailnetStateOf(l tailnetLook, loc ...i18n.Locale) TailnetState {
+	lc := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		lc = loc[0]
+	}
 	t := TailnetState{State: l.State, HTTPS: len(l.Status.CertDomains) > 0}
 	t.DNSName = strings.TrimSuffix(l.Status.Self.DNSName, ".")
 	switch l.State {
 	case TailnetUnconfigured:
 		// Said as what was observed: a Tailscale that runs but is not reached
 		// through the socket Hearth knows reads the same as none at all.
-		t.Detail = "连不上 Tailscale 的本地接口：没有安装，或没有在运行"
+		t.Detail = i18n.T(lc, "network.ts.unconfigured")
 		t.Fix = operatorFix
 	case TailnetDenied:
-		t.Detail = "已安装，但 Hearth 没有权限读写它的 serve 配置"
+		t.Detail = i18n.T(lc, "network.ts.denied")
 		t.Fix = operatorFix
 	case TailnetNotRunning:
-		t.Detail = "已安装，但还没有登录，或已经停止"
+		t.Detail = i18n.T(lc, "network.ts.notRunning")
 		t.Fix = "tailscale up"
 	case TailnetNoHTTPS:
-		t.Detail = "已连接，但没有开启 HTTPS 证书"
-		t.Fix = "在 Tailscale 管理后台开启 MagicDNS 与 HTTPS 证书"
+		t.Detail = i18n.T(lc, "network.ts.noHttps")
+		t.Fix = i18n.T(lc, "network.ts.noHttpsFix")
 	}
 	return t
 }

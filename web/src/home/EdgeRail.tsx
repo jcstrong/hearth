@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { t, useLocale } from '../i18n'
 import { AppIcon } from '../icon/AppIcon'
 import { displayName } from '../lib/favicon'
 import { openApp } from '../lib/open'
@@ -21,6 +22,7 @@ import './rail.css'
  * It is not shown while editing; the edit buttons are in a strip above the board then.
  */
 export function EdgeRail() {
+  useLocale()
   const rail = useStore((s) => s.device.rail)
   const editing = useStore((s) => s.edit !== null)
   const unread = useStore((s) => s.unread)
@@ -40,20 +42,20 @@ export function EdgeRail() {
   const summary = diagnostics?.summary
 
   return (
-    <nav className="rail" data-side={rail} aria-label="快捷入口">
+    <nav className="rail" data-side={rail} aria-label={t('home.shortcuts')}>
       <div className="rail-group" data-rail-group="top">
         <span className="rail-brand" title={name} aria-label={name}>
           {customFavicon ? <img src={faviconHref} alt="" /> : <HearthLogo size={20} />}
         </span>
-        <button type="button" className="ib" data-search-toggle aria-label="搜索主屏上的应用" title="搜索" onClick={openSearch}>
+        <button type="button" className="ib" data-search-toggle aria-label={t('home.searchPlaceholder')} title={t('home.search')} onClick={openSearch}>
           <SearchIcon />
         </button>
         <button
           type="button"
           className="ib"
           data-bell-toggle
-          aria-label={unread > 0 ? `通知，${unread} 条未读` : '通知'}
-          title="通知"
+          aria-label={unread > 0 ? t('home.notifyUnread', { count: unread }) : t('home.notify')}
+          title={t('home.notify')}
           aria-expanded={bell}
           onClick={() => (bell ? closeBell() : void openBell())}
         >
@@ -66,8 +68,8 @@ export function EdgeRail() {
           type="button"
           className="ib"
           data-edit
-          aria-label="编辑主屏"
-          title="编辑主屏"
+          aria-label={t('home.edit')}
+          title={t('home.edit')}
           disabled={!hasLayout}
           onClick={() => enterEdit()}
         >
@@ -77,8 +79,8 @@ export function EdgeRail() {
           type="button"
           className="ib"
           data-settings
-          aria-label="设置"
-          title="设置"
+          aria-label={t('home.settings')}
+          title={t('home.settings')}
           onClick={() => openSettings({ page: 'general' }, { selector: '.rail [data-settings]' })}
         >
           <GearIcon />
@@ -89,7 +91,7 @@ export function EdgeRail() {
               type="button"
               className="hp"
               data-health
-              aria-label={`健康状态：${HEALTH_TEXT[summary]}`}
+              aria-label={t('health.label', { status: HEALTH_TEXT[summary] })}
               title={HEALTH_TEXT[summary]}
               onClick={() => openSettings({ page: 'diagnostics' }, { selector: '.rail [data-health]' })}
             >
@@ -97,7 +99,7 @@ export function EdgeRail() {
             </button>
           )}
           {connection === 'down' && (
-            <span className="rail-conn" role="status" aria-label="连接中断，正在重试" title="连接中断，正在重试">
+            <span className="rail-conn" role="status" aria-label={t('conn.retrying')} title={t('conn.retrying')}>
               <i className="dot warn" aria-hidden="true" />
             </span>
           )}
@@ -177,7 +179,7 @@ function SearchBox() {
         if (e.target === e.currentTarget) closeSearch()
       }}
     >
-      <div className="srch" role="dialog" aria-label="搜索主屏上的应用">
+      <div className="srch" role="dialog" aria-label={t('home.searchPlaceholder')}>
         <div className="srch-field">
           <span className="srch-ic" aria-hidden="true">
             <SearchIcon />
@@ -186,8 +188,8 @@ function SearchBox() {
             ref={input}
             className="in"
             type="search"
-            placeholder="搜索主屏上的应用"
-            aria-label="搜索主屏上的应用"
+            placeholder={t('home.searchPlaceholder')}
+            aria-label={t('home.searchPlaceholder')}
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -203,7 +205,7 @@ function SearchBox() {
             onKeyDown={onKeyDown}
           />
         </div>
-        <ul id="srch-list" className="srch-list" role="listbox" aria-label="结果">
+        <ul id="srch-list" className="srch-list" role="listbox" aria-label={t('home.searchResults')}>
           {results.map((app, i) => (
             <li
               key={app.id}
@@ -219,7 +221,7 @@ function SearchBox() {
               <span className="srch-name">{app.name}</span>
             </li>
           ))}
-          {results.length === 0 && <li className="srch-empty">{query.trim() ? '主屏上没有这个应用' : '主屏上还没有应用'}</li>}
+          {results.length === 0 && <li className="srch-empty">{query.trim() ? t('home.searchNoMatch') : t('home.searchEmpty')}</li>}
         </ul>
       </div>
     </div>,

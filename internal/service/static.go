@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/netprobe"
 	"github.com/jcstrong/hearth/internal/static"
 	"github.com/jcstrong/hearth/internal/store"
@@ -169,10 +170,11 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 	res.LanPort, res.LanURL = lanPort, lanURL
 
 	if req.DryRun {
+		loc := resolveLocale(ctx, s.d.Store.Reads())
 		res.App = app
 		res.Exposure = exp // planned, not written
 		res.App.NotifyKey = ""
-		res.Notes = append(res.Notes, staticHostNote, "静态页面版本 1")
+		res.Notes = append(res.Notes, i18n.T(loc, "static.note.host"), i18n.T(loc, "static.note.v1"))
 		return res, nil
 	}
 
@@ -205,9 +207,10 @@ func (s *AppService) publishStatic(ctx context.Context, req PublishRequest) (*Pu
 	res.NotifyKey = app.NotifyKey
 	res.Notify = newNotifyHint(s.d.notifyBase(ctx))
 	res.App.NotifyKey = ""
+	loc := resolveLocale(ctx, s.d.Store.Reads())
 	res.Notes = append(res.Notes,
 		"notify_key is shown only once; store it in your app's environment",
-		staticHostNote, "静态页面版本 1")
+		i18n.T(loc, "static.note.host"), i18n.T(loc, "static.note.v1"))
 	return res, nil
 }
 
@@ -287,8 +290,9 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 		res.App.ServiceUnit = *serviceUnit
 	}
 	if req.DryRun {
+		loc := resolveLocale(ctx, s.d.Store.Reads())
 		res.App.StaticVersion = v
-		res.Notes = append(res.Notes, fmt.Sprintf("静态页面版本 %d（notify key 不变）", v))
+		res.Notes = append(res.Notes, i18n.T(loc, "static.note.vN", v))
 		return res, nil
 	}
 	base := filepath.Join(s.d.DataDir, "static", a.ID)
@@ -341,7 +345,8 @@ func (s *AppService) republishStatic(ctx context.Context, req PublishRequest, a 
 			_ = os.RemoveAll(filepath.Join(base, strconv.Itoa(r.Version)))
 		}
 	}
-	res.Notes = append(res.Notes, fmt.Sprintf("静态页面版本 %d（notify key 不变）", v))
+	loc := resolveLocale(ctx, s.d.Store.Reads())
+	res.Notes = append(res.Notes, i18n.T(loc, "static.note.vN", v))
 	return res, nil
 }
 

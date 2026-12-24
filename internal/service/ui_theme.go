@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -182,16 +183,20 @@ func (s *UIService) buildTheme(ctx context.Context, r store.Reads, params uikit.
 	return Theme{
 		Version: version, Params: params,
 		Tokens:   tokens,
-		Palettes: paletteInfos(custom, set),
+		Palettes: paletteInfos(custom, set, resolveLocale(ctx, r)),
 	}, nil
 }
 
 // paletteInfos lists built-ins first, then custom palettes.
-func paletteInfos(custom []uikit.Palette, set paletteSet) []PaletteInfo {
+func paletteInfos(custom []uikit.Palette, set paletteSet, loc i18n.Locale) []PaletteInfo {
 	all := append(uikit.BuiltinPalettes(), custom...)
 	out := make([]PaletteInfo, 0, len(all))
 	for _, p := range all {
-		out = append(out, PaletteInfo{ID: p.ID, Name: p.Name, Kind: p.Kind, Builtin: p.Builtin, Swatch: swatchOf(p, set)})
+		name := p.Name
+		if p.Builtin {
+			name = i18n.T(loc, "palette."+p.ID)
+		}
+		out = append(out, PaletteInfo{ID: p.ID, Name: name, Kind: p.Kind, Builtin: p.Builtin, Swatch: swatchOf(p, set)})
 	}
 	return out
 }
@@ -279,9 +284,10 @@ func (s *UIService) SetTheme(ctx context.Context, a Actor, patch ThemePatch, dry
 		if err := s.validateParams(next, set); err != nil {
 			return err
 		}
-		names := paletteNames(set)
+		loc := resolveLocale(ctx, tx.Reads)
+		names := paletteNames(set, loc)
 		changeID, noChange, plan, err := s.commit(ctx, tx, a, dryRun, change{
-			kind: "theme", target: "theme", summary: themeSummary(cur, next, names),
+			kind: "theme", target: "theme", summary: themeSummary(cur, next, names, loc),
 			before: snap(cur), after: snap(next),
 		}, func() error { return s.putTheme(ctx, tx, a, next, version+1) })
 		if err != nil {
@@ -290,7 +296,7 @@ func (s *UIService) SetTheme(ctx context.Context, a Actor, patch ThemePatch, dry
 		var warns []string
 		newVersion := version
 		if noChange {
-			warns = append(warns, noChangeWarning)
+			warns = append(warns, i18n.T(loc, "ui.noChange"))
 		} else {
 			newVersion = version + 1
 		}
@@ -315,10 +321,10 @@ func (s *UIService) putTheme(ctx context.Context, tx *store.Tx, a Actor, p uikit
 	return nil
 }
 
-func paletteNames(set paletteSet) map[string]string {
+func paletteNames(set paletteSet, loc i18n.Locale) map[string]string {
 	m := map[string]string{}
 	for _, p := range uikit.BuiltinPalettes() {
-		m[p.ID] = p.Name
+		m[p.ID] = i18n.T(loc, "palette."+p.ID)
 	}
 	for id, p := range set {
 		m[id] = p.Name
@@ -378,11 +384,12 @@ func (s *UIService) UpsertPalette(ctx context.Context, a Actor, p uikit.Palette,
 				return herr.New("palette_in_use", fmt.Sprintf("palette %q is in use and cannot change kind", p.ID), "switch the theme to another palette first")
 			}
 		}
+		loc := resolveLocale(ctx, tx.Reads)
 		var before *string
-		summary := "新增配色 " + p.Name
+		summary := i18n.T(loc, "theme.palette.add", p.Name)
 		if beforeP != nil {
 			before = snap(*beforeP)
-			summary = "更新配色 " + p.Name
+			summary = i18n.T(loc, "theme.palette.update", p.Name)
 		}
 		def, _ := json.Marshal(paletteDef{Neutral: p.Neutral, Accent: p.Accent})
 		now := s.d.Now().UnixMilli()
@@ -397,7 +404,7 @@ func (s *UIService) UpsertPalette(ctx context.Context, a Actor, p uikit.Palette,
 			return err
 		}
 		if noChange {
-			warnings = append(warnings, noChangeWarning)
+			warnings = append(warnings, i18n.T(loc, "ui.noChange"))
 		}
 		res = withPlan(newResult(dryRun, changeID, warnings, p), plan)
 		return nil
@@ -439,8 +446,9 @@ func (s *UIService) RemovePalette(ctx context.Context, a Actor, id string) (Writ
 		if params.Scheme == id || params.Neutral == id {
 			return herr.New("palette_in_use", fmt.Sprintf("palette %q is used by the current theme", id), "switch the theme to another palette first")
 		}
+		loc := resolveLocale(ctx, tx.Reads)
 		changeID, _, _, err := s.commit(ctx, tx, a, false, change{
-			kind: "palette", target: "palette:" + id, summary: "删除配色 " + old.Name, before: snap(old), after: nil,
+			kind: "palette", target: "palette:" + id, summary: i18n.T(loc, "theme.palette.delete", old.Name), before: snap(old), after: nil,
 		}, func() error {
 			if err := tx.DeletePalette(ctx, id); err != nil {
 				return storeErr(err, "failed to delete the palette")
@@ -461,7 +469,7 @@ func (s *UIService) RemovePalette(ctx context.Context, a Actor, id string) (Writ
 
 // ---- summaries -------------------------------------------------------------
 
-func themeSummary(a, b uikit.ThemeParams, names map[string]string) string {
+func themeSummary(a, b uikit.ThemeParams, names map[string]string, loc i18n.Locale) string {
 	var parts []string
 	pn := func(id string) string {
 		if n, ok := names[id]; ok {
@@ -470,35 +478,35 @@ func themeSummary(a, b uikit.ThemeParams, names map[string]string) string {
 		return id
 	}
 	if a.Scheme != b.Scheme {
-		parts = append(parts, "配色改为"+pn(b.Scheme))
+		parts = append(parts, i18n.T(loc, "theme.summary.scheme", pn(b.Scheme)))
 	}
 	if a.Neutral != b.Neutral {
 		if b.Neutral == uikit.NeutralAuto {
-			parts = append(parts, "中性色改为跟随配色")
+			parts = append(parts, i18n.T(loc, "theme.summary.neutralAuto"))
 		} else {
-			parts = append(parts, "中性色改为"+pn(b.Neutral))
+			parts = append(parts, i18n.T(loc, "theme.summary.neutral", pn(b.Neutral)))
 		}
 	}
 	if a.Card != b.Card {
-		parts = append(parts, "卡片改为"+map[uikit.Card]string{uikit.CardRaised: "浮起", uikit.CardOutline: "描边", uikit.CardTonal: "色阶"}[b.Card])
+		parts = append(parts, i18n.T(loc, "theme.summary.card", i18n.T(loc, "theme.card."+string(b.Card))))
 	}
 	if a.Radius != b.Radius {
-		parts = append(parts, fmt.Sprintf("圆角改为 %d", b.Radius))
+		parts = append(parts, i18n.T(loc, "theme.summary.radius", b.Radius))
 	}
 	if a.Gap != b.Gap {
-		parts = append(parts, fmt.Sprintf("间距改为 %d", b.Gap))
+		parts = append(parts, i18n.T(loc, "theme.summary.gap", b.Gap))
 	}
 	if a.Icons != b.Icons {
-		parts = append(parts, "图标改为"+map[string]string{"color": "彩色", "mono": "单色"}[b.Icons])
+		parts = append(parts, i18n.T(loc, "theme.summary.icons", i18n.T(loc, "theme.icons."+b.Icons)))
 	}
 	if a.Mode != b.Mode {
-		parts = append(parts, "模式改为"+map[string]string{"light": "浅色", "dark": "深色", "night": "夜间", "system": "跟随系统"}[b.Mode])
+		parts = append(parts, i18n.T(loc, "theme.summary.mode", i18n.T(loc, "theme.mode."+b.Mode)))
 	}
 	if a.Flow != b.Flow {
-		parts = append(parts, "桌面流向改为"+map[string]string{"horizontal": "横向", "vertical": "纵向"}[b.Flow])
+		parts = append(parts, i18n.T(loc, "theme.summary.flow", i18n.T(loc, "theme.flow."+string(b.Flow))))
 	}
 	if len(parts) == 0 {
-		return "主题没有变化"
+		return i18n.T(loc, "theme.summary.none")
 	}
-	return strings.Join(parts, "，")
+	return strings.Join(parts, i18n.T(loc, "theme.summary.sep"))
 }

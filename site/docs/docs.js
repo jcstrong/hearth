@@ -61,7 +61,8 @@
       var label = btn.querySelector('span') || btn;
       var old = label.textContent;
       function done(ok) {
-        label.textContent = ok ? '已复制' : '复制失败';
+        var isEn = (root.getAttribute('lang') || '').toLowerCase().indexOf('en') === 0;
+        label.textContent = ok ? (isEn ? 'Copied' : '已复制') : (isEn ? 'Copy failed' : '复制失败');
         btn.disabled = true;
         setTimeout(function () {
           label.textContent = old;

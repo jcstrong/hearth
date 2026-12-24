@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board &amp; Layout — Hearth Docs</title>
+<meta name="description" content="Hearth home screen: local service discovery, five card sizes, four device layouts, appearance, and undo snapshots.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/board.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/board.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/board.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/board.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/board.html">
+<meta property="og:title" content="Board &amp; Layout — Hearth Docs">
+<meta property="og:description" content="Hearth home screen: local service discovery, five card sizes, four device layouts, appearance, and undo snapshots.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/board.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html" aria-current="page">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Guides</p>
+    <h1>Board &amp; Layout</h1>
+    <p class="doc-lede">Your home screen brings together local services, built-in apps, and Agent-made widgets. This page covers discovery, card sizes, multi-device layouts, appearance, and undo snapshots.</p>
+
+    <h2 id="discover">Discovering Services</h2>
+    <p>Hearth performs read-only scans of your host to find web-accessible services:</p>
+    <ul>
+      <li><strong>When it scans</strong>: 10 seconds after startup, then every 6 hours, with a 1-minute listening-port diff check in between. You can also run <code>hearth discover scan</code> manually anytime.</li>
+      <li><strong>How it scans</strong>: Sends a read-only <code>http://127.0.0.1:&lt;port&gt;/</code> request to listening ports, reads Docker container metadata (when permitted), and matches 120+ common self-hosted services by fingerprint for names and icons. Multiple ports from the same container are merged.</li>
+      <li><strong>Your choice</strong>: Discovered services land in <strong>Add App</strong> and never appear on your board automatically. Ports without a web page (e.g. raw APIs) or recognized name go to <strong>Discovered · Dismissed</strong>, where you can still adopt them manually or ask an Agent to register them.</li>
+    </ul>
+    <p>Discovery currently probes <code>http://</code> root paths; self-signed HTTPS ports (like Proxmox VE on 8006) and subpaths like <code>/admin/</code> must be added manually.</p>
+
+    <h2 id="sizes">Five Sizes</h2>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th>Size</th><th>Grid</th><th>Best for</th></tr></thead>
+        <tbody>
+          <tr><td>Icon</td><td>1×1</td><td>Quick launcher</td></tr>
+          <tr><td>S</td><td>2×2</td><td>A single metric or status</td></tr>
+          <tr><td>M</td><td>4×2</td><td>A row of metrics or a short list</td></tr>
+          <tr><td>L</td><td>4×4</td><td>Charts plus details</td></tr>
+          <tr><td>XL</td><td>6×4</td><td>Full mini-dashboard (renders as L on phones)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Right-click a card › <strong>Display As</strong> to switch sizes. You can place multiple instances of the same app on your board—for instance, an S card for a headline number and an L card for trends.</p>
+
+    <h2 id="layouts">Four Device Layouts</h2>
+    <p>Hearth stores an independent layout per device class and orientation. Rearranging on desktop won't scramble your phone.</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th>Device</th><th>Grid</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Desktop / iPad Landscape</td><td>12 columns, row bands</td><td>Horizontal pagination by default</td></tr>
+          <tr><td>Desktop / iPad Portrait</td><td>12 cols desktop / 8 cols iPad</td><td>Shared vertical-scroll layout; ideal as a wall-mounted PWA</td></tr>
+          <tr><td>Phone Portrait</td><td>4 columns</td><td>Vertical scroll</td></tr>
+          <tr><td>Phone Landscape</td><td>8 columns × 4 rows</td><td>Top bar tucks into a side rail; great for an always-on desk stand</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="edit">Editing</h2>
+    <ul>
+      <li>Click <strong>Edit Home</strong> to drag cards anywhere; use <strong>Compact</strong> to pack empty gaps.</li>
+      <li>Right-click any card to <strong>Preview</strong>, change <strong>Display As</strong>, open <strong>App Settings…</strong>, or <strong>Remove from Home</strong>. Removing from the board keeps the app in <strong>Add App</strong>; only <strong>Delete App</strong> moves it to <strong>Discovered · Dismissed</strong>.</li>
+      <li>Press <code>⌘Z</code> / <code>Ctrl+Z</code> while editing to undo.</li>
+    </ul>
+
+    <h2 id="appearance">Appearance</h2>
+    <ul>
+      <li><strong>Three modes</strong>: Light, Dark (can follow system), and pure-black Night mode for always-on screens (manual toggle only).</li>
+      <li><strong>Four color schemes</strong>: Ink, Celadon, Ultramarine, and Dusk—plus custom OKLCH palettes with server-side contrast checks.</li>
+      <li><strong>Card style, corner radius, and gap</strong> are all customizable, or you can ask your Agent (e.g. "switch to Celadon and increase corner radius").</li>
+    </ul>
+
+    <h2 id="builtin">Built-in Apps</h2>
+    <ul>
+      <li><strong>System</strong>: CPU, memory, disk, network, and load. Full page at <code>/apps/system/</code> shows per-core usage and top processes.</li>
+      <li><strong>Containers</strong>: Docker container statuses and memory ranking at <code>/apps/containers/</code>, with setup instructions if Docker socket permission is missing.</li>
+    </ul>
+
+    <h2 id="history">Undo &amp; Snapshots</h2>
+    <ul>
+      <li><strong>Change log</strong>: Every edit to layouts, themes, apps, and widgets is recorded (up to 500 entries) and individually revertible—including reverting a revert.</li>
+      <li><strong>Automatic snapshots</strong>: Saved 10 minutes after edits settle (deduplicated, keeping the latest 10). Preview and restore anytime under <strong>Settings › General › Layout Snapshots</strong>; restoring automatically snapshots the current state first.</li>
+    </ul>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="./"><span>Previous</span><b>Quick Start</b></a>
+      <a class="pg next" href="widgets.html"><span>Next</span><b>Widgets &amp; Previews</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { copyAsyncText } from '../lib/clipboard'
 import { agoText, sizeText } from '../lib/crop'
@@ -57,11 +58,12 @@ const previewKey = (name: string): string => `preview:${name}`
 
 export function WidgetsSection({ app, unpickable, canPreview, onPick, onPreview, onAskRemove, apply }: Props) {
   const rows = widgetRows(app)
+  useLocale()
   const previews = previewRows(app)
   const [open, setOpen] = useState<string | null>(null)
   return (
     <section>
-      <SectionHead title="组件" meta={`${configuredCount(app)} / ${rows.length} 个尺寸已配置`} />
+      <SectionHead title={t('widgetsSec.title')} meta={t('widgetsSec.meta', { configured: configuredCount(app), total: rows.length })} />
       <div className="st-card">
         {rows.map((row) => {
           const opened = open === row.size
@@ -71,13 +73,13 @@ export function WidgetsSection({ app, unpickable, canPreview, onPick, onPreview,
                 <span className={row.decl === null ? 'st-sz-badge empty' : 'st-sz-badge'}>{row.size.toUpperCase()}</span>
                 <span className="st-sz-info">
                   <span className="st-sz-title">
-                    <b>{row.decl?.name ?? '未配置'}</b>
+                    <b>{row.decl?.name ?? t('addr.unset')}</b>
                     <span className="st-grid-size">{row.grid}</span>
                   </span>
                   <span>{rowMeta(row)}</span>
                 </span>
                 <span className="st-widget-side">
-                  {row.kind === null ? <span className="st-pill">添加</span> : <span className="st-pill st-src">{SOURCE_ICON[row.kind]}{row.source}</span>}
+                  {row.kind === null ? <span className="st-pill">{t('widgetsSec.add')}</span> : <span className="st-pill st-src">{SOURCE_ICON[row.kind]}{row.source}</span>}
                   <span className="st-chev">
                     <ChevronIcon />
                   </span>
@@ -106,7 +108,7 @@ export function WidgetsSection({ app, unpickable, canPreview, onPick, onPreview,
           return (
             <div key={key} className="st-widget" data-preview-page={row.decl.name}>
               <button type="button" className="st-widget-head" aria-expanded={opened} onClick={() => setOpen(opened ? null : key)}>
-                <span className="st-sz-badge">预览</span>
+                <span className="st-sz-badge">{t('previewSec.title')}</span>
                 <span className="st-sz-info">
                   <span className="st-sz-title">
                     <b>{row.decl.name}</b>
@@ -137,7 +139,7 @@ export function WidgetsSection({ app, unpickable, canPreview, onPick, onPreview,
           )
         })}
       </div>
-      <Footnote>组件与 App 类型解耦；每个尺寸独立配置。主屏可放同一 App 多份，尺寸仍在右键「显示为」切换。</Footnote>
+      <Footnote>{t('widgetsSec.footnote')}</Footnote>
     </section>
   )
 }
@@ -156,7 +158,7 @@ function copyAgentPrompt(appId: string, task: 'widget' | 'preview' | 'adapt', si
   void copyAsyncText(() => api.agentPrompt(appId, task, size))
     .then(({ ok, text }) => {
       if (ok) showToast(done)
-      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
     })
     .catch(toastError)
 }
@@ -180,15 +182,15 @@ function EmptyDetail({
     <div className="st-widget-detail">
       <div className="st-source-choice">
         <button type="button" className="st-source-option" disabled={reason !== null} onClick={() => onPick(size)}>
-          <b>框选已有页面区域</b>
-          <span>{reason ?? '打开预览并框选；适合低频或按天刷新的信息'}</span>
+          <b>{t('widgetsSec.pickRegionTitle')}</b>
+          <span>{reason ?? t('widgetsSec.pickRegionDesc')}</span>
         </button>
-        <button type="button" className="st-source-option" onClick={() => copyAgentPrompt(appId, 'widget', size, '已复制组件需求')}>
-          <b>让 Agent 制作组件</b>
-          <span>复制需求；由 Agent 决定结构化模板或自由组件页</span>
+        <button type="button" className="st-source-option" onClick={() => copyAgentPrompt(appId, 'widget', size, t('widgetsSec.promptCopied'))}>
+          <b>{t('widgetsSec.askAgentTitle')}</b>
+          <span>{t('widgetsSec.askAgentDesc')}</span>
         </button>
       </div>
-      <p className="st-note ap-note">添加后只登记组件，不改变主屏已有位置；在卡片右键「显示为」切换尺寸。</p>
+      <p className="st-note ap-note">{t('widgetsSec.addNote')}</p>
     </div>
   )
 }
@@ -217,35 +219,35 @@ function WidgetDetail({
   const now = Date.now()
   const refresh = (): void => {
     reloadWidget(app.id, decl.name)
-    showToast(`已让 ${sizeList(decl.sizes)} 组件重新加载`)
+    showToast(t('widgetsSec.reloaded', { sizes: sizeList(decl.sizes) }))
   }
   const remove = (): void => onAskRemove(decl)
   // A declaration over several sizes: every row of it says so, so a change is not a surprise on the others.
   const shared =
     decl.sizes.length > 1 ? (
-      <div className="st-detail-line ap-shared">这个组件同时用于 {sizeList(decl.sizes)}；改刷新或移除会一起生效</div>
+      <div className="st-detail-line ap-shared">{t('widgetsSec.sharedNote', { sizes: sizeList(decl.sizes) })}</div>
     ) : null
-  const copyRequest = (): void => copyAgentPrompt(app.id, 'widget', row.size, '已复制组件需求')
+  const copyRequest = (): void => copyAgentPrompt(app.id, 'widget', row.size, t('widgetsSec.promptCopied'))
 
   if (row.kind === 'embed') {
     return (
       <div className="st-widget-detail">
         <div className="st-detail-line">
-          <span className="st-lb">来源</span>
+          <span className="st-lb">{t('widgetsSec.source')}</span>
           <span className="st-val">
-            {row.crop ? `已有页面区域裁剪 · 选区 ${sizeText(row.crop.w, row.crop.h)}` : '已有页面区域 · 还没有框选'}
+            {row.crop ? t('widgetsSec.embedCropped', { size: sizeText(row.crop.w, row.crop.h) }) : t('widgetsSec.embedUncropped')}
           </span>
         </div>
         <div className="st-detail-line">
-          <span className="st-lb">页面</span>
-          <code className="st-code">{decl.embed?.url || '未设置'}</code>
+          <span className="st-lb">{t('widgetsSec.page')}</span>
+          <code className="st-code">{decl.embed?.url || t('addr.unset')}</code>
         </div>
-        <RefreshLine appId={app.id} decl={decl} label={`${row.size.toUpperCase()} 的刷新档位`} apply={apply}>
-          <span>上次更新：{agoText(frame.loadedAt, now)}</span>
+        <RefreshLine appId={app.id} decl={decl} label={t('widgetsSec.refreshAria', { size: row.size.toUpperCase() })} apply={apply}>
+          <span>{t('widgetsSec.lastUpdated', { ago: agoText(frame.loadedAt, now) })}</span>
         </RefreshLine>
         <div className="st-detail-line">
-          <span className="st-lb">适用</span>
-          <span>低频或按天刷新的信息；主屏右下角显示更新时间</span>
+          <span className="st-lb">{t('widgetsSec.fitFor')}</span>
+          <span>{t('widgetsSec.fitForDesc')}</span>
         </div>
         <EmbedCheckLine appId={app.id} name={decl.name} url={decl.embed?.url ?? ''} remoteUrl={decl.embed?.remote_url ?? ''} app={app} />
         {shared}
@@ -253,14 +255,14 @@ function WidgetDetail({
           <>
             <button type="button" className="btn sm pri" onClick={() => onPick(row.size)}>
               <CropIcon />
-              重新框选
+              {t('widgetsSec.repick')}
             </button>
             <button type="button" className="btn sm" onClick={refresh}>
               <RefreshIcon />
-              立即刷新
+              {t('widgetsSec.refreshNow')}
             </button>
             <button type="button" className="btn sm danger" onClick={remove}>
-              移除组件
+              {t('appPage.confirm.removeWidget')}
             </button>
           </>,
         )}
@@ -272,29 +274,29 @@ function WidgetDetail({
     return (
       <div className="st-widget-detail">
         <div className="st-detail-line">
-          <span className="st-lb">模板</span>
+          <span className="st-lb">{t('widgetsSec.template')}</span>
           <span className="st-val">
-            {templateText(decl.template?.kind)} · 由 Agent 按需求配置
+            {t('widgetsSec.templateByAgent', { kind: templateText(decl.template?.kind) })}
           </span>
           <StatusPill badge={templateMeasuredBadge(check, row.size)} />
         </div>
         <div className="st-detail-line">
-          <span className="st-lb">数据</span>
-          {decl.template?.data_url ? <code className="st-code">{decl.template.data_url}</code> : <span>未设置数据地址</span>}
+          <span className="st-lb">{t('widgetsSec.data')}</span>
+          {decl.template?.data_url ? <code className="st-code">{decl.template.data_url}</code> : <span>{t('widgetsSec.noDataUrl')}</span>}
         </div>
-        <RefreshLine appId={app.id} decl={decl} label={`${row.size.toUpperCase()} 的刷新档位`} apply={apply} />
+        <RefreshLine appId={app.id} decl={decl} label={t('widgetsSec.refreshAria', { size: row.size.toUpperCase() })} apply={apply} />
         {shared}
         {actions(
           <>
             <button type="button" className="btn sm" onClick={copyRequest}>
-              复制给 Agent 的修改要求
+              {t('widgetsSec.copyEditReq')}
             </button>
             <button type="button" className="btn sm" onClick={refresh}>
               <RefreshIcon />
-              立即刷新
+              {t('widgetsSec.refreshNow')}
             </button>
             <button type="button" className="btn sm danger" onClick={remove}>
-              移除组件
+              {t('appPage.confirm.removeWidget')}
             </button>
           </>,
         )}
@@ -306,11 +308,11 @@ function WidgetDetail({
   return (
     <div className="st-widget-detail">
       <div className="st-detail-line">
-        <span className="st-lb">组件页</span>
+        <span className="st-lb">{t('widgetsSec.widgetPage')}</span>
         <code className="st-code">{`/w/${app.id}/${decl.name}`}</code>
         <StatusPill badge={pageAddressBadge(check, row.size)} />
       </div>
-      <RefreshLine appId={app.id} decl={decl} label={`${row.size.toUpperCase()} 的刷新档位`} apply={apply}>
+      <RefreshLine appId={app.id} decl={decl} label={t('widgetsSec.refreshAria', { size: row.size.toUpperCase() })} apply={apply}>
         <StatusPill badge={pageCheckBadge(check, row.size)} />
       </RefreshLine>
       {findings.length > 0 && <LintFindingsList findings={findings} />}
@@ -318,13 +320,13 @@ function WidgetDetail({
       {actions(
         <>
           <button type="button" className="btn sm" onClick={copyRequest}>
-            复制给 Agent 的修改要求
+            {t('widgetsSec.copyEditReq')}
           </button>
-          <button type="button" className="btn sm" disabled={!canPreview} title={canPreview ? undefined : '当前布局的主屏上没有这个应用的块'} onClick={onPreview}>
-            查看组件
+          <button type="button" className="btn sm" disabled={!canPreview} title={canPreview ? undefined : t('previewSec.notOnBoard')} onClick={onPreview}>
+            {t('widgetsSec.viewWidget')}
           </button>
           <button type="button" className="btn sm danger" onClick={remove}>
-            移除组件
+            {t('appPage.confirm.removeWidget')}
           </button>
         </>,
       )}
@@ -356,28 +358,28 @@ function PreviewPageDetail({
   const decl = row.decl
   const check = useWidgetCheck(app.id, decl)
   const findings = check?.lint?.findings ?? []
-  const copyRequest = (): void => copyAgentPrompt(app.id, 'preview', undefined, '已复制给 Agent 的提示词')
-  const whyNot = !row.used ? '预览地址没有指向这个页面，空格预览不会显示它' : canPreview ? null : '当前布局的主屏上没有这个应用的块'
+  const copyRequest = (): void => copyAgentPrompt(app.id, 'preview', undefined, t('home.empty.promptCopied'))
+  const whyNot = !row.used ? t('widgetsSec.previewUnused') : canPreview ? null : t('previewSec.notOnBoard')
   return (
     <div className="st-widget-detail">
       <div className="st-detail-line">
-        <span className="st-lb">组件页</span>
+        <span className="st-lb">{t('widgetsSec.widgetPage')}</span>
         <code className="st-code">{row.path}</code>
         <StatusPill badge={previewPageBadge(check)} />
       </div>
-      <RefreshLine appId={app.id} decl={decl} label="预览页的刷新档位" apply={apply} />
+      <RefreshLine appId={app.id} decl={decl} label={t('widgetsSec.previewRefreshAria')} apply={apply} />
       {findings.length > 0 && <LintFindingsList findings={findings} />}
       {whyNot !== null && <div className="st-detail-line ap-shared">{whyNot}</div>}
       {actions(
         <>
           <button type="button" className="btn sm" onClick={copyRequest}>
-            复制给 Agent 的修改要求
+            {t('widgetsSec.copyEditReq')}
           </button>
           <button type="button" className="btn sm" disabled={whyNot !== null} title={whyNot ?? undefined} onClick={onPreview}>
-            查看组件
+            {t('widgetsSec.viewWidget')}
           </button>
           <button type="button" className="btn sm danger" onClick={() => onAskRemove(decl)}>
-            移除组件
+            {t('appPage.confirm.removeWidget')}
           </button>
         </>,
       )}
@@ -408,14 +410,14 @@ function RefreshLine({
       .putWidget(appId, decl.name, withRefresh(decl, refresh))
       .then((res) => {
         apply(res.result)
-        showToast('已保存')
+        showToast(t('common.saved'))
       })
       .catch(toastError)
       .finally(() => setBusy(false))
   }
   return (
     <div className="st-detail-line">
-      <span className="st-lb">刷新</span>
+      <span className="st-lb">{t('widgetsSec.refreshLabel')}</span>
       <select
         className="st-inp st-sel"
         aria-label={label}
@@ -458,19 +460,19 @@ function EmbedCheckLine({ appId, name, url, remoteUrl, app }: { appId: string; n
   const kind = embedCheckKind(check)
   return (
     <div className="st-detail-line">
-      <span className="st-lb">检查</span>
+      <span className="st-lb">{t('widgetsSec.checkLabel')}</span>
       <span className={kind === 'blocked' ? 'ap-refused' : undefined}>{embedCheckText(check)}</span>
       {kind === 'blocked' && (
         <>
           <button
             type="button"
             className="btn sm pri"
-            onClick={() => copyAgentPrompt(appId, 'preview', undefined, '已复制给 Agent 的提示词')}
+            onClick={() => copyAgentPrompt(appId, 'preview', undefined, t('home.empty.promptCopied'))}
           >
-            改让 Agent 制作同源预览
+            {t('widgetsSec.askSameOriginPreview')}
           </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
-            打开应用
+            {t('embed.notice.openApp')}
           </button>
         </>
       )}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/discover"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/skills"
 )
@@ -23,14 +24,16 @@ the current host's connection details (hostname, LAN/Tailscale URL, binary
 path, and MCP commands) so you can paste or pipe it to an AI coding agent.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			loc := cliLocale(cmd)
+			ctx := cliCtx(cmd)
 			var info service.AgentConnectInfo
 			if _, err := os.Stat(cfg.DBPath()); err == nil {
-				svc, st, err := openServices(cmd.Context(), *cfg)
+				svc, st, err := openServices(ctx, *cfg)
 				if err != nil {
 					return err
 				}
 				defer func() { _ = st.Close() }()
-				info, err = svc.UI.AgentConnect(cmd.Context())
+				info, err = svc.UI.AgentConnect(ctx)
 				if err != nil {
 					return err
 				}
@@ -43,18 +46,22 @@ path, and MCP commands) so you can paste or pipe it to an AI coding agent.`,
 			}
 
 			var b strings.Builder
-			b.WriteString(strings.TrimRight(skills.HearthSkillMD, "\n"))
-			b.WriteString("\n\n## 当前宿主机信息\n")
-			b.WriteString("- 宿主机：" + info.DisplayName + "（" + info.Hostname + "）\n")
+			if loc == i18n.LocaleEN {
+				b.WriteString(strings.TrimRight(skills.HearthSkillMDEn, "\n"))
+			} else {
+				b.WriteString(strings.TrimRight(skills.HearthSkillMD, "\n"))
+			}
+			b.WriteString("\n\n" + i18n.T(loc, "cli.skill.hostHeader") + "\n")
+			b.WriteString(i18n.T(loc, "cli.skill.hostLine", info.DisplayName, info.Hostname) + "\n")
 			if info.LanURL != "" {
-				b.WriteString("- 局域网地址：" + info.LanURL + "\n")
+				b.WriteString(i18n.T(loc, "cli.skill.lanLine", info.LanURL) + "\n")
 			}
 			if info.RemoteURL != "" {
-				b.WriteString("- 远程 HTTPS 地址（Tailscale）：" + info.RemoteURL + "\n")
+				b.WriteString(i18n.T(loc, "cli.skill.remoteLine", info.RemoteURL) + "\n")
 			}
-			b.WriteString("- Hearth 二进制路径：" + info.Exe + "\n")
-			b.WriteString("- 本机 MCP 启动命令（stdio，名称 `hearth`）：`" + info.MCPCommandLocal + "`\n")
-			b.WriteString("- 跨机 SSH MCP 启动命令（stdio，名称 `hearth`；`~/.ssh/config` 里的别名是 `hearth` 时照用，别名不同就把它换成探测通的那个）：`" + info.MCPCommandSSH + "`\n")
+			b.WriteString(i18n.T(loc, "cli.skill.exeLine", info.Exe) + "\n")
+			b.WriteString(i18n.T(loc, "cli.skill.mcpLocalLine", info.MCPCommandLocal) + "\n")
+			b.WriteString(i18n.T(loc, "cli.skill.mcpSSHLine", info.MCPCommandSSH) + "\n")
 			_, err := fmt.Fprint(cmd.OutOrStdout(), b.String())
 			return err
 		},

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import type { HerrError, PaletteInfo, ThemePatch } from '../lib/types'
 import { setTheme, toHerr, useStore } from '../state/store'
-import { BAND_ROWS_OPTIONS, CARDS, FLOWS, ICONS, MODES, NIGHT_HINT } from '../settings/look'
+import { BAND_ROWS_OPTIONS, CARDS, FLOWS, ICONS, MODES, nightHint } from '../settings/look'
 import { parseIntInRange } from './format'
 
 const RADIUS = { min: 8, max: 32, presets: [12, 20, 28] }
@@ -15,10 +16,11 @@ const DEBOUNCE_MS = 300
  * 300 ms after typing stops. A refusal is shown with its fix_hint.
  */
 export function AppearancePanel() {
+  useLocale()
   const theme = useStore((s) => s.theme)
   const [error, setError] = useState<HerrError | null>(null)
 
-  if (!theme) return <p className="pn-note">正在加载…</p>
+  if (!theme) return <p className="pn-note">{t('common.loading')}</p>
   const p = theme.params
   const schemes = theme.palettes.filter((x) => x.kind === 'scheme')
   const neutrals = theme.palettes.filter((x) => x.kind === 'neutral')
@@ -35,64 +37,64 @@ export function AppearancePanel() {
 
   return (
     <div className="pn-form">
-      <Field label="模式">
-        <Seg label="模式" value={p.mode} options={MODES} onPick={(mode) => void send({ mode })} />
-        <p className="st-note">{NIGHT_HINT}</p>
+      <Field label={t('appearance.mode')}>
+        <Seg label={t('appearance.mode')} value={p.mode} options={MODES} onPick={(mode) => void send({ mode })} />
+        <p className="st-note">{nightHint()}</p>
       </Field>
-      <Field label="配色">
+      <Field label={t('appearance.scheme')}>
         <Swatches
-          label="配色"
+          label={t('appearance.scheme')}
           value={p.scheme}
           options={schemes.map((x) => ({ value: x.id, label: x.name, info: x }))}
           onPick={(scheme) => void send({ scheme })}
         />
       </Field>
-      <Field label="中性色">
+      <Field label={t('appearance.neutral')}>
         <Swatches
-          label="中性色"
+          label={t('appearance.neutral')}
           value={p.neutral}
           options={[
-            { value: 'auto', label: '随方案' },
+            { value: 'auto', label: t('appearance.neutralAuto') },
             ...neutrals.map((x) => ({ value: x.id, label: x.name, info: x })),
           ]}
           onPick={(neutral) => void send({ neutral })}
         />
       </Field>
-      <Field label="卡片">
-        <Seg label="卡片" value={p.card} options={CARDS} onPick={(card) => void send({ card })} />
+      <Field label={t('appearance.card')}>
+        <Seg label={t('appearance.card')} value={p.card} options={CARDS} onPick={(card) => void send({ card })} />
       </Field>
-      <Field label="圆角">
+      <Field label={t('appearance.radius')}>
         <div className="pn-row">
           <Seg
-            label="圆角"
+            label={t('appearance.radius')}
             value={String(p.radius)}
             options={RADIUS.presets.map((n) => ({ value: String(n), label: String(n) }))}
             onPick={(v) => void send({ radius: Number(v) })}
           />
-          <NumberField label="圆角（像素）" value={p.radius} min={RADIUS.min} max={RADIUS.max} onCommit={(radius) => void send({ radius })} />
+          <NumberField label={t('appearance.radiusPx')} value={p.radius} min={RADIUS.min} max={RADIUS.max} onCommit={(radius) => void send({ radius })} />
         </div>
       </Field>
-      <Field label="间距">
+      <Field label={t('appearance.gap')}>
         <div className="pn-row">
           <Seg
-            label="间距"
+            label={t('appearance.gap')}
             value={String(p.gap)}
             options={GAP.presets.map((n) => ({ value: String(n), label: String(n) }))}
             onPick={(v) => void send({ gap: Number(v) })}
           />
-          <NumberField label="间距（像素）" value={p.gap} min={GAP.min} max={GAP.max} onCommit={(gap) => void send({ gap })} />
+          <NumberField label={t('appearance.gapPx')} value={p.gap} min={GAP.min} max={GAP.max} onCommit={(gap) => void send({ gap })} />
         </div>
       </Field>
-      <Field label="图标">
-        <Seg label="图标风格" value={p.icons} options={ICONS} onPick={(icons) => void send({ icons })} />
+      <Field label={t('appearance.icons')}>
+        <Seg label={t('appearance.iconStyle')} value={p.icons} options={ICONS} onPick={(icons) => void send({ icons })} />
       </Field>
-      <Field label="桌面流向">
-        <Seg label="桌面流向" value={p.flow} options={FLOWS} onPick={(flow) => void send({ flow })} />
+      <Field label={t('appearance.flow')}>
+        <Seg label={t('appearance.flow')} value={p.flow} options={FLOWS} onPick={(flow) => void send({ flow })} />
       </Field>
       {p.flow === 'horizontal' && (
-        <Field label="横向行数">
+        <Field label={t('appearance.bandRows')}>
           <Seg
-            label="横向行数"
+            label={t('appearance.bandRows')}
             value={String(p.band_rows ?? 0)}
             options={BAND_ROWS_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
             onPick={(v) => void send({ band_rows: Number(v) })}

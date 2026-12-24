@@ -1,3 +1,4 @@
+import { intlLocale, t } from '../i18n'
 import { resolveOpenTarget } from '../lib/open'
 import { appSource, type SourceInfo } from '../lib/source'
 import type { Candidate, DeletedApp, HomeApp, LayoutItem } from '../lib/types'
@@ -6,7 +7,7 @@ import type { Candidate, DeletedApp, HomeApp, LayoutItem } from '../lib/types'
 // these only sort, filter and describe the data, and remember what was
 // adopted from the panel a moment ago.
 
-const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'zh-Hans-CN')
+const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, intlLocale())
 
 /** One entry of「我的应用」. */
 export interface MineEntry {
@@ -23,7 +24,7 @@ export interface MineEntry {
  * from discovery and then taken off the board, so it is listed where it was
  * found until it goes back: a click places it, nothing is adopted again.
  */
-export type FoundEntry = { id: string; name: string; tag: '端口' | 'Docker'; meta: string | null } & (
+export type FoundEntry = { id: string; name: string; tag: string; meta: string | null } & (
   | { kind: 'candidate'; candidate: Candidate }
   | { kind: 'app'; app: HomeApp }
 )
@@ -124,7 +125,7 @@ export function buildSections(
       id: app.id,
       name: app.name,
       app,
-      tag: fromDocker ? 'Docker' : '端口',
+      tag: fromDocker ? 'Docker' : t('source.port'),
       meta: s.meta,
     }
     if (fromDocker) docker.push(entry)
@@ -159,8 +160,8 @@ export function appsOnBoard(items: readonly LayoutItem[]): Set<string> {
 }
 
 /** The tag on a candidate's cell and in its menu: where it was found. */
-export function candidateTag(c: Pick<Candidate, 'source'>): '端口' | 'Docker' {
-  return c.source === 'docker' ? 'Docker' : '端口'
+export function candidateTag(c: Pick<Candidate, 'source'>): string {
+  return c.source === 'docker' ? 'Docker' : t('source.port')
 }
 
 /** The second line of a candidate's cell: "<process> :<port>", ":<port>" or the container name. */

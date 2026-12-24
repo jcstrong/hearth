@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { toHex } from './cropColor'
 import type { Point } from './crop'
 
@@ -16,8 +17,8 @@ export const eyedropTier = (pageReadable: boolean, systemEyedropper: boolean): E
 
 /** What the edge panel says on a page it cannot read: why the edges stay unfilled, and what to do instead. */
 export function unreadableHint(tier: EyedropTier): string {
-  const how = tier === 'system' ? '点「吸管」用系统吸管取色' : '点「吸管」从一张页面截图上取色'
-  return `浏览器不允许直接读取这个页面上的颜色，自动取色用不了；${how}，或点色块指定。`
+  const how = tier === 'system' ? t('eyedrop.howSystem') : t('eyedrop.howShot')
+  return t('eyedrop.unreadable', { how })
 }
 
 /**
@@ -25,6 +26,9 @@ export function unreadableHint(tier: EyedropTier): string {
  * eyedropper that reads the screen, whatever the button promised, so the region
  * is framed on a desktop with Chrome.
  */
+export function phoneEyedropHint(): string {
+  return t('eyedrop.phoneHint')
+}
 export const PHONE_EYEDROP_HINT = '浏览器限制，手机端不支持吸管取色；建议在桌面端用 Chrome 浏览器设置'
 
 /** The most pixels a screenshot is kept at; a larger one is scaled down to it. A phone's canvas does not go much beyond it. */

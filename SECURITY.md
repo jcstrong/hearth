@@ -1,43 +1,45 @@
-# 安全策略（Security Policy）
+<p><b>English</b> · <a href="SECURITY.zh-CN.md">简体中文</a></p>
 
-## 支持版本
+# Security Policy
 
-仅最新发布的正式版（Latest Release）接收安全修复；`main` 分支开发态提交与历史旧版本不提供单独安全维护。
+## Supported Versions
 
-## 部署边界（V0.1）
+Only the latest official release (Latest Release) receives security fixes. Development commits on `main` and older releases do not receive backported security maintenance.
 
-**Hearth V0.1 不包含用户登录系统或访问口令。**
+## Deployment Boundaries (V0.1)
 
-- 请**仅**在回环地址（`127.0.0.1`）、你完全信任的家庭/私人局域网（LAN）或私有 Tailscale tailnet 中运行 Hearth。
-- **严禁将 Hearth 主端口或其反向代理的应用端口直接暴露到公网**（包括但不限于路由器公网端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel）。
-- `hearth serve` 直接运行时默认仅监听 `127.0.0.1:7700`；当绑定到 `0.0.0.0:7700`（包括使用 `install.sh` 或 `hearth service install` 安装为服务时的默认配置）后，同一局域网内的任何设备均可访问 Hearth 及其托管的应用。
-- 当前版本无任何身份鉴权：任何能够访问该端口的设备均拥有对 Hearth 的完整读写控制权——包括发布与替换托管页面、移除应用、修改系统设置、读取通知历史以及调用外部集成的只读代理。「可信局域网」意味着你信任该网段内的每一台设备。
+**Hearth V0.1 does not include user authentication or an access password.**
 
-当通过 `hearth service install` 安装运行时，生成的 `systemd --user` 服务单元默认启用 `NoNewPrivileges=yes`、`PrivateTmp=yes` 与 `ProtectSystem=strict` 沙箱限制，除数据目录外无法向系统其他路径写入。
+- Run Hearth **only** on loopback (`127.0.0.1`), a fully trusted home/private LAN, or a private Tailscale tailnet.
+- **Never expose Hearth's main port or its reverse-proxied app ports directly to the public internet** (including router port forwarding, FRP, Cloudflare Tunnel, or Tailscale Funnel).
+- `hearth serve` listens only on `127.0.0.1:7700` by default. When bound to `0.0.0.0:7700` (the default when installed as a service via `install.sh` or `hearth service install`), any device on the same LAN can access Hearth and its hosted apps.
+- Without authentication in V0.1, any device that can reach the port has full read/write control over Hearth—including publishing or replacing hosted pages, removing apps, changing settings, reading notification history, and calling the read-only integration proxy. "Trusted LAN" means you trust every device on that network segment.
 
-## 跨站请求防护（CSRF）与覆盖范围
+When installed via `hearth service install`, the generated `systemd --user` unit enables `NoNewPrivileges=yes`, `PrivateTmp=yes`, and `ProtectSystem=strict` sandboxing by default, preventing writes outside Hearth's data directory.
 
-- **浏览器同源写保护**：来自浏览器的所有写请求（`POST`、`PUT`、`PATCH`、`DELETE`）必须同时满足同源校验（`Sec-Fetch-Site` 为 `same-origin` / `none`，或 `Origin` 与当前目标主机一致）且请求体为 `application/json`，否则直接拒绝（`403` 或 `415`），防止外部恶意网页借访问者浏览器篡改局域网内的 Hearth。
-- **令牌鉴权豁免路由**：`/bark/*`、`POST /api/notify` 与 `POST /api/apps/{id}/widgets/refresh` 因自身强制校验应用的 `notify_key`（Bearer Token 或路径密钥），豁免上述浏览器同源头检查。
-- **未覆盖范围**：当前未锁死 HTTP `Host` 请求头，因此不防御针对浏览器的 DNS Rebinding 攻击；同时不防御能够直接连接监听端口的任何非浏览器客户端（如局域网内其他主机的脚本或 `curl`）。
+## Cross-Site Request Forgery (CSRF) & Coverage
 
-## 密钥存储与隔离边界
+- **Browser same-origin write protection**: All browser write requests (`POST`, `PUT`, `PATCH`, `DELETE`) must pass both same-origin validation (`Sec-Fetch-Site` is `same-origin` / `none`, or `Origin` matches the target host) and `application/json` content-type checks; otherwise they are rejected (`403` or `415`) to prevent external malicious pages from mutating a LAN Hearth instance through a visitor's browser.
+- **Token-authenticated exemptions**: `/bark/*`, `POST /api/notify`, and `POST /api/apps/{id}/widgets/refresh` enforce the app's `notify_key` (Bearer token or path key) and are therefore exempt from browser same-origin checks.
+- **Out of scope**: HTTP `Host` headers are not currently pinned, so browser-based DNS rebinding attacks are not mitigated, nor are non-browser clients (such as scripts or `curl` on other hosts on the same LAN) that can connect directly to the listening port.
 
-- **接口层只写不读**：第三方数据集成的 API Key 保存在本地 SQLite 数据库独立表（`app_integration_secrets`）中，绝不写入运行日志、装修变更快照或提供给 AI Agent 的提示词上下文；CLI、REST、MCP 与 Web 界面一律只写不读，仅返回尾部掩码 `key_hint`。应用的通知密钥（`notify_key`）在日志与界面中同样脱敏展示。
-- **落盘明文说明**：「只写不读」描述的是 Hearth 各对外接口的返回边界。底层数据库文件 `<数据目录>/hearth.db` **未做落盘加密**：外部集成密钥、应用通知密钥、Bark 设备密钥以及 Web Push VAPID 私钥均以明文保存在该 SQLite 文件中。数据目录在创建时默认设为 `0700` 权限；任何能读取该数据库文件、或能以同一 Linux 系统用户身份执行命令的进程（包括宿主机同用户下的 Agent Shell）均可读取其中的内容。
+## Secret Storage & Isolation Boundaries
 
-## 发行产物校验
+- **Write-only API boundary**: Third-party integration API keys are stored in a dedicated SQLite table (`app_integration_secrets`) and are never written to logs, layout/change snapshots, or AI Agent prompt context. CLI, REST, MCP, and Web UI interfaces are strictly write-only and only return a masked suffix (`key_hint`). App notification keys (`notify_key`) are similarly masked in logs and the UI.
+- **At-rest plaintext note**: "Write-only" describes Hearth's external API boundary. The underlying SQLite database file `<data-dir>/hearth.db` is **not encrypted at rest**: integration secrets, app notification keys, Bark device keys, and Web Push VAPID private keys are stored in plaintext inside that file. The data directory is created with `0700` permissions; any process capable of reading the database file or executing as the same Linux user (including an Agent shell running under that user) can read its contents.
 
-- 每次 GitHub Release 发布均包含 `hearth-linux-amd64.tar.gz`、`hearth-linux-arm64.tar.gz` 及对应的 `.sha256` 校验文件。压缩包目前未附带独立公钥签名，且校验文件来自同一 Release，因此 `.sha256` 用于防止下载传输损坏，不防御针对发布源本身的篡改。
+## Release Verification
 
-## 报告安全漏洞
+- Every GitHub Release includes `hearth-linux-amd64.tar.gz`, `hearth-linux-arm64.tar.gz`, and corresponding `.sha256` checksum files. Archives are not currently signed with an independent public key and checksums are hosted alongside the release, so `.sha256` protects against download corruption rather than compromise of the release origin itself.
 
-如果你在 Hearth 中发现了安全漏洞，**请勿提交公开的 GitHub Issue**。
+## Reporting a Vulnerability
 
-请通过 `jcstrong/hearth` 仓库的 [GitHub Security Advisories](https://github.com/jcstrong/hearth/security/advisories/new) 私密提交报告，并附上：
+If you discover a security vulnerability in Hearth, **please do not open a public GitHub Issue**.
 
-- 漏洞原理描述与潜在影响范围
-- 复现步骤或最小验证代码（PoC）
-- 如有修复建议也欢迎一并提供
+Report it privately through [GitHub Security Advisories](https://github.com/jcstrong/hearth/security/advisories/new) on `jcstrong/hearth`, including:
 
-我们会在收到报告后第一时间确认，并在公开披露前完成修复。
+- A description of the vulnerability and its potential impact
+- Reproduction steps or a minimal Proof of Concept (PoC)
+- Any suggested fix or mitigation, if available
+
+We will acknowledge your report promptly and coordinate a fix before public disclosure.

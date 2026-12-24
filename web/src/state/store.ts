@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { DeviceState } from '../grid/device'
+import { isLocaleInitialized, syncLocaleFromSettings } from '../i18n'
 import { ApiError, api } from '../lib/api'
 import { connectEvents, type ConnState } from '../lib/sse'
 import type {
@@ -427,9 +428,24 @@ export async function refreshChanges(): Promise<void> {
 
 // ---- V1 data (batch plan §4.3); failures are logged and leave the old value ----
 
+export function refreshOnLocaleChange(): void {
+  void refreshApps()
+  void refreshTheme()
+  void refreshDiagnostics()
+  void refreshChanges()
+  if (state.recent !== null) void refreshRecent()
+  if (state.snapshots !== null) void refreshSnapshots()
+  if (state.candidates !== null) void refreshCandidates()
+}
+
 export async function refreshSettings(): Promise<void> {
   try {
-    setState({ settings: await api.settings() })
+    const settings = await api.settings()
+    setState({ settings })
+    if (isLocaleInitialized() || (settings.locale && settings.locale !== 'auto')) {
+      const { changed } = syncLocaleFromSettings(settings.locale)
+      if (changed) refreshOnLocaleChange()
+    }
   } catch (e) {
     warn('refresh settings', e)
   }

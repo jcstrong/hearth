@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { CropContainFit, Rect } from './crop'
 import type {
   CropColorMode,
@@ -21,10 +22,18 @@ export type CornerKey = 'nw' | 'ne' | 'sw' | 'se'
 export const EDGE_SIDES: readonly EdgeSide[] = ['n', 's', 'w', 'e']
 
 export const EDGE_LABEL: Record<EdgeSide, string> = {
-  n: '上边',
-  s: '下边',
-  w: '左边',
-  e: '右边',
+  get n() {
+    return t('crop.edge.n')
+  },
+  get s() {
+    return t('crop.edge.s')
+  },
+  get w() {
+    return t('crop.edge.w')
+  },
+  get e() {
+    return t('crop.edge.e')
+  },
 }
 
 interface RGBA {

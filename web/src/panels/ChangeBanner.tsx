@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { ApiError } from '../lib/api'
 import { getState, onServerEvent, setUI, showToast, toHerr } from '../state/store'
 import { BANNER_MS, laterChangesOnTarget, mergeIntoGroup, planRevertAll, type BannerGroup } from './banner'
@@ -22,6 +23,7 @@ export function ChangeBanner() {
   const [shown, setShown] = useState(false)
   const [stamp, setStamp] = useState(0) // bumps with every change that arrives; restarts the 15 s
   const [paused, setPaused] = useState(false)
+  useLocale()
   const [ask, setAsk] = useState<Ask | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -74,7 +76,7 @@ export function ChangeBanner() {
     setBusy(true)
     try {
       await revertAndRefresh(first.id, cascade)
-      finish('已还原')
+      finish(t('banner.reverted'))
     } catch (e) {
       const h = toHerr(e)
       if (h.code === 'revert_conflict' && !cascade) {
@@ -90,7 +92,7 @@ export function ChangeBanner() {
 
   const revertAll = async (confirmed: boolean) => {
     const plan = planRevertAll(list, getState().changes)
-    if (plan.ids.length === 0) return finish('这些修改已经全部还原')
+    if (plan.ids.length === 0) return finish(t('banner.alreadyReverted'))
     if (plan.foreign > 0 && !confirmed) {
       setAsk({ what: 'all', count: plan.foreign })
       return
@@ -104,7 +106,7 @@ export function ChangeBanner() {
           if (!(e instanceof ApiError && e.code === 'already_reverted')) throw e
         }
       }
-      finish('已全部还原')
+      finish(t('banner.revertedAll'))
     } catch (e) {
       setAsk(null)
       setProblem(errorLine(e))
@@ -118,9 +120,9 @@ export function ChangeBanner() {
       ? ''
       : ask.what === 'one'
         ? ask.count > 0
-          ? `将同时撤销之后的 ${ask.count} 次变更`
-          : '将同时撤销之后的变更'
-        : `其间还有 ${ask.count} 次其他变更，将一并撤销`
+          ? t('banner.confirmOneCount', { count: ask.count })
+          : t('banner.confirmOne')
+        : t('banner.confirmAll', { count: ask.count })
 
   return (
     <div
@@ -135,11 +137,11 @@ export function ChangeBanner() {
       <span className="bn-text">
         {single ? (
           <>
-            <b>{group.agent}</b> 修改了{kindLabel(first.kind)}：{first.summary}
+            <b>{group.agent}</b> {t('banner.agentChangedKind', { kind: kindLabel(first.kind), summary: first.summary })}
           </>
         ) : (
           <>
-            <b>{group.agent}</b> 做了 {list.length} 处修改
+            <b>{group.agent}</b> {t('banner.agentChangedCount', { count: list.length })}
           </>
         )}
       </span>
@@ -147,18 +149,18 @@ export function ChangeBanner() {
         <>
           <span className="bn-ask">{confirmText}</span>
           <button type="button" className="bn-act" disabled={busy} onClick={() => void (ask.what === 'one' ? revertOne(true) : revertAll(true))}>
-            确认
+            {t('banner.confirm')}
           </button>
           <span className="bn-sep">·</span>
           <button type="button" className="bn-act" disabled={busy} onClick={() => setAsk(null)}>
-            取消
+            {t('common.cancel')}
           </button>
         </>
       ) : (
         <>
           <span className="bn-sep">·</span>
           <button type="button" className="bn-act" disabled={busy} onClick={() => void (single ? revertOne(false) : revertAll(false))}>
-            {single ? '还原' : '全部还原'}
+            {single ? t('banner.revert') : t('banner.revertAll')}
           </button>
           <span className="bn-sep">·</span>
           <button
@@ -169,7 +171,7 @@ export function ChangeBanner() {
               setShown(false)
             }}
           >
-            查看
+            {t('banner.view')}
           </button>
         </>
       )}

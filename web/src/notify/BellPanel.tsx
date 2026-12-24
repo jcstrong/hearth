@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { t, useLocale } from '../i18n'
 import { HearthLogo } from '../home/Topbar'
 import { AppIcon } from '../icon/AppIcon'
 import { openAppWithUrl } from '../lib/open'
@@ -65,12 +66,13 @@ function Panel() {
     closeBell()
   }
 
+  useLocale()
   return (
-    <div ref={ref} className="bell" role="dialog" aria-label="通知">
+    <div ref={ref} className="bell" role="dialog" aria-label={t('notify.title')}>
       <div className="bell-head">
-        <b>通知</b>
+        <b>{t('notify.title')}</b>
         <button type="button" onClick={() => openSettings({ page: 'notify' }, { selector: '[data-bell-toggle]' })}>
-          通知设置
+          {t('notify.settings')}
         </button>
       </div>
       {warning && (
@@ -78,12 +80,12 @@ function Panel() {
           <span className="dot" aria-hidden="true" />
           <span>{warning}</span>
           <button type="button" className="btn" onClick={() => openSettings({ page: 'notify' }, { selector: '[data-bell-toggle]' })}>
-            去设置
+            {t('notify.goSettings')}
           </button>
         </div>
       )}
       {items.length === 0 ? (
-        <div className="bell-empty">还没有通知</div>
+        <div className="bell-empty">{t('notify.empty')}</div>
       ) : (
         <ul className="bell-list">
           {items.map((item) => (
@@ -118,7 +120,7 @@ function Row({
   const { text, failed } = metaParts(item, now)
   // The 「投递失败」 marker is the only one rendered in colour; it sits first
   // among the markers, right after the time.
-  const marker = '投递失败'
+  const marker = t('notify.delivery.failed')
   const at = failed ? text.indexOf(` · ${marker}`) : -1
   const meta =
     failed && at >= 0 ? (

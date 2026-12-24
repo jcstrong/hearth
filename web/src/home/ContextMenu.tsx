@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { boardGrid, removeBlock, resizeBlock } from '../edit/session'
 import { SIZES } from '../grid/sizes'
 import { AppIcon } from '../icon/AppIcon'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { copyAsyncText, copyText } from '../lib/clipboard'
 import type { HomeApp, LayoutItem, Size } from '../lib/types'
-import { NO_ADDRESS_MESSAGE, resolveOpenTarget } from '../lib/open'
+import { noAddressMessage, resolveOpenTarget } from '../lib/open'
 import { widgetFor } from '../lib/widget'
 import { revertAndRefresh, toastError } from '../panels/revert'
 import { shortUrl } from '../panels/format'
@@ -17,7 +18,15 @@ import './overlay.css'
 /** How long the undo toast of a removal stays (visual direction §10.3: 10 s). */
 const UNDO_MS = 10_000
 
-const SIZE_LABEL: Record<Size, string> = { icon: '图标', s: 'S', m: 'M', l: 'L', xl: 'XL' }
+const SIZE_LABEL: Record<Size, string> = {
+  get icon() {
+    return t('menu.size.icon')
+  },
+  s: 'S',
+  m: 'M',
+  l: 'L',
+  xl: 'XL',
+}
 
 /** How long after the menu opened (and after the last scroll seen meanwhile) a scroll counts as one that closes the menu. */
 const SCROLL_SETTLE_MS = 100
@@ -190,11 +199,12 @@ export function MenuShell({ x, y, label, close = closeMenuFromShell, children }:
 }
 
 function SpacerMenu({ x, y, item }: { x: number; y: number; item: LayoutItem }) {
+  useLocale()
   return (
-    <MenuShell x={x} y={y} label="留白块">
+    <MenuShell x={x} y={y} label={t('tile.spacer')}>
       <div className="hd" role="presentation">
         <div className="hd-text">
-          <b>留白块</b>
+          <b>{t('tile.spacer')}</b>
           <span>{item.size === 's' ? '2×2' : '1×1'}</span>
         </div>
       </div>
@@ -209,7 +219,7 @@ function SpacerMenu({ x, y, item }: { x: number; y: number; item: LayoutItem }) 
           openSettings({ page: 'spacer', key: item.key }, { key: item.key })
         }}
       >
-        应用设置…
+        {t('menu.appSettings')}
       </button>
       <hr />
       <button
@@ -221,13 +231,14 @@ function SpacerMenu({ x, y, item }: { x: number; y: number; item: LayoutItem }) 
           removeBlock(item.key)
         }}
       >
-        从主屏移除
+        {t('menu.removeFromHome')}
       </button>
     </MenuShell>
   )
 }
 
 function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; app: HomeApp }) {
+  useLocale()
   const editing = useStore((s) => s.edit !== null)
   const phone = useStore((s) => s.layout?.device === 'phone')
 
@@ -235,14 +246,14 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
 
   const copy = async (text: string, done: string) => {
     closeMenu(true)
-    showToast((await copyText(text)) ? done : '复制失败，请手动复制')
+    showToast((await copyText(text)) ? done : t('menu.copyFailed'))
   }
   const copyPrompt = async () => {
     closeMenu(true)
     try {
       const { ok, text } = await copyAsyncText(() => api.appPrompt(app.id))
-      if (ok) showToast('已复制')
-      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+      if (ok) showToast(t('common.copied'))
+      else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
     } catch (e) {
       toastError(e)
     }
@@ -279,7 +290,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
       removeBlock(item.key)
       return
     }
-    const message = `已移除「${app.name}」`
+    const message = t('menu.removed', { name: app.name })
     const layout = getState().layout
     if (!layout) return
     const bandRows = layout.id === 'desktop-horizontal' ? boardGrid(layout).band_rows : 0
@@ -295,7 +306,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
         message,
         changeId
           ? {
-              actionLabel: '撤销',
+              actionLabel: t('menu.undo'),
               timeout: UNDO_MS,
               onAction: () => {
                 revertAndRefresh(changeId, false).catch(toastError)
@@ -312,7 +323,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
   // address, an app's tailnet address, or its LAN access port).
   const target = resolveOpenTarget(app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
   const address = 'url' in target ? target.url : ''
-  const status = app.health === 'up' ? '运行中' : app.health === 'down' ? '已停止' : ''
+  const status = app.health === 'up' ? t('status.up') : app.health === 'down' ? t('status.down') : ''
   const sizes = SIZES.filter((s) => !(phone && s === 'xl'))
 
   const head = (
@@ -325,7 +336,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
         <span>
           {app.health === 'up' && <i className="dot" />}
           {app.health === 'down' && <i className="dot hd-down" />}
-          {[status, address ? shortUrl(address) : NO_ADDRESS_MESSAGE].filter(Boolean).join(' · ')}
+          {[status, address ? shortUrl(address) : noAddressMessage()].filter(Boolean).join(' · ')}
         </span>
       </div>
     </>
@@ -338,8 +349,8 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
           type="button"
           role="menuitem"
           className="hd hd-btn"
-          title="点击复制地址"
-          onClick={() => void copy(address, '已复制地址')}
+          title={t('menu.copyAddress')}
+          onClick={() => void copy(address, t('menu.addressCopied'))}
         >
           {head}
         </button>
@@ -354,20 +365,20 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
         role="menuitem"
         className="mi"
         aria-disabled={editing || undefined}
-        title={editing ? '编辑中不能预览' : undefined}
+        title={editing ? t('menu.previewBlockedEditing') : undefined}
         onClick={editing ? undefined : preview}
       >
-        预览<span className="r">空格</span>
+        {t('menu.preview')}<span className="r">{t('menu.previewKey')}</span>
       </button>
-      <button type="button" role="menuitem" className="mi" onClick={() => void copy(app.id, '已复制')}>
-        复制 App ID<span className="r">{app.id}</span>
+      <button type="button" role="menuitem" className="mi" onClick={() => void copy(app.id, t('common.copied'))}>
+        {t('menu.copyAppId')}<span className="r">{app.id}</span>
       </button>
       <button type="button" role="menuitem" className="mi" onClick={() => void copyPrompt()}>
-        复制给 Agent 的提示词
+        {t('menu.copyAgentPrompt')}
       </button>
       <hr />
       <div className="sz-label" id="menu-sizes">
-        显示为
+        {t('menu.showAs')}
       </div>
       <div className="sizes" role="group" aria-labelledby="menu-sizes">
         {sizes.map((s) => {
@@ -380,7 +391,7 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
               role="menuitemradio"
               aria-checked={s === item.size}
               className={[s === item.size ? 'on' : '', declared ? '' : 'missing'].filter(Boolean).join(' ')}
-              title={declared ? undefined : '这个应用没有提供该尺寸，显示放大图标'}
+              title={declared ? undefined : t('menu.missingSize')}
               onClick={() => void chooseSize(s)}
             >
               {SIZE_LABEL[s]}
@@ -399,11 +410,11 @@ function AppMenu({ x, y, item, app }: { x: number; y: number; item: LayoutItem; 
           openSettings({ page: 'app', appId: app.id }, { key: item.key })
         }}
       >
-        应用设置…
+        {t('menu.appSettings')}
       </button>
       <hr />
       <button type="button" role="menuitem" className="mi danger" onClick={() => void remove()}>
-        从主屏移除
+        {t('menu.removeFromHome')}
       </button>
     </MenuShell>
   )

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -109,9 +110,10 @@ func (s *UIService) Revert(ctx context.Context, a Actor, changeID string, cascad
 		if err := s.restoreSnapshot(ctx, tx, a, ch.Target, ch.Before); err != nil {
 			return err
 		}
-		summary := "还原：" + ch.Summary
+		loc := resolveLocale(ctx, tx.Reads)
+		summary := i18n.T(loc, "change.revert", ch.Summary)
 		if len(later) > 0 {
-			summary = fmt.Sprintf("还原：%s（含之后 %d 项）", ch.Summary, len(later))
+			summary = i18n.T(loc, "change.revertCascade", ch.Summary, len(later))
 		}
 		newID, err := s.insertChange(ctx, tx, a, change{
 			kind: ch.Kind, target: ch.Target, summary: summary, before: cur, after: ch.Before, revertOf: ch.ID,
@@ -209,7 +211,7 @@ func (s *UIService) currentSnapshot(ctx context.Context, tx *store.Tx, target st
 		}
 		return snap(s), nil
 	case "settings":
-		s := settingsSnap{}
+		s := settingsSnap{Locale: i18n.LocaleAuto}
 		if v, ok, err := tx.Setting(ctx, settingDisplayName); err != nil {
 			return nil, storeErr(err, "failed to read settings")
 		} else if ok {
@@ -219,6 +221,13 @@ func (s *UIService) currentSnapshot(ctx context.Context, tx *store.Tx, target st
 			return nil, storeErr(err, "failed to read settings")
 		} else if ok {
 			s.Favicon = v
+		}
+		if v, ok, err := tx.Setting(ctx, settingLocale); err != nil {
+			return nil, storeErr(err, "failed to read settings")
+		} else if ok {
+			if norm, valid := i18n.ValidSetting(v); valid {
+				s.Locale = norm
+			}
 		}
 		return snap(s), nil
 	}
@@ -405,6 +414,11 @@ func (s *UIService) restoreSnapshot(ctx context.Context, tx *store.Tx, a Actor, 
 				return storeErr(err, "failed to save settings")
 			}
 		}
+		if f.Locale != nil {
+			if err := tx.PutSetting(ctx, settingLocale, *f.Locale); err != nil {
+				return storeErr(err, "failed to save settings")
+			}
+		}
 		version := 0
 		if v, ok, err := tx.Setting(ctx, settingSettingsVersion); err != nil {
 			return storeErr(err, "failed to read the settings version")
@@ -421,17 +435,21 @@ func (s *UIService) restoreSnapshot(ctx context.Context, tx *store.Tx, a Actor, 
 	return herr.New("internal", "unknown change target "+target, "report this issue")
 }
 
-// layoutDiffSummary describes a whole-layout save in a short Chinese phrase.
-func layoutDiffSummary(cur Layout, items []uikit.Item, hidden []string, names map[string]string) string {
+// layoutDiffSummary describes a whole-layout save in a short localized phrase.
+func layoutDiffSummary(cur Layout, items []uikit.Item, hidden []string, names map[string]string, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	var parts []string
 	for _, id := range hidden {
 		if !slices.Contains(cur.Hidden, id) {
-			parts = append(parts, "移除 "+nameOf(names, id))
+			parts = append(parts, i18n.T(l, "layout.diff.remove", nameOf(names, id)))
 		}
 	}
 	for _, id := range cur.Hidden {
 		if !slices.Contains(hidden, id) {
-			parts = append(parts, "恢复 "+nameOf(names, id))
+			parts = append(parts, i18n.T(l, "layout.diff.restore", nameOf(names, id)))
 		}
 	}
 	oldByKey := map[string]uikit.Item{}
@@ -447,9 +465,9 @@ func layoutDiffSummary(cur Layout, items []uikit.Item, hidden []string, names ma
 		case !ok && it.Kind == uikit.KindSpacer:
 			added++
 		case ok && old.Size != it.Size && it.Kind == uikit.KindApp:
-			parts = append(parts, fmt.Sprintf("把 %s 改为 %s", nameOf(names, it.AppID), it.Size))
+			parts = append(parts, i18n.T(l, "layout.op.resize", nameOf(names, it.AppID), it.Size))
 		case ok && old.Size != it.Size:
-			parts = append(parts, "调整留白块大小")
+			parts = append(parts, i18n.T(l, "layout.op.resizeSpacer"))
 		}
 	}
 	for _, it := range cur.Items {
@@ -458,10 +476,10 @@ func layoutDiffSummary(cur Layout, items []uikit.Item, hidden []string, names ma
 		}
 	}
 	if added > 0 {
-		parts = append(parts, "添加留白块")
+		parts = append(parts, i18n.T(l, "layout.op.addSpacer"))
 	}
 	if removedSpacers > 0 {
-		parts = append(parts, "移除留白块")
+		parts = append(parts, i18n.T(l, "layout.op.removeSpacer"))
 	}
 	var oldOrder, newOrder []string
 	for _, it := range cur.Items {
@@ -475,13 +493,14 @@ func layoutDiffSummary(cur Layout, items []uikit.Item, hidden []string, names ma
 		}
 	}
 	if !slices.Equal(oldOrder, newOrder) {
-		parts = append(parts, "调整顺序")
+		parts = append(parts, i18n.T(l, "layout.diff.reorder"))
 	}
+	sep := i18n.T(l, "layout.diff.sep")
 	switch {
 	case len(parts) == 0:
-		return "调整布局"
+		return i18n.T(l, "layout.diff.adjust")
 	case len(parts) > 3:
-		return fmt.Sprintf("%s 等 %d 项调整", strings.Join(parts[:3], "，"), len(parts))
+		return i18n.T(l, "layout.diff.more", strings.Join(parts[:3], sep), len(parts))
 	}
-	return strings.Join(parts, "，")
+	return strings.Join(parts, sep)
 }

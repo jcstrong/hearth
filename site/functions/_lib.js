@@ -28,6 +28,11 @@ function isFile(res) {
   return !/text\/html/i.test(res.headers.get('content-type') || '');
 }
 
+function preferZH(req) {
+  const al = (req.headers.get('accept-language') || '').toLowerCase();
+  return al.startsWith('zh') || al.includes(',zh');
+}
+
 export function isFetch(req) {
   return req.method === 'GET' || req.method === 'HEAD';
 }
@@ -83,7 +88,10 @@ export async function mirror(context, upstream, { ttl, type }) {
   try {
     up = await fetch(upstream, { headers: { 'User-Agent': UA, Accept: '*/*' } });
     if (up.status === 404) {
-      return plain(`GitHub 上没有这个文件：${upstream}\n`, 404);
+      return plain(
+        preferZH(req) ? `GitHub 上没有这个文件：${upstream}\n` : `File not found on GitHub: ${upstream}\n`,
+        404,
+      );
     }
     if (!up.ok) throw new Error(`HTTP ${up.status}`);
     const stored = new Response(up.body, { status: 200, headers: { 'Cache-Control': `public, max-age=${Math.min(ttl, 300)}` } });
@@ -99,9 +107,16 @@ export async function mirror(context, upstream, { ttl, type }) {
       res.headers.set('X-Hearth-Stale', 'yes');
       return res;
     }
+    if (preferZH(req)) {
+      return plain(
+        `GitHub 没有应答（${err && err.message ? err.message : '连接失败'}），这个地址上还没有可用的副本。\n` +
+          `请稍后重试，或改用 GitHub 原始地址：${upstream}\n`,
+        502,
+      );
+    }
     return plain(
-      `GitHub 没有应答（${err && err.message ? err.message : '连接失败'}），这个地址上还没有可用的副本。\n` +
-        `请稍后重试，或改用 GitHub 原始地址：${upstream}\n`,
+      `GitHub did not respond (${err && err.message ? err.message : 'connection failed'}), and no cached copy is available at this address.\n` +
+        `Please try again later or use the original GitHub URL: ${upstream}\n`,
       502,
     );
   }

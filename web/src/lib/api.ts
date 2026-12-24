@@ -1,3 +1,4 @@
+import { getLocale, isLocaleInitialized, t } from '../i18n'
 import type {
   AgentConnectInfo,
   AppContext,
@@ -87,9 +88,16 @@ export function parseErrorBody(status: number, text: string): HerrError {
   }
   return {
     code: status === 0 ? 'network_error' : `http_${status}`,
-    message: text.trim().slice(0, 200) || `请求失败（HTTP ${status}）`,
-    fix_hint: status >= 500 ? '稍后重试，或查看 hearth serve 的日志' : undefined,
+    message: text.trim().slice(0, 200) || t('api.err.requestFailed', { status }),
+    fix_hint: status >= 500 ? t('api.err.checkLogs') : undefined,
   }
+}
+
+function requestHeaders(hasBody: boolean): Record<string, string> | undefined {
+  const headers: Record<string, string> = {}
+  if (hasBody) headers['Content-Type'] = 'application/json'
+  if (isLocaleInitialized()) headers['X-Hearth-Locale'] = getLocale()
+  return Object.keys(headers).length > 0 ? headers : undefined
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -97,14 +105,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: requestHeaders(body !== undefined),
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (e) {
     throw new ApiError(0, {
       code: 'network_error',
-      message: e instanceof Error ? e.message : '网络错误',
-      fix_hint: '确认 hearth serve 正在运行，然后刷新页面',
+      message: e instanceof Error ? e.message : t('api.err.network'),
+      fix_hint: t('api.err.checkServe'),
     })
   }
   const text = await res.text()
@@ -116,12 +124,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 async function requestText(method: string, path: string): Promise<string> {
   let res: Response
   try {
-    res = await fetch(path, { method })
+    res = await fetch(path, { method, headers: requestHeaders(false) })
   } catch (e) {
     throw new ApiError(0, {
       code: 'network_error',
-      message: e instanceof Error ? e.message : '网络错误',
-      fix_hint: '确认 hearth serve 正在运行，然后刷新页面',
+      message: e instanceof Error ? e.message : t('api.err.network'),
+      fix_hint: t('api.err.checkServe'),
     })
   }
   const text = await res.text()

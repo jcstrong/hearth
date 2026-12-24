@@ -15,6 +15,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/barkscan"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/outlet"
 	"github.com/jcstrong/hearth/internal/store"
 )
@@ -243,8 +244,16 @@ func (s *NotifyService) RemoveDevice(ctx context.Context, name string) error {
 	return s.saveDevices(ctx, kept)
 }
 
-// testMessage is the push a Bark test sends.
-var testMessage = outlet.Message{Title: "Hearth 测试通知", Body: "看到这条，说明 Bark 已经接通。", Level: "active", Group: "hearth"}
+// barkTestMessage builds the push a Bark test sends in the resolved locale.
+func (s *NotifyService) barkTestMessage(ctx context.Context) outlet.Message {
+	loc := resolveLocale(ctx, s.d.Store.Reads())
+	return outlet.Message{
+		Title: i18n.T(loc, "notify.bark.testTitle"),
+		Body:  i18n.T(loc, "notify.bark.testBody"),
+		Level: "active",
+		Group: "hearth",
+	}
+}
 
 // TestDevices sends a test push to every device, bypassing quiet hours, and
 // does not record it in the history.
@@ -257,7 +266,7 @@ func (s *NotifyService) TestDevices(ctx context.Context) ([]DeliveryResult, erro
 		return nil, herr.New("no_outlet_configured", "no Bark device is configured, so there is nowhere to deliver",
 			"add one: echo -n <key> | hearth bark add --name iphone --key-stdin   (key = the part after api.day.app/ in the Bark app)")
 	}
-	return s.deliver(ctx, devs, testMessage), nil
+	return s.deliver(ctx, devs, s.barkTestMessage(ctx)), nil
 }
 
 // TestDevice sends a test push to one Bark device, the way TestDevices sends
@@ -271,7 +280,7 @@ func (s *NotifyService) TestDevice(ctx context.Context, name string) (DeliveryRe
 	if i < 0 {
 		return DeliveryResult{}, herr.New("not_found", "no Bark device named "+name, "run `hearth bark list`")
 	}
-	return s.sendBark(ctx, devs[i], testMessage), nil
+	return s.sendBark(ctx, devs[i], s.barkTestMessage(ctx)), nil
 }
 
 // outlets are the places a notification goes to: the Bark devices and the
@@ -444,8 +453,9 @@ func (s *NotifyService) SendTest(ctx context.Context, appID string) (*NotifyResu
 	if err != nil {
 		return nil, herr.Wrap(err, "store_error", "failed to read app", "")
 	}
+	loc := resolveLocale(ctx, s.d.Store.Reads())
 	return s.send(ctx, app, NotifyRequest{
-		Title: "测试通知", Body: "来自 Hearth 的测试通知 · " + app.Name,
+		Title: i18n.T(loc, "notify.app.testTitle"), Body: i18n.T(loc, "notify.app.testBody", app.Name),
 		Level: "active", Ingress: "test",
 	}, true)
 }
@@ -580,10 +590,11 @@ func (s *NotifyService) send(ctx context.Context, app App, req NotifyRequest, by
 		if err != nil {
 			return nil, herr.Wrap(err, "store_error", "the notification could not be recorded", "check that the data directory is writable")
 		}
+		loc := resolveLocale(ctx, s.d.Store.Reads())
 		return &NotifyResult{
 			ID: id, AppID: app.ID, RequestedLevel: requested, Level: level, DNDApplied: dnd,
 			URL: storedURL, Deliveries: []DeliveryResult{}, NoOutlet: true,
-			Warning: "通知已记入 Hearth 通知中心，但尚未配置 Web Push 或 Bark 推送设备",
+			Warning: i18n.T(loc, "notify.noOutletWarning"),
 		}, nil
 	}
 
@@ -693,8 +704,9 @@ func (s *NotifyService) RunDigest(ctx context.Context) (sent bool, err error) {
 		}
 		parts = append(parts, fmt.Sprintf("%s ×%d", name, p.Count))
 	}
-	title := fmt.Sprintf("静默期间有 %d 条通知", total)
-	body := strings.Join(parts, "、")
+	loc := resolveLocale(ctx, s.d.Store.Reads())
+	title := i18n.T(loc, "notify.digest.title", total)
+	body := strings.Join(parts, i18n.T(loc, "notify.digest.sep"))
 	n := store.Notification{
 		Title: title, Body: body, RequestedLevel: "active", Level: "active", Ingress: "digest", CreatedAt: now.Unix(),
 	}

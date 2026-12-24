@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import type { DndState } from '../lib/types'
 import { toastError } from '../panels/revert'
@@ -86,7 +87,7 @@ export function DndSection({ now }: { now: number }) {
         const res = await api.setDnd(next)
         saved.current = res
         if (mine === saves.current) setDnd(res)
-        showToast('已保存')
+        showToast(t('common.saved'))
       } catch (e) {
         // What is on screen is what the server holds: the change that did not land is taken back.
         if (mine === saves.current) {
@@ -148,25 +149,28 @@ export function DndSection({ now }: { now: number }) {
     setDnd(withWindows(dnd, dnd.enabled, [...windows, { start: '', end: '' }]))
   }
 
+  useLocale()
   if (!dnd) return null
   const windows = toWindows(dnd)
   const multi = dndShape(dnd) === 'multi'
   const current = windowAt(dnd, minuteOf(new Date(now)))
   const silenced = dndSilencedCount(dnd)
   const timeLabel = (i: number, field: Field): string =>
-    multi ? `第 ${i + 1} 个时段的${field === 'start' ? '开始' : '结束'}时间` : `免打扰${field === 'start' ? '开始' : '结束'}时间`
+    multi
+      ? t('dnd.multiLabel', { index: i + 1, field: field === 'start' ? t('dnd.start') : t('dnd.end') })
+      : t('dnd.singleLabel', { field: field === 'start' ? t('dnd.start') : t('dnd.end') })
   // Whether the windows stand on screen: while switched off they do not, as long as nothing keeps the switch from being turned on.
   const windowsShown = dnd.enabled || problem !== null
 
   return (
     <section className="st-sec">
-      <SectionHead title="免打扰" meta={current ? '进行中' : undefined} />
+      <SectionHead title={t('dnd.title')} meta={current ? t('dnd.active') : undefined} />
       <div className="st-card">
         <Lead
           icon={<MoonIcon />}
-          title="免打扰"
-          pill={silenced > 0 ? <span className="st-pill">{`已静音 ${silenced} 条`}</span> : undefined}
-          desc="时段内收到的通知不提醒，结束后汇总推送一条"
+          title={t('dnd.title')}
+          pill={silenced > 0 ? <span className="st-pill">{t('dnd.silencedPill', { count: silenced })}</span> : undefined}
+          desc={t('dnd.desc')}
           end
           right={
             <LeadRight>
@@ -179,10 +183,10 @@ export function DndSection({ now }: { now: number }) {
                   disabled={!windowsShown || windows.length >= DND_MAX_WINDOWS}
                   onClick={addWindow}
                 >
-                  添加时段
+                  {t('dnd.addWindow')}
                 </button>
               )}
-              <Toggle on={dnd.enabled} label="免打扰" onToggle={toggle} />
+              <Toggle on={dnd.enabled} label={t('dnd.title')} onToggle={toggle} />
             </LeadRight>
           }
         />
@@ -192,7 +196,7 @@ export function DndSection({ now }: { now: number }) {
             <div className={multi ? 'st-times nv-times' : 'st-times'}>
               {windows.map((w, i) => (
                 <div className="st-win" key={i}>
-                  <span>从</span>
+                  <span>{t('dnd.from')}</span>
                   <input
                     ref={(el) => {
                       startInputs.current[i] = el
@@ -205,7 +209,7 @@ export function DndSection({ now }: { now: number }) {
                     onBlur={() => leaveField(i)}
                     onKeyDown={(e) => pressEnter(e, i, 'start')}
                   />
-                  <span>到</span>
+                  <span>{t('dnd.to')}</span>
                   <input
                     type="time"
                     className="st-inp tin"
@@ -219,7 +223,7 @@ export function DndSection({ now }: { now: number }) {
                     <button
                       type="button"
                       className="st-ibtn"
-                      aria-label={`删除第 ${i + 1} 个时段`}
+                      aria-label={t('dnd.removeWindow', { index: i + 1 })}
                       disabled={windows.length <= 1}
                       onClick={() => removeWindow(i)}
                     >
@@ -237,13 +241,13 @@ export function DndSection({ now }: { now: number }) {
             {current && (
               <div className="st-now">
                 <MoonIcon />
-                <span>现在处于免打扰 · {current.end} 结束</span>
+                <span>{t('dnd.nowActive', { end: current.end })}</span>
               </div>
             )}
           </div>
         )}
       </div>
-      <Footnote>对所有推送方式和应用生效。</Footnote>
+      <Footnote>{t('dnd.footnote')}</Footnote>
     </section>
   )
 }

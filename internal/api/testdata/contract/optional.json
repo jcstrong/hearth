@@ -12,10 +12,10 @@
   "bark_devices.json": {"optional": ["[].last_at"], "nullable": []},
   "dnd.json": {"optional": [], "nullable": []},
   "notify_result.json": {"optional": ["app_id","url","deliveries[].error","muted"], "nullable": []},
-  "settings.json": {"optional": [], "nullable": []},
+  "settings.json": {"optional": ["locale"], "nullable": []},
   "diagnostics.json": {"optional": ["checks[].fix_hint","checks[].action","runtime"], "nullable": []},
   "iconlib.json": {"optional": [], "nullable": []},
   "write_result.home_app.json": {"optional": ["change_id","preview_url","warnings","result.preview_url","result.preview_orientation","result.description","result.local_url","result.remote_url","result.alt_urls","result.health","result.unread","result.notify_7d","result.notify_last_at","result.url","result.muted_until","result.icon.src","result.icon.dark","result.icon.mono","result.icon.emoji","result.widgets[].source","result.widgets[].embed","result.widgets[].template","result.widgets[].page","result.container","result.image","result.process","result.icon_slug","result.lan_port"], "nullable": []},
-  "write_result.settings.json": {"optional": ["change_id","warnings"], "nullable": []},
+  "write_result.settings.json": {"optional": ["change_id","warnings","result.locale"], "nullable": []},
   "notify_key.json": {"optional": [], "nullable": []}
 }

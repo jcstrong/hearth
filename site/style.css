@@ -489,6 +489,8 @@ img { max-width: 100%; }
 .nav a { font-size: 14px; color: var(--t2); padding: 0 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 10px; transition: background-color 0.15s ease, color 0.15s ease; }
 .nav a:hover { color: var(--t1); background: var(--card); }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.lang-switch { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--t2); background: var(--card-2); border: 1px solid var(--line); transition: background-color 0.15s ease, color 0.15s ease; }
+.lang-switch:hover { color: var(--t1); background: var(--card); }
 
 /* 亮 / 暗 / 夜间: compact icon pill; each button keeps a 44px vertical hit area via ::after. */
 .mode { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); }
@@ -642,6 +644,8 @@ h1 em { font-style: normal; color: var(--accent); }
 .js .tile.look { position: relative; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), outline-color 0.2s ease, box-shadow 0.2s ease; }
 .js .tile.look::after { content: "空格 · 预览"; position: absolute; top: 19px; right: 10px; z-index: 1; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--menu); border: 1px solid var(--line-2); color: var(--t2); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; opacity: 0; transition: opacity 0.15s ease; pointer-events: none; }
 .js .tile.w-s.look::after { content: "空格"; top: 13px; right: 10px; padding: 0 7px; }
+html[lang="en"] .js .tile.look::after { content: "Space · Preview"; }
+html[lang="en"] .js .tile.w-s.look::after { content: "Space"; }
 .js .tile.look:focus-visible, .js .hero-screen .tile.is-selected { outline-color: var(--accent); }
 .js .tile.look:focus-visible::after { opacity: 1; }
 @media (hover: hover) {

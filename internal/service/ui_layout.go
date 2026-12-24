@@ -12,6 +12,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/builtin"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -283,18 +284,19 @@ func (s *UIService) editLayout(ctx context.Context, a Actor, id LayoutID, dry bo
 		if err != nil {
 			return err
 		}
+		loc := resolveLocale(ctx, tx.Reads)
 		if info.Phone {
 			fixed := uikit.CopyForDevice(e.items, true)
 			if !uikit.EqualItems(fixed, e.items) {
 				e.items = fixed
-				e.warnings = append(e.warnings, "手机布局不支持 xl，已降为 l")
+				e.warnings = append(e.warnings, i18n.T(loc, "layout.warn.noXlOnPhone"))
 			}
 		}
 		e.hidden = dedupeHidden(e.hidden, e.items)
 		before := layoutSnapshot(cur.Items, cur.Hidden)
 		after := layoutSnapshot(e.items, e.hidden)
 		if e.summary == "" {
-			e.summary = layoutDiffSummary(cur, e.items, e.hidden, appNames(apps))
+			e.summary = layoutDiffSummary(cur, e.items, e.hidden, appNames(apps), loc)
 		}
 		next := cur.Version + 1
 		changeID, noChange, plan, err := s.commit(ctx, tx, a, dry, change{
@@ -314,7 +316,7 @@ func (s *UIService) editLayout(ctx context.Context, a Actor, id LayoutID, dry bo
 		if noChange {
 			note := e.noChangeNote
 			if note == "" {
-				note = noChangeWarning
+				note = i18n.T(loc, "ui.noChange")
 			}
 			e.warnings = append(e.warnings, note)
 		} else {
@@ -480,14 +482,18 @@ func itemNotFound(key string) error {
 }
 
 // sizeWarningText is the enlarged-icon fallback hint one size carries.
-func sizeWarningText(s uikit.Size) string {
-	return fmt.Sprintf("该应用没有 %s 尺寸组件，将显示为放大图标占位", s)
+func sizeWarningText(s uikit.Size, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
+	return i18n.T(l, "layout.warn.iconFallback", string(s))
 }
 
 // sizeWarning reports the enlarged-icon fallback hint: it fires
 // only when the app declared no widget covering s, so an app that serves the
 // size stays silent.
-func sizeWarning(apps []App, it uikit.Item, s uikit.Size) []string {
+func sizeWarning(apps []App, it uikit.Item, s uikit.Size, loc ...i18n.Locale) []string {
 	if it.Kind != uikit.KindApp || s == uikit.SizeIcon {
 		return nil
 	}
@@ -501,7 +507,7 @@ func sizeWarning(apps []App, it uikit.Item, s uikit.Size) []string {
 			}
 		}
 	}
-	return []string{sizeWarningText(s)}
+	return []string{sizeWarningText(s, loc...)}
 }
 
 func findItem(items []uikit.Item, key string) int {
@@ -579,15 +585,16 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 			}
 			out := uikit.PlaceFree(merged, g, pos, op.At[0], op.At[1], info.Phone)
 			hidden = slices.DeleteFunc(hidden, func(h string) bool { return h == op.AppID })
-			summary := "移动 " + nameOf(names, op.AppID)
+			loc := resolveLocale(ctx, r)
+			summary := i18n.T(loc, "layout.op.move", nameOf(names, op.AppID))
 			if op.NewInstance {
-				summary = "添加 " + nameOf(names, op.AppID) + "（新实例）"
+				summary = i18n.T(loc, "layout.op.addNew", nameOf(names, op.AppID))
 			} else if wasHidden {
-				summary = "放回 " + nameOf(names, op.AppID)
+				summary = i18n.T(loc, "layout.op.putBack", nameOf(names, op.AppID))
 			}
 			var warns []string
 			if op.Size != "" {
-				warns = sizeWarning(apps, item, item.Size)
+				warns = sizeWarning(apps, item, item.Size, loc)
 			}
 			return layoutEdit{items: out, hidden: hidden, summary: summary, warnings: warns}, nil
 		}
@@ -619,22 +626,23 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		}
 		out := uikit.Move(append(slices.Clone(rest), item), key, idx)
 		hidden = slices.DeleteFunc(hidden, func(h string) bool { return h == op.AppID })
+		loc := resolveLocale(ctx, r)
 		var summary string
 		switch {
 		case op.NewInstance:
-			summary = "再放置一个 " + nameOf(names, op.AppID)
+			summary = i18n.T(loc, "layout.op.addAnother", nameOf(names, op.AppID))
 		case pos >= 0 && item.Size != prevSize:
-			summary = fmt.Sprintf("把 %s 改为 %s", nameOf(names, op.AppID), item.Size)
+			summary = i18n.T(loc, "layout.op.resize", nameOf(names, op.AppID), string(item.Size))
 		case pos >= 0:
-			summary = "移动 " + nameOf(names, op.AppID)
+			summary = i18n.T(loc, "layout.op.move", nameOf(names, op.AppID))
 		case wasHidden:
-			summary = "恢复 " + nameOf(names, op.AppID)
+			summary = i18n.T(loc, "layout.op.restore", nameOf(names, op.AppID))
 		default:
-			summary = "放置 " + nameOf(names, op.AppID)
+			summary = i18n.T(loc, "layout.op.place", nameOf(names, op.AppID))
 		}
 		var warns []string
 		if op.Size != "" {
-			warns = sizeWarning(apps, item, item.Size)
+			warns = sizeWarning(apps, item, item.Size, loc)
 		}
 		return layoutEdit{items: out, hidden: hidden, summary: summary, warnings: warns}, nil
 
@@ -658,12 +666,13 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		if it.Kind == uikit.KindSpacer && op.Size != uikit.SizeIcon && op.Size != uikit.SizeS {
 			return layoutEdit{}, herr.New("invalid_size", "a spacer can only be icon or s", "use size icon or s for spacers")
 		}
-		summary := "调整留白块大小"
+		loc := resolveLocale(ctx, r)
+		summary := i18n.T(loc, "layout.op.resizeSpacer")
 		if it.Kind == uikit.KindApp {
-			summary = fmt.Sprintf("把 %s 改为 %s", nameOf(names, it.AppID), op.Size)
+			summary = i18n.T(loc, "layout.op.resize", nameOf(names, it.AppID), string(op.Size))
 		}
 		g := opGrid(id, info, cur, op.BandRows)
-		return layoutEdit{items: uikit.ResizeSafe(items, key, op.Size, g, info.Phone), hidden: hidden, summary: summary, warnings: sizeWarning(apps, it, op.Size)}, nil
+		return layoutEdit{items: uikit.ResizeSafe(items, key, op.Size, g, info.Phone), hidden: hidden, summary: summary, warnings: sizeWarning(apps, it, op.Size, loc)}, nil
 
 	case "remove":
 		key := op.Key
@@ -675,16 +684,17 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		}
 		key = resolveRef(items, key) // a bare app_id removes its first instance
 		pos := findItem(items, key)
+		loc := resolveLocale(ctx, r)
 		if pos < 0 {
 			if appID := strings.TrimPrefix(key, "app:"); strings.HasPrefix(key, "app:") && slices.Contains(hidden, appID) {
-				return layoutEdit{items: items, hidden: hidden, summary: "移除 " + nameOf(names, appID)}, nil // already hidden: no change
+				return layoutEdit{items: items, hidden: hidden, summary: i18n.T(loc, "layout.op.remove", nameOf(names, appID))}, nil // already hidden: no change
 			}
 			return layoutEdit{}, itemNotFound(key)
 		}
 		it := items[pos]
 		g := opGrid(id, info, cur, op.BandRows)
 		if it.Kind == uikit.KindSpacer {
-			return layoutEdit{items: uikit.RemoveCompact(items, key, g, info.Phone), hidden: hidden, summary: "移除留白块"}, nil
+			return layoutEdit{items: uikit.RemoveCompact(items, key, g, info.Phone), hidden: hidden, summary: i18n.T(loc, "layout.op.removeSpacer")}, nil
 		}
 		out := uikit.RemoveCompact(items, key, g, info.Phone)
 		// The app only goes into hidden when its last block in this
@@ -692,7 +702,7 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		if !slices.ContainsFunc(out, func(x uikit.Item) bool { return x.Kind == uikit.KindApp && x.AppID == it.AppID }) {
 			hidden = append(hidden, it.AppID)
 		}
-		return layoutEdit{items: out, hidden: hidden, summary: "移除 " + nameOf(names, it.AppID)}, nil
+		return layoutEdit{items: out, hidden: hidden, summary: i18n.T(loc, "layout.op.remove", nameOf(names, it.AppID))}, nil
 
 	case "restore":
 		if op.AppID == "" {
@@ -709,7 +719,8 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 			index = *op.Index
 		}
 		hidden = slices.DeleteFunc(hidden, func(h string) bool { return h == op.AppID })
-		return layoutEdit{items: uikit.Restore(items, op.AppID, index), hidden: hidden, summary: "恢复 " + nameOf(names, op.AppID)}, nil
+		loc := resolveLocale(ctx, r)
+		return layoutEdit{items: uikit.Restore(items, op.AppID, index), hidden: hidden, summary: i18n.T(loc, "layout.op.restore", nameOf(names, op.AppID))}, nil
 
 	case "add_spacer":
 		if op.Size != uikit.SizeIcon && op.Size != uikit.SizeS {
@@ -722,21 +733,23 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 			}
 			index = *op.Index
 		}
-		return layoutEdit{items: uikit.AddSpacer(items, uikit.NewSpacerKey(), op.Size, index), hidden: hidden, summary: "添加留白块"}, nil
+		loc := resolveLocale(ctx, r)
+		return layoutEdit{items: uikit.AddSpacer(items, uikit.NewSpacerKey(), op.Size, index), hidden: hidden, summary: i18n.T(loc, "layout.op.addSpacer")}, nil
 
 	case "arrange":
 		out, err := uikit.Arrange(items, op.Mode, names)
 		if err != nil {
 			return layoutEdit{}, err
 		}
-		summary := "把组件排到前面"
+		loc := resolveLocale(ctx, r)
+		summary := i18n.T(loc, "layout.op.arrangeWidgets")
 		if op.Mode == uikit.ArrangeByName {
-			summary = "按名称排序"
+			summary = i18n.T(loc, "layout.op.arrangeByName")
 		}
 		return layoutEdit{items: out, hidden: hidden, summary: summary}, nil
 
 	case "copy_from":
-		from, err := layoutInfoOf(op.From)
+		_, err := layoutInfoOf(op.From)
 		if err != nil {
 			return layoutEdit{}, err
 		}
@@ -747,13 +760,14 @@ func (s *UIService) applyOp(ctx context.Context, r store.Reads, id LayoutID, cur
 		if err != nil {
 			return layoutEdit{}, err
 		}
+		loc := resolveLocale(ctx, r)
 		copied := uikit.CopyForDevice(src.Items, info.Phone)
 		var warns []string
 		if !uikit.EqualItems(copied, src.Items) {
-			warns = append(warns, "手机布局不支持 xl，已降为 l")
+			warns = append(warns, i18n.T(loc, "layout.warn.noXlOnPhone"))
 		}
-		return layoutEdit{items: copied, hidden: slices.Clone(src.Hidden), summary: "从" + from.Label + "复制布局", warnings: warns,
-			noChangeNote: copyNoChangeWarning}, nil
+		return layoutEdit{items: copied, hidden: slices.Clone(src.Hidden), summary: i18n.T(loc, "layout.op.copyFrom", i18n.T(loc, "layout.label."+string(op.From))), warnings: warns,
+			noChangeNote: i18n.T(loc, "layout.warn.copyNoChange")}, nil
 	}
 	return layoutEdit{}, herr.New("invalid_layout_op", fmt.Sprintf("unknown op %q", op.Op),
 		"use place, resize, remove, restore, add_spacer, arrange or copy_from")

@@ -21,6 +21,7 @@ import (
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/service"
 	"github.com/jcstrong/hearth/internal/version"
 )
@@ -370,7 +371,9 @@ Hearth has no login: keep it to the LAN or to Tailscale.`,
 				return err
 			}
 			in.DryRun = dryRun
-			rep, err := service.Install(cmd.Context(), sysd, in)
+			ctx := cliCtx(cmd)
+			loc := cliLocale(cmd)
+			rep, err := service.Install(ctx, sysd, in)
 			if err != nil {
 				return err
 			}
@@ -380,7 +383,7 @@ Hearth has no login: keep it to the LAN or to Tailscale.`,
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), rep)
 			}
-			return printServiceInstall(cmd.OutOrStdout(), rep, dryRun)
+			return printServiceInstallLoc(cmd.OutOrStdout(), rep, dryRun, loc)
 		},
 	}
 	cmd.Flags().StringVar(&listen, "listen", "",
@@ -430,14 +433,14 @@ that removes it is printed, and is not run.`,
 			if err != nil {
 				return herr.Wrap(err, "invalid_argument", "cannot resolve --data-dir "+cfg.DataDir, "pass an absolute path")
 			}
-			rep, err := service.Uninstall(cmd.Context(), sysd, dataDir)
+			rep, err := service.Uninstall(cliCtx(cmd), sysd, dataDir)
 			if err != nil {
 				return err
 			}
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), rep)
 			}
-			return printServiceUninstall(cmd.OutOrStdout(), rep)
+			return printServiceUninstallLoc(cmd.OutOrStdout(), rep, cliLocale(cmd))
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
@@ -459,7 +462,8 @@ func newServiceStatusCmd(cfg *config.Config, sysd service.Sysd, env sysdEnv) *co
 			if err != nil {
 				return herr.Wrap(err, "invalid_argument", "cannot resolve --data-dir "+cfg.DataDir, "pass an absolute path")
 			}
-			st, err := service.Status(cmd.Context(), sysd, service.StatusInput{
+			ctx := cliCtx(cmd)
+			st, err := service.Status(ctx, sysd, service.StatusInput{
 				Exe: exe, DataDir: dataDir, Self: service.ServerVersion{Version: version.Version, Commit: version.Commit},
 				LANIPv4: env.lanIPv4, Hostname: env.hostname,
 			})
@@ -469,7 +473,7 @@ func newServiceStatusCmd(cfg *config.Config, sysd service.Sysd, env sysdEnv) *co
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), st)
 			}
-			return printServiceStatus(cmd.OutOrStdout(), st)
+			return printServiceStatusLoc(cmd.OutOrStdout(), st, cliLocale(cmd))
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
@@ -480,53 +484,73 @@ func newServiceStatusCmd(cfg *config.Config, sysd service.Sysd, env sysdEnv) *co
 
 // addressList is how to reach Hearth: the LAN address first, this machine's
 // own last, each with what it is for.
-func addressList(a service.Addresses) string {
+func addressList(a service.Addresses, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	var parts []string
 	if a.LanReachable {
 		for i, u := range a.LanAddresses {
-			what := "局域网"
+			what := i18n.T(l, "cli.service.lan")
 			if i == 1 {
-				what = "主机名"
+				what = i18n.T(l, "cli.service.hostname")
 			}
-			parts = append(parts, u+"（"+what+"）")
+			if l == i18n.LocaleEN {
+				parts = append(parts, u+" ("+what+")")
+			} else {
+				parts = append(parts, u+"（"+what+"）")
+			}
 		}
 	}
 	own := "http://" + a.Host + "/"
 	if a.LanReachable {
-		parts = append(parts, own+"（本机）")
+		if l == i18n.LocaleEN {
+			parts = append(parts, own+" ("+i18n.T(l, "cli.service.local")+")")
+		} else {
+			parts = append(parts, own+"（"+i18n.T(l, "cli.service.local")+"）")
+		}
 	} else {
-		parts = append(parts, own+"（仅本机：监听的是回环地址，局域网访问不到）")
+		if l == i18n.LocaleEN {
+			parts = append(parts, own+" ("+i18n.T(l, "cli.service.loopbackOnly")+")")
+		} else {
+			parts = append(parts, own+"（"+i18n.T(l, "cli.service.loopbackOnly")+"）")
+		}
 	}
 	return strings.Join(parts, "  ")
 }
 
 // installTitle is the first line of an install's report: what was done, or
 // what a dry run would do.
-func installTitle(k service.InstallKind, dryRun bool) string {
+func installTitle(k service.InstallKind, dryRun bool, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	if dryRun {
 		switch k {
 		case service.InstallFirst:
-			return "首装：将写入单元，设为开机启动并启动"
+			return i18n.T(l, "cli.service.dryFirst")
 		case service.InstallChanged:
-			return "升级：单元内容有变，将改写单元并重启"
+			return i18n.T(l, "cli.service.dryChanged")
 		case service.InstallRestart:
-			return "重启：单元内容没有变，但运行的不是当前二进制，将重启"
+			return i18n.T(l, "cli.service.dryRestart")
 		case service.InstallStart:
-			return "启动：单元内容没有变，但服务没有在运行，将启动"
+			return i18n.T(l, "cli.service.dryStart")
 		}
-		return "已经是最新的：单元内容没有变，运行的就是当前二进制，不需要重启"
+		return i18n.T(l, "cli.service.dryUpToDate")
 	}
 	switch k {
 	case service.InstallFirst:
-		return "首装完成：已写入单元，设为开机启动并启动"
+		return i18n.T(l, "cli.service.first")
 	case service.InstallChanged:
-		return "升级完成：单元内容有变，已改写单元并重启"
+		return i18n.T(l, "cli.service.changed")
 	case service.InstallRestart:
-		return "已重启：单元内容没有变，但原先运行的不是当前二进制"
+		return i18n.T(l, "cli.service.restart")
 	case service.InstallStart:
-		return "已启动：单元内容没有变，但服务原先没有在运行"
+		return i18n.T(l, "cli.service.start")
 	}
-	return "已经是最新的：单元内容没有变，运行的就是当前二进制，没有重启"
+	return i18n.T(l, "cli.service.upToDate")
 }
 
 // printFields prints "label:  value" lines whose values start in one column.
@@ -565,21 +589,26 @@ func columns(s string) int {
 }
 
 func printServiceInstall(w io.Writer, rep service.InstallReport, dryRun bool) error {
+	return printServiceInstallLoc(w, rep, dryRun, i18n.DefaultLocale)
+}
+
+func printServiceInstallLoc(w io.Writer, rep service.InstallReport, dryRun bool, loc i18n.Locale) error {
 	p := rep.Plan
 	lingerOff := rep.Linger == nil || !*rep.Linger
+	notePrefix := i18n.T(loc, "cli.service.notePrefix")
 	if dryRun {
 		if _, err := fmt.Fprintln(w, "dry run: nothing was changed"); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "%s\n单元文件：%s\n\n%s\n", installTitle(p.Kind, true), p.UnitPath, p.Unit); err != nil {
+		if _, err := fmt.Fprintf(w, "%s\n%s\n\n%s\n", installTitle(p.Kind, true, loc), i18n.T(loc, "cli.service.unitFile", p.UnitPath), p.Unit); err != nil {
 			return err
 		}
 		if len(p.Steps) == 0 {
-			if _, err := fmt.Fprintln(w, "将执行：无"); err != nil {
+			if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.stepsNone")); err != nil {
 				return err
 			}
 		} else {
-			if _, err := fmt.Fprintln(w, "将执行："); err != nil {
+			if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.stepsHeader")); err != nil {
 				return err
 			}
 			for _, step := range p.Steps {
@@ -587,80 +616,88 @@ func printServiceInstall(w io.Writer, rep service.InstallReport, dryRun bool) er
 					return err
 				}
 			}
-			if _, err := fmt.Fprintf(w, "之后等 http://%s/healthz 应答，并核对 /api/version（本机二进制 %s）。\n", rep.Addresses.Host, rep.Self); err != nil {
+			if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.waitReady", rep.Addresses.Host, rep.Self)); err != nil {
 				return err
 			}
 		}
-		if _, err := fmt.Fprintf(w, "访问地址：%s\n", addressList(rep.Addresses)); err != nil {
+		if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.accessAddr", addressList(rep.Addresses, loc))); err != nil {
 			return err
 		}
 		if lingerOff {
-			if _, err := fmt.Fprintln(w, "注意："+service.LingerNote(false, rep.LingerErr)); err != nil {
+			if _, err := fmt.Fprintln(w, notePrefix+service.LingerNoteLoc(loc, false, rep.LingerErr)); err != nil {
 				return err
 			}
 		}
-		_, err := fmt.Fprintln(w, "注意："+service.NoLoginWarning)
+		_, err := fmt.Fprintln(w, notePrefix+service.NoLoginWarningLoc(loc))
 		return err
 	}
-	pid := "运行中"
+	pid := i18n.T(loc, "cli.service.running")
 	if rep.State.MainPID > 0 {
 		pid = fmt.Sprintf("PID %d", rep.State.MainPID)
 	}
-	if _, err := fmt.Fprintf(w, "%s（%s，版本 %s）\n", installTitle(p.Kind, false), pid, rep.Running); err != nil {
+	if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.installHead", installTitle(p.Kind, false, loc), pid, rep.Running)); err != nil {
 		return err
 	}
 	if err := printFields(w, []struct{ label, value string }{
-		{"访问地址", addressList(rep.Addresses)},
-		{"数据目录", p.Spec.DataDir},
-		{"看日志", service.JournalCommand + " -f"},
-		{"停止", "systemctl --user stop hearth"},
-		{"重新启动", "systemctl --user restart hearth"},
-		{"卸载", "hearth service uninstall"},
-		{"接入 Agent", "运行 hearth skill，或在网页「设置 › 通用」一键复制接入指令"},
-		{"Agent 文档", service.LocalAgentDocPath(p.Spec.DataDir)},
+		{i18n.T(loc, "cli.service.lbl.access"), addressList(rep.Addresses, loc)},
+		{i18n.T(loc, "cli.service.lbl.dataDir"), p.Spec.DataDir},
+		{i18n.T(loc, "cli.service.lbl.logs"), service.JournalCommand + " -f"},
+		{i18n.T(loc, "cli.service.lbl.stop"), "systemctl --user stop hearth"},
+		{i18n.T(loc, "cli.service.lbl.restart"), "systemctl --user restart hearth"},
+		{i18n.T(loc, "cli.service.lbl.uninstall"), "hearth service uninstall"},
+		{i18n.T(loc, "cli.service.lbl.agent"), i18n.T(loc, "cli.service.lbl.agentVal")},
+		{i18n.T(loc, "cli.service.lbl.agentDocs"), service.LocalAgentDocPath(p.Spec.DataDir)},
 	}); err != nil {
 		return err
 	}
 	for _, warn := range rep.Warnings {
-		if _, err := fmt.Fprintln(w, "注意："+warn); err != nil {
+		if _, err := fmt.Fprintln(w, notePrefix+warn); err != nil {
 			return err
 		}
 	}
 	if rep.LingerTurnedOn {
-		if _, err := fmt.Fprintln(w, "linger 这次安装已开启：没有登录时服务照常运行，开机也会启动。"); err != nil {
+		if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.lingerTurnedOn")); err != nil {
 			return err
 		}
 	}
 	if lingerOff {
-		if _, err := fmt.Fprintln(w, "注意："+service.LingerNote(false, rep.LingerErr)); err != nil {
+		if _, err := fmt.Fprintln(w, notePrefix+service.LingerNoteLoc(loc, false, rep.LingerErr)); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintln(w, "注意："+service.NoLoginWarning)
+	_, err := fmt.Fprintln(w, notePrefix+service.NoLoginWarningLoc(loc))
 	return err
 }
 
 func printServiceUninstall(w io.Writer, rep service.UninstallReport) error {
+	return printServiceUninstallLoc(w, rep, i18n.DefaultLocale)
+}
+
+func printServiceUninstallLoc(w io.Writer, rep service.UninstallReport, loc i18n.Locale) error {
 	if len(rep.Steps) == 0 {
-		_, err := fmt.Fprintln(w, "hearth.service 没有安装，没有改动。")
+		_, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.uninstallNone"))
 		return err
 	}
 	if rep.Installed {
-		if _, err := fmt.Fprintln(w, "已卸载 hearth.service：服务已停止，单元文件已删除。"); err != nil {
+		if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.uninstallDone")); err != nil {
 			return err
 		}
 	} else {
-		if _, err := fmt.Fprintln(w, "单元文件已经不在；已停止 hearth.service 并从 systemd 里清理。"); err != nil {
+		if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.uninstallOrphan")); err != nil {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintf(w, "数据目录保留：%s\n要连数据一起删除：rm -rf %s\n", rep.DataDir, rep.DataDir); err != nil {
+	if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.uninstallDataKeep", rep.DataDir, rep.DataDir)); err != nil {
 		return err
 	}
 	return nil
 }
 
 func printServiceStatus(w io.Writer, st service.ServiceStatus) error {
+	return printServiceStatusLoc(w, st, i18n.DefaultLocale)
+}
+
+func printServiceStatusLoc(w io.Writer, st service.ServiceStatus, loc i18n.Locale) error {
 	if !st.Installed {
 		for _, n := range st.Notes {
 			if _, err := fmt.Fprintln(w, n); err != nil {
@@ -669,28 +706,28 @@ func printServiceStatus(w io.Writer, st service.ServiceStatus) error {
 		}
 		return nil
 	}
-	if _, err := fmt.Fprintf(w, "hearth.service：%s\n", unitSummary(st.State)); err != nil {
+	if _, err := fmt.Fprintln(w, i18n.T(loc, "cli.service.statusHead", unitSummary(st.State, loc))); err != nil {
 		return err
 	}
-	version := "没有在运行；本机二进制 " + st.Binary.String()
+	version := i18n.T(loc, "cli.service.verStopped", st.Binary.String())
 	if st.Running != nil {
-		version = "运行中 " + st.Running.String() + "；本机二进制 " + st.Binary.String()
+		version = i18n.T(loc, "cli.service.verRunning", st.Running.String(), st.Binary.String())
 	}
-	linger := "查不到"
+	linger := i18n.T(loc, "cli.service.lingerUnknown")
 	switch {
 	case st.Linger == nil:
 	case *st.Linger:
-		linger = "已开启"
+		linger = i18n.T(loc, "cli.service.lingerOn")
 	default:
-		linger = "未开启"
+		linger = i18n.T(loc, "cli.service.lingerOff")
 	}
 	if err := printFields(w, []struct{ label, value string }{
-		{"单元文件", st.UnitPath},
-		{"版本", version},
-		{"监听", st.Spec.Listen},
-		{"访问地址", addressList(*st.Addresses)},
-		{"数据目录", st.DataDir},
-		{"/healthz", healthWord(st.Health)},
+		{i18n.T(loc, "cli.service.lbl.unit"), st.UnitPath},
+		{i18n.T(loc, "cli.service.lbl.version"), version},
+		{i18n.T(loc, "cli.service.lbl.listen"), st.Spec.Listen},
+		{i18n.T(loc, "cli.service.lbl.access"), addressList(*st.Addresses, loc)},
+		{i18n.T(loc, "cli.service.lbl.dataDir"), st.DataDir},
+		{"/healthz", healthWord(st.Health, loc)},
 		{"linger", linger},
 	}); err != nil {
 		return err
@@ -705,35 +742,47 @@ func printServiceStatus(w io.Writer, st service.ServiceStatus) error {
 
 // unitSummary is the unit's state in a line, from what matters to the user:
 // installed, running, started with the user manager.
-func unitSummary(u service.UnitState) string {
+func unitSummary(u service.UnitState, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	switch {
 	case !u.Loaded:
-		return "已安装，但 systemd 还没有读到单元文件"
+		return i18n.T(l, "cli.service.unitNotLoaded")
 	case u.Running():
-		s := "已安装，运行中"
+		s := i18n.T(l, "cli.service.unitRunning")
 		if u.MainPID > 0 {
-			s += fmt.Sprintf("（PID %d）", u.MainPID)
+			s += i18n.T(l, "cli.service.unitPID", u.MainPID)
 		}
-		return s + bootWord(u)
+		return s + bootWord(u, l)
 	case u.Failed():
-		return "已安装，但启动失败" + bootWord(u)
+		return i18n.T(l, "cli.service.unitFailed") + bootWord(u, l)
 	}
-	return "已安装，但没有在运行" + bootWord(u)
+	return i18n.T(l, "cli.service.unitStopped") + bootWord(u, l)
 }
 
-func bootWord(u service.UnitState) string {
+func bootWord(u service.UnitState, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	if u.Enabled {
-		return "，开机启动已启用"
+		return i18n.T(l, "cli.service.bootOn")
 	}
-	return "，开机启动未启用"
+	return i18n.T(l, "cli.service.bootOff")
 }
 
-func healthWord(h string) string {
+func healthWord(h string, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	switch h {
 	case "ok":
-		return "正常"
+		return i18n.T(l, "cli.service.healthOk")
 	case "unreachable":
-		return "连不上"
+		return i18n.T(l, "cli.service.healthUnreachable")
 	}
 	return strings.ToUpper(h)
 }

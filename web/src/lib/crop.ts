@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
 import type {
@@ -176,10 +177,18 @@ export function scaleLevel(k: number): ScaleLevel {
 }
 
 const SCALE_TEXT: Record<ScaleLevel, string> = {
-  tiny: '内容过小',
-  small: '偏小',
-  fine: '清晰可读',
-  large: '放大过多会发虚',
+  get tiny() {
+    return t('crop.scale.tiny')
+  },
+  get small() {
+    return t('crop.scale.small')
+  },
+  get fine() {
+    return t('crop.scale.fine')
+  },
+  get large() {
+    return t('crop.scale.large')
+  },
 }
 
 export const scaleText = (level: ScaleLevel): string => SCALE_TEXT[level]
@@ -607,10 +616,10 @@ export function sizeText(width: number, height: number): string {
 
 /** How long ago a frame last loaded on this device. */
 export function agoText(at: number | undefined, now: number): string {
-  if (at === undefined) return '还没加载过'
+  if (at === undefined) return t('crop.ago.never')
   const past = now - at
-  if (past < 60_000) return '刚刚'
-  if (past < 3_600_000) return `${Math.floor(past / 60_000)} 分钟前`
-  if (past < 86_400_000) return `${Math.floor(past / 3_600_000)} 小时前`
-  return `${Math.floor(past / 86_400_000)} 天前`
+  if (past < 60_000) return t('crop.ago.justNow')
+  if (past < 3_600_000) return t('crop.ago.minutes', { count: Math.floor(past / 60_000) })
+  if (past < 86_400_000) return t('crop.ago.hours', { count: Math.floor(past / 3_600_000) })
+  return t('crop.ago.days', { count: Math.floor(past / 86_400_000) })
 }

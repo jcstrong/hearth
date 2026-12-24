@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { t, useLocale } from '../i18n'
 import { CloseIcon } from '../home/icons'
 import { setUI, useStore } from '../state/store'
 import { AppearancePanel } from './AppearancePanel'
@@ -32,8 +33,9 @@ export function PanelHost() {
 }
 
 function Drawer({ page }: { page: 'appearance' | 'snapshots' }) {
+  useLocale()
   const ref = useRef<HTMLElement>(null)
-  const title = page === 'appearance' ? '外观' : '布局快照'
+  const title = page === 'appearance' ? t('panel.appearance') : t('panel.snapshots')
 
   // Focus goes into the drawer when it opens and back to where it came from when it closes.
   useEffect(() => {
@@ -51,7 +53,7 @@ function Drawer({ page }: { page: 'appearance' | 'snapshots' }) {
     <aside ref={ref} className="drawer" role="dialog" aria-label={title}>
       <header className="dr-head">
         <h2 className="dr-title">{title}</h2>
-        <button type="button" className="dr-close" aria-label="关闭" onClick={() => setUI({ panel: null })}>
+        <button type="button" className="dr-close" aria-label={t('common.close')} onClick={() => setUI({ panel: null })}>
           <CloseIcon />
         </button>
       </header>

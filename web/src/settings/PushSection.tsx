@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useReducer, useState, type FormEvent, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import type { DeliveryResult, PushInfo, PushSubscriptionInfo } from '../lib/types'
 import { toastError } from '../panels/revert'
@@ -81,7 +82,7 @@ const MoreIcon = (): ReactNode => (
 )
 
 function Toggle({ on, disabled, onToggle }: { on: boolean; disabled: boolean; onToggle: () => void }) {
-  return <button type="button" className="wp-tgl" role="switch" aria-checked={on} aria-label="此设备接收推送" disabled={disabled} onClick={onToggle} />
+  return <button type="button" className="wp-tgl" role="switch" aria-checked={on} aria-label={t('pushSec.toggleAria')} disabled={disabled} onClick={onToggle} />
 }
 
 /** What became of a test push: the first failure, or that it went out. */
@@ -90,9 +91,9 @@ function reportTest(results: DeliveryResult[], sent: string): boolean {
   if (failed) {
     const raw = failed.error ?? ''
     const formatted = formatPushError(raw)
-    showToast(`发送失败：${formatted}`, {
+    showToast(t('pushSec.sendFailed', { msg: formatted }), {
       copyable: true,
-      copyText: raw && raw !== formatted ? `发送失败：${formatted}\n原始错误：${raw}` : undefined,
+      copyText: raw && raw !== formatted ? t('pushSec.sendFailedRaw', { msg: formatted, raw }) : undefined,
     })
   } else {
     showToast(sent)
@@ -107,6 +108,7 @@ function reportTest(results: DeliveryResult[], sent: string): boolean {
  * the way); what keeps this browser from subscribing is said in the card.
  */
 export function PushSection() {
+  useLocale()
   const client = pushClient()
   const [info, setInfo] = useState<PushInfo | null>(null)
   // The subscription this browser holds; the list never says, so it is asked for.
@@ -170,7 +172,7 @@ export function PushSection() {
         setHeld(null)
         setTested(false)
         setInfo(next)
-        showToast('已关闭此设备的推送')
+        showToast(t('pushSec.disabled'))
       } catch (e) {
         toastError(e)
       } finally {
@@ -181,10 +183,10 @@ export function PushSection() {
     if (blocker) {
       // It cannot be turned on from here: say why, and unfold the guide when there is one.
       if (folded) setHelp(true)
-      showToast(folded ? folded.why : '按卡片里的说明处理后才能开启')
+      showToast(folded ? folded.why : t('pushSec.followGuide'))
       return
     }
-    if (client.env().permission === 'default') showToast('浏览器会弹窗询问是否允许通知，允许后即订阅')
+    if (client.env().permission === 'default') showToast(t('pushSec.promptHint'))
     setBusy(true)
     try {
       // The key is fetched again here: a page that was left open while the
@@ -211,7 +213,7 @@ export function PushSection() {
       rememberOwnId(ownSubscription(next.subscriptions, { id: null, endpoint: sub.endpoint })?.id ?? null)
       setHeld(sub)
       setInfo(next)
-      showToast('已开启此设备的推送')
+      showToast(t('pushSec.enabled'))
     } catch (e) {
       toastError(e)
     } finally {
@@ -223,7 +225,7 @@ export function PushSection() {
     if (!own) return
     setBusy(true)
     try {
-      const sent = reportTest(await api.testPush(own.id), '已向此设备发送测试通知')
+      const sent = reportTest(await api.testPush(own.id), t('pushSec.selfTested'))
       setInfo(await api.pushInfo())
       if (sent) setTested(true)
     } catch (e) {
@@ -236,7 +238,7 @@ export function PushSection() {
   const testDevice = async (s: PushSubscriptionInfo): Promise<void> => {
     setBusy(true)
     try {
-      reportTest(await api.testPush(s.id), `已向 ${s.name} 发送测试通知`)
+      reportTest(await api.testPush(s.id), t('pushSec.deviceTested', { name: s.name }))
       setInfo(await api.pushInfo())
     } catch (e) {
       toastError(e)
@@ -251,7 +253,7 @@ export function PushSection() {
       await api.removePush(s.id)
       setOpenId(null)
       setInfo(await api.pushInfo())
-      showToast(`已取消 ${s.name} 的推送`)
+      showToast(t('pushSec.unsubscribed', { name: s.name }))
     } catch (e) {
       toastError(e)
     } finally {
@@ -285,14 +287,14 @@ export function PushSection() {
           <div className="wp-tx">
             <div className="wp-tt">
               <span className="wp-nm">Web Push</span>
-              <span className="wp-pill">默认</span>
+              <span className="wp-pill">{t('pushSec.defaultBadge')}</span>
             </div>
-            <div className="wp-ds">用浏览器或「添加到主屏幕」后的 PWA 接收，不用装其他 App</div>
+            <div className="wp-ds">{t('pushSec.desc')}</div>
           </div>
           <button
             type="button"
             className="wp-ibtn help"
-            aria-label="Web Push 生效条件"
+            aria-label={t('pushSec.reqsAria')}
             aria-expanded={guide}
             onClick={() => setGuide((v) => !v)}
           >
@@ -303,24 +305,24 @@ export function PushSection() {
           <div className="wp-guide wp-info">
             <div className="wp-g1">
               <HelpIcon />
-              <span>Web Push 生效需要满足以下条件</span>
+              <span>{t('pushSec.reqsTitle')}</span>
             </div>
             <ul>
               <li>
-                <b>安全地址</b>
-                <span>通过 https://（如 Tailscale HTTPS）或本机 127.0.0.1 / localhost 访问；纯局域网 HTTP 不会启用。</span>
+                <b>{t('pushSec.reqSecureTitle')}</b>
+                <span>{t('pushSec.reqSecureDesc')}</span>
               </li>
               <li>
-                <b>设备与权限</b>
-                <span>iPhone / iPad 需先在 Safari「添加到主屏幕」并从主屏打开，macOS Safari 需「添加到程序坞」；浏览器与系统设置均需允许通知。</span>
+                <b>{t('pushSec.reqDeviceTitle')}</b>
+                <span>{t('pushSec.reqDeviceDesc')}</span>
               </li>
               <li>
-                <b>服务端网络</b>
+                <b>{t('pushSec.reqNetTitle')}</b>
                 <span>
-                  Apple（Safari / iOS）和微软（Edge）推送可直连；Chrome / Android 走 Google FCM。直连超时时 Hearth 会尝试本机常见本地代理端口（未开 TUN 也能自动自愈），但有时仍需要明确指定。
+                  {t('pushSec.reqNetDesc')}
                   <div className="ps-help-act">
                     <button type="button" className="btn sm" onClick={() => openSettings({ page: 'diagnostics' })}>
-                      前往诊断探测推送网络
+                      {t('pushSec.probeNetBtn')}
                     </button>
                   </div>
                 </span>
@@ -332,31 +334,31 @@ export function PushSection() {
           <div className="wp-guide">
             <div className="wp-g1">
               <WarnIcon />
-              <span>这个浏览器不支持 Web Push</span>
+              <span>{t('pushSec.unsupportedTitle')}</span>
             </div>
-            <div className="wp-g2">常见于微信等 App 的内置浏览器。请改用 Safari、Chrome 或 Edge 打开 Hearth。</div>
+            <div className="wp-g2">{t('pushSec.unsupportedDesc')}</div>
           </div>
         )}
         <div className="wp-dev">
           <div className="wp-tx">
             <div className="wp-tt">
-              <span className="wp-nm">此设备</span>
+              <span className="wp-nm">{t('pushSec.thisDevice')}</span>
             </div>
             <div className="wp-ds">{deviceName(hints)}</div>
           </div>
           {folded ? (
             <div className="wp-rt gap8">
               <span className="wp-st">{folded.label}</span>
-              <button type="button" className="wp-ibtn help" aria-label="如何开启" aria-expanded={help} onClick={() => setHelp((v) => !v)}>
+              <button type="button" className="wp-ibtn help" aria-label={t('pushSec.howToEnable')} aria-expanded={help} onClick={() => setHelp((v) => !v)}>
                 <HelpIcon />
               </button>
               <Toggle on={false} disabled={busy} onToggle={() => void toggle()} />
             </div>
           ) : state === 'on' ? (
             <div className="wp-rt gap8">
-              {tested && <span className="wp-st">刚刚送达</span>}
+              {tested && <span className="wp-st">{t('pushSec.justDelivered')}</span>}
               <button type="button" className="btn sm" disabled={busy || !own} onClick={() => void selfTest()}>
-                发送测试
+                {t('bark.sendTest')}
               </button>
               <Toggle on disabled={busy} onToggle={() => void toggle()} />
             </div>
@@ -368,9 +370,9 @@ export function PushSection() {
           <div className="wp-guide">
             <div className="wp-g1">
               <WarnIcon />
-              <span>通知权限已被拒绝，网页无法再次弹出询问</span>
+              <span>{t('pushSec.deniedTitle')}</span>
             </div>
-            <div className="wp-g2">到浏览器设置里把 Hearth 的「通知」改为允许，再回到这个页面：</div>
+            <div className="wp-g2">{t('pushSec.deniedDesc')}</div>
             <ul>
               <li>
                 <b>{step.where}</b>
@@ -383,7 +385,7 @@ export function PushSection() {
           <div className="wp-guide">
             <div className="wp-g1">
               <WarnIcon />
-              <span>{appleDevice} 上要先「添加到主屏幕」，才能接收推送</span>
+              <span>{t('pushSec.iosTitle', { device: appleDevice })}</span>
             </div>
             <div className="wp-steps">
               <div className="wp-step">
@@ -391,24 +393,24 @@ export function PushSection() {
                   <i>1</i>
                   <ShareIcon />
                 </div>
-                {appleDevice === 'iPad' ? '点地址栏旁边的「分享」按钮' : '点底部的「分享」按钮'}
+                {appleDevice === 'iPad' ? t('pushSec.iosStep1Ipad') : t('pushSec.iosStep1Iphone')}
               </div>
               <div className="wp-step">
                 <div className="n">
                   <i>2</i>
                   <PlusIcon />
                 </div>
-                选「添加到主屏幕」
+                {t('pushSec.iosStep2')}
               </div>
               <div className="wp-step">
                 <div className="n">
                   <i>3</i>
                   <HomeIcon />
                 </div>
-                从主屏幕打开 Hearth
+                {t('pushSec.iosStep3')}
               </div>
             </div>
-            <div className="wp-g2 spaced">然后回到这里，打开「此设备」。</div>
+            <div className="wp-g2 spaced">{t('pushSec.iosAfter')}</div>
           </div>
         )}
         {others.map((s) => {
@@ -429,7 +431,7 @@ export function PushSection() {
                   <button
                     type="button"
                     className="wp-ibtn"
-                    aria-label="更多操作"
+                    aria-label={t('bark.moreActions')}
                     aria-expanded={open}
                     onClick={() => {
                       setOpenId(open ? null : s.id)
@@ -446,7 +448,7 @@ export function PushSection() {
                     <input
                       className="in wp-rn"
                       value={name}
-                      aria-label="设备名称"
+                      aria-label={t('pushSec.deviceNameAria')}
                       aria-invalid={nameErr || undefined}
                       autoFocus
                       onFocus={(e) => e.target.select()}
@@ -456,12 +458,12 @@ export function PushSection() {
                       }}
                     />
                     <button type="submit" className="btn sm pri">
-                      保存
+                      {t('common.save')}
                     </button>
                     <button type="button" className="btn sm" onClick={() => setRenaming(null)}>
-                      取消
+                      {t('common.cancel')}
                     </button>
-                    {nameErr && <span className="fe">名称要用 1 到 64 个字符</span>}
+                    {nameErr && <span className="fe">{t('pushSec.nameLenErr')}</span>}
                   </form>
                 ) : (
                   <div className="wp-dev-act">
@@ -474,13 +476,13 @@ export function PushSection() {
                         setNameErr(false)
                       }}
                     >
-                      重命名
+                      {t('pushSec.rename')}
                     </button>
                     <button type="button" className="btn sm" disabled={busy} onClick={() => void testDevice(s)}>
-                      发送测试
+                      {t('bark.sendTest')}
                     </button>
                     <button type="button" className="btn sm danger" disabled={busy} onClick={() => void unsubscribeDevice(s)}>
-                      取消订阅
+                      {t('pushSec.unsubscribe')}
                     </button>
                   </div>
                 ))}

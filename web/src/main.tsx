@@ -13,6 +13,7 @@ import { App } from './app/App'
 import { syncDevice } from './app/device'
 import './styles/safe-area.css'
 import { installTheme } from './design/theme'
+import { initLocale } from './i18n'
 import { getState, subscribe } from './state/store'
 
 async function main(): Promise<void> {
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
     installMockPush()
   }
   installTheme(document.documentElement, { getTheme: () => getState().theme, subscribe })
+  initLocale()
   // What kind of screen this is decides the layout; know it before the first render.
   syncDevice()
   createRoot(document.getElementById('root') as HTMLElement).render(

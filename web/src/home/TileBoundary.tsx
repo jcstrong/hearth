@@ -1,4 +1,5 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import type { HomeApp, LayoutItem } from '../lib/types'
 import { revertAndRefresh, toastError } from '../panels/revert'
 import { openSettings, setUI, useStore } from '../state/store'
@@ -55,12 +56,13 @@ export interface TileBoundaryProps {
 
 /** The placeholder of a block whose card could not be drawn: the app as it can still be shown, and the way back. */
 function BrokenTile({ app, item, left, top, width, height, error }: Omit<TileBoundaryProps, 'resetKey' | 'children'> & { error: Error }) {
+  useLocale()
   const id = app?.id
   const change = useStore((s) => (id === undefined ? undefined : changeToRollBack(s.changes, id)))
   const [busy, setBusy] = useState(false)
   // Drawn from whatever is left of the app: the data that broke the card may be the name or the icon.
   const shown = drawableApp(app, item.key)
-  const why = `这个应用的卡片没能画出来：${error.message}`
+  const why = t('tile.brokenWhy', { error: error.message })
   const rollback = (): void => {
     if (change === undefined || busy) return
     setBusy(true)
@@ -74,8 +76,8 @@ function BrokenTile({ app, item, left, top, width, height, error }: Omit<TileBou
         className="t fb broken"
         role="button"
         tabIndex={0}
-        aria-label={`${shown.name}（卡片没能画出来）`}
-        title={id === undefined ? why : `${why}。点开这个应用的设置修正`}
+        aria-label={t('tile.brokenAria', { name: shown.name })}
+        title={id === undefined ? why : t('tile.brokenFixHint', { why })}
         onClick={() => {
           if (id !== undefined) openSettings({ page: 'app', appId: id }, { key: item.key })
         }}
@@ -87,13 +89,13 @@ function BrokenTile({ app, item, left, top, width, height, error }: Omit<TileBou
             type="button"
             className="fb-fix"
             disabled={busy}
-            title={`撤销「${change.summary}」`}
+            title={t('tile.rollbackTitle', { summary: change.summary })}
             onClick={(e) => {
               e.stopPropagation()
               rollback()
             }}
           >
-            回滚此变更
+            {t('tile.rollback')}
           </button>
         )}
       </div>

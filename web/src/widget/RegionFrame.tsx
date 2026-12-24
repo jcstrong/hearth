@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tierFor } from '../grid/device'
+import { useLocale } from '../i18n'
 import { usePrefersDark } from '../icon/useIconMetrics'
 import { api } from '../lib/api'
 import { canvasFrameStyle, usesLogicalCanvas, type BoxSize } from '../lib/canvas'
@@ -84,10 +85,11 @@ export function RegionFrame({ appId, appName, decl, size, device, mode, themeVer
   const rafRef = useRef<number>(0)
   const [boxSize, setBoxSize] = useState<BoxSize>({ width: 0, height: 0 })
 
+  const locale = useLocale()
   const tick = ticks + (interactive ? 0 : frame.reloads)
   const mock =
     typeof window !== 'undefined' && typeof window.__hearthMockWidget === 'function' ? window.__hearthMockWidget : undefined
-  const src = frameSrc(appId, decl.name, size, device, mode, themeVersion, tick, interactive ? 'preview' : undefined)
+  const src = frameSrc(appId, decl.name, size, device, mode, themeVersion, tick, interactive ? 'preview' : undefined, locale)
   const srcDoc = mock?.(appId, decl.name, size, device, mode)
   const scaled = usesLogicalCanvas(decl)
 

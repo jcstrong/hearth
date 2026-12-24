@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/web"
 )
@@ -93,14 +94,16 @@ func (h *handler) serveIndex(w http.ResponseWriter, r *http.Request) {
 		raw, _ = fs.ReadFile(h.static, "index.html")
 	}
 	hd := w.Header()
+	loc := h.svc.UI.Locale(r.Context())
 	if raw == nil {
 		hd.Set("Content-Type", "text/html; charset=utf-8")
 		hd.Set("Cache-Control", "no-cache")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(placeholderPage))
+		_, _ = w.Write([]byte(renderPlaceholderPage(loc)))
 		return
 	}
 	page := string(raw)
+	page = strings.Replace(page, `<html lang="zh-CN">`, `<html lang="`+html.EscapeString(string(loc))+`">`, 1)
 	if strings.Contains(page, tokensMarker) {
 		page = strings.Replace(page, tokensMarker, h.tokensStyle(r), 1)
 	}
@@ -162,13 +165,15 @@ func writeRoot(b *strings.Builder, ts uikit.TokenSet) {
 	b.WriteString("}")
 }
 
-const placeholderPage = `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+func renderPlaceholderPage(loc i18n.Locale) string {
+	return `<!doctype html>
+<html lang="` + html.EscapeString(string(loc)) + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hearth</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#222}code{background:#eee;padding:.1em .4em;border-radius:4px}</style>
 </head><body>
 <h1>Hearth</h1>
-<p>前端尚未构建，运行 <code>make web</code>。</p>
-<p>后端接口可正常使用：<code>/api/ui/spec</code>、<code>/api/layouts/desktop-horizontal</code>。</p>
+<p>` + i18n.T(loc, "static.placeholder.notBuilt") + `</p>
+<p>` + i18n.T(loc, "static.placeholder.apiReady") + `</p>
 </body></html>
 `
+}

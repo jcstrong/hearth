@@ -1,7 +1,7 @@
 {
   "name": "Hearth",
   "short_name": "Hearth",
-  "description": "24h 机器主屏",
+  "description": "24/7 personal web app home screen",
   "id": "/",
   "start_url": "/",
   "scope": "/",

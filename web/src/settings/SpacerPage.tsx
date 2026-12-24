@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { markAdopted } from '../edit/add'
 import { addFromLibrary } from '../edit/session'
 import { replaceSpacerWithApp } from '../grid/order'
@@ -22,10 +23,10 @@ import {
 import { ApiIcon, CodeIcon, CopyIcon } from './icons'
 import { Footnote, Lead, LeadRight, SectionHead } from './parts'
 import {
-  PREVIEW_MIXED_TEXT,
   PREVIEW_ORIENTATIONS,
-  PREVIEW_REFUSED_TEXT,
+  previewMixedText,
   previewRefused,
+  previewRefusedText,
 } from './preview'
 import { EyeIcon } from './widgeticons'
 
@@ -49,6 +50,7 @@ interface IntForm {
  * creates the link app and adds it to the board.
  */
 export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
+  useLocale()
   const edit = useStore((s) => s.edit)
   const segId = useId()
 
@@ -76,7 +78,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
   const spacerGone =
     spacerKey !== undefined &&
     (edit === null || !edit.draft.items.some((it) => it.key === spacerKey && it.kind === 'spacer'))
-  if (spacerGone) return <p className="st-note">这个留白块已经不在正在编辑的主屏上了。</p>
+  if (spacerGone) return <p className="st-note">{t('spacer.gone')}</p>
 
   const openAdd = (): void => {
     setFormErr(null)
@@ -151,8 +153,8 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
   const copyAgentCreate = (): void => {
     void copyAsyncText(() => api.agentConnect().then((info) => info.publish_prompt))
       .then(({ ok, text }) => {
-        if (ok) showToast('已复制给 Agent 的提示词')
-        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+        if (ok) showToast(t('home.empty.promptCopied'))
+        else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
       })
       .catch(toastError)
   }
@@ -212,7 +214,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           addFromLibrary({ kind: 'app', appId: app.id })
         }
         closeSettings()
-        showToast(`已创建「${app.name}」`)
+        showToast(t('spacer.created', { name: app.name }))
       })
       .catch((e: unknown) => {
         setBusy(false)
@@ -235,8 +237,8 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
     <div className="st-page-app">
       <p className="st-note">
         {spacerKey !== undefined
-          ? '填好名称和地址，这个留白块就会变成一个打开该地址的应用。'
-          : '填好名称和地址，创建一个打开该地址的应用并添加到主屏。'}
+          ? t('spacer.introSpacer')
+          : t('spacer.introManual')}
       </p>
 
       {spacerKey === undefined && (
@@ -244,14 +246,14 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           <div className="st-card">
             <Lead
               icon={<CodeIcon />}
-              title="让 AI Agent 制作应用"
-              desc="复制提示词发给 Agent，自动构建、发布并配好主屏组件"
+              title={t('spacer.agentTitle')}
+              desc={t('spacer.agentDesc')}
               end
               right={
                 <LeadRight>
                   <button type="button" className="btn sm pri" onClick={copyAgentCreate}>
                     <CopyIcon />
-                    复制给 Agent 制作应用
+                    {t('spacer.agentBtn')}
                   </button>
                 </LeadRight>
               }
@@ -261,10 +263,10 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
       )}
 
       <section>
-        <SectionHead title="基本信息" />
+        <SectionHead title={t('spacer.basicInfo')} />
         <div className="st-card st-form">
           <div className="st-frow">
-            <label htmlFor="sp-name">名称</label>
+            <label htmlFor="sp-name">{t('spacer.name')}</label>
             <div className="st-field st-fld">
               <input
                 id="sp-name"
@@ -277,17 +279,17 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                   setNameErr(false)
                 }}
               />
-              {nameErr && <div className="st-fe">名称需要 1–40 个字</div>}
+              {nameErr && <div className="st-fe">{t('spacer.nameErr')}</div>}
             </div>
           </div>
           <div className="st-frow">
-            <div className="st-lb">图标</div>
+            <div className="st-lb">{t('spacer.icon')}</div>
             <div className="st-field">
               <IconPicker value={icon} onChange={setIcon} />
             </div>
           </div>
           <div className="st-frow">
-            <label htmlFor="sp-local-url">局域网地址</label>
+            <label htmlFor="sp-local-url">{t('spacer.lanUrl')}</label>
             <div className="st-field st-fld">
               <input
                 id="sp-local-url"
@@ -302,11 +304,11 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                   setNeedOneUrl(false)
                 }}
               />
-              {localErr && <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8096/</div>}
+              {localErr && <div className="st-fe">{t('spacer.lanUrlErr')}</div>}
             </div>
           </div>
           <div className="st-frow">
-            <label htmlFor="sp-remote-url">远程地址</label>
+            <label htmlFor="sp-remote-url">{t('spacer.remoteUrl')}</label>
             <div className="st-field st-fld">
               <input
                 id="sp-remote-url"
@@ -322,21 +324,21 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                 }}
               />
               {remoteErr ? (
-                <div className="st-fe">填完整的 http(s) 地址，例如 https://example.ts.net/</div>
+                <div className="st-fe">{t('spacer.remoteUrlErr')}</div>
               ) : needOneUrl ? (
-                <div className="st-fe">局域网地址和远程地址至少填一个</div>
+                <div className="st-fe">{t('spacer.needOneUrl')}</div>
               ) : (
-                <div className="st-subhint">局域网和远程地址至少填一个；Hearth 会按当前访问环境自动选择</div>
+                <div className="st-subhint">{t('spacer.urlHint')}</div>
               )}
             </div>
           </div>
           <div className="st-frow">
-            <label htmlFor="sp-desc">说明</label>
+            <label htmlFor="sp-desc">{t('spacer.desc')}</label>
             <div className="st-field">
               <input
                 id="sp-desc"
                 className="st-inp"
-                placeholder="简短说明这个应用的用途"
+                placeholder={t('spacer.descPlaceholder')}
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
               />
@@ -346,18 +348,18 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
       </section>
 
       <section>
-        <SectionHead title="预览" meta="空格 / 右键 / 长按触发" />
+        <SectionHead title={t('previewSec.title')} meta={t('spacer.previewMeta')} />
         <div className="st-card">
-          <Lead icon={<EyeIcon />} title="交互预览" desc="可选；未设置时，空格预览显示应用卡片" />
+          <Lead icon={<EyeIcon />} title={t('previewSec.interactive')} desc={t('spacer.previewDesc')} />
           <div className="st-form">
             <div className="st-frow">
-              <label htmlFor="sp-preview-url">预览地址</label>
+              <label htmlFor="sp-preview-url">{t('previewSec.urlLabel')}</label>
               <div className="st-field st-fld">
                 <input
                   id="sp-preview-url"
                   className="st-inp"
                   inputMode="url"
-                  placeholder="填写后空格预览将显示该交互页面"
+                  placeholder={t('previewSec.urlPlaceholder')}
                   value={previewUrl}
                   aria-invalid={previewErr || isPreviewRefused || undefined}
                   onChange={(e) => {
@@ -367,19 +369,19 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                   }}
                 />
                 {previewErr ? (
-                  <div className="st-fe">填完整的 http(s) 地址，例如 http://192.168.1.10:8096/</div>
+                  <div className="st-fe">{t('spacer.lanUrlErr')}</div>
                 ) : isPreviewRefused ? (
-                  <div className="st-fe">{PREVIEW_REFUSED_TEXT}</div>
+                  <div className="st-fe">{previewRefusedText()}</div>
                 ) : mixedPreview ? (
-                  <div className="st-fe">{PREVIEW_MIXED_TEXT}</div>
+                  <div className="st-fe">{previewMixedText()}</div>
                 ) : (
-                  <div className="st-subhint">可与打开地址不同；若目标页面禁止嵌入，保存时会提示</div>
+                  <div className="st-subhint">{t('spacer.previewHint')}</div>
                 )}
               </div>
             </div>
             <div className="st-frow">
               <div className="st-lb" id={segId}>
-                画幅方向
+                {t('previewSec.orientLabel')}
               </div>
               <div className="pn-seg" role="radiogroup" aria-labelledby={segId}>
                 {PREVIEW_ORIENTATIONS.map((o) => (
@@ -401,7 +403,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
 
       <section>
         <SectionHead
-          title="数据来源与集成"
+          title={t('int.title')}
           right={
             <button
               type="button"
@@ -409,7 +411,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
               aria-expanded={form !== null}
               onClick={form === null ? openAdd : () => setForm(null)}
             >
-              {form !== null ? '收起' : '添加来源'}
+              {form !== null ? t('bark.collapse') : t('int.addSource')}
             </button>
           }
         />
@@ -417,8 +419,8 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           {integrations.length === 0 && (
             <Lead
               icon={<ApiIcon />}
-              title="还没有登记"
-              desc="登记上游 HTTP API、本机 CLI 命令或本地数据文件；API 密钥由服务端代持，不写进组件代码"
+              title={t('int.emptyTitle')}
+              desc={t('int.emptyDesc')}
             />
           )}
           {integrations.map((it, i) => {
@@ -428,7 +430,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
               kind: it.kind,
               auth_kind: it.auth_kind,
               auth_name: it.auth_name,
-              key_hint: it.key ? '已填密钥' : undefined,
+              key_hint: it.key ? t('int.keyEntered') : undefined,
             })
             const primaryValue = kind === 'api' ? (it.url ?? '') : (it.target ?? '')
             return (
@@ -447,10 +449,10 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                 </div>
                 <div className="st-vv">
                   <button type="button" className="btn sm" onClick={() => openEdit(i)}>
-                    编辑
+                    {t('common.edit')}
                   </button>
                   <button type="button" className="btn sm danger" onClick={() => removeOne(i)}>
-                    删除
+                    {t('common.delete')}
                   </button>
                 </div>
               </div>
@@ -459,7 +461,7 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
           {form !== null && (
             <div className="st-sub ap-form">
               <label className="st-detail-line" htmlFor="sp-int-kind">
-                <span className="st-lb">类型</span>
+                <span className="st-lb">{t('int.kindLabel')}</span>
                 <select
                   id="sp-int-kind"
                   className="st-inp"
@@ -474,62 +476,62 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                     }
                   }}
                 >
-                  <option value="api">HTTP API（支持代理与密钥代持）</option>
-                  <option value="cli">本机 CLI / 脚本（仅档案登记）</option>
-                  <option value="local">本地数据 / 文件（仅档案登记）</option>
+                  <option value="api">{t('int.optApi')}</option>
+                  <option value="cli">{t('int.optCli')}</option>
+                  <option value="local">{t('int.optLocal')}</option>
                 </select>
               </label>
               <label className="st-detail-line" htmlFor="sp-int-name">
-                <span className="st-lb">名称</span>
+                <span className="st-lb">{t('spacer.name')}</span>
                 <input
                   id="sp-int-name"
                   className="st-inp"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 备份脚本' : form.kind === 'local' ? '例如 本地数据库 或 定时巡检' : '例如 plex 或 immich'}
+                  placeholder={form.kind === 'cli' ? t('int.namePlaceholderCli') : form.kind === 'local' ? t('int.namePlaceholderLocal') : t('int.namePlaceholderApi')}
                 />
               </label>
               {form.kind === 'api' ? (
                 <>
                   <label className="st-detail-line" htmlFor="sp-int-url">
-                    <span className="st-lb">地址</span>
+                    <span className="st-lb">{t('int.urlLabel')}</span>
                     <input
                       id="sp-int-url"
                       className="st-inp"
                       value={form.url}
                       onChange={(e) => setForm({ ...form, url: e.target.value })}
-                      placeholder="https://或http:// 根地址（不含 ?）"
+                      placeholder={t('int.urlPlaceholder')}
                     />
                   </label>
                   <label className="st-detail-line" htmlFor="sp-int-auth-kind">
-                    <span className="st-lb">鉴权方式</span>
+                    <span className="st-lb">{t('int.authKind')}</span>
                     <select
                       id="sp-int-auth-kind"
                       className="st-inp"
                       value={form.authKind}
                       onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
                     >
-                      <option value="none">无密钥</option>
+                      <option value="none">{t('int.authNone')}</option>
                       <option value="bearer">Bearer Token</option>
-                      <option value="header">自定义请求头</option>
-                      <option value="query">URL 查询参数</option>
+                      <option value="header">{t('int.authHeader')}</option>
+                      <option value="query">{t('int.authQuery')}</option>
                     </select>
                   </label>
                   {(form.authKind === 'header' || form.authKind === 'query') && (
                     <label className="st-detail-line" htmlFor="sp-int-auth-name">
-                      <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+                      <span className="st-lb">{form.authKind === 'header' ? t('int.headerName') : t('int.paramName')}</span>
                       <input
                         id="sp-int-auth-name"
                         className="st-inp"
                         value={form.authName}
                         onChange={(e) => setForm({ ...form, authName: e.target.value })}
-                        placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
+                        placeholder={form.authKind === 'header' ? t('int.headerPlaceholder') : t('int.paramPlaceholder')}
                       />
                     </label>
                   )}
                   {form.authKind !== 'none' && (
                     <label className="st-detail-line" htmlFor="sp-int-key">
-                      <span className="st-lb">API 密钥</span>
+                      <span className="st-lb">{t('int.apiKey')}</span>
                       <input
                         id="sp-int-key"
                         type="password"
@@ -537,25 +539,25 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
                         className="st-inp"
                         value={form.key}
                         onChange={(e) => setForm({ ...form, key: e.target.value })}
-                        placeholder="仅服务端保存，创建后只显示掩码"
+                        placeholder={t('int.keyCreatePlaceholder')}
                       />
                     </label>
                   )}
                 </>
               ) : (
                 <label className="st-detail-line" htmlFor="sp-int-target">
-                  <span className="st-lb">{form.kind === 'cli' ? '命令 / 脚本' : '路径 / 单元'}</span>
+                  <span className="st-lb">{form.kind === 'cli' ? t('int.targetCli') : t('int.targetLocal')}</span>
                   <input
                     id="sp-int-target"
                     className="st-inp"
                     value={form.target}
                     onChange={(e) => setForm({ ...form, target: e.target.value })}
-                    placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 ~/scripts/backup.sh' : '例如 /var/lib/app/state.db 或 docker.sock'}
+                    placeholder={form.kind === 'cli' ? t('int.targetPlaceholderCli') : t('int.targetPlaceholderLocal')}
                   />
                 </label>
               )}
               <label className="st-detail-line" htmlFor="sp-int-note">
-                <span className="st-lb">说明</span>
+                <span className="st-lb">{t('spacer.desc')}</span>
                 <input
                   id="sp-int-note"
                   className="st-inp"
@@ -570,21 +572,21 @@ export function SpacerPage({ spacerKey }: { spacerKey?: string }) {
               )}
               <div className="st-actions">
                 <button type="button" className="btn sm pri" onClick={saveIntForm}>
-                  保存
+                  {t('common.save')}
                 </button>
                 <button type="button" className="btn sm" onClick={() => setForm(null)}>
-                  取消
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
           )}
         </div>
-        <Footnote>HTTP API 密钥只保存在服务端，不写入提示词、变更快照或前端代码，托管组件经同源只读代理访问；本机 CLI 与本地数据仅作应用档案登记与跨会话上下文，不经代理执行。</Footnote>
+        <Footnote>{t('int.footnote')}</Footnote>
       </section>
 
       <div className="st-actions">
         <button type="button" className="btn pri" disabled={busy} onClick={create}>
-          {busy ? '正在创建…' : '创建应用'}
+          {busy ? t('spacer.creating') : t('spacer.createBtn')}
         </button>
       </div>
     </div>

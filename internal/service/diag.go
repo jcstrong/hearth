@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,6 +14,7 @@ import (
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
 	"github.com/jcstrong/hearth/internal/hoststat"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/outlet"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/version"
@@ -108,6 +108,7 @@ const (
 // LAN all the same, so its row is never a warning. The network settings page
 // says how to see about it.
 func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
+	loc := resolveLocale(ctx, s.d.Store.Reads())
 	ctx, cancel := context.WithTimeout(ctx, diagRoundTimeout)
 	defer cancel()
 	out := Diagnostics{CheckedAt: s.d.Now().UnixMilli(), Checks: []DiagnosticCheck{}}
@@ -129,42 +130,43 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 			break
 		}
 	}
+	barkTitle := i18n.T(loc, "diag.bark.title")
 	switch d, _, okDel, err := s.d.Store.Reads().LatestDelivery(ctx); {
 	case err != nil:
 		return Diagnostics{}, storeErr(err, "failed to read the latest delivery")
 	case len(devs) == 0 && len(subs) == 0:
 		out.Checks = append(out.Checks, DiagnosticCheck{
 			ID:      "bark",
-			Title:   "通知出口",
+			Title:   barkTitle,
 			Status:  "off",
-			Detail:  "还没有设备接收推送：没有 Web Push 订阅，也没有 Bark 设备",
-			FixHint: "在 设置 › 通知 打开 Web Push（仅 HTTPS），或添加 Bark 设备",
-			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: goConfigure},
+			Detail:  i18n.T(loc, "diag.bark.off"),
+			FixHint: i18n.T(loc, "diag.bark.offHint"),
+			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: i18n.T(loc, "diag.goConfigure")},
 		})
 	case okDel && d.Status == "failed":
 		out.Checks = append(out.Checks, DiagnosticCheck{
 			ID:      "bark",
-			Title:   "通知出口",
+			Title:   barkTitle,
 			Status:  "warn",
-			Detail:  "最近一次投递失败：" + d.Error,
-			FixHint: "在 设置 › 通知 给对应设备发送测试",
-			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: "打开通知设置"},
+			Detail:  i18n.T(loc, "diag.bark.fail", d.Error),
+			FixHint: i18n.T(loc, "diag.bark.failHint"),
+			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: i18n.T(loc, "diag.openNotify")},
 		})
 	case pushFailErr != "":
 		out.Checks = append(out.Checks, DiagnosticCheck{
 			ID:      "bark",
-			Title:   "通知出口",
+			Title:   barkTitle,
 			Status:  "warn",
-			Detail:  "推送订阅最近投递失败：" + pushFailErr,
-			FixHint: "可在下方主动探测推送网络，或在 设置 › 通知 发送测试",
-			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: "打开通知设置"},
+			Detail:  i18n.T(loc, "diag.bark.pushFail", pushFailErr),
+			FixHint: i18n.T(loc, "diag.bark.pushFailHint"),
+			Action:  &DiagAction{Kind: "settings", Page: "notify", Label: i18n.T(loc, "diag.openNotify")},
 		})
 	default:
-		out.Checks = append(out.Checks, ok("bark", "通知出口", fmt.Sprintf("%d 个推送订阅、%d 台 Bark 设备", len(subs), len(devs))))
+		out.Checks = append(out.Checks, ok("bark", barkTitle, i18n.T(loc, "diag.bark.ok", len(subs), len(devs))))
 	}
 
 	// 2. Tailscale.
-	out.Checks = append(out.Checks, s.tailnetCheck(ctx))
+	out.Checks = append(out.Checks, s.tailnetCheck(ctx, loc))
 
 	// 3. Docker.
 	cctx, ccancel := checkCtx(ctx)
@@ -172,38 +174,39 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 	ccancel()
 	switch {
 	case derr == nil:
-		out.Checks = append(out.Checks, ok("docker", "Docker", fmt.Sprintf("%d 个运行中的容器", len(cs))))
+		out.Checks = append(out.Checks, ok("docker", "Docker", i18n.T(loc, "diag.docker.ok", len(cs))))
 	case errors.Is(derr, discover.ErrDockerDenied):
 		out.Checks = append(out.Checks, DiagnosticCheck{
 			ID:      "docker",
 			Title:   "Docker",
 			Status:  "warn",
-			Detail:  "没有读取 docker.sock 的权限",
-			FixHint: "sudo usermod -aG docker $USER，重新登录后重启 hearth",
-			Action:  &DiagAction{Kind: "command", Command: "sudo usermod -aG docker $USER", Label: "复制修复命令"},
+			Detail:  i18n.T(loc, "diag.docker.denied"),
+			FixHint: i18n.T(loc, "diag.docker.deniedHint"),
+			Action:  &DiagAction{Kind: "command", Command: "sudo usermod -aG docker $USER", Label: i18n.T(loc, "diag.copyFix")},
 		})
 	default: // ErrNoDocker, or the socket is otherwise unusable
-		out.Checks = append(out.Checks, off("docker", "Docker", "未发现 Docker"))
+		out.Checks = append(out.Checks, off("docker", "Docker", i18n.T(loc, "diag.docker.off")))
 	}
 
 	// 4. 端口扫描.
+	portsTitle := i18n.T(loc, "diag.ports.title")
 	cctx, ccancel = checkCtx(ctx)
 	_, lerr := s.d.Discover.Listeners(cctx)
 	ccancel()
 	if errors.Is(lerr, discover.ErrNoProc) {
-		out.Checks = append(out.Checks, off("ports", "端口扫描", "仅支持 Linux"))
+		out.Checks = append(out.Checks, off("ports", portsTitle, i18n.T(loc, "diag.ports.linuxOnly")))
 	} else if v, has, serr := s.d.Store.Reads().Setting(ctx, settingLastScan); serr != nil {
 		return Diagnostics{}, storeErr(serr, "failed to read the scan time")
 	} else if ms, perr := strconv.ParseInt(v, 10, 64); !has || perr != nil {
 		out.Checks = append(out.Checks, DiagnosticCheck{
-			ID: "ports", Title: "端口扫描", Status: "ok", Detail: "尚未扫描",
-			Action: &DiagAction{Kind: "settings", Page: "apps", Label: "前往应用管理"},
+			ID: "ports", Title: portsTitle, Status: "ok", Detail: i18n.T(loc, "diag.ports.notScanned"),
+			Action: &DiagAction{Kind: "settings", Page: "apps", Label: i18n.T(loc, "diag.openApps")},
 		})
 	} else if count, _, _, cerr := s.d.Store.Reads().CandidatesStamp(ctx); cerr != nil {
 		return Diagnostics{}, storeErr(cerr, "failed to count the candidates")
 	} else {
 		when := time.UnixMilli(ms).In(s.d.Now().Location()).Format("2006-01-02 15:04")
-		out.Checks = append(out.Checks, ok("ports", "端口扫描", fmt.Sprintf("上次扫描 %s，%d 个候选", when, count)))
+		out.Checks = append(out.Checks, ok("ports", portsTitle, i18n.T(loc, "diag.ports.ok", when, count)))
 	}
 
 	// 5, 6 & 7. 静态页面托管, 应用健康 and 组件与预览 share the app list.
@@ -217,8 +220,9 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 			statics = append(statics, a)
 		}
 	}
+	staticTitle := i18n.T(loc, "diag.static.title")
 	if len(statics) == 0 {
-		out.Checks = append(out.Checks, ok("static", "静态页面托管", "没有静态页面"))
+		out.Checks = append(out.Checks, ok("static", staticTitle, i18n.T(loc, "diag.static.none")))
 	} else {
 		cctx, ccancel := checkCtx(ctx)
 		var notHosted []string
@@ -233,15 +237,15 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 		}
 		ccancel()
 		if len(notHosted) == 0 {
-			out.Checks = append(out.Checks, ok("static", "静态页面托管", fmt.Sprintf("%d 个静态页面", len(statics))))
+			out.Checks = append(out.Checks, ok("static", staticTitle, i18n.T(loc, "diag.static.ok", len(statics))))
 		} else {
 			out.Checks = append(out.Checks, DiagnosticCheck{
 				ID:      "static",
-				Title:   "静态页面托管",
+				Title:   staticTitle,
 				Status:  "bad",
-				Detail:  fmt.Sprintf("%d 个没有在托管：%s", len(notHosted), strings.Join(firstUpTo(notHosted, 3), "、")),
-				FixHint: "确认 hearth serve 正在运行，静态页面由它托管",
-				Action:  &DiagAction{Kind: "app", AppID: firstStaticID, Label: "查看应用"},
+				Detail:  i18n.T(loc, "diag.static.bad", len(notHosted), strings.Join(firstUpTo(notHosted, 3), i18n.T(loc, "diag.listSep"))),
+				FixHint: i18n.T(loc, "diag.static.badHint"),
+				Action:  &DiagAction{Kind: "app", AppID: firstStaticID, Label: i18n.T(loc, "diag.viewApp")},
 			})
 		}
 	}
@@ -255,26 +259,27 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 			down = append(down, a.Name)
 		}
 	}
+	appsTitle := i18n.T(loc, "diag.apps.title")
 	if len(down) == 0 {
-		out.Checks = append(out.Checks, ok("apps", "应用健康", fmt.Sprintf("%d 个应用", len(apps))))
+		out.Checks = append(out.Checks, ok("apps", appsTitle, i18n.T(loc, "diag.apps.ok", len(apps))))
 	} else {
 		out.Checks = append(out.Checks, DiagnosticCheck{
 			ID:     "apps",
-			Title:  "应用健康",
+			Title:  appsTitle,
 			Status: "warn",
-			Detail: fmt.Sprintf("%d 个已停止：%s", len(down), strings.Join(firstUpTo(down, 3), "、")),
-			Action: &DiagAction{Kind: "app", AppID: firstDownID, Label: "查看应用"},
+			Detail: i18n.T(loc, "diag.apps.down", len(down), strings.Join(firstUpTo(down, 3), i18n.T(loc, "diag.listSep"))),
+			Action: &DiagAction{Kind: "app", AppID: firstDownID, Label: i18n.T(loc, "diag.viewApp")},
 		})
 	}
 
-	widgetsCheck, totalWidgets := s.widgetsCheck(ctx, apps)
+	widgetsCheck, totalWidgets := s.widgetsCheck(ctx, apps, loc)
 	out.Checks = append(out.Checks, widgetsCheck)
 
 	// 8. 主机指标：the official apps' data.
-	out.Checks = append(out.Checks, s.hostMetricsCheck(ctx))
+	out.Checks = append(out.Checks, s.hostMetricsCheck(ctx, loc))
 
 	// 9 & 10. The systemd user service, and linger.
-	out.Checks = append(out.Checks, s.serviceChecks(ctx)...)
+	out.Checks = append(out.Checks, s.serviceChecks(ctx, loc)...)
 
 	out.Summary = "ok"
 	for _, c := range out.Checks {
@@ -296,27 +301,27 @@ func (s *DiagService) Run(ctx context.Context) (Diagnostics, error) {
 // all the same. Each of those is「未启用」with where to see about it; only a
 // Tailscale Hearth may change is「正常」. The look is the network page's, so
 // the two never disagree.
-func (s *DiagService) tailnetCheck(ctx context.Context) DiagnosticCheck {
+func (s *DiagService) tailnetCheck(ctx context.Context, loc i18n.Locale) DiagnosticCheck {
 	const id, title = "tailscale", "Tailscale"
 	cctx, cancel := checkCtx(ctx)
 	defer cancel()
 	look := s.apps.tailnetLookForUse(cctx)
-	c := DiagnosticCheck{ID: id, Title: title, Status: "off", Action: &DiagAction{Kind: "settings", Page: "network", Label: goConfigure}}
+	c := DiagnosticCheck{ID: id, Title: title, Status: "off", Action: &DiagAction{Kind: "settings", Page: "network", Label: i18n.T(loc, "diag.goConfigure")}}
 	switch look.State {
 	case TailnetConnected:
-		return ok(id, title, "已连接，Hearth 可以修改 serve 配置")
+		return ok(id, title, i18n.T(loc, "diag.tailscale.ok"))
 	case TailnetDenied:
-		c.Detail = "已连接，但 Hearth 没有 Tailscale 权限：不能暴露应用，也不能改用 https"
-		c.FixHint = "在 设置 › 网络与远程访问 把运行 Hearth 的用户设为 operator"
+		c.Detail = i18n.T(loc, "diag.tailscale.denied")
+		c.FixHint = i18n.T(loc, "diag.tailscale.deniedHint")
 	case TailnetNoHTTPS:
-		c.Detail = "已连接，但没有开启 HTTPS 证书"
+		c.Detail = i18n.T(loc, "diag.tailscale.noHttps")
 	default: // not installed, or not logged in
-		c.Detail = "远程访问、预览 等功能可能需要Tailscale推荐安装"
+		c.Detail = i18n.T(loc, "diag.tailscale.off")
 	}
 	return c
 }
 
-func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticCheck, int) {
+func (s *DiagService) widgetsCheck(ctx context.Context, apps []App, loc i18n.Locale) (DiagnosticCheck, int) {
 	r := s.d.Store.Reads()
 	uiSvc := newUIService(s.d)
 	total := 0
@@ -361,19 +366,20 @@ func (s *DiagService) widgetsCheck(ctx context.Context, apps []App) (DiagnosticC
 			badApps = append(badApps, a.Name)
 		}
 	}
+	title := i18n.T(loc, "diag.widgets.title")
 	if customTotal == 0 {
-		return off("widgets", "组件与预览", "还没有声明自定义组件"), total
+		return off("widgets", title, i18n.T(loc, "diag.widgets.none")), total
 	}
 	if len(badApps) == 0 {
-		return ok("widgets", "组件与预览", fmt.Sprintf("%d 个组件正常", customTotal)), total
+		return ok("widgets", title, i18n.T(loc, "diag.widgets.ok", customTotal)), total
 	}
 	return DiagnosticCheck{
 		ID:      "widgets",
-		Title:   "组件与预览",
+		Title:   title,
 		Status:  "warn",
-		Detail:  fmt.Sprintf("%s 有组件问题（规范 %d 条、实测异常 %d 条）", strings.Join(firstUpTo(badApps, 3), "、"), lintCount, reportFailCount),
-		FixHint: "在对应应用页查看检查报告或复制上下文让 Agent 修复",
-		Action:  &DiagAction{Kind: "app", AppID: firstBadID, Label: "查看问题应用"},
+		Detail:  i18n.T(loc, "diag.widgets.warn", strings.Join(firstUpTo(badApps, 3), i18n.T(loc, "diag.listSep")), lintCount, reportFailCount),
+		FixHint: i18n.T(loc, "diag.widgets.warnHint"),
+		Action:  &DiagAction{Kind: "app", AppID: firstBadID, Label: i18n.T(loc, "diag.viewProblemApp")},
 	}, total
 }
 
@@ -407,6 +413,7 @@ func (s *DiagService) runtimeSummary(ctx context.Context, apps, widgets, pushes,
 // ProbePush actively tests TLS/HTTP connectivity from Hearth to Web Push endpoints
 // over direct connection, environment proxy, configured proxy, and local proxies.
 func (s *DiagService) ProbePush(ctx context.Context) (outlet.PushProbeReport, error) {
+	loc := resolveLocale(ctx, s.d.Store.Reads())
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	rawProxy, _, err := s.d.Store.Reads().Setting(ctx, settingPushProxy)
@@ -417,7 +424,20 @@ func (s *DiagService) ProbePush(ctx context.Context) (outlet.PushProbeReport, er
 	if !ok || wp == nil {
 		wp = &outlet.WebPush{DiscoverProxies: outlet.DiscoverLocalProxies}
 	}
-	return wp.Probe(ctx, rawProxy), nil
+	rep := wp.Probe(ctx, rawProxy)
+	for i := range rep.Routes {
+		switch rep.Routes[i].Kind {
+		case "direct":
+			rep.Routes[i].Label = i18n.T(loc, "push.probe.direct")
+		case "env":
+			rep.Routes[i].Label = i18n.T(loc, "push.probe.env", rep.Routes[i].Proxy)
+		case "configured":
+			rep.Routes[i].Label = i18n.T(loc, "push.probe.configured", rep.Routes[i].Proxy)
+		case "auto":
+			rep.Routes[i].Label = i18n.T(loc, "push.probe.auto", rep.Routes[i].Proxy)
+		}
+	}
+	return rep, nil
 }
 
 // ProbeHealth immediately probes all active apps without waiting for the
@@ -477,54 +497,55 @@ func (s *DiagService) ProbeHealth(ctx context.Context) (HealthProbeReport, error
 // Where there is none to ask (another operating system, a container) both
 // are off: not a problem, and nothing to fix. The pair shares one check's
 // time, as the checks before it each take one.
-func (s *DiagService) serviceChecks(ctx context.Context) []DiagnosticCheck {
-	const titleService, titleLinger = "systemd 用户服务", "Linger"
+func (s *DiagService) serviceChecks(ctx context.Context, loc i18n.Locale) []DiagnosticCheck {
+	titleService := i18n.T(loc, "diag.systemd.title")
+	const titleLinger = "Linger"
 	if s.d.Sysd == nil {
-		return serviceOffChecks(titleService, titleLinger, "这里没有")
+		return serviceOffChecks(loc, titleService, titleLinger, i18n.T(loc, "diag.systemd.none"))
 	}
 	ctx, cancel := checkCtx(ctx)
 	defer cancel()
 	if err := s.d.Sysd.Available(ctx); err != nil {
 		var he *herr.Error
 		if errors.As(err, &he) && he.Code == "service_unsupported" {
-			return serviceOffChecks(titleService, titleLinger, "仅支持 Linux")
+			return serviceOffChecks(loc, titleService, titleLinger, i18n.T(loc, "diag.systemd.linuxOnly"))
 		}
-		return serviceOffChecks(titleService, titleLinger, "没有可用的 systemd 用户会话")
+		return serviceOffChecks(loc, titleService, titleLinger, i18n.T(loc, "diag.systemd.noSession"))
 	}
 	unit, uerr := s.d.Sysd.Unit(ctx)
 	_, _, exists, _ := s.d.Sysd.ReadUnit()
 	service := DiagnosticCheck{ID: "systemd", Title: titleService, Status: "warn"}
 	switch {
 	case uerr != nil:
-		service.Detail = "读不到服务状态：" + uerr.Error()
+		service.Detail = i18n.T(loc, "diag.systemd.err", uerr.Error())
 	case unit.Running():
-		service = ok("systemd", titleService, "运行中"+pidSuffix(unit))
+		service = ok("systemd", titleService, i18n.T(loc, "diag.systemd.running", pidSuffix(unit, loc)))
 	case exists && !unit.Loaded:
-		service.Detail, service.FixHint = "单元文件在，但 systemd 还没有读到它", "hearth service install"
+		service.Detail, service.FixHint = i18n.T(loc, "diag.systemd.notLoaded"), "hearth service install"
 	case unit.Failed():
-		service.Detail, service.FixHint = "已安装，但启动失败", JournalCommand
+		service.Detail, service.FixHint = i18n.T(loc, "diag.systemd.failed"), JournalCommand
 	case unit.Loaded:
-		service.Detail, service.FixHint = "已安装，但没有在运行", "systemctl --user restart hearth"
+		service.Detail, service.FixHint = i18n.T(loc, "diag.systemd.stopped"), "systemctl --user restart hearth"
 	default:
-		service.Detail, service.FixHint = "没有安装为 systemd 用户服务", "hearth service install"
+		service.Detail, service.FixHint = i18n.T(loc, "diag.systemd.uninstalled"), "hearth service install"
 	}
 	linger := DiagnosticCheck{ID: "linger", Title: titleLinger, Status: "warn"}
 	switch on, err := s.d.Sysd.Linger(ctx); {
 	case err != nil:
-		linger.Detail, linger.FixHint = "读不到 linger 是否开启："+err.Error(), LingerCommand
+		linger.Detail, linger.FixHint = i18n.T(loc, "diag.linger.err", err.Error()), LingerCommand
 	case on:
-		linger = ok("linger", titleLinger, "已开启：没有登录时服务照常运行，开机也会启动")
+		linger = ok("linger", titleLinger, i18n.T(loc, "diag.linger.on"))
 	default:
-		linger.Detail, linger.FixHint = "没有开启：退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动", LingerCommand
+		linger.Detail, linger.FixHint = i18n.T(loc, "diag.linger.off"), LingerCommand
 	}
 	return []DiagnosticCheck{service, linger}
 }
 
 // serviceOffChecks is the pair where there is no systemd user session.
-func serviceOffChecks(titleService, titleLinger, why string) []DiagnosticCheck {
+func serviceOffChecks(loc i18n.Locale, titleService, titleLinger, why string) []DiagnosticCheck {
 	return []DiagnosticCheck{
-		off("systemd", titleService, "不适用："+why),
-		off("linger", titleLinger, "不适用："+why),
+		off("systemd", titleService, i18n.T(loc, "diag.service.na", why)),
+		off("linger", titleLinger, i18n.T(loc, "diag.service.na", why)),
 	}
 }
 
@@ -535,8 +556,9 @@ func serviceOffChecks(titleService, titleLinger, why string) []DiagnosticCheck {
 // frame and are not held against it. A machine that is missing something
 // it should have is a warning with what is missing; Docker not being there
 // is none.
-func (s *DiagService) hostMetricsCheck(ctx context.Context) DiagnosticCheck {
-	const id, title = "hoststat", "主机指标"
+func (s *DiagService) hostMetricsCheck(ctx context.Context, loc i18n.Locale) DiagnosticCheck {
+	const id = "hoststat"
+	title := i18n.T(loc, "diag.hoststat.title")
 	var f *hoststat.Frame
 	if src := s.d.HostMetrics; src != nil && src.Running() {
 		f = src.Latest()
@@ -547,31 +569,31 @@ func (s *DiagService) hostMetricsCheck(ctx context.Context) DiagnosticCheck {
 	}
 	switch {
 	case f == nil:
-		return DiagnosticCheck{ID: id, Title: title, Status: "warn", Detail: "还没有读到这一台机器的数据"}
+		return DiagnosticCheck{ID: id, Title: title, Status: "warn", Detail: i18n.T(loc, "diag.hoststat.noData")}
 	case !f.Supported:
-		return off(id, title, "仅支持 Linux")
+		return off(id, title, i18n.T(loc, "diag.hoststat.linuxOnly"))
 	}
-	what := fmt.Sprintf("%d 核", f.CPU.Cores)
+	what := i18n.T(loc, "diag.hoststat.cores", f.CPU.Cores)
 	if f.Memory != nil {
-		what += fmt.Sprintf(" · 内存 %.0f%%", f.Memory.Percent)
+		what += i18n.T(loc, "diag.hoststat.mem", f.Memory.Percent)
 	}
 	if f.Containers != nil {
-		what += fmt.Sprintf(" · %d 个容器", len(f.Containers.List))
+		what += i18n.T(loc, "diag.hoststat.containers", len(f.Containers.List))
 	}
 	if missing := f.Missing(); len(missing) > 0 {
 		return DiagnosticCheck{ID: id, Title: title, Status: "warn",
-			Detail:  fmt.Sprintf("%d 项读不到：%s", len(missing), strings.Join(firstUpTo(missing, 3), "、")),
-			FixHint: "GET /apps/" + builtin.SystemID + "/api/metrics 的 unavailable 里写着每一项的原因"}
+			Detail:  i18n.T(loc, "diag.hoststat.missing", len(missing), strings.Join(firstUpTo(missing, 3), i18n.T(loc, "diag.listSep"))),
+			FixHint: i18n.T(loc, "diag.hoststat.missingHint", builtin.SystemID)}
 	}
 	return ok(id, title, what)
 }
 
 // pidSuffix is the main process of a running unit, "（PID 4242）".
-func pidSuffix(u UnitState) string {
+func pidSuffix(u UnitState, loc i18n.Locale) string {
 	if u.MainPID <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("（PID %d）", u.MainPID)
+	return i18n.T(loc, "diag.systemd.pid", u.MainPID)
 }
 
 func ok(id, title, detail string) DiagnosticCheck {

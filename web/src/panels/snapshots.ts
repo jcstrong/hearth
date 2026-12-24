@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { BAND_ROWS, DESKTOP_COLS, LANDSCAPE_COLS, LANDSCAPE_ROWS, PHONE_COLS, gridExtent } from '../grid/metrics'
 import { pack } from '../grid/pack'
 import type { Grid, LayoutId, LayoutItem, SnapshotLayout, SnapshotOrigin, SnapshotState, TokenSet } from '../lib/types'
@@ -15,10 +16,18 @@ export const SNAPSHOT_GRIDS: Record<LayoutId, Grid> = {
 /** In the order the preview offers them. */
 export const SNAPSHOT_LAYOUT_IDS: LayoutId[] = ['desktop-horizontal', 'desktop-vertical', 'phone-vertical', 'phone-horizontal']
 export const LAYOUT_NAMES: Record<LayoutId, string> = {
-  'desktop-horizontal': '桌面横向',
-  'desktop-vertical': '桌面纵向',
-  'phone-vertical': '手机',
-  'phone-horizontal': '手机横屏',
+  get 'desktop-horizontal'() {
+    return t('snapshots.layout.desktopHorizontal')
+  },
+  get 'desktop-vertical'() {
+    return t('snapshots.layout.desktopVertical')
+  },
+  get 'phone-vertical'() {
+    return t('snapshots.layout.phoneVertical')
+  },
+  get 'phone-horizontal'() {
+    return t('snapshots.layout.phoneHorizontal')
+  },
 }
 
 /**
@@ -28,23 +37,81 @@ export const LAYOUT_NAMES: Record<LayoutId, string> = {
  */
 export function layoutLabel(layout: Pick<SnapshotLayout, 'id' | 'stored'>): string {
   if (layout.stored) return LAYOUT_NAMES[layout.id]
-  return layout.id === 'desktop-horizontal' ? `${LAYOUT_NAMES[layout.id]}（默认）` : `${LAYOUT_NAMES[layout.id]}（跟随）`
+  return layout.id === 'desktop-horizontal'
+    ? t('snapshots.layoutDefault', { name: LAYOUT_NAMES[layout.id] })
+    : t('snapshots.layoutFollow', { name: LAYOUT_NAMES[layout.id] })
 }
 
 /** How a snapshot came about, when that is worth a mark; the loop's own snapshots get none. */
 export function originLabel(origin: SnapshotOrigin): string | null {
-  return origin === 'pre-restore' ? '还原前' : null
+  return origin === 'pre-restore' ? t('snapshots.originPreRestore') : null
 }
 
-const SCHEME_NAMES: Record<string, string> = { ink: '纸墨', celadon: '青瓷', ultramarine: '群青', dusk: '暮紫' }
-const MODE_NAMES: Record<SnapshotState['theme']['mode'], string> = { light: '浅色', dark: '深色', night: '夜间', system: '跟随系统' }
-const CARD_NAMES: Record<SnapshotState['theme']['card'], string> = { raised: '浮起', outline: '描边', tonal: '色阶' }
-const ICON_NAMES: Record<SnapshotState['theme']['icons'], string> = { color: '彩色', mono: '单色' }
-const FLOW_NAMES: Record<SnapshotState['theme']['flow'], string> = { horizontal: '横向', vertical: '纵向' }
+const SCHEME_NAMES: Record<string, string> = {
+  get ink() {
+    return t('snapshots.scheme.ink')
+  },
+  get celadon() {
+    return t('snapshots.scheme.celadon')
+  },
+  get ultramarine() {
+    return t('snapshots.scheme.ultramarine')
+  },
+  get dusk() {
+    return t('snapshots.scheme.dusk')
+  },
+}
+const MODE_NAMES: Record<SnapshotState['theme']['mode'], string> = {
+  get light() {
+    return t('snapshots.mode.light')
+  },
+  get dark() {
+    return t('snapshots.mode.dark')
+  },
+  get night() {
+    return t('snapshots.mode.night')
+  },
+  get system() {
+    return t('snapshots.mode.system')
+  },
+}
+const CARD_NAMES: Record<SnapshotState['theme']['card'], string> = {
+  get raised() {
+    return t('snapshots.card.raised')
+  },
+  get outline() {
+    return t('snapshots.card.outline')
+  },
+  get tonal() {
+    return t('snapshots.card.tonal')
+  },
+}
+const ICON_NAMES: Record<SnapshotState['theme']['icons'], string> = {
+  get color() {
+    return t('snapshots.icons.color')
+  },
+  get mono() {
+    return t('snapshots.icons.mono')
+  },
+}
+const FLOW_NAMES: Record<SnapshotState['theme']['flow'], string> = {
+  get horizontal() {
+    return t('snapshots.flow.horizontal')
+  },
+  get vertical() {
+    return t('snapshots.flow.vertical')
+  },
+}
 
 /** The name of a palette: a built-in one, else one the snapshot holds, else its id. */
 export function paletteName(id: string, palettes: readonly { id: string; name: string }[]): string {
   return SCHEME_NAMES[id] ?? palettes.find((p) => p.id === id)?.name ?? id
+}
+
+function shortLayoutName(id: LayoutId): string {
+  if (id === 'desktop-horizontal') return t('snapshots.layout.desktopShortH')
+  if (id === 'desktop-vertical') return t('snapshots.layout.desktopShortV')
+  return LAYOUT_NAMES[id]
 }
 
 /**
@@ -55,15 +122,32 @@ export function snapshotFacts(state: SnapshotState): [string, string][] {
   const { theme, palettes, apps, settings } = state
   const custom = palettes.length
   const hidden = state.layouts.reduce((n, l) => n + l.hidden.length, 0)
-  const blocks = state.layouts.map((l) => `${LAYOUT_NAMES[l.id].replace('桌面', '')} ${l.items.length} 块`).join(' · ')
+  const blocks = state.layouts.map((l) => t('snapshots.blocksCount', { layout: shortLayoutName(l.id), count: l.items.length })).join(' · ')
   return [
-    ['主题', `配色 ${paletteName(theme.scheme, palettes)} · ${MODE_NAMES[theme.mode]}`],
+    [t('snapshots.fact.theme'), t('snapshots.fact.themeVal', { palette: paletteName(theme.scheme, palettes), mode: MODE_NAMES[theme.mode] })],
     [
-      '样式',
-      `卡片 ${CARD_NAMES[theme.card]} · 圆角 ${theme.radius} · 间距 ${theme.gap} · 图标 ${ICON_NAMES[theme.icons]} · 桌面流向 ${FLOW_NAMES[theme.flow]}`,
+      t('snapshots.fact.style'),
+      t('snapshots.fact.styleVal', {
+        card: CARD_NAMES[theme.card],
+        radius: theme.radius,
+        gap: theme.gap,
+        icons: ICON_NAMES[theme.icons],
+        flow: FLOW_NAMES[theme.flow],
+      }),
     ],
-    ['内容', `${blocks} · ${apps.length} 个应用${custom ? ` · ${custom} 个自定义配色` : ''}${hidden ? ` · ${hidden} 个已隐藏` : ''}`],
-    ['名称', `${settings.display_name || '未设置'} · Favicon ${settings.favicon === '' ? '默认' : '已自定义'}`],
+    [
+      t('snapshots.fact.content'),
+      t('snapshots.fact.contentVal', { blocks, apps: apps.length }) +
+        (custom ? t('snapshots.fact.customPalettes', { count: custom }) : '') +
+        (hidden ? t('snapshots.fact.hiddenCount', { count: hidden }) : ''),
+    ],
+    [
+      t('snapshots.fact.name'),
+      t('snapshots.fact.nameVal', {
+        name: settings.display_name || t('snapshots.fact.nameUnset'),
+        favicon: settings.favicon === '' ? t('snapshots.fact.faviconDefault') : t('snapshots.fact.faviconCustom'),
+      }),
+    ],
   ]
 }
 

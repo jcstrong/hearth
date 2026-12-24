@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { TimeMachineIcon } from '../home/icons'
 import { setUI, useStore } from '../state/store'
 import { EditDialog } from './EditDialog'
@@ -48,6 +49,7 @@ const RedoIcon = () => (
  * server during the session; 完成 then runs into the conflict dialog.
  */
 export function EditToolbar() {
+  useLocale()
   const panel = useStore((s) => s.ui.panel)
   const stale = useStore((s) => s.edit?.stale ?? false)
   const canUndo = useSession((s) => s.canUndo)
@@ -57,12 +59,12 @@ export function EditToolbar() {
   const [linkOpen, setLinkOpen] = useState(false)
 
   const toggle = (name: 'library' | 'appearance' | 'snapshots') => setUI({ panel: panel === name ? null : name })
-  const staleText = `布局已被${conflictActor(staleActor)}修改`
+  const staleText = t('edit.conflict.title', { actor: conflictActor(staleActor) })
 
   return (
     <div className="tb ed-tb">
       {stale && (
-        <span className="ed-stale" role="status" title={`${staleText}，点「完成」时可选择保留哪一份`}>
+        <span className="ed-stale" role="status" title={t('edit.toolbar.staleTitle', { text: staleText })}>
           <i className="dot" aria-hidden="true" />
           <span className="ed-txt">{staleText}</span>
         </span>
@@ -71,17 +73,17 @@ export function EditToolbar() {
         type="button"
         className="btn ed-add"
         aria-pressed={panel === 'library'}
-        aria-label="添加应用"
+        aria-label={t('edit.toolbar.addApp')}
         onClick={() => toggle('library')}
       >
         <Plus />
-        <span className="ed-txt">添加应用</span>
+        <span className="ed-txt">{t('edit.toolbar.addApp')}</span>
       </button>
       <button
         type="button"
         className="btn ed-link"
-        aria-label="添加链接"
-        title="输入网址，自动识别名称、图标与地址类型并添加到主屏"
+        aria-label={t('edit.toolbar.addLink')}
+        title={t('edit.toolbar.addLinkTitle')}
         disabled={saving}
         onClick={() => {
           if (panel !== null) setUI({ panel: null })
@@ -89,27 +91,27 @@ export function EditToolbar() {
         }}
       >
         <LinkIcon />
-        <span className="ed-txt">添加链接</span>
+        <span className="ed-txt">{t('edit.toolbar.addLink')}</span>
       </button>
       <button
         type="button"
         className="btn ed-compact"
-        aria-label="补空"
-        title="消除空隙，按当前顺序紧密排布"
+        aria-label={t('edit.toolbar.compact')}
+        title={t('edit.toolbar.compactTitle')}
         disabled={saving}
         onClick={compactBoard}
       >
         <CompactIcon />
-        <span className="ed-txt">补空</span>
+        <span className="ed-txt">{t('edit.toolbar.compact')}</span>
       </button>
       <button type="button" className="btn" aria-pressed={panel === 'appearance'} onClick={() => toggle('appearance')}>
-        外观
+        {t('edit.toolbar.appearance')}
       </button>
       <button
         type="button"
         className="ib ed-ib"
-        aria-label="布局快照"
-        title="布局快照"
+        aria-label={t('edit.toolbar.snapshots')}
+        title={t('edit.toolbar.snapshots')}
         aria-pressed={panel === 'snapshots'}
         onClick={() => toggle('snapshots')}
       >
@@ -118,8 +120,8 @@ export function EditToolbar() {
       <button
         type="button"
         className="ib ed-ib"
-        aria-label="撤销"
-        title={`撤销（${MOD}Z）`}
+        aria-label={t('edit.toolbar.undo')}
+        title={t('edit.toolbar.undoTitle', { mod: MOD })}
         disabled={!canUndo || saving}
         onClick={undo}
       >
@@ -128,15 +130,15 @@ export function EditToolbar() {
       <button
         type="button"
         className="ib ed-ib"
-        aria-label="重做"
-        title={`重做（${SHIFT}${MOD}Z）`}
+        aria-label={t('edit.toolbar.redo')}
+        title={t('edit.toolbar.redoTitle', { shift: SHIFT, mod: MOD })}
         disabled={!canRedo || saving}
         onClick={redo}
       >
         <RedoIcon />
       </button>
       <button type="button" className="btn pri" disabled={saving} onClick={() => void commitEdit()}>
-        {saving ? '保存中…' : '完成'}
+        {saving ? t('common.saving') : t('common.done')}
       </button>
       <EditDialog />
       <QuickLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} />

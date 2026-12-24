@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -27,6 +28,7 @@ import (
 const (
 	settingDisplayName     = "ui.display_name"
 	settingFavicon         = "ui.favicon"
+	settingLocale          = "ui.locale"
 	settingSettingsVersion = "ui.settings_version"
 	settingSeenID          = "notify.seen_id"
 	settingLastScan        = "discovery.last_scan_at"
@@ -309,6 +311,22 @@ func appKind(a App) string {
 		return "service"
 	}
 	return a.Kind
+}
+
+// taskKindLabelLocale returns the localized app kind label for prompts.
+func taskKindLabelLocale(kind string, loc i18n.Locale) string {
+	if loc == i18n.LocaleEN {
+		switch kind {
+		case "link":
+			return "Link"
+		case "static":
+			return "Static Site"
+		case "builtin":
+			return "Built-in"
+		}
+		return "Local Service"
+	}
+	return kindLabel(kind)
 }
 
 // kindLabel is the Chinese name of a kind shown to users.
@@ -1102,11 +1120,13 @@ type appSnapFields struct {
 type settingsSnap struct {
 	DisplayName string `json:"display_name"`
 	Favicon     string `json:"favicon"`
+	Locale      string `json:"locale,omitempty"`
 }
 
 type settingsSnapFields struct {
 	DisplayName *string `json:"display_name"`
 	Favicon     *string `json:"favicon"`
+	Locale      *string `json:"locale"`
 }
 
 // seenID reads the notification read watermark; missing means 0.
@@ -1179,7 +1199,8 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			return zero, err
 		}
 		workdir = &v
-		workdirWarn = workdirWarning(v)
+		loc := resolveLocale(ctx, s.d.Store.Reads())
+		workdirWarn = workdirWarning(v, loc)
 	}
 	var previewURL, previewOrientation *string
 	if p.PreviewURL != nil {
@@ -1494,12 +1515,13 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 			}
 			return nil
 		}
-		summary := "修改 " + cur.Name + " 的信息"
+		loc := resolveLocale(ctx, tx.Reads)
+		summary := i18n.T(loc, "app.meta.update", cur.Name)
 		switch {
 		case before.sameExcept(after) && before.Name != after.Name && before.Workdir == after.Workdir:
-			summary = fmt.Sprintf("把 %s 改名为 %s", before.Name, after.Name)
+			summary = i18n.T(loc, "app.summary.rename", before.Name, after.Name)
 		case before.sameExcept(after) && before.Workdir != after.Workdir && before.Name == after.Name:
-			summary = workdirSummary(before.Name, before.Workdir, after.Workdir)
+			summary = workdirSummary(before.Name, before.Workdir, after.Workdir, loc)
 		}
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
 			kind: "app", target: "app:" + appID, summary: summary,
@@ -1540,18 +1562,19 @@ func (s *UIService) setMeta(ctx context.Context, a Actor, appID string, p AppMet
 	if err != nil {
 		return zero, err
 	}
+	loc := s.locale(ctx)
 	var warns []string
 	if noChange {
-		warns = append(warns, noChangeWarning)
+		warns = append(warns, i18n.T(loc, "ui.noChange"))
 	}
 	if cropsDropped {
-		warns = append(warns, embedURLChangedWarning)
+		warns = append(warns, i18n.T(loc, "widget.warn.embedUrlChanged"))
 	}
 	if workdirChanged && workdirWarn != "" {
 		warns = append(warns, workdirWarn)
 	}
 	for _, k := range droppedKeys {
-		warns = append(warns, fmt.Sprintf("警告：本次 --integration 替换会删除集成「%s」已保存的密钥；如非有意删除，请保留该集成及其鉴权段（或省略 --integration）", k))
+		warns = append(warns, i18n.T(loc, "app.warn.droppedIntegrationKey", k))
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

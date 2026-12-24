@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Change } from '../lib/types'
 
 // Pure text helpers for the appearance panel, the change log and the change
@@ -10,8 +11,8 @@ export function agentOf(actor: string): string | null {
 
 /** How an actor is shown in the change log. */
 export function actorLabel(actor: string): string {
-  if (actor === 'user') return '我'
-  if (actor === 'cli') return '命令行'
+  if (actor === 'user') return t('format.actorMe')
+  if (actor === 'cli') return t('format.actorCli')
   return agentOf(actor) ?? actor
 }
 
@@ -19,19 +20,19 @@ export function actorLabel(actor: string): string {
 export function kindLabel(kind: Change['kind']): string {
   switch (kind) {
     case 'layout':
-      return '主屏布局'
+      return t('format.kind.layout')
     case 'theme':
-      return '主题'
+      return t('format.kind.theme')
     case 'palette':
-      return '配色'
+      return t('format.kind.palette')
     case 'appearance':
-      return '应用外观'
+      return t('format.kind.appearance')
     case 'app':
-      return '应用信息'
+      return t('format.kind.app')
     case 'settings':
-      return '主屏设置'
+      return t('format.kind.settings')
     default:
-      return '主屏'
+      return t('format.kind.default')
   }
 }
 
@@ -46,12 +47,12 @@ const startOfDay = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), 
  */
 export function formatTime(ms: number, now: number): string {
   const diff = now - ms
-  if (diff < 60_000 && diff > -60_000) return '刚刚'
+  if (diff < 60_000 && diff > -60_000) return t('crop.ago.justNow')
   const d = new Date(ms)
   const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}`
   const days = Math.round((startOfDay(new Date(now)) - startOfDay(d)) / 86_400_000)
   if (days === 0) return clock
-  if (days === 1) return `昨天 ${clock}`
+  if (days === 1) return t('format.yesterday', { time: clock })
   const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   if (d.getFullYear() === new Date(now).getFullYear()) return `${md} ${clock}`
   return `${d.getFullYear()}-${md} ${clock}`

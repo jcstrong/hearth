@@ -78,7 +78,8 @@ import {
   type EdgeSide,
 } from '../lib/cropColor'
 import { EMBED_SANDBOX, embedSandbox, resolveEmbed } from '../lib/embed'
-import { PHONE_EYEDROP_HINT } from '../lib/eyedrop'
+import { t, useLocale } from '../i18n'
+import { phoneEyedropHint } from '../lib/eyedrop'
 import type {
   CropColorMode,
   CropCorners,
@@ -157,7 +158,14 @@ export interface PickerHandle {
 type EyedropTarget = EdgeSide | 'all'
 
 const COLOR_MODES: readonly CropColorMode[] = ['light', 'dark']
-const MODE_LABEL: Record<CropColorMode, string> = { light: '亮色', dark: '暗色' }
+const MODE_LABEL: Record<CropColorMode, string> = {
+  get light() {
+    return t('picker.mode.light')
+  },
+  get dark() {
+    return t('picker.mode.dark')
+  },
+}
 
 function EyedropperIcon() {
   return (
@@ -179,13 +187,13 @@ function EyedropperIcon() {
 }
 
 function edgeValueText(edge: CropEdges[EdgeSide]): string {
-  if (!edge) return '未取色'
-  return edge.kind === 'flat' ? edge.c : `渐变 · ${edge.stops.length} 色`
+  if (!edge) return t('picker.edge.unset')
+  return edge.kind === 'flat' ? edge.c : t('picker.edge.gradient', { count: edge.stops.length })
 }
 
 function schemeStatusText(scheme: CropEdgeScheme | undefined): string {
-  if (!scheme || !hasEdges(scheme.edges)) return '未设置 · 卡片底色兜底'
-  return scheme.source === 'auto' ? '已自动取色' : '已手动吸取'
+  if (!scheme || !hasEdges(scheme.edges)) return t('picker.scheme.unset')
+  return scheme.source === 'auto' ? t('picker.scheme.auto') : t('picker.scheme.manual')
 }
 
 const hasManualScheme = (scheme: CropEdgeScheme | undefined): boolean =>
@@ -259,6 +267,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const [offscreenDir, setOffscreenDir] = useState<'above' | 'below' | null>(null)
   const [availWidth, setAvailWidth] = useState(0)
 
+  useLocale()
   const bodyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const pageFrameRef = useRef<HTMLIFrameElement>(null)
@@ -465,7 +474,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       const forceClearManual = opts?.forceClearManual ?? false
       const doc = sameOriginDoc(pageFrameRef.current)
       if (!doc) {
-        setEdHint('浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请点「吸管」直接取色，或点色块指定。')
+        setEdHint(t('picker.hint.unreadable'))
         return
       }
       const sampled = autoEdges(doc, targetRect)
@@ -493,8 +502,8 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       const miss = EDGE_SIDES.filter((s) => !nextEdges[s]).map((s) => EDGE_LABEL[s])
       setEdHint(
         miss.length
-          ? `这几条边没取到颜色（${miss.join('、')}），可点色块或吸管指定。`
-          : `已自动取色（${MODE_LABEL[targetMode]}方案）：三边一致将统一四边，点色块或吸管可单独微调。`,
+          ? t('picker.hint.missingEdges', { edges: miss.join('、') })
+          : t('picker.hint.autoSampled', { mode: MODE_LABEL[targetMode] }),
       )
     },
     [],
@@ -532,7 +541,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       setManual(next.manual)
       setFill('edge')
       flashRow('all')
-      setEdHint(hintNote ?? `已快速填充 ${upper} 到${MODE_LABEL[activeMode]}方案四边。`)
+      setEdHint(hintNote ?? t('picker.hint.filledAll', { hex: upper, mode: MODE_LABEL[activeMode] }))
       return
     }
     const next = applyManualEdge(edges, corners, manual, target, upper)
@@ -545,7 +554,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     flashRow(target)
     setEdHint(
       hintNote ??
-        `已吸取 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`,
+        t('picker.hint.pickedEdge', { hex: upper, mode: MODE_LABEL[activeMode], edge: EDGE_LABEL[target] }),
     )
   }
 
@@ -569,7 +578,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const startEyedrop = (target: EyedropTarget, anchor?: HTMLElement | null): void => {
     // A phone is told where to pick instead, whatever eyedropper its browser has: none reads the screen there.
     if (phone) {
-      showToast(PHONE_EYEDROP_HINT, { timeout: 8000 })
+      showToast(phoneEyedropHint(), { timeout: 8000 })
       return
     }
     const ED = (window as WindowWithEyeDropper).EyeDropper
@@ -587,8 +596,8 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
         const upper = res.sRGBHex.toUpperCase()
         const note =
           target === 'all'
-            ? `已吸取 ${upper} 并快速填充到${MODE_LABEL[activeMode]}方案四边。`
-            : `已吸取 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
+            ? t('picker.hint.eyedropAll', { hex: upper, mode: MODE_LABEL[activeMode] })
+            : t('picker.hint.pickedEdge', { hex: upper, mode: MODE_LABEL[activeMode], edge: EDGE_LABEL[target] })
         applyEdgeColor(target, upper, note)
       })
       .catch((err: unknown) => {
@@ -975,7 +984,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
     w: [0, r.y, r.x, r.h],
     e: [r.x + r.w, r.y, page.width - r.x - r.w, r.h],
   }
-  const coords = `${Math.round(r.x)}, ${Math.round(r.y)} · ${Math.round(r.w)}×${Math.round(r.h)}${mode === 'free' ? ' · 自由' : ''}`
+  const coords = `${Math.round(r.x)}, ${Math.round(r.y)} · ${Math.round(r.w)}×${Math.round(r.h)}${mode === 'free' ? t('picker.coordsFree') : ''}`
   // The card is shown at its real size; when the column is too narrow for that, smaller, and it says so.
   // Subtract 32px column padding + 2px outer border on .pk-shell (content-box) so the frame never overflows or clips.
   const columnWidth = Math.min(Math.max(Math.min(card.width, 520) + 38, 340), 620)
@@ -985,38 +994,41 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
   const engineNote = (() => {
     if (!crossEngine || !currentEngine) return ''
     if (autoScope === 'all' && manualScope === null) {
-      return '已移至新区域；保存默认同步覆盖全部浏览器，避免其他浏览器停在旧位置。'
+      return t('picker.engine.moveAll')
     }
-    const otherText = otherEngines.map((e) => CROP_ENGINE_LABEL[e]).join('、')
+    const otherText = otherEngines.map((e) => CROP_ENGINE_LABEL[e]).join(', ')
     if (rawSavedCrop?.engine && rawSavedCrop.engine !== currentEngine && !rawSavedCrop.engines?.[currentEngine]) {
-      return `原选区来自 ${CROP_ENGINE_LABEL[rawSavedCrop.engine]}；微调默认仅适配 ${currentEngineLabel}，不影响原浏览器。`
+      return t('picker.engine.fromOther', { from: CROP_ENGINE_LABEL[rawSavedCrop.engine], current: currentEngineLabel })
     }
     if (otherText) {
-      return `已分别适配 ${otherText}；微调仅更新 ${currentEngineLabel}，重框可同步覆盖。`
+      return t('picker.engine.adaptedOthers', { others: otherText, current: currentEngineLabel })
     }
-    return `原选区未记录来源浏览器；微调默认仅适配 ${currentEngineLabel}，保留原有位置。`
+    return t('picker.engine.unknownOrigin', { current: currentEngineLabel })
   })()
   const bandsText =
     mode === 'free' && contain
-      ? [contain.top > 0.5 ? `上下各 ${Math.round(contain.top)}px` : '', contain.left > 0.5 ? `左右各 ${Math.round(contain.left)}px` : '']
+      ? [
+          contain.top > 0.5 ? t('picker.bands.tb', { px: Math.round(contain.top) }) : '',
+          contain.left > 0.5 ? t('picker.bands.lr', { px: Math.round(contain.left) }) : '',
+        ]
           .filter(Boolean)
           .join(' · ')
       : ''
   const fitNote =
     level === 'tiny'
-      ? '文字会明显偏小。建议让 Agent 为这个尺寸制作组件。'
+      ? t('picker.fit.tiny')
       : level === 'large'
-        ? '放大得比较多，页面会发虚；把选框拉大一些会更清楚。'
+        ? t('picker.fit.large')
         : mode === 'free'
           ? bandsText
-            ? `选区等比完整居中显示；留白用「${fill === 'edge' ? '边缘取色延展' : '卡片底色'}」填充。`
-            : '选区比例与卡片一致：等比完整填满，没有留白。'
-          : '选框与卡片同比例：框里的内容原样填满卡片。'
+            ? t('picker.fit.freeBands', { fill: fill === 'edge' ? t('picker.fill.edge') : t('picker.fill.card') })
+            : t('picker.fit.freeExact')
+          : t('picker.fit.locked')
   const mark = app.icon.type === 'emoji' && app.icon.emoji ? app.icon.emoji : [...app.name][0]
   const blocked =
     target.kind === 'mixed'
-      ? '这个页面是 HTTP 的，在 HTTPS 的主屏里打不开（混合内容）。给这个应用设置远程地址后再试。'
-      : '这个应用没有可以框选的页面地址。先在「预览」里填一个预览地址。'
+      ? t('picker.blocked.mixed')
+      : t('picker.blocked.noUrl')
 
   return createPortal(
     <div
@@ -1037,9 +1049,9 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
       >
         <div className="pk-top">
           <b id={titleId}>
-            框选 · {app.name} · {size.toUpperCase()}
+            {t('picker.title', { name: app.name, size: size.toUpperCase() })}
           </b>
-          <div className="pk-seg" role="group" aria-label="尺寸">
+          <div className="pk-seg" role="group" aria-label={t('picker.sizeGroup')}>
             {SIZES.map((s) => {
               const open = sizes.includes(s)
               return (
@@ -1049,7 +1061,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                   className={s === size ? 'on' : undefined}
                   aria-pressed={s === size}
                   disabled={!open}
-                  title={open ? undefined : `${s.toUpperCase()} 已由别的组件占用；先移除它`}
+                  title={open ? undefined : t('picker.sizeTaken', { size: s.toUpperCase() })}
                   onClick={() => chooseSize(s)}
                 >
                   {s.toUpperCase()}
@@ -1057,30 +1069,30 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               )
             })}
           </div>
-          <div className="pk-seg" role="group" aria-label="选框比例">
+          <div className="pk-seg" role="group" aria-label={t('picker.ratioGroup')}>
             <button type="button" className={mode === 'lock' ? 'on' : undefined} aria-pressed={mode === 'lock'} onClick={() => switchMode('lock')}>
-              锁定比例
+              {t('picker.ratioLock')}
             </button>
             <button type="button" className={mode === 'free' ? 'on' : undefined} aria-pressed={mode === 'free'} onClick={() => switchMode('free')}>
-              自由尺寸
+              {t('picker.ratioFree')}
             </button>
           </div>
           <span className="pk-spacer" />
           <button type="button" className="btn" onClick={fit}>
-            {mode === 'free' ? '选区贴满页面宽度' : '贴合页面宽度'}
+            {mode === 'free' ? t('picker.fitWidthFree') : t('picker.fitWidthLock')}
           </button>
           <button type="button" className="btn" onClick={onClose}>
-            取消
+            {t('common.cancel')}
           </button>
           <button type="button" className="btn pri" disabled={!canSave || saving} onClick={save}>
-            {saving ? '保存中…' : '保存到卡片'}
+            {saving ? t('common.saving') : t('picker.saveToCard')}
           </button>
         </div>
         <div className="pk-main">
           <div className="pk-pane">
             {target.kind === 'url' && offscreenDir !== null && (
               <button type="button" className="pk-float-bring" onClick={bringRectToView}>
-                选框在{offscreenDir === 'above' ? '上方' : '下方'} · 移到当前视野
+                {t('picker.bringToView', { dir: offscreenDir === 'above' ? t('picker.offscreenAbove') : t('picker.offscreenBelow') })}
               </button>
             )}
             <div ref={bodyRef} className="pk-body" onScroll={updateOffscreen} onWheel={onBodyWheel}>
@@ -1090,7 +1102,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     <iframe
                       ref={pageFrameRef}
                       className="pk-page"
-                      title="目标页面"
+                      title={t('picker.iframeTitle')}
                       tabIndex={-1}
                       sandbox={pageSandbox}
                       src={pageDoc === undefined ? pageUrl : undefined}
@@ -1134,15 +1146,15 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     </div>
                   </div>
                   <div className="pk-more">
-                    <span className="pk-more-info">页面高度 {refHeight}px</span>
+                    <span className="pk-more-info">{t('picker.pageHeightInfo', { height: refHeight })}</span>
                     {refHeight < REF_HEIGHT_RANGE.max && (
                       <button type="button" className="pk-btn-xs" onClick={expandMore}>
-                        + 展开下方内容
+                        {t('picker.expandMore')}
                       </button>
                     )}
                     {refHeight > minTrimHeight && (
                       <button type="button" className="pk-btn-xs" onClick={trimExtraHeight}>
-                        收起多余高度
+                        {t('picker.trimHeight')}
                       </button>
                     )}
                   </div>
@@ -1154,15 +1166,12 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
           </div>
           <div className="pk-side">
             <div className="pk-side-in" ref={innerRef}>
-              <h4>操作</h4>
-              <p>
-                上下滚动浏览网页；拖选框内<b>移动</b>；拖四角<b>等比缩放</b>；拖四边中点<b>调整</b>；空白处拖动<b>重新框选</b>。按住{' '}
-                <b>Shift</b> 临时切换比例锁定。
-              </p>
+              <h4>{t('picker.help.title')}</h4>
+              <p dangerouslySetInnerHTML={{ __html: t('picker.help.body') }} />
               <p className={level === 'tiny' ? 'pk-warn' : undefined}>{fitNote}</p>
-              <h4>页面宽度</h4>
+              <h4>{t('picker.pageWidth')}</h4>
               <div className="pk-row">
-                <div className="pk-seg" role="group" aria-label="页面宽度的预设">
+                <div className="pk-seg" role="group" aria-label={t('picker.pageWidthPresets')}>
                   {REF_WIDTHS.map((w) => (
                     <button key={w} type="button" className={w === refWidth ? 'on' : undefined} aria-pressed={w === refWidth} onClick={() => takeRef(w)}>
                       {w}
@@ -1174,7 +1183,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     className={refBad ? 'pk-inp is-bad' : 'pk-inp'}
                     inputMode="numeric"
                     aria-invalid={refBad || undefined}
-                    aria-label="页面宽度"
+                    aria-label={t('picker.pageWidth')}
                     value={refText}
                     onChange={(e) => {
                       setRefText(e.target.value)
@@ -1193,12 +1202,12 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               </div>
               <p className="pk-hint">
                 {refBad
-                  ? `填 ${REF_WIDTH_RANGE.min}–${REF_WIDTH_RANGE.max} 之间的整数。`
-                  : '裁剪按这个宽度记下；卡片上照同样的宽度排版，再按显示比例缩放。'}
+                  ? t('picker.pageWidthHintErr', { min: REF_WIDTH_RANGE.min, max: REF_WIDTH_RANGE.max })
+                  : t('picker.pageWidthHint')}
               </p>
-              <h4>页面高度</h4>
+              <h4>{t('picker.pageHeight')}</h4>
               <div className="pk-row">
-                <div className="pk-seg" role="group" aria-label="页面高度的预设">
+                <div className="pk-seg" role="group" aria-label={t('picker.pageHeightPresets')}>
                   {REF_HEIGHTS.map((h) => (
                     <button
                       key={h}
@@ -1216,7 +1225,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                     className={refHeightBad ? 'pk-inp is-bad' : 'pk-inp'}
                     inputMode="numeric"
                     aria-invalid={refHeightBad || undefined}
-                    aria-label="页面高度"
+                    aria-label={t('picker.pageHeight')}
                     value={refHeightText}
                     onChange={(e) => {
                       setRefHeightText(e.target.value)
@@ -1235,13 +1244,13 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               </div>
               <p className="pk-hint">
                 {refHeightBad
-                  ? `填 ${REF_HEIGHT_RANGE.min}–${REF_HEIGHT_RANGE.max} 之间的整数。`
-                  : '向下滚动网页会自动展开下方内容，也可点画布底部的「+ 展开下方内容」或在此指定。'}
+                  ? t('picker.pageWidthHintErr', { min: REF_HEIGHT_RANGE.min, max: REF_HEIGHT_RANGE.max })
+                  : t('picker.pageHeightHint')}
               </p>
               <h4>
                 {previewK < 1
-                  ? `实时效果（这里放不下，按 ${Math.round(previewK * 100)}% 缩小；主屏上是真实大小）`
-                  : '实时效果（主屏上的真实大小）'}
+                  ? t('picker.previewScaled', { pct: Math.round(previewK * 100) })
+                  : t('picker.previewActual')}
               </h4>
               {target.kind === 'url' && (
                 <div
@@ -1264,23 +1273,23 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               )}
               <div className="pk-read">
                 <div className="pk-line">
-                  <span>卡片</span>
+                  <span>{t('picker.cardLabel')}</span>
                   <b>{sizeText(card.width, card.height)}</b>
                 </div>
                 <div className="pk-line">
-                  <span>显示比例</span>
+                  <span>{t('picker.scaleLabel')}</span>
                   <b>{Math.round(k * 100)}%</b>
                   <span className={`pk-pill pk-${level}`}>{scaleText(level)}</span>
                 </div>
                 {bandsText && (
                   <div className="pk-line">
-                    <span>留白</span>
+                    <span>{t('picker.bandsLabel')}</span>
                     <b>{bandsText}</b>
                     <button
                       type="button"
                       className={`pk-icon-btn${picking === 'all' ? ' is-active' : ''}`}
-                      title={phone ? PHONE_EYEDROP_HINT : sysPicker ? '留白快速填充（点击直接吸管取色）' : '留白快速填充'}
-                      aria-label="留白快速填充"
+                      title={phone ? phoneEyedropHint() : sysPicker ? t('picker.quickFillTitleSys') : t('picker.quickFillTitle')}
+                      aria-label={t('picker.quickFillTitle')}
                       aria-pressed={picking === 'all' || undefined}
                       onClick={(e) => startEyedrop('all', e.currentTarget)}
                     >
@@ -1292,14 +1301,14 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
               {crossEngine && currentEngine && (
                 <div className="pk-engine-bar">
                   <div className="pk-engine-note">{engineNote}</div>
-                  <div className="pk-seg pk-seg-full" role="group" aria-label="浏览器适配范围">
+                  <div className="pk-seg pk-seg-full" role="group" aria-label={t('picker.engineScopeGroup')}>
                     <button
                       type="button"
                       className={saveScope === 'engine' ? 'on' : undefined}
                       aria-pressed={saveScope === 'engine'}
                       onClick={() => setManualScope('engine')}
                     >
-                      仅微调 {currentEngineLabel}
+                      {t('picker.engineScopeCurrent', { engine: currentEngineLabel })}
                     </button>
                     <button
                       type="button"
@@ -1307,25 +1316,25 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                       aria-pressed={saveScope === 'all'}
                       onClick={() => setManualScope('all')}
                     >
-                      同步覆盖全部浏览器
+                      {t('picker.engineScopeAll')}
                     </button>
                   </div>
                 </div>
               )}
               {mode === 'free' && (
                 <div className="pk-fill-panel">
-                  <h4>留白填充</h4>
-                  <div className="pk-seg pk-seg-full" role="group" aria-label="留白填充方式">
+                  <h4>{t('picker.fillTitle')}</h4>
+                  <div className="pk-seg pk-seg-full" role="group" aria-label={t('picker.fillGroup')}>
                     <button type="button" className={fill === 'edge' ? 'on' : undefined} aria-pressed={fill === 'edge'} onClick={() => setFill('edge')}>
-                      边缘取色延展
+                      {t('picker.fill.edge')}
                     </button>
                     <button type="button" className={fill === 'card' ? 'on' : undefined} aria-pressed={fill === 'card'} onClick={() => setFill('card')}>
-                      卡片底色
+                      {t('picker.fill.card')}
                     </button>
                   </div>
                   {fill === 'edge' && (
                     <>
-                      <div className="pk-schemes" aria-label="亮暗配色方案">
+                      <div className="pk-schemes" aria-label={t('picker.schemesGroup')}>
                         {COLOR_MODES.map((m) => {
                           const sc = schemes[m]
                           const isCurrent = m === activeMode
@@ -1335,8 +1344,8 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               <i className={saved ? 'pk-scheme-dot' : 'pk-scheme-dot is-empty'} style={{ background: schemePreviewBg(sc) }} aria-hidden="true" />
                               <div className="pk-scheme-meta">
                                 <span className="pk-scheme-title">
-                                  {MODE_LABEL[m]}方案
-                                  {isCurrent && <em className="pk-scheme-tag">当前编辑</em>}
+                                  {t('picker.schemeName', { mode: MODE_LABEL[m] })}
+                                  {isCurrent && <em className="pk-scheme-tag">{t('picker.schemeCurrentTag')}</em>}
                                 </span>
                                 <span className="pk-scheme-sub">{schemeStatusText(sc)}</span>
                               </div>
@@ -1345,7 +1354,7 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                         })}
                       </div>
                       <p className="pk-hint">
-                        当前系统为{MODE_LABEL[activeMode]}，正在编辑{MODE_LABEL[activeMode]}方案；{MODE_LABEL[otherMode]}未设置时主屏自动用卡片底色兜底。
+                        {t('picker.schemeHint', { active: MODE_LABEL[activeMode], other: MODE_LABEL[otherMode] })}
                       </p>
                       <div className="pk-edge-rows">
                         {EDGE_SIDES.map((s) => {
@@ -1360,20 +1369,20 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                               <button
                                 type="button"
                                 className="pk-swatch"
-                                title="点击指定纯色"
-                                aria-label={`${EDGE_LABEL[s]}颜色`}
+                                title={t('picker.swatchTitle')}
+                                aria-label={t('picker.swatchAria', { edge: EDGE_LABEL[s] })}
                                 style={{ background: swatchBg(edge) }}
                                 onClick={(e) => openColorInput(s, e.currentTarget)}
                               />
                               <button
                                 type="button"
                                 className={`pk-btn-xs pk-btn-ed${picking === s ? ' is-active' : ''}`}
-                                title={phone ? PHONE_EYEDROP_HINT : sysPicker ? '点击直接吸管取色' : '点击打开取色器'}
+                                title={phone ? phoneEyedropHint() : sysPicker ? t('picker.eyedropTitleSys') : t('picker.eyedropTitleInput')}
                                 aria-pressed={picking === s || undefined}
                                 onClick={(e) => startEyedrop(s, e.currentTarget)}
                               >
                                 <EyedropperIcon />
-                                <span>吸管</span>
+                                <span>{t('picker.eyedropLabel')}</span>
                               </button>
                               <span className="pk-ed-val">{edgeValueText(edge)}</span>
                             </div>
@@ -1385,10 +1394,10 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
                         type="button"
                         className="pk-btn-sm"
                         disabled={!pageReadable}
-                        title={pageReadable ? undefined : '浏览器不允许直接读取这个页面上的颜色，自动取色用不了；请用吸管或色块。'}
+                        title={pageReadable ? undefined : t('picker.autoSampleDisabled')}
                         onClick={() => sampleEdgesFromFrame(rect, manual, activeMode, { forceClearManual: true })}
                       >
-                        自动取色四边（{MODE_LABEL[activeMode]}）
+                        {t('picker.autoSampleBtn', { mode: MODE_LABEL[activeMode] })}
                       </button>
                       {edHint && <p className="pk-hint">{edHint}</p>}
                     </>
@@ -1406,22 +1415,25 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
             }}
           >
             <div ref={confirmDlgRef} className="pk-dlg" role="dialog" aria-modal="true" aria-labelledby={confirmTitleId}>
-              <h4 id={confirmTitleId}>同时保存到亮暗配色？</h4>
+              <h4 id={confirmTitleId}>{t('picker.confirm.title')}</h4>
               <p>
-                当前编辑的是<b>{MODE_LABEL[activeMode]}方案</b>的留白颜色。是否同时应用到<b>{MODE_LABEL[otherMode]}方案</b>？
+                {t('picker.confirm.descPrefix')}
+                <b>{t('picker.schemeName', { mode: MODE_LABEL[activeMode] })}</b>
+                {t('picker.confirm.descMid')}
+                <b>{t('picker.schemeName', { mode: MODE_LABEL[otherMode] })}</b>?
                 {hasEdges(schemes[otherMode]?.edges)
-                  ? `（将覆盖已有的${MODE_LABEL[otherMode]}方案）`
-                  : `（仅保存当前方案时，${MODE_LABEL[otherMode]}模式下主屏将用卡片底色兜底）`}
+                  ? t('picker.confirm.overwrite', { mode: MODE_LABEL[otherMode] })
+                  : t('picker.confirm.fallback', { mode: MODE_LABEL[otherMode] })}
               </p>
               <div className="pk-dlg-actions">
                 <button type="button" className="btn" onClick={() => setConfirmSave(false)}>
-                  取消
+                  {t('common.cancel')}
                 </button>
                 <button type="button" className="btn" onClick={saveCurrentOnly}>
-                  仅保存{MODE_LABEL[activeMode]}配色
+                  {t('picker.confirm.onlyCurrent', { mode: MODE_LABEL[activeMode] })}
                 </button>
                 <button ref={confirmPrimaryRef} type="button" className="btn pri" onClick={saveBothSchemes}>
-                  同时保存到亮暗配色
+                  {t('picker.confirm.both')}
                 </button>
               </div>
             </div>
@@ -1439,8 +1451,8 @@ export function Picker({ ref, app, size: first, sizes, url, phone, onSaved, onCl
             const upper = e.target.value.toUpperCase()
             const note =
               target === 'all'
-                ? `已快速填充 ${upper} 到${MODE_LABEL[activeMode]}方案四边。`
-                : `已指定 ${upper}（${MODE_LABEL[activeMode]}方案 · ${EDGE_LABEL[target]}）。`
+                ? t('picker.hint.filledAll', { hex: upper, mode: MODE_LABEL[activeMode] })
+                : t('picker.hint.setEdge', { hex: upper, mode: MODE_LABEL[activeMode], edge: EDGE_LABEL[target] })
             applyEdgeColor(target, upper, note)
           }}
         />

@@ -8,13 +8,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -217,7 +217,7 @@ func snapshotSummary(st SnapshotState) string {
 			blocks = len(l.Items)
 		}
 	}
-	return fmt.Sprintf("%s · %d 块 · %d 个应用", nameOf(names, st.Theme.Scheme), blocks, len(st.Apps))
+	return i18n.T(i18n.DefaultLocale, "snapshot.summary", nameOf(names, st.Theme.Scheme), blocks, len(st.Apps))
 }
 
 // putSnapshot stores st as a snapshot taken at `at` (milliseconds) and keeps
@@ -494,6 +494,7 @@ func keepExisting(items []uikit.Item, exists map[string]bool) []uikit.Item {
 // the theme used until now go. Layouts come in display order, so one that
 // follows its source is dealt with after the source.
 func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want SnapshotState) ([]restoreStep, error) {
+	loc := resolveLocale(ctx, tx.Reads)
 	steps := []restoreStep{}
 	curPalettes := map[string]uikit.Palette{}
 	for _, p := range cur.Palettes {
@@ -503,11 +504,15 @@ func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want Sna
 		if sameJSON(curPalettes[p.ID], p) {
 			continue
 		}
+		pName := p.Name
+		if p.Builtin {
+			pName = i18n.T(loc, "palette."+p.ID)
+		}
 		steps = append(steps, restoreStep{kind: "palette", target: "palette:" + p.ID,
-			summary: "还原快照：配色 " + p.Name, want: snap(p)})
+			summary: i18n.T(loc, "snapshot.restore.palette", pName), want: snap(p)})
 	}
 	if cur.Theme != want.Theme {
-		steps = append(steps, restoreStep{kind: "theme", target: "theme", summary: "还原快照：主题", want: snap(want.Theme)})
+		steps = append(steps, restoreStep{kind: "theme", target: "theme", summary: i18n.T(loc, "snapshot.restore.theme"), want: snap(want.Theme)})
 	}
 	inSnapshot := map[string]bool{}
 	for _, p := range want.Palettes {
@@ -517,7 +522,7 @@ func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want Sna
 		if inSnapshot[p.ID] {
 			continue
 		}
-		steps = append(steps, restoreStep{kind: "palette", target: "palette:" + p.ID, summary: "还原快照：移除配色 " + p.Name})
+		steps = append(steps, restoreStep{kind: "palette", target: "palette:" + p.ID, summary: i18n.T(loc, "snapshot.restore.delPalette", p.Name)})
 	}
 
 	apps, err := tx.ListApps(ctx)
@@ -537,14 +542,14 @@ func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want Sna
 		if !ok {
 			continue
 		}
-		info, _ := layoutInfoOf(c.ID)
+		layoutLabel := i18n.T(loc, "layout.label."+string(c.ID))
 		target := "layout:" + string(c.ID)
 		if !w.Stored {
 			// The layout followed its source then. A row of its own only gets
 			// in the way of that now; dropping it is all a restore does.
 			if c.Stored {
 				steps = append(steps, restoreStep{kind: "layout", target: target,
-					summary: "还原快照：布局 " + info.Label + "，恢复跟随来源", mirror: true})
+					summary: i18n.T(loc, "snapshot.restore.layoutMirror", layoutLabel), mirror: true})
 			}
 			continue
 		}
@@ -558,7 +563,7 @@ func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want Sna
 		if c.Stored && slices.Equal(c.Items, shownItems) && slices.Equal(c.Hidden, shownHidden) {
 			continue
 		}
-		steps = append(steps, restoreStep{kind: "layout", target: target, summary: "还原快照：布局 " + info.Label,
+		steps = append(steps, restoreStep{kind: "layout", target: target, summary: i18n.T(loc, "snapshot.restore.layout", layoutLabel),
 			want: layoutSnapshot(items, hidden)})
 	}
 
@@ -571,13 +576,13 @@ func (s *UIService) restorePlan(ctx context.Context, tx *store.Tx, cur, want Sna
 		if !ok || c == w {
 			continue // an app that is gone since is left out
 		}
-		steps = append(steps, restoreStep{kind: "app", target: "app:" + w.ID, summary: "还原快照：" + w.Name + " 的信息",
+		steps = append(steps, restoreStep{kind: "app", target: "app:" + w.ID, summary: i18n.T(loc, "snapshot.restore.app", w.Name),
 			want: snap(appSnapFields{Name: &w.Name, Icon: &w.Icon, Description: &w.Description})})
 	}
 
 	if cur.Settings != want.Settings {
 		name, favicon := want.Settings.DisplayName, want.Settings.Favicon
-		steps = append(steps, restoreStep{kind: "settings", target: "settings", summary: "还原快照：主屏设置",
+		steps = append(steps, restoreStep{kind: "settings", target: "settings", summary: i18n.T(loc, "snapshot.restore.settings"),
 			want: snap(settingsSnapFields{DisplayName: &name, Favicon: &favicon})})
 	}
 	return steps, nil

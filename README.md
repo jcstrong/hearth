@@ -1,162 +1,157 @@
 <div align="center">
 
+<p><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <img src="web/public/icon-512.png" width="112" alt="Hearth" />
 
 # Hearth
 
-**尽管vibe，其他交给Hearth**
+**Just vibe. Hearth handles the rest.**
 
-一句话让 Agent 给 Hearth 应用长出组件、预览和通知功能，有事主动推到手机，在家和在外都能一屏直达。<br>
-自动发现本机端口与 Docker 自托管服务，托管你和 AI 写的小网页，也能把任何网页变成 Hearth 应用；
+Tell your Agent to grow live widgets, quick previews, and notifications for any Hearth app—and push important alerts straight to your phone, at home or away.<br>
+Automatically discovers local ports and Docker self-hosted services, hosts the mini-apps you and AI build, and turns any web page into a Hearth app.
 
-![License](https://img.shields.io/badge/License-Apache--2.0-211F1C) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%C2%B7%20%E5%8D%95%E4%BA%8C%E8%BF%9B%E5%88%B6-D9581A) ![网络](https://img.shields.io/badge/%E7%BD%91%E7%BB%9C-%E5%B1%80%E5%9F%9F%E7%BD%91%20%2F%20Tailscale-B7791F) ![Agent](https://img.shields.io/badge/Agent-MCP%20%2F%20CLI-2B6CB0)
+![License](https://img.shields.io/badge/License-Apache--2.0-211F1C) ![Platform](https://img.shields.io/badge/Platform-Linux%20%C2%B7%20Single%20Binary-D9581A) ![Network](https://img.shields.io/badge/Network-LAN%20%2F%20Tailscale-B7791F) ![Agent](https://img.shields.io/badge/Agent-MCP%20%2F%20CLI-2B6CB0)
 
-[官网](https://gethearth.pages.dev) · [文档](https://gethearth.pages.dev/docs/) · [快速开始](#快速开始)
+[Website](https://gethearth.pages.dev/en/) · [Docs](https://gethearth.pages.dev/en/docs/) · [Quick Start](#quick-start)
 
-<img src="docs/images/home-desktop.png" alt="Hearth 桌面主屏：机器状态与容器官方卡片、Agent 做的证书到期提醒 / 每日备份巡检 / 家庭用电等实时卡片，以及常用自托管服务图标" />
-
-<!--
-🎬 动图占位 · 30 秒核心演示（紧跟主图）
-文件：docs/images/demo.webp（或 .gif）｜ 不超过 8MB，宽 1200 左右
-画面：一镜到底只演一件事——终端里对 Agent 说一句话 → 主屏上一个静态图标变成实时卡片 → 选中按空格弹出预览页。
--->
-<!-- <img src="docs/images/demo.webp" alt="对 Agent 说一句话，服务图标变成实时卡片，按空格弹出预览页" /> -->
+<img src="docs/images/home-desktop.png" alt="Hearth desktop home screen: built-in System and Containers widgets, Agent-built live widgets for SSL expiry, daily backup checks, and home power usage, plus self-hosted service icons" />
 
 </div>
 
 ---
 
-## 尽管 Vibe，剩下的交给 Hearth
+## Just Vibe. Hearth Handles the Rest.
 
-让 AI 写一个小工具越来越容易，麻烦的是写完之后放在哪：跑在临时端口上的网页，过两周就忘了地址；回头想加功能，还得翻半天旧聊天记录找目录、端口和接口。
+Getting an AI to write a handy tool is easy; the messy part is what happens after: a web page running on a temporary port whose URL you forget in two weeks, and old chat logs you have to dig through just to find its directory, port, and APIs next time you want to tweak it.
 
-Hearth 在主机上常驻运行，把写完之后的托管与维护接过来：
+Hearth runs persistently on your host and takes over hosting and maintenance:
 
-- **集中托管，告别散落**：静态页由 Hearth 直接托管（保留最近 3 个版本）；带后端的服务只监听本机 `127.0.0.1`，由 Hearth 分配固定局域网端口并转发（支持 WebSocket 和 SSE），自动上主屏。接上 Tailscale 后，再一并获得远程 `https://` 地址。
-- **应用档案，减少翻查上下文**：每个应用的说明、源码目录、systemd 单元，以及用到的 API、CLI、本地文件或数据库，都记在 **「应用设置… › 数据来源与集成」** 里。下次换个新会话让 Agent 接着改，先读这份档案就能上手，不用再翻旧对话。
-- **数据管理与密钥隔离**：支持使用 **API、CLI 命令或本地文件**作为数据源制作 Hearth 应用，供 Agent 开发网页、做卡片或后续迭代直接复用；外部 API 密钥交由 Hearth 集中保管，在界面、CLI、MCP 和 REST 接口上**只写不读**，不写进页面代码、不进日志与提示词，页面和卡片通过 Hearth 的同源只读代理安全取数。
-- **用你手头的 Agent，不绑死模型**：Hearth 不内置大模型，也不需要填任何模型 API Key。提供标准 MCP / CLI，一句话接入你在用的 Agent，直接完成发布、建档和迭代。
+- **Centralized hosting, zero clutter**: Static pages are hosted directly by Hearth (retaining the last 3 versions). Backend services listen only on `127.0.0.1`, while Hearth assigns a fixed LAN port and proxies traffic (including WebSocket and SSE), placing the app straight onto your home screen. Enable Tailscale to get a remote `https://` address automatically.
+- **App profiles instead of chat archaeology**: Every app's description, source directory, systemd unit, and data sources (APIs, CLI commands, local files, or databases) are recorded under **App Settings… › Data Sources & Integrations**. In a brand-new Agent session, the Agent reads that profile and picks up right where you left off.
+- **Data management & secret isolation**: Build Hearth apps and widgets backed by **APIs, CLI commands, or local files**. External API keys are stored centrally by Hearth as **write-only** across the UI, CLI, MCP, and REST APIs—never written into page code, logs, or prompts. Pages and widgets fetch data safely through Hearth's same-origin read-only proxy.
+- **Bring Your Own Agent (BYOA)**: Hearth bundles no LLM and requires no model API key. It exposes standard MCP / CLI tools so the Coding Agent you already use can publish, document, and iterate on your apps in one sentence.
 
-## 除了网页，自托管服务也从这里进入
+## More Than Web Apps: All Your Self-Hosted Services in One Place
 
-家里常开的 Linux 机器用久了，Docker 容器和各种自建服务越装越多，入口散在书签、端口号和记忆里，自己写的小工具和已有服务还容易互相撞端口。Hearth 把它们收进同一套秩序里：
+Over time, an always-on Linux box accumulates Docker containers and home-grown services scattered across bookmarks, port numbers, and memory—and new tools easily collide with existing ports. Hearth brings order to all of it:
 
-- **只读发现，也能把任何网页变成应用**：自动只读扫描本机监听端口和 Docker 容器，认出上百种常见自托管服务的名称与图标，先收进 **「添加应用」** 里的 **「发现 · 端口」/「发现 · Docker」**，上不上屏完全由你决定；也可以手动或让 Agent 把**任何网页**添加为 Hearth 应用，同样支持配卡片、做预览和接通知。
-- **清晰的端口管理**：主机已有服务、静态页内部服务（`17800–17899`）、局域网转发端口（`8500–8599`）与 Tailscale 远程端口（`8443–8499`）分区管理、互不重叠。每个应用占用了哪些端口，在设置页和应用档案里一目了然；开启 Tailscale 远程访问时，Hearth 只管理自己创建的托管条目，绝不碰你手写的 `tailscale serve` 规则。
-- **一块多端常亮主屏**：桌面横向、竖放的 iPad（与桌面纵向共用）、手机竖屏和横屏各存一份独立布局；提供亮、暗和纯黑夜间三档外观及四套克制配色，手机装成 PWA 横放在支架上，就是一块不花哨的桌面看板。
+- **Read-only discovery, plus any web page as an app**: Scans local listening ports and Docker containers read-only, recognizes hundreds of common self-hosted services with names and icons, and queues them under **Add App › Discovered · Ports / Docker**. Nothing lands on your home screen until you choose it. You or your Agent can also add **any web page** as a Hearth app, complete with widgets, previews, and notifications.
+- **Clean port partitioning**: Existing host services, internal static sites (`17800–17899`), LAN proxy ports (`8500–8599`), and Tailscale remote ports (`8443–8499`) are cleanly separated and never collide. Every port allocation is visible in Settings and each app's profile. When Tailscale remote access is enabled, Hearth only manages the `tailscale serve` entries it created and never touches your manual rules.
+- **One always-on board across every screen**: Desktop landscape, portrait iPad (shared with desktop vertical), phone portrait, and phone landscape each keep an independent layout. With Light, Dark, and pure-black Night modes plus four restrained color schemes, a phone mounted on a stand as a PWA becomes a clean, distraction-free desk dashboard.
 
-## 不止是入口，还有通知、组件、预览
+## Beyond Bookmarks: Widgets, Previews, and Notifications
 
-传统导航页只解决「点进去」，Hearth 让整块主屏能直接看数据、甚至能主动找你：
+Traditional dashboards only link out. Hearth lets your board show live data—and reach out to you when something needs attention:
 
-- **实时组件**：不依赖有限的预置集成。无论是服务的 **API**、主机上的 **CLI** 还是 **本地文件**，接入数据源后右键把提示词发给 Agent，就能按需做出 S / M / L / XL 实时数据卡片（支持模板卡片、沙箱自由页面与网页框选）。Hearth 内置视觉规范、静态检查和无头渲染检查，保证卡片风格统一、不撑破排版；每次改动都支持撤销和自动快照回退。
-- **空格快速预览**：桌面端选中卡片按 **空格**，手机和平板上 **长按**，直接弹出可滚动、可筛选的预览页——比如在主屏上直接翻看影音库最近入库列表并点选继续播放，或浏览相册近期照片，不必每次整页跳转。
-- **统一通知中心**：脚本、巡检任务和自建网页只需接入 Hearth 这一个通知入口（支持 HTTP API、`hearth notify send`，也兼容替换已有 Bark 地址），一条提醒即可**同时推送到 Bark（纯局域网可用）、PWA（Web Push，需 HTTPS）和主屏右上角的通知中心**，并支持失败重试与国内本地代理自动探测。你可以在通知中心里集中管理未读消息、免打扰时段（结束时自动汇总）、按应用静音与消息去重，点开通知还会按你当前在局域网还是 Tailscale 自动跳到可访问的地址。
+- **Live widgets**: Never limited to a fixed list of built-in integrations. Connect an **API**, host **CLI**, or **local file**, right-click to copy the prompt for your Agent, and generate S / M / L / XL live cards (template widgets, sandboxed custom HTML pages, or cropped web embeds). Hearth includes visual guidelines, static lint checks, and headless Chrome rendering checks so widgets stay sharp and never break layout; every change supports undo and automatic snapshot restore.
+- **Spacebar quick preview**: Select a card on desktop and press **Space**—or **long-press** on phone/tablet—to open an interactive, scrollable, filterable preview overlay. Browse recent additions in your media library and resume playback, or check recent photos without leaving the board.
+- **Unified notification hub**: Scripts, cron checks, and web apps only need one notification target (HTTP API, `hearth notify send`, or a drop-in Bark URL replacement). One alert delivers simultaneously to **Bark (LAN-friendly), PWA Web Push (HTTPS), and the top-right Notification Center**, with retry and local proxy auto-detection. Manage unread alerts, quiet hours (with automatic end-of-quiet digest), per-app mute, and deduplication in one place—and tapping a notification opens the LAN or Tailscale URL that works from where you are.
 
-## 快速开始
+## Quick Start
 
-**环境**：Linux（`amd64` / `arm64`），有 `systemd --user`。不需要 root，也不需要装 Go、Node 或 Docker。
+**Requirements**: Linux (`amd64` / `arm64`) with `systemd --user`. No root required, and no Go, Node, or Docker needed.
 
-**方式一：交给 Agent 装**（推荐）。把这句话发给你在用的 Coding Agent：
+**Option 1: Let your Agent install it (Recommended)**. Send this to your Coding Agent:
 
-> 按这份 Skill 帮我把 Hearth 装到我的 Linux 主机上，并帮我接好 MCP。<br>
-> Skill 地址：https://gethearth.pages.dev/skill.md
+> Follow this Skill to install Hearth on my Linux host and connect MCP for me.<br>
+> Skill URL: https://gethearth.pages.dev/skill.md
 
-Agent 会自己判断是本机还是 SSH 远程。还没配免密登录时，它只会给你一行 `ssh-copy-id` 在自己的终端执行，不会向你要服务器密码。
+Your Agent detects whether it's running locally or over SSH. If passwordless SSH isn't set up yet, it will only ask you to run a single `ssh-copy-id` command in your own terminal—never your server password.
 
-**方式二：一行命令**。在 Linux 主机上执行：
+**Option 2: One-line install**. On your Linux host, run:
 
 ```bash
 curl -fsSL https://gethearth.pages.dev/install.sh | sh
 ```
 
-脚本下载最新正式版，核对 sha256 后装到 `~/.local/bin/hearth`，注册为用户服务并启动（监听 `0.0.0.0:7700`，数据在 `~/.local/share/hearth`）。
+The script downloads the latest release, verifies `sha256`, installs to `~/.local/bin/hearth`, registers a user service, and starts it (listening on `0.0.0.0:7700`, data in `~/.local/share/hearth`).
 
-装好后在浏览器打开 `http://<主机 IP>:7700`。随后可在 **「设置 › 通用 › 连接 AI Agent」** 一键复制接入指令，或参考[接入 Agent 文档](https://gethearth.pages.dev/docs/agent.html)手动配置 MCP。
+Open `http://<HOST_IP>:7700` in your browser, then go to **Settings › General › Connect AI Agent** to copy the one-click setup prompt—or follow the [Connect Agent guide](https://gethearth.pages.dev/en/docs/agent.html) to configure MCP manually.
 
 > [!IMPORTANT]
-> **只通过 SSH 管理、没有桌面登录的主机**：用户服务默认会在最后一个 SSH 会话退出时停止，开机也不会自启。安装结束时如果提示 `linger` 未开启，执行一次：
+> **Headless SSH-only hosts (no desktop login)**: User services stop shortly after your last SSH session closes unless `linger` is enabled. If the installer notes that `linger` is off, run once:
 > ```bash
 > sudo loginctl enable-linger $USER
 > ```
 
 > [!WARNING]
-> **V0.1 没有登录和访问口令**，能访问到端口的设备都有完整的控制权。请只在可信的局域网或 Tailscale 私网里使用，**不要**通过端口映射、FRP、Cloudflare Tunnel 或 Tailscale Funnel 暴露到公网。详见 [`SECURITY.md`](SECURITY.md)。
+> **V0.1 has no login or access password**: any device that can reach the port has full control. Use Hearth only on a trusted LAN or private Tailscale tailnet—**never** expose it to the public internet via port forwarding, FRP, Cloudflare Tunnel, or Tailscale Funnel. See [`SECURITY.md`](SECURITY.md).
 
-## 上手指南
+## Getting Started Guide
 
-### 1. 收拢本机服务，摆好第一屏
+### 1. Gather local services and arrange your first board
 
-点主屏上的 **「添加应用」**，在 **「发现 · 端口」/「发现 · Docker」** 里把常用服务采纳上屏。从主屏移除后，应用仍在「添加应用」列表里，随时可以再放回主屏；只有执行「删除应用」才会收进「发现 · 未采纳」。
+Click **Add App** on the home screen and adopt services from **Discovered · Ports** or **Discovered · Docker**. Removing an app from the home screen keeps it in Add App so you can restore it anytime; only **Delete App** moves it to **Discovered · Dismissed**.
 
-<img src="docs/images/step1-discover.png" alt="编辑主屏时打开「添加应用」：发现 · 端口与发现 · Docker 里是已识别出图标和名称的服务，下方是已有的应用" />
+<img src="docs/images/step1-discover.png" alt="Opening Add App while editing the home screen: Discovered · Ports and Discovered · Docker show recognized icons and names, with existing apps below" />
 
-### 2. 让 Agent 给服务做实时卡片和预览页
+### 2. Ask your Agent for live widgets and preview pages
 
-右键任意服务 ›「复制给 Agent 的提示词」，补上你的需求，发给 Agent。也可以直接说：
+Right-click any app › **Copy Prompt for Agent**, add what you want, and send it to your Agent. For example:
 
-> 给 Hearth 上的相册 App 做一张 S 号卡片，显示照片总数和本周新增，放到第一排。
+> Build an S widget for the Photos app on Hearth showing total photos and additions this week, and place it on the first row.
 >
-> 给家里的影音库做一张 L 号卡片，列出最近添加的几部影片；再配一个预览页，可以上下滑动，点条目继续播放。
+> Build an L widget for my media library listing recently added movies, plus an interactive preview page where I can scroll and click to resume playback.
 
-做好后，桌面端选中卡片按 **空格**，手机和平板上 **长按**，就会弹出预览页。
+Once ready, select a widget on desktop and press **Space**—or **long-press** on mobile—to open the preview overlay.
 
 <table><tr>
-<td><img src="docs/images/step2-before.png" alt="改造前：影音库只是一个图标，右键菜单里有「复制给 Agent 的提示词」" /></td>
-<td><img src="docs/images/step2-after.png" alt="改造后：同一位置换成 Agent 做的 L 号「最近添加」卡片" /></td>
+<td><img src="docs/images/step2-before.png" alt="Before: the media library is a plain icon with Copy Prompt for Agent in its context menu" /></td>
+<td><img src="docs/images/step2-after.png" alt="After: the same slot becomes an Agent-built L-sized Recently Added widget" /></td>
 </tr></table>
 
 > [!TIP]
-> 改得不满意，编辑时按 `⌘Z` / `Ctrl+Z` 撤销。主屏停止变动 10 分钟后会自动存一份布局快照（保留 10 份），在「设置 › 通用 › 布局快照」里随时预览并还原。
+> Not happy with an edit? Press `⌘Z` / `Ctrl+Z` to undo. After 10 minutes of inactivity, Hearth also saves an automatic layout snapshot (keeping the last 10) under **Settings › General › Layout Snapshots**.
 
-### 3. 发布一个自己的小网页
+### 3. Publish your own mini-app
 
-在「添加应用」里点 **「让 Agent 创建」**，复制提示词发给 Agent；或者直接说：
+Click **Ask Agent to Create** inside **Add App**, copy the prompt to your Agent, or simply say:
 
-> 帮我写一个域名和 SSL 证书到期巡检页，发布到 Hearth，挂一张 S 号倒计时卡片，到期前 7 天给我发通知。
+> Build a domain & SSL certificate expiry monitor page, publish it to Hearth, attach an S countdown widget, and notify me 7 days before any certificate expires.
 
-Agent 写完会自动发布到 Hearth 并维护应用档案：源码路径、分配的端口、用到的 API / CLI 与本地文件都登记在 **「应用设置… › 数据来源与集成」** 里；API 密钥由服务端保管，不进页面代码。下次想加新功能，新开会话让 Agent 先读这份档案即可。
+Your Agent publishes the app to Hearth and populates its profile—source path, assigned port, APIs, CLI commands, and local files are all saved under **App Settings… › Data Sources & Integrations**, with API keys stored write-only on the server. When you want to add features later, a fresh Agent session can read that profile directly.
 
-<img src="docs/images/step3-app-settings.png" alt="应用设置 · 数据来源与集成：「证书到期提醒」登记了 HTTP API、本机 CLI 与本地数据三个来源" />
+<img src="docs/images/step3-app-settings.png" alt="App Settings · Data Sources & Integrations: Certificate Expiry Monitor records HTTP API, local CLI, and local file sources" />
 
-### 4. 接上通知中心，放到手机上
+### 4. Connect notifications and put Hearth on your phone
 
-- **通知中心与手机推送**：应用接入 Hearth 通知 API 后，提醒会**同步送达主屏通知中心、Bark（需在 Hearth 设置中配置）和 PWA**。免打扰时段和按应用静音都在主屏右上角的通知中心里统一管理。
-- **装成 PWA**：iPhone / iPad 用 Safari 打开主屏地址，「分享 › 添加到主屏幕」。iPhone 横放时顶栏会收进侧边，适合关闭自动锁定后放在支架上常亮。
-- **远程访问**：主机装好 **Tailscale** 后，在「设置 › 网络与远程访问」开启，主屏和发布的应用会各得到一个 `https://` 地址。
+- **Notification Center & mobile push**: Once an app sends alerts to the Hearth notify API, notifications reach **the home screen Notification Center, Bark (configured in Settings), and PWA Web Push** simultaneously. Quiet hours and per-app mute are managed in the top-right Notification Center.
+- **Install as a PWA**: Open your Hearth URL in Safari on iPhone or iPad and tap **Share › Add to Home Screen**. In iPhone landscape, the top bar tucks into a compact side rail—ideal for an always-on desk stand.
+- **Remote access**: With **Tailscale** installed on the host, enable it in **Settings › Network & Remote Access** to give Hearth and each published app its own `https://` address.
 
-<img src="docs/images/step4-iphone-landscape.png" alt="iPhone 横屏 · 8 列 × 4 行一屏，顶栏收进左侧栏：机器状态、容器、证书到期提醒与每日备份巡检卡片" />
+<img src="docs/images/step4-iphone-landscape.png" alt="iPhone landscape · 8 columns × 4 rows, top bar tucked into the left rail: System, Containers, Certificate Expiry Monitor, and Daily Backup Check widgets" />
 
 <details>
-<summary><b>自检、升级与卸载</b></summary>
+<summary><b>Diagnostics, Upgrading & Uninstalling</b></summary>
 
-**自检**：`~/.local/bin/hearth doctor` 检查服务、linger、通知出口、Tailscale、Docker、端口扫描等。
+**Diagnostics**: Run `~/.local/bin/hearth doctor` to check the systemd service, linger, notification outlets, Tailscale, Docker, port discovery, and more.
 
-**可选依赖**：Tailscale（远程 HTTPS）、Docker（容器发现与状态）、Bark App（推送通知到手机，纯局域网可用，比 PWA 通知更稳定）、Chrome / Chromium（Agent 做卡片时的渲染检查；没装时，等你下次在浏览器打开主屏时补测）。
+**Optional dependencies**: Tailscale (remote HTTPS), Docker (container discovery & status), Bark App (LAN-capable iOS push notifications), and Chrome / Chromium (headless rendering checks when Agents build widgets; if absent, checks complete the next time you open the board in a browser).
 
-**升级**：重新运行安装脚本，数据保留。
+**Upgrade**: Re-run the install script; your data is preserved.
 
-**卸载**：如果开过远程访问，先对相应应用执行 `hearth app unexpose <id>`，再运行 `~/.local/bin/hearth service uninstall`。数据目录 `~/.local/share/hearth` 和二进制默认保留，按需手动删除。
+**Uninstall**: If remote access was enabled, run `hearth app unexpose <id>` on exposed apps first, then run `~/.local/bin/hearth service uninstall`. Your data directory `~/.local/share/hearth` and binary are kept unless you remove them manually.
 
 </details>
 
-## V0.1 边界与安全说明
+## V0.1 Scope & Security Notes
 
-- 没有登录和访问口令，只适合可信局域网或 Tailscale 私网。
-- 只支持 Linux `systemd --user`。群晖、威联通等裁掉了用户级 systemd 的 NAS 系统，目前只能手动运行 `hearth serve`。
-- 外部 API 密钥在所有接口上只写不读，但数据库文件本身没有加密，靠数据目录的 `0700` 权限保护。
+- No login or access password—intended only for trusted LANs or private Tailscale tailnets.
+- Requires Linux `systemd --user`. NAS systems that strip user-level systemd (such as Synology DSM or QNAP QTS) currently need to run `hearth serve` manually.
+- External API keys are strictly write-only across all interfaces, though the SQLite database file itself is unencrypted and relies on `0700` directory permissions.
 
-访问口令、官方 Docker 镜像、macOS 常驻和英文界面在 V0.2 计划里，见 [`docs/roadmap.md`](docs/roadmap.md)。
+Access passwords, official Docker images, macOS daemon support, and more are planned for V0.2—see [`docs/roadmap.md`](docs/roadmap.md).
 
-## 文档
+## Documentation
 
-- [官网文档](https://gethearth.pages.dev/docs/)：涵盖安装、主屏布局、实时组件、应用发布、通知与远程访问。
-- [`skills/hearth/SKILL.md`](skills/hearth/SKILL.md)：交给 AI Agent 的安装、接入、发布与组件开发规范。
+- [Online Docs](https://gethearth.pages.dev/en/docs/): Covers installation, home screen layouts, live widgets, app publishing, notifications, and remote access.
+- [`skills/hearth/SKILL.en.md`](skills/hearth/SKILL.en.md) ([中文版](skills/hearth/SKILL.md)): The canonical installation, integration, publishing, and widget specification for AI Agents.
 
-## 参与与许可
+## Contributing & License
 
-- 本地构建和测试见 [`CONTRIBUTING.md`](CONTRIBUTING.md)；Bug 和新场景欢迎直接提 [Issue](https://github.com/jcstrong/hearth/issues)。
-- 安全问题请不要公开提 Issue，按 [`SECURITY.md`](SECURITY.md) 通过 GitHub Security Advisories 私下报告。
-- 内置应用图标来自 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）。
-- Hearth 基于 [Apache-2.0](LICENSE) 许可证开源。
-- Hearth 认可并参与 [LINUX DO](https://linux.do) 社区。
+- See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local build and test instructions; bug reports and feature ideas are welcome via [Issues](https://github.com/jcstrong/hearth/issues).
+- Please do **not** report security vulnerabilities in public issues—follow [`SECURITY.md`](SECURITY.md) via GitHub Security Advisories.
+- Built-in app icons are sourced from [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0).
+- Hearth is open-source under the [Apache-2.0](LICENSE) license.
+- Hearth recognizes and participates in the [LINUX DO](https://linux.do) community.

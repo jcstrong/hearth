@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { t } from '../i18n'
 import { nudge, type NudgeDir } from '../grid/order'
 import { focusTile, tileElement } from '../home/keyboard'
 import { getState, setUI, updateDraft } from '../state/store'
@@ -52,10 +53,15 @@ function moveBy(key: string, dir: NudgeDir): void {
   setUI({ focusKey: key })
   if (grid.band_rows === 0) {
     const to = next.findIndex((it) => it.key === key)
-    if (to >= 0) announce(`已移到第 ${to + 1} 位，共 ${next.length} 个`)
+    if (to >= 0) announce(t('edit.keys.movedTo', { pos: to + 1, total: next.length }))
   } else {
-    const label: Record<NudgeDir, string> = { left: '左移一格', right: '右移一格', up: '上移一行', down: '下移一行' }
-    announce(`已${label[dir]}`)
+    const label: Record<NudgeDir, string> = {
+      left: t('edit.keys.nudge.left'),
+      right: t('edit.keys.nudge.right'),
+      up: t('edit.keys.nudge.up'),
+      down: t('edit.keys.nudge.down'),
+    }
+    announce(label[dir])
   }
   requestAnimationFrame(() => {
     focusTile(key)

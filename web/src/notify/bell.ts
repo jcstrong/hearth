@@ -1,6 +1,7 @@
 // Bell panel logic (M3.1 batch plan §3.2, §5 A2): the pure line builders the
 // panel renders, plus the open / close actions. Opening reads everything
 // (batch plan E9): the list is fetched, then the whole list is marked seen.
+import { t } from '../i18n'
 import { api } from '../lib/api'
 import type { NotificationItem, RecentNotifications } from '../lib/types'
 import { formatTime } from '../panels/format'
@@ -10,8 +11,13 @@ import { failureSource } from './outlet'
 /** The outlet warning line, in order (batch plan §3.2); null when all is well. */
 export function bellWarning(recent: RecentNotifications | null): string | null {
   if (!recent) return null
-  if (!recent.outlet.configured) return '还没有配置通知出口，通知不会推送到手机'
-  if (recent.outlet.last_failure) return `最近一次投递失败${failureWhere(recent.outlet.last_failure)}：${recent.outlet.last_failure.error}`
+  if (!recent.outlet.configured) return t('notify.outletUnconfigured')
+  if (recent.outlet.last_failure) {
+    return t('notify.outletLastFailure', {
+      where: failureWhere(recent.outlet.last_failure),
+      error: recent.outlet.last_failure.error,
+    })
+  }
   return null
 }
 
@@ -29,12 +35,12 @@ function failureWhere(failure: NonNullable<RecentNotifications['outlet']['last_f
 export function metaParts(item: NotificationItem, now: number): { text: string; failed: boolean } {
   const parts = [item.app_name || 'Hearth', formatTime(item.created_at, now)]
   const failed = item.delivery === 'failed'
-  if (failed) parts.push('投递失败')
+  if (failed) parts.push(t('notify.delivery.failed'))
   // A Web Push waiting for another attempt is on its way, not lost.
-  if (item.delivery === 'pending') parts.push('重试中')
-  if (item.muted) parts.push('已静音')
-  if (item.dnd_applied) parts.push('免打扰降级')
-  if (item.delivery === 'none' && !item.muted) parts.push('未推送')
+  if (item.delivery === 'pending') parts.push(t('notify.delivery.pending'))
+  if (item.muted) parts.push(t('notify.delivery.muted'))
+  if (item.dnd_applied) parts.push(t('notify.delivery.dnd'))
+  if (item.delivery === 'none' && !item.muted) parts.push(t('notify.delivery.none'))
   return { text: parts.join(' · '), failed }
 }
 

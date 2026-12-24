@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets &amp; Previews — Hearth Docs</title>
+<meta name="description" content="Ask your Agent to build live board widgets and Spacebar preview pages for any service: three sources and automatic checks.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/widgets.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/widgets.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/widgets.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/widgets.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/widgets.html">
+<meta property="og:title" content="Widgets &amp; Previews — Hearth Docs">
+<meta property="og:description" content="Ask your Agent to build live board widgets and Spacebar preview pages for any service: three sources and automatic checks.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/widgets.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html" aria-current="page">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Guides</p>
+    <h1>Widgets &amp; Previews</h1>
+    <p class="doc-lede">Icons only launch apps; widgets show live data directly. Rather than shipping a fixed set of integrations, Hearth lets your Agent build custom cards for any service—backed by Hearth's design tokens, lint checks, and undo.</p>
+
+    <h2 id="card-vs-preview">Board Cards vs. Preview Pages</h2>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th></th><th>Board Card</th><th>Preview Page</th></tr></thead>
+        <tbody>
+          <tr><td>How it appears</td><td>Always visible on the board in S / M / L / XL</td><td>Press Space on desktop, right-click › Preview, or long-press on touch</td></tr>
+          <tr><td>Purpose</td><td>At a glance: a number, status row, or sparkline</td><td>Details: switch time ranges, filter, scroll lists</td></tr>
+          <tr><td>Interaction</td><td>Clicking opens the app; no buttons or scrollbars inside the card</td><td>Interactive and scrollable; write actions still belong in the app itself</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="ask">Asking Your Agent</h2>
+    <ol>
+      <li>Right-click any app › <strong>Copy Prompt for Agent</strong> (or open <strong>App Settings… › Widgets</strong> and click <strong>Ask Agent to Build Widget</strong>).</li>
+      <li>Add what you want to see and send it to your Agent.</li>
+      <li>The Agent runs lint and render checks and registers the widget onto your board.</li>
+    </ol>
+    <p>Or simply ask in natural language:</p>
+    <ul class="quote-list">
+      <li>"Create an S widget for the Photos app on Hearth showing total photos and uploads this week."</li>
+      <li>"Build a preview page for my media library reusing the L widget, with scrolling and click-to-resume."</li>
+    </ul>
+    <p>Each prompt includes a task ticket (<code>HT1-…</code>) so your Agent can fetch live app facts, size rules, and proxy endpoints automatically. See <a href="agent.html">Connect Agent</a>.</p>
+
+    <h2 id="sources">Three Widget Types</h2>
+    <ul>
+      <li><strong>Template widgets (optional)</strong>: When an upstream already exposes Hearth-format JSON or you want zero-HTML stability, Hearth renders <code>metric</code>, <code>list</code>, or <code>status</code> templates that automatically match your theme and never overflow.</li>
+      <li><strong>Custom HTML pages</strong>: The primary approach—a self-contained page running in a sandboxed same-origin iframe. Hearth injects theme CSS variables and optional primitives while your Agent designs the layout around the actual data.</li>
+      <li><strong>Web crop embeds</strong>: Frame a region of an existing web UI directly in the browser. Many apps block framing via headers or mixed content under HTTPS; use templates or custom HTML in those cases.</li>
+    </ul>
+
+    <h2 id="checks">Automated Checks &amp; Isolation</h2>
+    <ul>
+      <li><strong>Static lint</strong>: Missing entry files, external CDNs/fonts, or hardcoded <code>http://</code> resources are rejected. Hardcoded colors, buttons/scrollbars inside cards, or tiny fonts emit warnings for the Agent to fix.</li>
+      <li><strong>Headless render check</strong>: When Chrome or Chromium is available on the host, Hearth renders the widget at exact card dimensions to catch overflow or blank output. If Chrome isn't installed, the check completes automatically the next time you open the board in a browser.</li>
+      <li><strong>Fault isolation</strong>: A failing widget renders its own error state without affecting the rest of your board.</li>
+      <li><strong>Version history</strong>: Every widget edit is logged in history, and custom pages retain the last 3 versions.</li>
+    </ul>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="board.html"><span>Previous</span><b>Board &amp; Layout</b></a>
+      <a class="pg next" href="apps.html"><span>Next</span><b>Publishing Apps</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

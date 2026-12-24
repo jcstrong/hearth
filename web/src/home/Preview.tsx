@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { placementRect } from '../grid/metrics'
 import { dims } from '../grid/sizes'
 import type { HomeApp, Size } from '../lib/types'
@@ -121,7 +122,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   componentDidCatch(error: Error): void {
     console.error('hearth: the preview could not be drawn', error)
     closePreview()
-    showToast('预览没能显示，已关闭', { copyable: true, copyText: error.message })
+    showToast(t('preview.failed'), { copyable: true, copyText: error.message })
   }
 
   componentDidUpdate(prev: { children: ReactNode }): void {
@@ -134,7 +135,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
 }
 
 /** Said when the preview is the default one because the app's own preview address is blocked on this page. */
-const MIXED_PREVIEW_TEXT = '预览地址是 HTTP 页面，在 HTTPS 打开的主屏上会被拦截；改显示应用卡片或组件'
+const MIXED_PREVIEW_TEXT = () => t('preview.mixedHttp')
 
 function PreviewBody({
   app,
@@ -157,7 +158,7 @@ function PreviewBody({
   const mixed = previewMixed(app, window.location.hostname, pageSecure(), window.location.origin)
   const of = previewOf(mixed ? { ...app, preview_url: '' } : app, phone)
   useEffect(() => {
-    if (mixed) showToast(MIXED_PREVIEW_TEXT)
+    if (mixed) showToast(MIXED_PREVIEW_TEXT())
   }, [mixed])
   if (of.kind === 'embed') return <EmbedPreview app={app} size={size ?? 'icon'} tileKey={tileKey} closing={closing} />
   return <Magnified app={app} hit={of.kind === 'widget' ? of : null} tileKey={tileKey} closing={closing} />
@@ -179,6 +180,7 @@ function Magnified({
   closing?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  useLocale()
   const geo = useBoardGeometry()
   const vw = useViewportWidth()
   const vh = useViewportHeight()
@@ -269,7 +271,7 @@ function Magnified({
         className={closing ? 'pv is-closing' : 'pv'}
         role="dialog"
         aria-modal="true"
-        aria-label={`预览 ${app.name}`}
+        aria-label={t('preview.aria', { name: app.name })}
         tabIndex={-1}
         style={style}
       >
@@ -293,7 +295,7 @@ function Magnified({
           <AppCard app={app} />
         )}
       </div>
-      <div className="pv-hint">{touch ? '点空白处关闭' : 'Esc 关闭 · Enter 打开应用'}</div>
+      <div className="pv-hint">{touch ? t('preview.hintTouch') : t('preview.hintDesktop')}</div>
     </div>
   )
 }

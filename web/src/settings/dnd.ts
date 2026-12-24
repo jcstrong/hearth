@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DND, DndMulti, DndState, DndWindow } from '../lib/types'
 import { validTime } from './forms'
 
@@ -114,9 +115,9 @@ export function findIdentical(windows: readonly DndWindow[]): [number, number] |
  *  - two windows that are exactly the same.
  */
 export function windowsProblem(windows: readonly DndWindow[]): string | null {
-  if (windows.length === 0) return '至少留一个时段，或者关掉免打扰'
+  if (windows.length === 0) return t('dnd.err.empty')
   const bad = windows.findIndex((w) => !validWindow(w))
-  if (bad >= 0) return `第 ${bad + 1} 个时段还缺开始或结束时间`
-  if (findIdentical(windows)) return '有两个时段完全相同，请改掉其中一个或者删掉它'
+  if (bad >= 0) return t('dnd.err.incomplete', { index: bad + 1 })
+  if (findIdentical(windows)) return t('dnd.err.duplicate')
   return null
 }

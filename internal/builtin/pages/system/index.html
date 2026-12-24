@@ -99,6 +99,94 @@ html[data-builtin]:not([data-kit]) body{visibility:hidden}
 .skel-big{flex:1 1 0;min-height:30px;border-radius:6px;background:var(--track)}
 /* @@end-common */
 
+const I18N_PAGE = {
+  'zh-CN': {
+    pageTitle: '机器状态 · Hearth',
+    sysSecondFrame: '曲线从第二帧开始，采满 5 分钟后画满', samplingDots: '采样中…',
+    idleSys: (n, top) => `采样 ${n} 帧 · 峰值参考 ${top}%`, latestAt: c => `最新 ${c}`,
+    m5Ago: '5m 前', m60Ago: '60m 前', now: '现在',
+    netWait: '再采一分钟开始画', idleNetTop: r => `刻度上限 ${r}`, lastMin: n => `最近 ${n} 分钟`,
+    prevPage: '上一页', nextPage: '下一页',
+    containersLabel: '容器 ', restarting: n => `${n} 重启`, stoppedShort: n => `${n} 停`, view: '查看 ›',
+    noContainers: '无容器', noPerm: '无权限', notRunning: '未运行', readFailed: '读取失败', unconfigured: '未配置',
+    containersPrefix: t => `容器 · ${t}`, loading: '加载中…',
+    pausedAt: c => `已暂停 · ${c}`, lastRetryAt: c => `上次 ${c} · 重试中`, sampling5: '采样中 · 约 5 秒',
+    staleAge: a => `已过期 ${a}`, missingCols: n => `${n} 项未采集`, runningTime: u => `运行 ${u}`,
+    backHome: '返回 Hearth 主屏', staleTip: a => `数据可能已过期：上一次成功更新在 ${a}`,
+    switcherLabel: '官方应用切换', containers: '容器',
+    resumeSampling: '恢复实时采样', pauseSampling: '暂停实时采样', resume: '恢复', pause: '暂停',
+    refreshNow: '立即刷新快照', soon5s: '约 5 秒后才有',
+    cpuTitle: '处理器', loadPrefix: s => `负载 ${s}`,
+    memTitle: '内存分配', memFree: b => `余 ${b}`,
+    diskIO: '磁盘 I/O', disksCount: n => `${n} 块磁盘`, mountsCount: n => `${n} 挂载点`,
+    readShort: '读', writeShort: '写', allDisks: '全部整盘',
+    netIO: '网络吞吐', rxIn: '入站 RX', txOut: '出站 TX', noPhysicalNic: '读不到物理网卡', nicTotal: '物理网卡实时合计',
+    trend5m: '5 分钟趋势', trend5mFull: '最近 5 分钟 · CPU 与内存',
+    cpuMemShort: (c, m) => `CPU ${c}% · 内存 ${m}%`,
+    net1h: '1 小时网络', net1hFull: '最近 1 小时 · 网络速率', dl: '下行', ul: '上行',
+    cpuCoresTitle: (c, n) => `CPU ${c}% · ${n} 核`, perCoreTitle: n => `逐核均衡 (${n} 核)`,
+    peakLow: (hi, lo) => `峰值 ${hi}% · 最低 ${lo}%`, noCoreData: '读不到逐核数据',
+    coreTip: (i, p) => `Core ${i}: ${p == null ? '离线' : Math.round(p) + '%'}`,
+    cpuModel: '处理器型号', kernel: '系统内核', uptime: '连续运行时长', bootTime: '最近开机时刻',
+    storageShort: n => `存储 (${n})`, storageFull: n => `存储卷与挂载点 (${n})`, noMounts: '读不到挂载点',
+    tagBoot: '引导', tagNet: '网络', tagMount: '挂载',
+    diskMetaRate: (r, w) => `读 ${r} · 写 ${w}`,
+    topProcsN: n => `活跃进程 Top ${n}`, topProcs: '活跃进程', noActiveProcs: '没有活跃进程', noProcs: '读不到进程',
+    sortByCpu: '按 CPU 排序',
+    mFootMem: (m, p) => `内存 ${m}% · ${p}`, mFootUp: (u, b) => `已运行 ${u} · 开机 ${b}`, mFootLoad: (l, b) => `负载 ${l} · 开机 ${b}`,
+    noMetricsTitle: '读不到系统指标', noDataTitle: '暂时读不到数据',
+    noMetricsDesc: 'Hearth 需要在 Linux 主机上运行；系统指标从 /proc 与 cgroup v2 读取。',
+    noDataDesc: '还没有拿到过数据。通常是服务刚启动或网络不通；每 5 秒会自动重试。',
+    retryNow: '现在重试',
+  },
+  en: {
+    pageTitle: 'System · Hearth',
+    sysSecondFrame: 'Chart starts on 2nd frame; fills over 5 min', samplingDots: 'Sampling…',
+    idleSys: (n, top) => `${n} frames · Scale ${top}%`, latestAt: c => `Latest ${c}`,
+    m5Ago: '5m ago', m60Ago: '60m ago', now: 'Now',
+    netWait: 'Starts after 1 more minute', idleNetTop: r => `Scale ${r}`, lastMin: n => `Last ${n}m`,
+    prevPage: 'Previous page', nextPage: 'Next page',
+    containersLabel: 'Containers ', restarting: n => `${n} restarting`, stoppedShort: n => `${n} stopped`, view: 'View ›',
+    noContainers: 'None', noPerm: 'No access', notRunning: 'Stopped', readFailed: 'Read failed', unconfigured: 'Not configured',
+    containersPrefix: t => `Containers · ${t}`, loading: 'Loading…',
+    pausedAt: c => `Paused · ${c}`, lastRetryAt: c => `Last ${c} · Retrying`, sampling5: 'Sampling · ~5s',
+    staleAge: a => `Stale ${a}`, missingCols: n => `${n} unavailable`, runningTime: u => `Up ${u}`,
+    backHome: 'Back to Hearth', staleTip: a => `Data may be stale: last updated ${a}`,
+    switcherLabel: 'Official apps', containers: 'Containers',
+    resumeSampling: 'Resume live sampling', pauseSampling: 'Pause live sampling', resume: 'Resume', pause: 'Pause',
+    refreshNow: 'Refresh now', soon5s: 'Ready in ~5s',
+    cpuTitle: 'Processor', loadPrefix: s => `Load ${s}`,
+    memTitle: 'Memory', memFree: b => `Free ${b}`,
+    diskIO: 'Disk I/O', disksCount: n => `${n} disk${n === 1 ? '' : 's'}`, mountsCount: n => `${n} mount${n === 1 ? '' : 's'}`,
+    readShort: 'R', writeShort: 'W', allDisks: 'All disks',
+    netIO: 'Network', rxIn: 'Inbound RX', txOut: 'Outbound TX', noPhysicalNic: 'No physical NICs found', nicTotal: 'Live physical NIC total',
+    trend5m: '5m Trend', trend5mFull: 'Last 5 Minutes · CPU & Memory',
+    cpuMemShort: (c, m) => `CPU ${c}% · Mem ${m}%`,
+    net1h: '1h Network', net1hFull: 'Last Hour · Network Throughput', dl: 'Down', ul: 'Up',
+    cpuCoresTitle: (c, n) => `CPU ${c}% · ${n}C`, perCoreTitle: n => `Per-Core (${n}C)`,
+    peakLow: (hi, lo) => `Peak ${hi}% · Low ${lo}%`, noCoreData: 'No per-core data',
+    coreTip: (i, p) => `Core ${i}: ${p == null ? 'Offline' : Math.round(p) + '%'}`,
+    cpuModel: 'Processor', kernel: 'Kernel', uptime: 'Uptime', bootTime: 'Last Boot',
+    storageShort: n => `Storage (${n})`, storageFull: n => `Storage & Mounts (${n})`, noMounts: 'No mounts found',
+    tagBoot: 'Boot', tagNet: 'Net', tagMount: 'Mount',
+    diskMetaRate: (r, w) => `R ${r} · W ${w}`,
+    topProcsN: n => `Top ${n} Processes`, topProcs: 'Active Processes', noActiveProcs: 'No active processes', noProcs: 'No process data',
+    sortByCpu: 'By CPU',
+    mFootMem: (m, p) => `Mem ${m}% · ${p}`, mFootUp: (u, b) => `Up ${u} · Boot ${b}`, mFootLoad: (l, b) => `Load ${l} · Boot ${b}`,
+    noMetricsTitle: 'System metrics unavailable', noDataTitle: 'Data unavailable',
+    noMetricsDesc: 'Hearth requires a Linux host; system metrics are read from /proc and cgroup v2.',
+    noDataDesc: 'No samples received yet. The service may still be starting; retrying every 5s.',
+    retryNow: 'Retry now',
+  },
+};
+const T = (k, ...args) => {
+  const dict = I18N_PAGE[LANG] || I18N_PAGE.en;
+  const v = dict[k] ?? I18N_PAGE.en[k] ?? k;
+  return typeof v === 'function' ? v(...args) : v;
+};
+document.documentElement.lang = LANG;
+document.title = T('pageTitle');
+
 .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
 
 /* 单屏驾驶舱容器 */
@@ -435,10 +523,68 @@ function svgEl(tag, attrs, ...children){
   return e;
 }
 
+/* 语言解析：支持 ?lang=、localStorage 缓存与浏览器语言回退（zh-CN / en） */
+const LOCALE_CACHE_KEY = 'hearth.locale.v1';
+function normLangTag(tag){
+  const s = String(tag || '').trim().replace(/_/g, '-').toLowerCase();
+  if(!s || s === '*') return '';
+  if(s === 'zh' || s.startsWith('zh-')) return 'zh-CN';
+  if(s === 'en' || s.startsWith('en-')) return 'en';
+  return '';
+}
+function resolveSystemLang(setting){
+  if(setting && setting !== 'auto'){
+    const n = normLangTag(setting);
+    if(n) return n;
+  }
+  const langs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for(const l of langs){
+    const n = normLangTag(l);
+    if(n) return n;
+  }
+  return 'en';
+}
+let LANG = (() => {
+  try{
+    const q = new URLSearchParams(location.search).get('lang');
+    if(q){ const n = normLangTag(q); return n || 'en'; }
+  }catch(_){}
+  try{
+    const raw = localStorage.getItem(LOCALE_CACHE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && typeof parsed.resolved === 'string'){ const n = normLangTag(parsed.resolved); if(n) return n; }
+      if(parsed && typeof parsed.setting === 'string') return resolveSystemLang(parsed.setting);
+    }
+  }catch(_){}
+  return resolveSystemLang('auto');
+})();
+const I18N_COMMON = {
+  'zh-CN': {
+    sys: '机器状态', mem: '内存',
+    upDH: (d, h0) => `${d} 天 ${h0} 时`, upHM: (h0, m) => `${h0} 时 ${m} 分`, upM: m => `${m} 分钟`,
+    secAgo: s => `${s} 秒前`, minAgo: m => `${m} 分钟前`,
+    secondFrame: '曲线从第二帧开始', sampling: '采样中',
+    sysDisk: '系统盘', efiBoot: 'EFI 引导', sysBoot: '系统引导', unreadable: '读不到',
+  },
+  en: {
+    sys: 'System', mem: 'Memory',
+    upDH: (d, h0) => `${d}d ${h0}h`, upHM: (h0, m) => `${h0}h ${m}m`, upM: m => `${m}m`,
+    secAgo: s => `${s}s ago`, minAgo: m => `${m}m ago`,
+    secondFrame: 'Starts on 2nd frame', sampling: 'Sampling',
+    sysDisk: 'System', efiBoot: 'EFI Boot', sysBoot: 'Boot', unreadable: 'Unavailable',
+  },
+};
+const TC = (k, ...args) => {
+  const dict = I18N_COMMON[LANG] || I18N_COMMON.en;
+  const v = dict[k] ?? I18N_COMMON.en[k] ?? k;
+  return typeof v === 'function' ? v(...args) : v;
+};
+
 /* 速率：≥ 1 GB/s 用 GB/s，≥ 1 MB/s 用 MB/s（最多两位小数，去掉多余的 0），不足用 KB/s。容量同理。单位按 1024 进位。 */
 function fmtRate(b){ if(b == null || !isFinite(b)) return null; if(b >= GiB) return trim2(b / GiB) + ' GB/s'; if(b >= MiB) return trim2(b / MiB) + ' MB/s'; return Math.round(b / KiB) + ' KB/s'; }
 function fmtBytes(b){ if(b == null || !isFinite(b)) return null; if(b >= TiB) return trim1(b / TiB) + ' TB'; if(b >= GiB) return (b / GiB >= 100 ? String(Math.round(b / GiB)) : trim1(b / GiB)) + ' GB'; if(b >= MiB) return trim1(b / MiB) + ' MB'; return Math.round(b / KiB) + ' KB'; }
-function fmtUptime(s){ if(s == null) return null; const d = Math.floor(s / 86400), h0 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} 天 ${h0} 时` : h0 ? `${h0} 时 ${m} 分` : `${m} 分钟`; }
+function fmtUptime(s){ if(s == null) return null; const d = Math.floor(s / 86400), h0 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? TC('upDH', d, h0) : h0 ? TC('upHM', h0, m) : TC('upM', m); }
 
 /* 帧自带时刻（RFC 3339，带它自己的时区，可以带小数秒）。墙上的时:分:秒直接取自字符串；
    做加减时把年月日时分秒当成 UTC 来算再按 UTC 读回来，不看浏览器时区。 */
@@ -449,7 +595,7 @@ const hhmm = at => clock(at).slice(0, 5);
 /* 开机时刻 = at − uptime_sec，写成「月-日 时:分」 */
 function bootClock(F){ const t = parseAt(F.at); if(!t || F.uptime == null) return '—'; const b = new Date(t.wall - F.uptime * 1000); return `${p2(b.getUTCMonth() + 1)}-${p2(b.getUTCDate())} ${p2(b.getUTCHours())}:${p2(b.getUTCMinutes())}`; }
 /* 多久以前：秒，满一分钟写分钟 */
-function ago(ms){ const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s} 秒前` : `${Math.floor(s / 60)} 分钟前`; }
+function ago(ms){ const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? TC('secAgo', s) : TC('minAgo', Math.floor(s / 60)); }
 
 /* 把端点的 JSON 整理成页面用的帧：缺的字段、不是数的值都是 null，列表永远是数组；占用率收在 0–100，字节数与速率不小于 0。
    容器有两种形状都认：服务层给机器状态的摘要（内存已经算好），和采集器的全帧（给出 current 与 inactive_file）。 */
@@ -504,7 +650,7 @@ const barInner = (p, hot) => p == null ? null : h('b', {class: hot ? 'warn' : ''
 const barEl = (p, hot, thin) => h('div', {class: 'bar' + (thin ? ' thin' : '')}, barInner(p, hot));
 const rateB = (u, b) => h('b', {class: 'n'}, h('u', null, u), fmtRate(b) ?? naEl());
 const pair = (a, b) => `${fmtBytes(a) ?? '—'} / ${fmtBytes(b) ?? '—'}`;
-const titled = (F, extra) => ['机器状态', F.hostname, extra].filter(Boolean).join(' · ');
+const titled = (F, extra) => [TC('sys'), F.hostname, extra].filter(Boolean).join(' · ');
 
 /* 单调三次 Hermite 样条（Fritsch–Carlson）：平滑穿过每个采样点，在极值与平坦段自动收平切线，绝不越界过冲（0% 不会凹成负数，100% 不会凸出上界） */
 function monoPath(pts){
@@ -540,7 +686,7 @@ function monoPath(pts){
 
 /* 5 分钟双曲线：两条线共用一个刻度，刻度随数据起伏（上下各留 15% 的余量）；不足 60 帧时从右边往左长，右端是「现在」 */
 function sparkDual(hist){
-  if(hist.length < 2) return [h('div', {class: 'spark-empty'}, hist.length ? '曲线从第二帧开始' : '采样中')];
+  if(hist.length < 2) return [h('div', {class: 'spark-empty'}, hist.length ? TC('secondFrame') : TC('sampling'))];
   const H = 40; let lo = Math.min(...hist.map(p => Math.min(p.cpu, p.mem))), hi = Math.max(...hist.map(p => Math.max(p.cpu, p.mem)));
   const pad = Math.max(6, (hi - lo) * 0.15); lo = Math.max(0, lo - pad); hi = Math.min(100, hi + pad);
   const y = val => H - 1.5 - (val - lo) / ((hi - lo) || 1) * (H - 3), n = hist.length, x = i => (59 - (n - 1) + i) / 59 * 100;
@@ -557,7 +703,7 @@ function sparkDual(hist){
 }
 const legendEl = () => h('span', {class: 'r legend'},
   h('span', null, h('i', {style: {background: 'var(--accent)'}}), 'CPU'),
-  h('span', null, h('i', {style: {background: 'var(--t2)'}}), '内存'),
+  h('span', null, h('i', {style: {background: 'var(--t2)'}}), TC('mem')),
 );
 
 /* 容器内存按 docker stats 的口径，服务层已经算好；读不到是 null，写「—」 */
@@ -595,10 +741,10 @@ function mountKind(mt){
 /* 磁盘展示名美化：系统盘、Home、EFI 引导及尾部目录名提取 */
 function diskLabel(mt){
   const m = mt.mount || '';
-  if(m === '/') return '系统盘';
+  if(m === '/') return TC('sysDisk');
   if(m.toLowerCase() === '/home') return 'Home';
-  if(m === '/efi' || m === '/boot/efi') return 'EFI 引导';
-  if(m === '/boot') return '系统引导';
+  if(m === '/efi' || m === '/boot/efi') return TC('efiBoot');
+  if(m === '/boot') return TC('sysBoot');
   const clean = m.replace(/\/+$/, '');
   const stripped = clean.replace(/^\/(?:mnt|media|run\/media\/[^/]+|Volumes)\//, '');
   const parts = (stripped || clean).split('/').filter(Boolean);
@@ -634,7 +780,7 @@ function diskRow(mt, rowH, slim){
     h('span', {class: 'dn', title: tip}, diskLabel(mt)),
     h('span', {class: 'db'}, barInner(u && u.percent, hotAt(u && u.percent))),
     h('span', {class: 'dp n'}, pctNode(u && u.percent), u && u.percent != null ? '%' : null),
-    slim ? null : h('span', {class: 'du'}, u ? pair(u.used, u.total) : '读不到'),
+    slim ? null : h('span', {class: 'du'}, u ? pair(u.used, u.total) : TC('unreadable')),
   );
 }
 
@@ -717,6 +863,94 @@ function startPolling(render){
   return {poll};
 }
 /* @@end-common */
+
+const I18N_PAGE = {
+  'zh-CN': {
+    pageTitle: '机器状态 · Hearth',
+    sysSecondFrame: '曲线从第二帧开始，采满 5 分钟后画满', samplingDots: '采样中…',
+    idleSys: (n, top) => `采样 ${n} 帧 · 峰值参考 ${top}%`, latestAt: c => `最新 ${c}`,
+    m5Ago: '5m 前', m60Ago: '60m 前', now: '现在',
+    netWait: '再采一分钟开始画', idleNetTop: r => `刻度上限 ${r}`, lastMin: n => `最近 ${n} 分钟`,
+    prevPage: '上一页', nextPage: '下一页',
+    containersLabel: '容器 ', restarting: n => `${n} 重启`, stoppedShort: n => `${n} 停`, view: '查看 ›',
+    noContainers: '无容器', noPerm: '无权限', notRunning: '未运行', readFailed: '读取失败', unconfigured: '未配置',
+    containersPrefix: t => `容器 · ${t}`, loading: '加载中…',
+    pausedAt: c => `已暂停 · ${c}`, lastRetryAt: c => `上次 ${c} · 重试中`, sampling5: '采样中 · 约 5 秒',
+    staleAge: a => `已过期 ${a}`, missingCols: n => `${n} 项未采集`, runningTime: u => `运行 ${u}`,
+    backHome: '返回 Hearth 主屏', staleTip: a => `数据可能已过期：上一次成功更新在 ${a}`,
+    switcherLabel: '官方应用切换', containers: '容器',
+    resumeSampling: '恢复实时采样', pauseSampling: '暂停实时采样', resume: '恢复', pause: '暂停',
+    refreshNow: '立即刷新快照', soon5s: '约 5 秒后才有',
+    cpuTitle: '处理器', loadPrefix: s => `负载 ${s}`,
+    memTitle: '内存分配', memFree: b => `余 ${b}`,
+    diskIO: '磁盘 I/O', disksCount: n => `${n} 块磁盘`, mountsCount: n => `${n} 挂载点`,
+    readShort: '读', writeShort: '写', allDisks: '全部整盘',
+    netIO: '网络吞吐', rxIn: '入站 RX', txOut: '出站 TX', noPhysicalNic: '读不到物理网卡', nicTotal: '物理网卡实时合计',
+    trend5m: '5 分钟趋势', trend5mFull: '最近 5 分钟 · CPU 与内存',
+    cpuMemShort: (c, m) => `CPU ${c}% · 内存 ${m}%`,
+    net1h: '1 小时网络', net1hFull: '最近 1 小时 · 网络速率', dl: '下行', ul: '上行',
+    cpuCoresTitle: (c, n) => `CPU ${c}% · ${n} 核`, perCoreTitle: n => `逐核均衡 (${n} 核)`,
+    peakLow: (hi, lo) => `峰值 ${hi}% · 最低 ${lo}%`, noCoreData: '读不到逐核数据',
+    coreTip: (i, p) => `Core ${i}: ${p == null ? '离线' : Math.round(p) + '%'}`,
+    cpuModel: '处理器型号', kernel: '系统内核', uptime: '连续运行时长', bootTime: '最近开机时刻',
+    storageShort: n => `存储 (${n})`, storageFull: n => `存储卷与挂载点 (${n})`, noMounts: '读不到挂载点',
+    tagBoot: '引导', tagNet: '网络', tagMount: '挂载',
+    diskMetaRate: (r, w) => `读 ${r} · 写 ${w}`,
+    topProcsN: n => `活跃进程 Top ${n}`, topProcs: '活跃进程', noActiveProcs: '没有活跃进程', noProcs: '读不到进程',
+    sortByCpu: '按 CPU 排序',
+    mFootMem: (m, p) => `内存 ${m}% · ${p}`, mFootUp: (u, b) => `已运行 ${u} · 开机 ${b}`, mFootLoad: (l, b) => `负载 ${l} · 开机 ${b}`,
+    noMetricsTitle: '读不到系统指标', noDataTitle: '暂时读不到数据',
+    noMetricsDesc: 'Hearth 需要在 Linux 主机上运行；系统指标从 /proc 与 cgroup v2 读取。',
+    noDataDesc: '还没有拿到过数据。通常是服务刚启动或网络不通；每 5 秒会自动重试。',
+    retryNow: '现在重试',
+  },
+  en: {
+    pageTitle: 'System · Hearth',
+    sysSecondFrame: 'Chart starts on 2nd frame; fills over 5 min', samplingDots: 'Sampling…',
+    idleSys: (n, top) => `${n} frames · Scale ${top}%`, latestAt: c => `Latest ${c}`,
+    m5Ago: '5m ago', m60Ago: '60m ago', now: 'Now',
+    netWait: 'Starts after 1 more minute', idleNetTop: r => `Scale ${r}`, lastMin: n => `Last ${n}m`,
+    prevPage: 'Previous page', nextPage: 'Next page',
+    containersLabel: 'Containers ', restarting: n => `${n} restarting`, stoppedShort: n => `${n} stopped`, view: 'View ›',
+    noContainers: 'None', noPerm: 'No access', notRunning: 'Stopped', readFailed: 'Read failed', unconfigured: 'Not configured',
+    containersPrefix: t => `Containers · ${t}`, loading: 'Loading…',
+    pausedAt: c => `Paused · ${c}`, lastRetryAt: c => `Last ${c} · Retrying`, sampling5: 'Sampling · ~5s',
+    staleAge: a => `Stale ${a}`, missingCols: n => `${n} unavailable`, runningTime: u => `Up ${u}`,
+    backHome: 'Back to Hearth', staleTip: a => `Data may be stale: last updated ${a}`,
+    switcherLabel: 'Official apps', containers: 'Containers',
+    resumeSampling: 'Resume live sampling', pauseSampling: 'Pause live sampling', resume: 'Resume', pause: 'Pause',
+    refreshNow: 'Refresh now', soon5s: 'Ready in ~5s',
+    cpuTitle: 'Processor', loadPrefix: s => `Load ${s}`,
+    memTitle: 'Memory', memFree: b => `Free ${b}`,
+    diskIO: 'Disk I/O', disksCount: n => `${n} disk${n === 1 ? '' : 's'}`, mountsCount: n => `${n} mount${n === 1 ? '' : 's'}`,
+    readShort: 'R', writeShort: 'W', allDisks: 'All disks',
+    netIO: 'Network', rxIn: 'Inbound RX', txOut: 'Outbound TX', noPhysicalNic: 'No physical NICs found', nicTotal: 'Live physical NIC total',
+    trend5m: '5m Trend', trend5mFull: 'Last 5 Minutes · CPU & Memory',
+    cpuMemShort: (c, m) => `CPU ${c}% · Mem ${m}%`,
+    net1h: '1h Network', net1hFull: 'Last Hour · Network Throughput', dl: 'Down', ul: 'Up',
+    cpuCoresTitle: (c, n) => `CPU ${c}% · ${n}C`, perCoreTitle: n => `Per-Core (${n}C)`,
+    peakLow: (hi, lo) => `Peak ${hi}% · Low ${lo}%`, noCoreData: 'No per-core data',
+    coreTip: (i, p) => `Core ${i}: ${p == null ? 'Offline' : Math.round(p) + '%'}`,
+    cpuModel: 'Processor', kernel: 'Kernel', uptime: 'Uptime', bootTime: 'Last Boot',
+    storageShort: n => `Storage (${n})`, storageFull: n => `Storage & Mounts (${n})`, noMounts: 'No mounts found',
+    tagBoot: 'Boot', tagNet: 'Net', tagMount: 'Mount',
+    diskMetaRate: (r, w) => `R ${r} · W ${w}`,
+    topProcsN: n => `Top ${n} Processes`, topProcs: 'Active Processes', noActiveProcs: 'No active processes', noProcs: 'No process data',
+    sortByCpu: 'By CPU',
+    mFootMem: (m, p) => `Mem ${m}% · ${p}`, mFootUp: (u, b) => `Up ${u} · Boot ${b}`, mFootLoad: (l, b) => `Load ${l} · Boot ${b}`,
+    noMetricsTitle: 'System metrics unavailable', noDataTitle: 'Data unavailable',
+    noMetricsDesc: 'Hearth requires a Linux host; system metrics are read from /proc and cgroup v2.',
+    noDataDesc: 'No samples received yet. The service may still be starting; retrying every 5s.',
+    retryNow: 'Retry now',
+  },
+};
+const T = (k, ...args) => {
+  const dict = I18N_PAGE[LANG] || I18N_PAGE.en;
+  const v = dict[k] ?? I18N_PAGE.en[k] ?? k;
+  return typeof v === 'function' ? v(...args) : v;
+};
+document.documentElement.lang = LANG;
+document.title = T('pageTitle');
 
 /* ---------- 现代单屏驾驶舱全页 ---------- */
 const logoSvg = () => svgEl('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'},
@@ -848,7 +1082,7 @@ function drawSplineChart(plotEl, cfg){
 
 function buildSysChart(hist, stale, gid, tier){
   if(hist.length < 2){
-    return h('div', {class: 'plot-empty'}, hist.length ? '曲线从第二帧开始，采满 5 分钟后画满' : '采样中…');
+    return h('div', {class: 'plot-empty'}, hist.length ? T('sysSecondFrame') : T('samplingDots'));
   }
   const mx = Math.max(...hist.map(p => Math.max(p.cpu, p.mem)));
   const top = clamp(Math.ceil((mx + 6) / 25) * 25, 25, 100);
@@ -857,23 +1091,23 @@ function buildSysChart(hist, stale, gid, tier){
   const plot = h('div', {class: 'plot'});
   plot._chartCfg = {
     gid, pts: hist, maxPts: 60, top, lo: 0, grid, k1: 'cpu', k2: 'mem', stale,
-    l1: 'CPU', l2: '内存', fmtVal: v => Math.round(v) + '%',
+    l1: 'CPU', l2: TC('mem'), fmtVal: v => Math.round(v) + '%',
     probeBar,
-    idleLeft: `采样 ${hist.length} 帧 · 峰值参考 ${top}%`,
-    idleRight: `最新 ${clock(hist[hist.length - 1].at)}`,
+    idleLeft: T('idleSys', hist.length, top),
+    idleRight: T('latestAt', clock(hist[hist.length - 1].at)),
   };
   const yAxis = h('div', {class: 'y-axis mono'}, grid.map(g => h('span', {style: {top: ((1 - g / top) * 100) + '%'}}, `${g}%`)));
   const xAxis = h('div', {class: 'x-axis mono'},
-    h('span', null, '5m 前'),
+    h('span', null, T('m5Ago')),
     tier === 'wide' ? h('span', null, '2.5m') : null,
-    h('span', null, '现在'),
+    h('span', null, T('now')),
   );
   return h('div', {class: 'chart-wrap'}, probeBar, h('div', {class: 'chart-body'}, yAxis, plot), xAxis);
 }
 
 function buildNetChart(pts, stale, gid, tier){
   if(!pts || pts.length < 2){
-    return h('div', {class: 'plot-empty'}, pts && pts.length ? '再采一分钟开始画' : '采样中…');
+    return h('div', {class: 'plot-empty'}, pts && pts.length ? T('netWait') : T('samplingDots'));
   }
   const mx = Math.max(...pts.map(p => Math.max(p.rx, p.tx)));
   let top;
@@ -889,14 +1123,14 @@ function buildNetChart(pts, stale, gid, tier){
     gid, pts, maxPts: 60, top, lo: 0, grid, k1: 'rx', k2: 'tx', stale,
     l1: '↓', l2: '↑', fmtVal: v => fmtRate(v) || '—',
     probeBar,
-    idleLeft: `刻度上限 ${fmtRate(top) || '—'}`,
-    idleRight: `最近 ${pts.length} 分钟`,
+    idleLeft: T('idleNetTop', fmtRate(top) || '—'),
+    idleRight: T('lastMin', pts.length),
   };
   const yAxis = h('div', {class: 'y-axis wide-y mono'}, grid.map(g => h('span', {style: {top: ((1 - g / top) * 100) + '%'}}, fmtRate(g))));
   const xAxis = h('div', {class: 'x-axis wide-y mono'},
-    h('span', null, '60m 前'),
+    h('span', null, T('m60Ago')),
     tier === 'wide' ? h('span', null, '30m') : null,
-    h('span', null, '现在'),
+    h('span', null, T('now')),
   );
   return h('div', {class: 'chart-wrap'}, probeBar, h('div', {class: 'chart-body'}, yAxis, plot), xAxis);
 }
@@ -905,9 +1139,9 @@ function buildNetChart(pts, stale, gid, tier){
 function makePager(page, totalPages){
   if(totalPages <= 1) return null;
   return h('div', {class: 'pager'},
-    h('button', {type: 'button', class: 'pg-btn', disabled: page <= 0, 'aria-label': '上一页', 'data-page-step': '-1'}, '‹'),
+    h('button', {type: 'button', class: 'pg-btn', disabled: page <= 0, 'aria-label': T('prevPage'), 'data-page-step': '-1'}, '‹'),
     h('span', {class: 'pg-num mono'}, `${page + 1}/${totalPages}`),
-    h('button', {type: 'button', class: 'pg-btn', disabled: page >= totalPages - 1, 'aria-label': '下一页', 'data-page-step': '1'}, '›'),
+    h('button', {type: 'button', class: 'pg-btn', disabled: page >= totalPages - 1, 'aria-label': T('nextPage'), 'data-page-step': '1'}, '›'),
   );
 }
 
@@ -917,28 +1151,28 @@ function csumCard(cons, docker, compact){
     const strip = cellStat(cons, compact ? 70 : 120, true);
     return h('a', {class: 'csum-pc', href: '/apps/containers/'},
       h('span', {class: 'dotline' + (rs ? ' warn' : '')}),
-      h('span', null, '容器 ', h('b', {class: 'mono n'}, String(run)), `/${cons.list.length}`),
-      rs ? h('span', {class: 'warnt'}, `${rs} 重启`) : (!compact && rest ? h('span', null, `${rest} 停`) : null),
+      h('span', null, T('containersLabel'), h('b', {class: 'mono n'}, String(run)), `/${cons.list.length}`),
+      rs ? h('span', {class: 'warnt'}, T('restarting', rs)) : (!compact && rest ? h('span', null, T('stoppedShort', rest)) : null),
       compact ? null : h('span', {class: 'cstrip', 'aria-hidden': 'true'}, strip.cells.slice(0, 10).map(c => h('i', {class: ccls(c.state), title: c.name}))),
-      h('span', {class: 'go'}, '查看 ›'),
+      h('span', {class: 'go'}, T('view')),
     );
   }
-  const text = cons ? '无容器' : (docker && docker.state === 'denied' ? '无权限' : docker && docker.state === 'down' ? '未运行' : docker && docker.state === 'error' ? '读取失败' : '未配置');
+  const text = cons ? T('noContainers') : (docker && docker.state === 'denied' ? T('noPerm') : docker && docker.state === 'down' ? T('notRunning') : docker && docker.state === 'error' ? T('readFailed') : T('unconfigured'));
   return h('a', {class: 'csum-pc', href: '/apps/containers/'},
     h('span', {class: 'dotline off'}),
-    h('span', null, `容器 · ${text}`),
-    h('span', {class: 'go'}, '查看 ›'),
+    h('span', null, T('containersPrefix', text)),
+    h('span', {class: 'go'}, T('view')),
   );
 }
 
 function buildTopbar(F, v, tier, paused){
   const isErr = !!v.error, hasF = !!F;
   const dotCls = isErr ? ' bad' : paused ? ' off' : (v.stale || v.hot) ? ' warn' : '';
-  const metaTxt = isErr ? '读取失败' : !hasF ? '加载中…' : paused ? `已暂停 · ${clock(F.at)}` : v.stale ? `上次 ${clock(F.at)} · 重试中` : v.first ? '采样中 · 约 5 秒' : tier === 'phone' || tier === 'land' ? clock(F.at) : `${clock(F.at)} · 5s`;
+  const metaTxt = isErr ? T('readFailed') : !hasF ? T('loading') : paused ? T('pausedAt', clock(F.at)) : v.stale ? T('lastRetryAt', clock(F.at)) : v.first ? T('sampling5') : tier === 'phone' || tier === 'land' ? clock(F.at) : `${clock(F.at)} · 5s`;
   const missing = hasF ? F.unavailable.filter(u => !/needs two frames/i.test(u)) : [];
-  const warnText = !paused && v.stale ? `已过期 ${ago(v.age)}` : (!v.first && missing.length ? `${missing.length} 项未采集` : '');
-  const subParts = hasF ? [F.system.os, F.system.kernel, F.uptime != null ? `运行 ${fmtUptime(F.uptime)}` : ''].filter(Boolean) : [];
-  const brand = h('a', {class: 'brand', href: '/', title: '返回 Hearth 主屏', 'aria-label': '返回 Hearth 主屏'}, logoSvg(), h('span', null, '机器状态'));
+  const warnText = !paused && v.stale ? T('staleAge', ago(v.age)) : (!v.first && missing.length ? T('missingCols', missing.length) : '');
+  const subParts = hasF ? [F.system.os, F.system.kernel, F.uptime != null ? T('runningTime', fmtUptime(F.uptime)) : ''].filter(Boolean) : [];
+  const brand = h('a', {class: 'brand', href: '/', title: T('backHome'), 'aria-label': T('backHome')}, logoSvg(), h('span', null, TC('sys')));
   brand.onclick = e => {
     if(window.self !== window.top){
       e.preventDefault();
@@ -951,16 +1185,16 @@ function buildTopbar(F, v, tier, paused){
     hasF && F.hostname ? h('span', {class: 'host-badge mono', title: F.hostname}, h('span', {class: 'dotline' + (isErr ? ' bad' : (v.stale || v.hot) ? ' warn' : '')}), F.hostname) : null,
     subParts.length ? h('span', {class: 'sys-brief', title: subParts.join(' · ')}, subParts.join(' · ')) : null,
     h('div', {class: 'top-r'},
-      warnText ? h('span', {class: 'warn-pill', title: v.stale ? `数据可能已过期：上一次成功更新在 ${ago(v.age)}` : missing.join('；')}, warnText) : null,
-      h('nav', {class: 'switcher', 'aria-label': '官方应用切换'},
-        h('span', {class: 'sw-btn on'}, '机器状态'),
-        h('a', {class: 'sw-btn', href: '/apps/containers/'}, '容器'),
+      warnText ? h('span', {class: 'warn-pill', title: v.stale ? T('staleTip', ago(v.age)) : missing.join('; ')}, warnText) : null,
+      h('nav', {class: 'switcher', 'aria-label': T('switcherLabel')},
+        h('span', {class: 'sw-btn on'}, TC('sys')),
+        h('a', {class: 'sw-btn', href: '/apps/containers/'}, T('containers')),
       ),
-      h('button', {type: 'button', class: 'ctl-btn' + (paused ? ' on' : ''), 'data-act': 'pause', title: paused ? '恢复实时采样' : '暂停实时采样', 'aria-pressed': paused ? 'true' : 'false'},
+      h('button', {type: 'button', class: 'ctl-btn' + (paused ? ' on' : ''), 'data-act': 'pause', title: paused ? T('resumeSampling') : T('pauseSampling'), 'aria-pressed': paused ? 'true' : 'false'},
         paused ? icoPlay() : icoPause(),
-        h('span', null, paused ? '恢复' : '暂停'),
+        h('span', null, paused ? T('resume') : T('pause')),
       ),
-      h('button', {type: 'button', class: 'ctl-btn icon-only', 'data-act': 'refresh', title: '立即刷新快照', 'aria-label': '立即刷新快照'}, icoRefresh()),
+      h('button', {type: 'button', class: 'ctl-btn icon-only', 'data-act': 'refresh', title: T('refreshNow'), 'aria-label': T('refreshNow')}, icoRefresh()),
       h('div', {class: 'meta-pill mono'},
         h('span', {class: 'dotline' + dotCls}),
         h('span', {class: 'n'}, metaTxt),
@@ -970,22 +1204,22 @@ function buildTopbar(F, v, tier, paused){
 }
 
 function buildBody(v, tier, state){
-  const F = v.F, soon = v.first ? '约 5 秒后才有' : '', mem = F.memory, sys = F.system, mp = mem && mem.percent, load = F.load;
+  const F = v.F, soon = v.first ? T('soon5s') : '', mem = F.memory, sys = F.system, mp = mem && mem.percent, load = F.load;
   const ld = k => load && load[k] != null ? load[k].toFixed(2) : '—';
   const loadStr = `${ld('load1')} / ${ld('load5')} / ${ld('load15')}`;
   const mounts = sortMounts(F.disks.mounts), physMounts = mounts.filter(m => m.kind === 'physical'), procs = F.top && F.top.length ? F.top : null;
-  const emptyBox = txt => h('div', {class: 'xempty'}, v.first ? '约 5 秒后才有' : txt);
+  const emptyBox = txt => h('div', {class: 'xempty'}, v.first ? T('soon5s') : txt);
 
   /* KPI 卡 1：CPU */
   const kpiCpu = h('section', {class: 'pc kpi-card k-cpu'},
     h('div', {class: 'kpi-top'},
-      h('span', {class: 'kpi-lb'}, icoCpu(), '处理器'),
+      h('span', {class: 'kpi-lb'}, icoCpu(), T('cpuTitle')),
       h('span', {class: 'kpi-tag mono'}, `${F.cpu.cores ?? '—'}C${sys.arch ? ' · ' + sys.arch : ''}`),
     ),
     h('div', {class: 'kpi-body'},
       h('div', {class: 'kpi-main'},
         h('div', {class: 'kpi-val mono n'}, F.cpu.percent == null ? naEl() : [String(Math.round(F.cpu.percent)), h('small', null, '%')]),
-        h('div', {class: 'kpi-sub mono n'}, soon || `负载 ${loadStr}`),
+        h('div', {class: 'kpi-sub mono n'}, soon || T('loadPrefix', loadStr)),
       ),
       kpiRing(F.cpu.percent, v.stale),
     ),
@@ -994,8 +1228,8 @@ function buildBody(v, tier, state){
   /* KPI 卡 2：内存（带双段占比条） */
   const kpiMem = h('section', {class: 'pc kpi-card k-mem'},
     h('div', {class: 'kpi-top'},
-      h('span', {class: 'kpi-lb'}, icoMem(), '内存分配'),
-      h('span', {class: 'kpi-tag mono n'}, mem && mem.free != null ? `余 ${fmtBytes(mem.free)}` : ''),
+      h('span', {class: 'kpi-lb'}, icoMem(), T('memTitle')),
+      h('span', {class: 'kpi-tag mono n'}, mem && mem.free != null ? T('memFree', fmtBytes(mem.free)) : ''),
     ),
     h('div', {class: 'kpi-body'},
       h('div', {class: 'kpi-main'},
@@ -1015,21 +1249,21 @@ function buildBody(v, tier, state){
   const rootPct = rootM && rootM.usage ? rootM.usage.percent : null;
   const kpiDisk = h('section', {class: 'pc kpi-card k-dsk'},
     h('div', {class: 'kpi-top'},
-      h('span', {class: 'kpi-lb muted'}, icoDisk(), '磁盘 I/O'),
-      h('span', {class: 'kpi-tag mono'}, physMounts.length ? `${physMounts.length} 块磁盘` : `${mounts.length} 挂载点`),
+      h('span', {class: 'kpi-lb muted'}, icoDisk(), T('diskIO')),
+      h('span', {class: 'kpi-tag mono'}, physMounts.length ? T('disksCount', physMounts.length) : T('mountsCount', mounts.length)),
     ),
     h('div', {class: 'rate-grid'},
       h('div', {class: 'rate-cell'},
-        h('span', {class: 'rate-dir'}, h('em', null, '读'), 'Read'),
+        h('span', {class: 'rate-dir'}, h('em', null, T('readShort')), 'Read'),
         h('strong', {class: 'rate-num mono n'}, fmtRate(F.disks.read) ?? naEl()),
       ),
       h('div', {class: 'rate-cell'},
-        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, '写'), 'Write'),
+        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, T('writeShort')), 'Write'),
         h('strong', {class: 'rate-num mono n'}, fmtRate(F.disks.write) ?? naEl()),
       ),
     ),
     h('div', {class: 'kpi-foot mono'},
-      h('span', null, rootM ? `${diskLabel(rootM)} ${rootPct != null ? Math.round(rootPct) + '%' : '—'}` : (soon || '全部整盘')),
+      h('span', null, rootM ? `${diskLabel(rootM)} ${rootPct != null ? Math.round(rootPct) + '%' : '—'}` : (soon || T('allDisks'))),
       rootPct != null ? h('div', {class: 'mini-bar'}, h('b', {class: hotAt(rootPct) ? 'warn' : '', style: {width: clamp(rootPct, 0, 100).toFixed(1) + '%'}})) : null,
     ),
   );
@@ -1037,33 +1271,33 @@ function buildBody(v, tier, state){
   /* KPI 卡 4：网络吞吐 */
   const kpiNet = h('section', {class: 'pc kpi-card k-net'},
     h('div', {class: 'kpi-top'},
-      h('span', {class: 'kpi-lb'}, icoNet(), '网络吞吐'),
-      h('span', {class: 'kpi-tag mono', title: F.net.interfaces.join('、')}, F.net.interfaces.slice(0, 2).join(' · ') || '—'),
+      h('span', {class: 'kpi-lb'}, icoNet(), T('netIO')),
+      h('span', {class: 'kpi-tag mono', title: F.net.interfaces.join(', ')}, F.net.interfaces.slice(0, 2).join(' · ') || '—'),
     ),
     h('div', {class: 'rate-grid'},
       h('div', {class: 'rate-cell'},
-        h('span', {class: 'rate-dir'}, h('em', null, '↓'), '入站 RX'),
+        h('span', {class: 'rate-dir'}, h('em', null, '↓'), T('rxIn')),
         h('strong', {class: 'rate-num mono n'}, fmtRate(F.net.rx) ?? naEl()),
       ),
       h('div', {class: 'rate-cell'},
-        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, '↑'), '出站 TX'),
+        h('span', {class: 'rate-dir'}, h('em', {class: 'sec'}, '↑'), T('txOut')),
         h('strong', {class: 'rate-num mono n'}, fmtRate(F.net.tx) ?? naEl()),
       ),
     ),
     h('div', {class: 'kpi-foot'},
-      h('span', null, F.net.rx == null && !v.first ? '读不到物理网卡' : (soon || '物理网卡实时合计')),
+      h('span', null, F.net.rx == null && !v.first ? T('noPhysicalNic') : (soon || T('nicTotal'))),
     ),
   );
 
   /* 5m 平滑曲线（7列主遥测卡） */
   const cardHist = h('section', {class: 'pc c-hist'},
     h('div', {class: 'pc-h'},
-      h('span', {class: 'pc-t'}, icoPulse(), tier === 'land' ? '5 分钟趋势' : '最近 5 分钟 · CPU 与内存'),
+      h('span', {class: 'pc-t'}, icoPulse(), tier === 'land' ? T('trend5m') : T('trend5mFull')),
       h('div', {class: 'pc-r'},
-        tier === 'land' ? h('span', {class: 'mono n'}, `CPU ${pctNode(F.cpu.percent)}% · 内存 ${pctNode(mp)}%`) : null,
+        tier === 'land' ? h('span', {class: 'mono n'}, T('cpuMemShort', pctNode(F.cpu.percent), pctNode(mp))) : null,
         h('span', {class: 'legend'},
           h('span', null, h('i', {style: {background: v.stale ? 'var(--t3)' : 'var(--accent)'}}), 'CPU'),
-          h('span', null, h('i', {class: 'dash'}), '内存'),
+          h('span', null, h('i', {class: 'dash'}), TC('mem')),
         ),
       ),
     ),
@@ -1073,12 +1307,12 @@ function buildBody(v, tier, state){
   /* 1h 网络平滑曲线（5列遥测卡） */
   const cardNet = h('section', {class: 'pc c-net'},
     h('div', {class: 'pc-h'},
-      h('span', {class: 'pc-t'}, icoNet(), tier === 'land' || tier === 'phone' ? '1 小时网络' : '最近 1 小时 · 网络速率'),
+      h('span', {class: 'pc-t'}, icoNet(), tier === 'land' || tier === 'phone' ? T('net1h') : T('net1hFull')),
       h('div', {class: 'pc-r'},
         tier === 'phone' || tier === 'land' ? h('span', {class: 'mono n'}, `↓${fmtRate(F.net.rx) ?? '—'} ↑${fmtRate(F.net.tx) ?? '—'}`) : null,
         h('span', {class: 'legend'},
-          h('span', null, h('i', {style: {background: v.stale ? 'var(--t3)' : 'var(--accent)'}}), '下行'),
-          h('span', null, h('i', {class: 'dash'}), '上行'),
+          h('span', null, h('i', {style: {background: v.stale ? 'var(--t3)' : 'var(--accent)'}}), T('dl')),
+          h('span', null, h('i', {class: 'dash'}), T('ul')),
         ),
       ),
     ),
@@ -1096,28 +1330,28 @@ function buildBody(v, tier, state){
   const showCoreLabels = shownCores.length <= 8;
   const cardCores = h('section', {class: 'pc d-cores'},
     h('div', {class: 'pc-h'},
-      h('span', {class: 'pc-t'}, icoCpu(), tier === 'land' ? `CPU ${pctNode(F.cpu.percent)}% · ${F.cpu.cores ?? '—'} 核` : `逐核均衡 (${F.cpu.cores ?? '—'} 核)`),
+      h('span', {class: 'pc-t'}, icoCpu(), tier === 'land' ? T('cpuCoresTitle', pctNode(F.cpu.percent), F.cpu.cores ?? '—') : T('perCoreTitle', F.cpu.cores ?? '—')),
       h('div', {class: 'pc-r mono'},
         tier === 'land'
-          ? h('span', {class: 'n'}, `负载 ${loadStr}`)
+          ? h('span', {class: 'n'}, T('loadPrefix', loadStr))
           : hiCore != null
-            ? h('span', {class: 'n'}, `峰值 ${hiCore}% · 最低 ${loCore}%`)
-            : h('span', null, '采样中'),
+            ? h('span', {class: 'n'}, T('peakLow', hiCore, loCore))
+            : h('span', null, TC('sampling')),
       ),
     ),
     h('div', {class: 'cores-wrap'},
-      !shownCores.length ? emptyBox('读不到逐核数据') : h('div', {class: 'cores', style: {'--ccols': String(coreCols)}},
-        shownCores.map((p, i) => h('div', {class: 'core', title: `Core ${i}: ${p == null ? '离线' : Math.round(p) + '%'}`},
+      !shownCores.length ? emptyBox(T('noCoreData')) : h('div', {class: 'cores', style: {'--ccols': String(coreCols)}},
+        shownCores.map((p, i) => h('div', {class: 'core', title: T('coreTip', i, p)},
           h('span', {class: 'ct'}, p == null ? null : h('b', {class: hotAt(p) ? 'warn' : '', style: {height: clamp(p, 4, 100) + '%'}})),
           showCoreLabels ? h('span', {class: 'cv mono n'}, p == null ? '—' : `${Math.round(p)}%`) : null,
           showCoreLabels ? h('span', {class: 'cl mono'}, `C${i}`) : null,
         )),
       ),
       h('div', {class: 'sys-spec'},
-        h('div', {class: 'spec-item'}, h('span', null, '处理器型号'), h('strong', {title: F.cpu.model}, F.cpu.model || '—')),
-        h('div', {class: 'spec-item'}, h('span', null, '系统内核'), h('strong', {class: 'mono', title: sys.kernel}, sys.kernel || '—')),
-        h('div', {class: 'spec-item'}, h('span', null, '连续运行时长'), h('strong', {class: 'mono n'}, fmtUptime(F.uptime) ?? '—')),
-        h('div', {class: 'spec-item'}, h('span', null, '最近开机时刻'), h('strong', {class: 'mono'}, bootClock(F))),
+        h('div', {class: 'spec-item'}, h('span', null, T('cpuModel')), h('strong', {title: F.cpu.model}, F.cpu.model || '—')),
+        h('div', {class: 'spec-item'}, h('span', null, T('kernel')), h('strong', {class: 'mono', title: sys.kernel}, sys.kernel || '—')),
+        h('div', {class: 'spec-item'}, h('span', null, T('uptime')), h('strong', {class: 'mono n'}, fmtUptime(F.uptime) ?? '—')),
+        h('div', {class: 'spec-item'}, h('span', null, T('bootTime')), h('strong', {class: 'mono'}, bootClock(F))),
       ),
     ),
   );
@@ -1127,10 +1361,10 @@ function buildBody(v, tier, state){
   const mountHeaderR = h('div', {class: 'pc-r'});
   const cardMounts = h('section', {class: 'pc d-mounts'},
     h('div', {class: 'pc-h'},
-      h('span', {class: 'pc-t muted'}, icoDisk(), tier === 'phone' || tier === 'land' ? `存储 (${mounts.length})` : `存储卷与挂载点 (${mounts.length})`),
+      h('span', {class: 'pc-t muted'}, icoDisk(), tier === 'phone' || tier === 'land' ? T('storageShort', mounts.length) : T('storageFull', mounts.length)),
       mountHeaderR,
     ),
-    mounts.length ? mountSlot : emptyBox('读不到挂载点'),
+    mounts.length ? mountSlot : emptyBox(T('noMounts')),
   );
   cardMounts._renderSlot = () => {
     if(!mounts.length) return;
@@ -1145,7 +1379,7 @@ function buildBody(v, tier, state){
       const u = mt.usage, pct = u && u.percent;
       const aux = mt.kind !== 'physical';
       const auxFirst = aux && idx > 0 && slice[idx - 1].kind === 'physical';
-      const tag = mt.kind === 'boot' ? '引导' : mt.kind === 'network' ? '网络' : mt.kind === 'virtual' ? '挂载' : '';
+      const tag = mt.kind === 'boot' ? T('tagBoot') : mt.kind === 'network' ? T('tagNet') : mt.kind === 'virtual' ? T('tagMount') : '';
       const tip = [mt.mount, mt.device, mt.fstype].filter(Boolean).join(' · ');
       return h('div', {class: 'm-row' + (aux ? ' m-aux' : '') + (auxFirst ? ' m-aux-first' : '')},
         h('div', {class: 'm-top'},
@@ -1154,7 +1388,7 @@ function buildBody(v, tier, state){
             tag ? h('span', {class: 'm-tag'}, tag) : null,
           ),
           h('span', {class: 'm-dev mono', title: tip}, mt.mount),
-          h('span', {class: 'm-cap mono'}, u ? pair(u.used, u.total) : '读不到'),
+          h('span', {class: 'm-cap mono'}, u ? pair(u.used, u.total) : TC('unreadable')),
           h('span', {class: 'm-pct mono n'}, pctNode(pct), pct != null ? '%' : null),
         ),
         h('div', {class: 'm-bar'}, barInner(pct, hotAt(pct))),
@@ -1162,7 +1396,7 @@ function buildBody(v, tier, state){
     }));
     const pager = makePager(state.mountPage, pages);
     mountHeaderR.replaceChildren(
-      tier !== 'phone' && pages <= 1 ? h('span', {class: 'mono n'}, `读 ${fmtRate(F.disks.read) ?? '—'} · 写 ${fmtRate(F.disks.write) ?? '—'}`) : null,
+      tier !== 'phone' && pages <= 1 ? h('span', {class: 'mono n'}, T('diskMetaRate', fmtRate(F.disks.read) ?? '—', fmtRate(F.disks.write) ?? '—')) : null,
       pager,
     );
     if(pager){
@@ -1180,10 +1414,10 @@ function buildBody(v, tier, state){
   const maxCpu = procs ? Math.max(100, ...procs.map(p => p.cpu || 0)) : 100;
   const cardProcs = h('section', {class: 'pc d-procs'},
     h('div', {class: 'pc-h'},
-      h('span', {class: 'pc-t muted'}, icoPulse(), procs ? `活跃进程 Top ${procs.length}` : '活跃进程'),
+      h('span', {class: 'pc-t muted'}, icoPulse(), procs ? T('topProcsN', procs.length) : T('topProcs')),
       procHeaderR,
     ),
-    procs ? procSlot : emptyBox(F.top ? '没有活跃进程' : '读不到进程'),
+    procs ? procSlot : emptyBox(F.top ? T('noActiveProcs') : T('noProcs')),
     tier === 'wide' || tier === 'tablet' ? csumCard(F.containers, F.docker, false) : null,
   );
   cardProcs._renderSlot = () => {
@@ -1205,7 +1439,7 @@ function buildBody(v, tier, state){
       );
     }));
     const pager = makePager(state.procPage, pages);
-    procHeaderR.replaceChildren(tier === 'wide' ? h('span', null, '按 CPU 排序') : null, pager);
+    procHeaderR.replaceChildren(tier === 'wide' ? h('span', null, T('sortByCpu')) : null, pager);
     if(pager){
       pager.onclick = e => {
         const b = e.target.closest('[data-page-step]'); if(!b) return;
@@ -1218,8 +1452,8 @@ function buildBody(v, tier, state){
   /* 手机竖屏 / 横屏专用聚合底栏 */
   const mobileFoot = h('section', {class: 'pc m-foot'},
     h('div', {class: 'mf-sys'},
-      h('strong', {title: F.cpu.model}, tier === 'land' ? `内存 ${pctNode(mp)}% · ${pair(mem && mem.used, mem && mem.total)}` : `${sys.os || 'Linux'} · ${fmtUptime(F.uptime) ?? '—'}`),
-      h('span', null, tier === 'land' ? `已运行 ${fmtUptime(F.uptime) ?? '—'} · 开机 ${bootClock(F)}` : `负载 ${loadStr} · 开机 ${bootClock(F)}`),
+      h('strong', {title: F.cpu.model}, tier === 'land' ? T('mFootMem', pctNode(mp), pair(mem && mem.used, mem && mem.total)) : `${sys.os || 'Linux'} · ${fmtUptime(F.uptime) ?? '—'}`),
+      h('span', null, tier === 'land' ? T('mFootUp', fmtUptime(F.uptime) ?? '—', bootClock(F)) : T('mFootLoad', loadStr, bootClock(F))),
     ),
     csumCard(F.containers, F.docker, true),
   );
@@ -1249,10 +1483,10 @@ function buildMessage(v){
   const linux = v.error === 'linux';
   return h('div', {class: 'pg-center'},
     h('div', {class: 'pg-msg'},
-      h('h1', null, h('span', {class: 'dotline bad'}), linux ? '读不到系统指标' : '暂时读不到数据'),
-      h('p', null, linux ? 'Hearth 需要在 Linux 主机上运行；系统指标从 /proc 与 cgroup v2 读取。' : '还没有拿到过数据。通常是服务刚启动或网络不通；每 5 秒会自动重试。'),
+      h('h1', null, h('span', {class: 'dotline bad'}), linux ? T('noMetricsTitle') : T('noDataTitle')),
+      h('p', null, linux ? T('noMetricsDesc') : T('noDataDesc')),
       linux && v.why ? h('p', {class: 'why'}, v.why) : null,
-      linux ? null : h('button', {type: 'button', class: 'retry', 'data-act': 'retry'}, '现在重试'),
+      linux ? null : h('button', {type: 'button', class: 'retry', 'data-act': 'retry'}, T('retryNow')),
     ),
   );
 }
@@ -1271,7 +1505,8 @@ function buildMessage(v){
   }
 
   function paintView(v){
-    if(v.F && v.F.hostname) document.title = `机器状态 · ${v.F.hostname}`;
+    if(v.F && v.F.hostname) document.title = `${TC('sys')} · ${v.F.hostname}`;
+    else document.title = T('pageTitle');
     const tier = detectTier();
     const shape = tier + '|' + (v.error ? 'err:' + v.error : v.F ? 'ok' : 'skel');
     const stateSig = v.error ? `${v.error}:${v.why}` : v.F ? `${v.stale ? ago(v.age) : ''}|${state.paused ? 'P' : 'L'}|${JSON.stringify(v.F)}` : 'skel';
@@ -1330,6 +1565,20 @@ function buildMessage(v){
   });
 
   const poll = startPolling(render);
+  fetch('/api/settings', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
+    if(!s || typeof s.locale !== 'string') return;
+    let qLang = '';
+    try{ qLang = new URLSearchParams(location.search).get('lang') || ''; }catch(_){}
+    if(qLang) return;
+    const next = resolveSystemLang(s.locale);
+    try{ localStorage.setItem(LOCALE_CACHE_KEY, JSON.stringify({setting: s.locale, resolved: next})); }catch(_){}
+    if(next !== LANG){
+      LANG = next;
+      document.documentElement.lang = LANG;
+      lastKey = '';
+      paintView(state.paused && frozen ? frozen : cur);
+    }
+  });
   window.addEventListener('resize', () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => { lastKey = ''; paintView(state.paused && frozen ? frozen : cur); });

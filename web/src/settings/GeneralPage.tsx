@@ -1,11 +1,12 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { HearthLogo } from '../home/Topbar'
 import { TimeMachineIcon } from '../home/icons'
+import { ENABLED_LOCALES, LOCALE_NATIVE_NAMES, normalizeLocaleSetting, syncLocaleFromSettings, t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import { copyAsyncText, copyText } from '../lib/clipboard'
 import type { AgentConnectInfo } from '../lib/types'
 import { toastError } from '../panels/revert'
-import { closeSettings, setState, setUI, showToast, useStore } from '../state/store'
+import { closeSettings, refreshOnLocaleChange, setState, setUI, showToast, useStore } from '../state/store'
 import { IconPicker } from './IconPicker'
 import { CodeIcon, CopyIcon, SlidersIcon } from './icons'
 import { lookSummary, modeLabel } from './look'
@@ -19,6 +20,7 @@ import { nameHint, schemeName } from './shell'
  * and land in the store.
  */
 export function GeneralPage() {
+  const locale = useLocale()
   const settings = useStore((s) => s.settings)
   const system = useStore((s) => s.system)
   const theme = useStore((s) => s.theme)
@@ -38,7 +40,7 @@ export function GeneralPage() {
     return () => {
       live = false
     }
-  }, [settings?.display_name])
+  }, [settings?.display_name, locale])
 
   // An outside change (a revert in the change log, another tab) refreshes the
   // field; typing is not clobbered because the value only moves when it differs.
@@ -52,7 +54,7 @@ export function GeneralPage() {
       .setSettings({ display_name: name })
       .then((res) => {
         setState({ settings: res.result })
-        showToast('已保存')
+        showToast(t('common.saved'))
       })
       .catch(toastError)
   }
@@ -61,7 +63,19 @@ export function GeneralPage() {
       .setSettings({ favicon })
       .then((res) => {
         setState({ settings: res.result })
-        showToast('已更换 Favicon')
+        showToast(t('general.favicon.saved'))
+      })
+      .catch(toastError)
+  }
+  const saveLocale = (nextLocale: string): void => {
+    if (normalizeLocaleSetting(settings?.locale) === normalizeLocaleSetting(nextLocale)) return
+    void api
+      .setSettings({ locale: nextLocale })
+      .then((res) => {
+        setState({ settings: res.result })
+        const { changed } = syncLocaleFromSettings(res.result.locale)
+        if (changed) refreshOnLocaleChange()
+        showToast(t('common.saved'))
       })
       .catch(toastError)
   }
@@ -85,26 +99,28 @@ export function GeneralPage() {
   const copyConnectPrompt = (): void => {
     if (connect) {
       void copyText(connect.connect_prompt).then((ok) => {
-        if (ok) showToast('已复制接入指令')
-        else showToast('复制失败，点此重试复制', { copyable: true, copyText: connect.connect_prompt })
+        if (ok) showToast(t('general.agent.copied'))
+        else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: connect.connect_prompt })
       })
       return
     }
     void copyAsyncText(() => api.agentConnect().then((info) => info.connect_prompt))
       .then(({ ok, text }) => {
-        if (ok) showToast('已复制接入指令')
-        else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+        if (ok) showToast(t('general.agent.copied'))
+        else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
       })
       .catch(toastError)
   }
 
+  const localeSetting = normalizeLocaleSetting(settings?.locale)
+
   return (
     <>
       <section>
-        <SectionHead title="主屏" meta="更改自动保存" />
+        <SectionHead title={t('general.section.home')} meta={t('general.section.homeMeta')} />
         <div className="st-card st-form">
           <div className="st-frow">
-            <label htmlFor="st-display-name">主屏名称</label>
+            <label htmlFor="st-display-name">{t('general.displayName')}</label>
             <div className="st-field">
               <input
                 id="st-display-name"
@@ -122,14 +138,14 @@ export function GeneralPage() {
             </div>
           </div>
           <div className="st-frow">
-            <div className="st-lb">Favicon</div>
+            <div className="st-lb">{t('general.favicon')}</div>
             <div className="st-icon-edit">
               <span className="st-fav">{custom ? <img src={href} alt="" /> : <HearthLogo />}</span>
               <div className="st-tx">
                 <div className="st-tt">
-                  <span className="st-nm">{custom ? '自定义图标' : 'Hearth 图标'}</span>
+                  <span className="st-nm">{custom ? t('general.favicon.custom') : t('general.favicon.default')}</span>
                 </div>
-                <div className="st-ds">浏览器标签页上显示的图标</div>
+                <div className="st-ds">{t('general.favicon.desc')}</div>
               </div>
               <button
                 type="button"
@@ -138,7 +154,7 @@ export function GeneralPage() {
                 aria-controls="st-favicon-picker"
                 onClick={() => setIconOpen(!iconOpen)}
               >
-                {iconOpen ? '收起' : '更换'}
+                {iconOpen ? t('general.favicon.collapse') : t('general.favicon.change')}
               </button>
             </div>
           </div>
@@ -148,32 +164,50 @@ export function GeneralPage() {
               <IconPicker value={favicon} onChange={saveFavicon} />
             </div>
           )}
+          <div className="st-frow">
+            <label htmlFor="st-locale">{t('general.lang.label')}</label>
+            <div className="st-field">
+              <select id="st-locale" className="st-inp" value={localeSetting} onChange={(e) => saveLocale(e.target.value)}>
+                <option value="auto">{t('general.lang.auto')}</option>
+                {ENABLED_LOCALES.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {LOCALE_NATIVE_NAMES[loc]}
+                  </option>
+                ))}
+              </select>
+              <div className="st-subhint">
+                {localeSetting === 'auto'
+                  ? t('general.lang.autoHint', { name: LOCALE_NATIVE_NAMES[locale] })
+                  : t('general.lang.syncHint')}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
       <section>
-        <SectionHead title="外观" meta="编辑主屏时也能打开" />
+        <SectionHead title={t('general.section.appearance')} meta={t('general.section.openInEdit')} />
         <div className="st-card">
           <Lead
             icon={<SlidersIcon />}
-            title="外观"
+            title={t('general.section.appearance')}
             pill={look ? <span className="st-pill acc">{modeLabel(look.mode)}</span> : undefined}
             desc={look ? lookSummary(look, schemeName(theme?.palettes ?? [], look.scheme)) : undefined}
             onClick={openAppearance}
           />
         </div>
       </section>
-      <Footnote>配色、卡片形态、圆角与间距都在这里改。夜间是手动模式：选了才生效，不随系统切换。</Footnote>
+      <Footnote>{t('general.appearance.footnote')}</Footnote>
       <section>
-        <SectionHead title="布局快照" meta="编辑主屏时也能打开" />
+        <SectionHead title={t('general.section.snapshots')} meta={t('general.section.openInEdit')} />
         <div className="st-card">
           <Lead
             icon={<TimeMachineIcon />}
-            title="布局快照"
-            desc="主屏停止变动 10 分钟后自动留档，随时预览并一键还原"
+            title={t('general.section.snapshots')}
+            desc={t('general.snapshots.desc')}
             right={
               <LeadRight>
                 <button type="button" className="btn sm" onClick={openSnapshots}>
-                  查看快照
+                  {t('general.snapshots.view')}
                 </button>
               </LeadRight>
             }
@@ -181,18 +215,18 @@ export function GeneralPage() {
         </div>
       </section>
       <section>
-        <SectionHead title="连接 AI Agent" meta="MCP / CLI / SSH" />
+        <SectionHead title={t('general.section.agent')} meta="MCP / CLI / SSH" />
         <div className="st-card">
           <Lead
             icon={<CodeIcon />}
-            title="连接 AI Agent"
-            desc="复制指令发给 Agent，自动完成 SSH 免密连接与 MCP 挂载"
+            title={t('general.section.agent')}
+            desc={t('general.agent.desc')}
             end
             right={
               <LeadRight>
                 <button type="button" className="btn sm pri" onClick={copyConnectPrompt}>
                   <CopyIcon />
-                  复制接入指令
+                  {t('general.agent.copy')}
                 </button>
               </LeadRight>
             }
@@ -200,13 +234,13 @@ export function GeneralPage() {
         </div>
       </section>
       <section>
-        <SectionHead title="关于" />
+        <SectionHead title={t('general.section.about')} />
         <div className="st-card">
           <div className="st-info-grid">
             <dl className="st-kv">
-              <dt>版本</dt>
+              <dt>{t('general.about.version')}</dt>
               <dd>{system?.version ?? ''}</dd>
-              <dt>主机名</dt>
+              <dt>{t('general.about.hostname')}</dt>
               <dd>{system?.hostname ?? ''}</dd>
             </dl>
           </div>

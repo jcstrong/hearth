@@ -69,6 +69,18 @@ func Known(id string) bool {
 	return ok
 }
 
+// IsDefaultName reports whether name matches the built-in default name of app id.
+func IsDefaultName(id, name string) bool {
+	a, ok := Lookup(id)
+	return ok && a.Name == name
+}
+
+// IsDefaultDesc reports whether desc matches the built-in default description of app id.
+func IsDefaultDesc(id, desc string) bool {
+	a, ok := Lookup(id)
+	return ok && a.Description == desc
+}
+
 // IconRef is the icon reference of an official app's default icon, for
 // icon.src: the front end draws it from the theme's tokens.
 func IconRef(id string) string { return "builtin:" + id }

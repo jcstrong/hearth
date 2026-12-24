@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { t, useLocale } from '../i18n'
 import { tierFor } from '../grid/device'
 import { openPreview } from '../home/keyboard'
 import { AppIcon } from '../icon/AppIcon'
@@ -23,10 +24,9 @@ import { onServerEvent, openSettings, refreshApps, showToast, useStore } from '.
 import { Picker, type PickerHandle, type PickerSave } from '../widget/Picker'
 import './app-page.css'
 import {
-  DELETE_CONFIRM_TITLE,
   ROTATE_CONFIRM,
-  ROTATE_CONFIRM_TITLE,
   deleteConfirmBody,
+  deleteConfirmTitle,
   heroMeta,
   infoRows,
   integrationAuthLabel,
@@ -40,6 +40,7 @@ import {
   mutedUntilOf,
   removeIntegration,
   replaceIntegration,
+  rotateConfirmTitle,
   sourceLabel,
   validIntegration,
   validLinkName,
@@ -87,18 +88,19 @@ window.addEventListener(
 )
 
 const MUTE_SEGMENTS = [
-  { value: 'off', label: '关闭' },
-  { value: '1h', label: '1 小时' },
-  { value: '8h', label: '8 小时' },
-  { value: 'forever', label: '直到取消' },
+  { value: 'off', get label() { return t('notifySettings.muteOff') } },
+  { value: '1h', get label() { return t('notifySettings.mute1h') } },
+  { value: '8h', get label() { return t('notifySettings.mute8h') } },
+  { value: 'forever', get label() { return t('notifySettings.muteForever') } },
 ] as const
 
 /** Copies and says so; a copy that did not work says that too. */
-function copy(text: string, done = '已复制'): void {
-  void copyText(text).then((ok) => showToast(ok ? done : '复制失败，请手动复制'))
+function copy(text: string, done = t('common.copied')): void {
+  void copyText(text).then((ok) => showToast(ok ? done : t('menu.copyFailed')))
 }
 
 export function AppPage({ appId }: { appId: string }) {
+  useLocale()
   const [ctx, setCtx] = useState<AppContext | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -194,7 +196,7 @@ export function AppPage({ appId }: { appId: string }) {
       .then((res) => {
         setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
         const changeId = res.change_id
-        showToast(said, changeId ? { actionLabel: '撤销', timeout: UNDO_MS, onAction: () => undo(changeId, false) } : {})
+        showToast(said, changeId ? { actionLabel: t('menu.undo'), timeout: UNDO_MS, onAction: () => undo(changeId, false) } : {})
       })
       .catch(toastError)
   }
@@ -214,7 +216,7 @@ export function AppPage({ appId }: { appId: string }) {
       .then(async () => {
         await refreshApps()
         openSettings({ page: 'general' })
-        showToast(`已删除「${name}」，可在「添加应用 › 发现 · 未采纳」里恢复`)
+        showToast(t('edit.lib.deletedApp', { name }))
       })
       .catch(toastError)
   }
@@ -222,7 +224,7 @@ export function AppPage({ appId }: { appId: string }) {
   if (ctx === null)
     return (
       <div className="st-page-app">
-        <p className="st-note">{error ?? '加载中…'}</p>
+        <p className="st-note">{error ?? t('common.loading')}</p>
       </div>
     )
   return (
@@ -263,14 +265,14 @@ export function AppPage({ appId }: { appId: string }) {
               )}
               <div className="st-actions">
                 <button type="button" className="btn" ref={cancelRef} onClick={closeConfirm}>
-                  取消
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
                   className={confirm.kind === 'rotate' ? 'btn pri' : 'btn danger'}
                   onClick={confirm.kind === 'delete' ? doDelete : confirm.kind === 'rotate' ? doRotate : () => removeWidget(confirm.decl)}
                 >
-                  {confirm.kind === 'rotate' ? '重新生成' : confirm.kind === 'delete' ? '删除' : '移除'}
+                  {confirm.kind === 'rotate' ? t('appPage.confirm.rotateBtn') : confirm.kind === 'delete' ? t('common.delete') : t('common.remove')}
                 </button>
               </div>
             </div>
@@ -282,7 +284,7 @@ export function AppPage({ appId }: { appId: string }) {
 }
 
 const confirmTitle = (ask: Confirm): string =>
-  ask.kind === 'delete' ? DELETE_CONFIRM_TITLE : ask.kind === 'rotate' ? ROTATE_CONFIRM_TITLE : '移除组件'
+  ask.kind === 'delete' ? deleteConfirmTitle() : ask.kind === 'rotate' ? rotateConfirmTitle() : t('appPage.confirm.removeWidget')
 
 interface BodyProps {
   ctx: AppContext
@@ -376,7 +378,7 @@ function AppPageBody({
       .then(
         (res): PreviewSave => {
           setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
-          showToast('已保存')
+          showToast(t('common.saved'))
           if (patch.url !== undefined || patch.local_url !== undefined || patch.remote_url !== undefined) {
             void refreshApps()
             void reload()
@@ -417,7 +419,7 @@ function AppPageBody({
     setExposing(true)
     try {
       const res = await api.exposeApp(appId)
-      showToast(`已暴露：${res.remote_url ?? ''}`)
+      showToast(t('appPage.exposed', { url: res.remote_url ?? '' }))
       setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res, can_expose: false } : c))
       void reload()
       return res
@@ -506,7 +508,7 @@ function AppPageBody({
       .then((res) => {
         setCtx((c) => (c !== null && c.app.id === appId ? { ...c, app: res.result } : c))
         setForm(null)
-        showToast('已保存')
+        showToast(t('common.saved'))
         void reload()
       })
       .catch(toastError)
@@ -546,8 +548,8 @@ function AppPageBody({
       .notifyTest(appId)
       .then((res) => {
         const failed = res.deliveries.find((d) => d.status === 'failed')
-        if (failed) showToast(`发送失败：${failed.error ?? ''}`, { copyable: true })
-        else showToast(`已发送到 ${res.deliveries.length} 台设备`)
+        if (failed) showToast(t('parts.sendFailed', { error: failed.error ?? '' }), { copyable: true })
+        else showToast(t('notifyApps.sentCount', { count: res.deliveries.length }))
       })
       .catch(toastError)
       .finally(() => setTesting(false))
@@ -573,8 +575,8 @@ function AppPageBody({
   /** Why a size cannot be framed now: another kind of widget serves it, or the app has no page to frame. */
   const pickable = (size: WidgetSize): string | null => {
     const decl = widgetFor(app, size)
-    if (decl !== null && kindOf(decl) !== 'embed') return `${size.toUpperCase()} 已是${sourceText(kindOf(decl))}组件；先移除它`
-    if (regionAddress(app, hostname, secure, origin) === null) return '这个应用没有可以框选的地址；先在「预览」里填预览地址'
+    if (decl !== null && kindOf(decl) !== 'embed') return t('appPage.sizeOccupied', { size: size.toUpperCase(), source: sourceText(kindOf(decl)) })
+    if (regionAddress(app, hostname, secure, origin) === null) return t('appPage.noCropAddr')
     return null
   }
   const pickableSizes = SIZE_ORDER.filter((s) => pickable(s) === null)
@@ -621,8 +623,8 @@ function AppPageBody({
       const cropped = res.change_id
       const undoOf = registered !== undefined ? { id: registered, cascade: true } : cropped ? { id: cropped, cascade: false } : null
       showToast(
-        `已保存到 ${size.toUpperCase()} 卡`,
-        undoOf ? { actionLabel: '撤销', timeout: UNDO_MS, onAction: () => undo(undoOf.id, undoOf.cascade) } : {},
+        t('widget.regionSaved', { size: size.toUpperCase() }),
+        undoOf ? { actionLabel: t('menu.undo'), timeout: UNDO_MS, onAction: () => undo(undoOf.id, undoOf.cascade) } : {},
       )
     } catch (e) {
       toastError(e)
@@ -644,22 +646,22 @@ function AppPageBody({
           <div className="st-meta">{heroMeta(ctx, now)}</div>
         </div>
         <div className="st-hero-act">
-          <button type="button" className="btn sm pri" onClick={() => copy(ctx.prompt, '已复制给 Agent 的提示词')}>
+          <button type="button" className="btn sm pri" onClick={() => copy(ctx.prompt, t('home.empty.promptCopied'))}>
             <CopyIcon />
-            复制给 Agent
+            {t('previewSec.copyAgent')}
           </button>
           <button type="button" className="btn sm" onClick={() => openApp(app, (m) => void showToast(m))}>
-            打开应用
+            {t('embed.notice.openApp')}
             <ExternalIcon />
           </button>
         </div>
       </div>
 
       <section>
-        <SectionHead title="基本信息" meta="更改自动保存" />
+        <SectionHead title={t('spacer.basicInfo')} meta={t('general.section.homeMeta')} />
         <div className="st-card st-form">
           <div className="st-frow">
-            <label htmlFor="ap-name">名称</label>
+            <label htmlFor="ap-name">{t('spacer.name')}</label>
             <div className="st-field st-fld">
               <input
                 id="ap-name"
@@ -676,20 +678,20 @@ function AppPageBody({
                   if (e.key === 'Enter') saveName()
                 }}
               />
-              {nameErr && <div className="st-fe">名称需要 1–40 个字</div>}
+              {nameErr && <div className="st-fe">{t('spacer.nameErr')}</div>}
             </div>
           </div>
           <div className="st-frow">
-            <div className="st-lb">图标</div>
+            <div className="st-lb">{t('spacer.icon')}</div>
             <div className="st-icon-edit">
               <span className="st-fav">
                 <AppIcon icon={app.icon} />
               </span>
               <div className="st-tx">
                 <div className="st-tt">
-                  <span className="st-nm">应用图标</span>
+                  <span className="st-nm">{t('spacer.icon')}</span>
                 </div>
-                <div className="st-ds">支持图标库、上传、首字图标或让 Agent 创建</div>
+                <div className="st-ds">{t('appPage.iconDesc')}</div>
               </div>
               <button
                 type="button"
@@ -698,7 +700,7 @@ function AppPageBody({
                 aria-controls="ap-icon-picker"
                 onClick={() => setIconOpen(!iconOpen)}
               >
-                {iconOpen ? '收起' : '更换'}
+                {iconOpen ? t('general.favicon.collapse') : t('general.favicon.change')}
               </button>
             </div>
           </div>
@@ -712,8 +714,8 @@ function AppPageBody({
                 onAgentCreate={() => {
                   void copyAsyncText(() => api.agentPrompt(appId, 'icon'))
                     .then(({ ok, text }) => {
-                      if (ok) showToast('已复制图标创建指令')
-                      else showToast('复制失败，点此重试复制', { copyable: true, copyText: text })
+                      if (ok) showToast(t('appPage.iconPromptCopied'))
+                      else showToast(t('common.copyFailedRetry'), { copyable: true, copyText: text })
                     })
                     .catch(toastError)
                 }}
@@ -728,12 +730,12 @@ function AppPageBody({
             onSave={saveMeta}
           />
           <div className="st-frow">
-            <label htmlFor="ap-desc">说明</label>
+            <label htmlFor="ap-desc">{t('spacer.desc')}</label>
             <div className="st-field">
               <textarea
                 id="ap-desc"
                 className="st-inp"
-                placeholder="简短说明这个应用的用途，文字会显示在预览中"
+                placeholder={t('appPage.descPlaceholder')}
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 onBlur={saveDesc}
@@ -778,24 +780,24 @@ function AppPageBody({
       )}
 
       <section>
-        <SectionHead title="通知" meta="Web Push + Bark" />
+        <SectionHead title={t('notify.title')} meta={t('appPage.notifyMeta')} />
         <div className="st-card">
           <Lead
             icon={<BellIcon />}
-            title="通知与静音"
-            desc="静音后不再推送，通知仍会记入通知中心"
+            title={t('appPage.notifyTitle')}
+            desc={t('appPage.notifyDesc')}
             right={<span className="st-m">{muteStatus(mutedUntil, now)}</span>}
           />
           <div className="st-sub">
             <div className="st-detail-line">
               <label className="st-lb" htmlFor="ap-notify-note">
-                通知说明
+                {t('appPage.notifyNoteLabel')}
               </label>
               <input
                 id="ap-notify-note"
                 className="st-inp"
                 maxLength={120}
-                placeholder="例如：到期前 1 天 20:00 及当天 09:00 未续期时提醒"
+                placeholder={t('appPage.notifyNotePlaceholder')}
                 value={notifyNote}
                 onChange={(e) => setNotifyNote(e.target.value)}
                 onBlur={saveNotifyNote}
@@ -805,13 +807,13 @@ function AppPageBody({
               />
             </div>
             <div className="st-detail-line">
-              <span className="st-lb">通知 key</span>
-              {notify.key_hint ? <code className="st-code">{keyHintText(notify.key_hint)}</code> : <span className="st-val">无</span>}
-              <span>只显示前 4 位；完整值只在生成时显示一次，之后查不到</span>
+              <span className="st-lb">{t('appPage.notifyKeyLabel')}</span>
+              {notify.key_hint ? <code className="st-code">{keyHintText(notify.key_hint)}</code> : <span className="st-val">{t('appform.keyHintNone')}</span>}
+              <span>{t('appPage.notifyKeyHint')}</span>
             </div>
             <div className="st-detail-line">
-              <span className="st-lb">静音</span>
-              <div className="pn-seg" role="radiogroup" aria-label="静音">
+              <span className="st-lb">{t('notifyApps.mute')}</span>
+              <div className="pn-seg" role="radiogroup" aria-label={t('notifyApps.mute')}>
                 {MUTE_SEGMENTS.map((s) => (
                   <button key={s.value} type="button" role="radio" aria-checked={choice === s.value} onClick={() => mute(s.value)}>
                     {s.label}
@@ -821,10 +823,10 @@ function AppPageBody({
             </div>
             <div className="st-actions">
               <button type="button" className="btn sm" disabled={testing} onClick={test}>
-                发送测试通知
+                {t('notifyApps.sendTest')}
               </button>
               <button type="button" className="btn sm" onClick={onAskRotate}>
-                重新生成 key
+                {t('appPage.rotateKey')}
               </button>
             </div>
             {newKey !== null && (
@@ -832,31 +834,31 @@ function AppPageBody({
                 <div className="st-key-new">{newKey}</div>
                 <div className="st-actions">
                   <button type="button" className="btn sm" onClick={() => copy(newKey)}>
-                    复制
+                    {t('common.copy')}
                   </button>
-                  <span className="st-m">只显示这一次，请交给对应网页或脚本</span>
+                  <span className="st-m">{t('appPage.newKeyOnce')}</span>
                 </div>
               </>
             )}
           </div>
         </div>
         <Footnote>
-          网页、脚本和 agent 用这个 key 调 Hearth 的通知入口。重新生成会让旧 key 立即失效，还在用它的地方会开始收到 401，所以会先确认一次。
+          {t('appPage.notifyFootnote')}
         </Footnote>
       </section>
 
       <section>
         <SectionHead
-          title="数据来源与集成"
+          title={t('int.title')}
           right={
             <button type="button" className="btn sm" aria-expanded={form !== null} onClick={form === null ? openAdd : () => setForm(null)}>
-              {form !== null ? '收起' : '添加来源'}
+              {form !== null ? t('bark.collapse') : t('int.addSource')}
             </button>
           }
         />
         <div className="st-card">
           {integrations.length === 0 && (
-            <Lead icon={<ApiIcon />} title="还没有登记" desc="登记上游 HTTP API、本机 CLI 命令或本地数据文件；API 密钥由服务端代持，不写进组件代码" />
+            <Lead icon={<ApiIcon />} title={t('int.emptyTitle')} desc={t('int.emptyDesc')} />
           )}
           {integrations.map((it, i) => {
             const kind = integrationKindOf(it)
@@ -881,10 +883,10 @@ function AppPageBody({
                 </div>
                 <div className="st-vv">
                   <button type="button" className="btn sm" onClick={() => openEdit(i)}>
-                    编辑
+                    {t('common.edit')}
                   </button>
                   <button type="button" className="btn sm danger" onClick={() => removeOne(i)}>
-                    删除
+                    {t('common.delete')}
                   </button>
                 </div>
               </div>
@@ -893,7 +895,7 @@ function AppPageBody({
           {form !== null && (
             <div className="st-sub ap-form">
               <label className="st-detail-line" htmlFor="ap-int-kind">
-                <span className="st-lb">类型</span>
+                <span className="st-lb">{t('int.kindLabel')}</span>
                 <select
                   id="ap-int-kind"
                   className="st-inp"
@@ -908,56 +910,56 @@ function AppPageBody({
                     }
                   }}
                 >
-                  <option value="api">HTTP API（支持代理与密钥代持）</option>
-                  <option value="cli">本机 CLI / 脚本（仅档案登记）</option>
-                  <option value="local">本地数据 / 文件（仅档案登记）</option>
+                  <option value="api">{t('int.optApi')}</option>
+                  <option value="cli">{t('int.optCli')}</option>
+                  <option value="local">{t('int.optLocal')}</option>
                 </select>
               </label>
               <label className="st-detail-line" htmlFor="ap-int-name">
-                <span className="st-lb">名称</span>
+                <span className="st-lb">{t('spacer.name')}</span>
                 <input
                   id="ap-int-name"
                   className="st-inp"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 备份脚本' : form.kind === 'local' ? '例如 本地数据库 或 定时巡检' : '例如 plex 或 immich'}
+                  placeholder={form.kind === 'cli' ? t('int.namePlaceholderCli') : form.kind === 'local' ? t('int.namePlaceholderLocal') : t('int.namePlaceholderApi')}
                 />
               </label>
               {form.kind === 'api' ? (
                 <>
                   <label className="st-detail-line" htmlFor="ap-int-url">
-                    <span className="st-lb">地址</span>
-                    <input id="ap-int-url" className="st-inp" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://或http:// 根地址（不含 ?）" />
+                    <span className="st-lb">{t('int.urlLabel')}</span>
+                    <input id="ap-int-url" className="st-inp" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder={t('int.urlPlaceholder')} />
                   </label>
                   <label className="st-detail-line" htmlFor="ap-int-auth-kind">
-                    <span className="st-lb">鉴权方式</span>
+                    <span className="st-lb">{t('int.authKind')}</span>
                     <select
                       id="ap-int-auth-kind"
                       className="st-inp"
                       value={form.authKind}
                       onChange={(e) => setForm({ ...form, authKind: e.target.value as IntegrationAuthKind })}
                     >
-                      <option value="none">无密钥</option>
+                      <option value="none">{t('int.authNone')}</option>
                       <option value="bearer">Bearer Token</option>
-                      <option value="header">自定义请求头</option>
-                      <option value="query">URL 查询参数</option>
+                      <option value="header">{t('int.authHeader')}</option>
+                      <option value="query">{t('int.authQuery')}</option>
                     </select>
                   </label>
                   {(form.authKind === 'header' || form.authKind === 'query') && (
                     <label className="st-detail-line" htmlFor="ap-int-auth-name">
-                      <span className="st-lb">{form.authKind === 'header' ? '请求头名' : '参数名'}</span>
+                      <span className="st-lb">{form.authKind === 'header' ? t('int.headerName') : t('int.paramName')}</span>
                       <input
                         id="ap-int-auth-name"
                         className="st-inp"
                         value={form.authName}
                         onChange={(e) => setForm({ ...form, authName: e.target.value })}
-                        placeholder={form.authKind === 'header' ? '例如 X-Api-Key 或 X-Plex-Token' : '例如 X-Plex-Token'}
+                        placeholder={form.authKind === 'header' ? t('int.headerPlaceholder') : t('int.paramPlaceholder')}
                       />
                     </label>
                   )}
                   {form.authKind !== 'none' && (
                     <label className="st-detail-line" htmlFor="ap-int-key">
-                      <span className="st-lb">API 密钥</span>
+                      <span className="st-lb">{t('int.apiKey')}</span>
                       <input
                         id="ap-int-key"
                         type="password"
@@ -966,13 +968,13 @@ function AppPageBody({
                         value={form.key}
                         disabled={form.clearKey}
                         onChange={(e) => setForm({ ...form, key: e.target.value })}
-                        placeholder={form.keyHint !== '' ? `已保存 ${form.keyHint}；留空保持不变` : '仅服务端保存，保存后只显示掩码'}
+                        placeholder={form.keyHint !== '' ? t('int.keyKeepPlaceholder', { hint: form.keyHint }) : t('int.keyCreatePlaceholder')}
                       />
                     </label>
                   )}
                   {form.keyHint !== '' && form.authKind !== 'none' && (
                     <label className="st-detail-line ap-int-clear" htmlFor="ap-int-clear-key">
-                      <span className="st-lb">密钥操作</span>
+                      <span className="st-lb">{t('int.keyAction')}</span>
                       <span className="ap-int-clear-row">
                         <input
                           id="ap-int-clear-key"
@@ -980,25 +982,25 @@ function AppPageBody({
                           checked={form.clearKey}
                           onChange={(e) => setForm({ ...form, clearKey: e.target.checked, key: e.target.checked ? '' : form.key })}
                         />
-                        <span>清除已保存密钥（{form.keyHint}）</span>
+                        <span>{t('int.clearKey', { hint: form.keyHint })}</span>
                       </span>
                     </label>
                   )}
                 </>
               ) : (
                 <label className="st-detail-line" htmlFor="ap-int-target">
-                  <span className="st-lb">{form.kind === 'cli' ? '命令 / 脚本' : '路径 / 单元'}</span>
+                  <span className="st-lb">{form.kind === 'cli' ? t('int.targetCli') : t('int.targetLocal')}</span>
                   <input
                     id="ap-int-target"
                     className="st-inp"
                     value={form.target}
                     onChange={(e) => setForm({ ...form, target: e.target.value })}
-                    placeholder={form.kind === 'cli' ? '例如 yt-dlp 或 ~/scripts/backup.sh' : '例如 /var/lib/app/state.db 或 docker.sock'}
+                    placeholder={form.kind === 'cli' ? t('int.targetPlaceholderCli') : t('int.targetPlaceholderLocal')}
                   />
                 </label>
               )}
               <label className="st-detail-line" htmlFor="ap-int-note">
-                <span className="st-lb">说明</span>
+                <span className="st-lb">{t('spacer.desc')}</span>
                 <input id="ap-int-note" className="st-inp" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
               </label>
               {formErr !== null && (
@@ -1008,21 +1010,21 @@ function AppPageBody({
               )}
               <div className="st-actions">
                 <button type="button" className="btn sm pri" onClick={saveForm}>
-                  保存
+                  {t('common.save')}
                 </button>
                 <button type="button" className="btn sm" onClick={() => setForm(null)}>
-                  取消
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
           )}
         </div>
-        <Footnote>HTTP API 密钥只保存在服务端，不写入提示词、变更快照或前端代码，托管组件经同源只读代理访问；本机 CLI 与本地数据仅作应用档案登记与跨会话上下文，不经代理执行。</Footnote>
+        <Footnote>{t('int.footnote')}</Footnote>
       </section>
 
       <section>
         <div className="st-card">
-          <Lead icon={<InfoIcon />} title="应用信息" desc="App ID、代码目录、守护服务、运行载体与健康" onClick={() => setInfoOpen(!infoOpen)} open={infoOpen} />
+          <Lead icon={<InfoIcon />} title={t('appPage.infoTitle')} desc={t('appPage.infoDesc')} onClick={() => setInfoOpen(!infoOpen)} open={infoOpen} />
           {infoOpen && (
             <div className="st-info-grid">
               <dl className="st-kv">
@@ -1030,7 +1032,7 @@ function AppPageBody({
                 <dd>
                   <div className="st-vv">
                     <code className="st-code">{app.id}</code>
-                    <CopyButton text={app.id} label="复制 App ID" />
+                    <CopyButton text={app.id} label={t('appPage.copyAppId')} />
                   </div>
                 </dd>
                 {infoRows(ctx, now).map((r) => (
@@ -1050,18 +1052,18 @@ function AppPageBody({
           <div className="st-danger-zone">
             <div className="st-tx">
               <div className="st-tt ap-bad">
-                <span className="st-nm">删除应用</span>
+                <span className="st-nm">{t('appform.delete.title')}</span>
               </div>
-              <div className="st-ds">移除主屏上的所有位置与 Hearth 配置，不影响应用自己的程序和文件；之后可在「添加应用 › 发现 · 未采纳」里恢复</div>
+              <div className="st-ds">{t('appPage.deleteDesc')}</div>
             </div>
             <button
               type="button"
               className="btn danger"
               disabled={editing}
-              title={editing ? '编辑主屏时不能删除应用' : undefined}
+              title={editing ? t('appPage.deleteEditingBlocked') : undefined}
               onClick={onAskDelete}
             >
-              删除应用
+              {t('appform.delete.title')}
             </button>
           </div>
         </div>

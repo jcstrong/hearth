@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { HomeApp } from './types'
 
 // Where an app came from, in the words every place that names a source uses:
@@ -15,11 +16,21 @@ export interface SourceInfo {
 }
 
 const TAG = {
-  manual: '手动添加',
-  mcp: 'Agent 添加',
-  cli: '发布',
-  api: '发布',
-  builtin: '预装',
+  get manual() {
+    return t('source.manual')
+  },
+  get mcp() {
+    return t('source.mcp')
+  },
+  get cli() {
+    return t('source.publish')
+  },
+  get api() {
+    return t('source.publish')
+  },
+  get builtin() {
+    return t('source.builtin')
+  },
 } as const satisfies Record<Exclude<HomeApp['source'], 'discovered'>, string>
 
 /** True for a source that has a tag of its own (looked up among the table's own keys, never up a prototype). */
@@ -58,8 +69,8 @@ export function appSource(app: Pick<HomeApp, 'source' | 'container' | 'process' 
   if (container !== '') return { tag: 'Docker', meta: container }
   const process = text(app.process)
   const port = portOf(app.local_url)
-  if (port === null) return { tag: '端口', meta: process }
-  return { tag: '端口', meta: `${process === '' ? '' : `${process} `}:${port}` }
+  if (port === null) return { tag: t('source.port'), meta: process }
+  return { tag: t('source.port'), meta: `${process === '' ? '' : `${process} `}:${port}` }
 }
 
 /** The source on one line, as the head of a menu shows it under the name: "Docker · plex", or the tag alone. */

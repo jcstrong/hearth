@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { CheckStatus, DiagnosticCheck, PaletteInfo } from '../lib/types'
 import type { SettingsReturn } from '../state/store'
 
@@ -6,7 +7,12 @@ import type { SettingsReturn } from '../state/store'
 
 // ---- diagnostics ----
 
-const WORDS: Record<CheckStatus, string> = { ok: '正常', warn: '注意', bad: '异常', off: '不适用' }
+const WORDS: Record<CheckStatus, string> = {
+  get ok() { return t('diag.status.ok') },
+  get warn() { return t('diag.status.warn') },
+  get bad() { return t('diag.status.bad') },
+  get off() { return t('diag.status.off') },
+}
 
 /** The one word for a check's state; a state this build does not know is shown as it is. */
 export function statusWord(status: CheckStatus): string {
@@ -39,7 +45,7 @@ export function schemeName(palettes: readonly Pick<PaletteInfo, 'id' | 'name'>[]
 
 /** The sentence under the home screen's name: where it shows, and what stands in when it is empty. */
 export function nameHint(hostname: string | null | undefined): string {
-  return hostname ? `显示在主屏左上角；留空则用主机名 ${hostname}` : '显示在主屏左上角；留空则用主机名'
+  return hostname ? t('general.nameHintWithHost', { hostname }) : t('general.nameHint')
 }
 
 // ---- where the focus goes when the window closes ----

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/discover"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/tailscale"
 )
@@ -324,9 +325,10 @@ func (s *AppService) verifyServeProxy(ctx context.Context, exp *store.Exposure, 
 	if err == nil {
 		detail = "HTTP " + strconv.Itoa(got.Status)
 	}
+	loc := resolveLocale(ctx, s.d.Store.Reads())
 	return herr.New("serve_proxy_rejected",
-		fmt.Sprintf("通过 tailscale serve 反向代理访问该应用失败（%s），已撤销 HTTPS 条目并保持原地址不变", detail),
-		"该应用可能拒绝反向代理转发（如未信任 X-Forwarded-For，常见于 Home Assistant），请在应用配置中允许本机反代后重试，或继续使用 HTTP 直连")
+		i18n.T(loc, "network.expose.proxyRejected", detail),
+		i18n.T(loc, "network.expose.proxyRejectedHint"))
 }
 
 // directTailnetForPort checks whether the service on port can be reached

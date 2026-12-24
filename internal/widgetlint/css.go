@@ -243,7 +243,8 @@ func (l *linter) atRule(sc cssScan, file string, from, end, base int, lines []in
 		return
 	}
 	l.add(Finding{Code: CodeExternalResource, File: file, Line: lineAt(lines, base+from),
-		Message: "`@import` 从外部引入了样式表 " + ref, FixHint: hintStylesheet})
+		Message: l.tr("`@import` 从外部引入了样式表 "+ref, "`@import` loads external stylesheet "+ref),
+		FixHint: l.tr(hintStylesheet, hintStylesheetEN)})
 }
 
 // declarations lints the declarations between from and to, the block of the
@@ -290,31 +291,43 @@ func (l *linter) value(sc cssScan, file, where string, qualified bool, prop stri
 	}
 	tokens := strings.Fields(strings.ToLower(text))
 	has := func(word string) bool { return contains(tokens, word) }
-	named := "`" + where + "` 的 `" + prop + "`"
+	named := l.tr("`"+where+"` 的 `"+prop+"`", "`"+prop+"` in `"+where+"`")
 
 	switch prop {
 	case "width", "min-width", "inline-size", "min-inline-size":
 		if px, ok := pxLength(text); ok {
 			if px > float64(l.width) {
 				l.add(Finding{Code: CodeOversizeWidth, File: file, Line: line,
-					Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布宽度 " + strconv.Itoa(l.width) + "px",
-					FixHint: hintOversizeWidth})
+					Message: l.tr(
+						named+" 是 "+text+"，超过了 "+string(l.size)+" 卡片的画布宽度 "+strconv.Itoa(l.width)+"px",
+						named+" is "+text+", exceeding "+string(l.size)+" canvas width "+strconv.Itoa(l.width)+"px",
+					),
+					FixHint: l.tr(hintOversizeWidth, hintOversizeWidthEN)})
 			} else if !qualified && px > float64(l.minWidth) {
 				l.add(Finding{Code: CodeOversizeWidth, File: file, Line: line,
-					Message: named + " 是 " + text + "，超过了 " + string(l.minWidthSize) + " 卡片的画布宽度 " + strconv.Itoa(l.minWidth) + "px",
-					FixHint: hintOversizeWidth})
+					Message: l.tr(
+						named+" 是 "+text+"，超过了 "+string(l.minWidthSize)+" 卡片的画布宽度 "+strconv.Itoa(l.minWidth)+"px",
+						named+" is "+text+", exceeding "+string(l.minWidthSize)+" canvas width "+strconv.Itoa(l.minWidth)+"px",
+					),
+					FixHint: l.tr(hintOversizeWidth, hintOversizeWidthEN)})
 			}
 		}
 	case "height", "min-height", "block-size", "min-block-size":
 		if px, ok := pxLength(text); ok {
 			if px > float64(l.height) {
 				l.add(Finding{Code: CodeOversizeHeight, File: file, Line: line,
-					Message: named + " 是 " + text + "，超过了 " + string(l.size) + " 卡片的画布高度 " + strconv.Itoa(l.height) + "px，放不下的部分会被裁掉",
-					FixHint: hintOversizeHeight})
+					Message: l.tr(
+						named+" 是 "+text+"，超过了 "+string(l.size)+" 卡片的画布高度 "+strconv.Itoa(l.height)+"px，放不下的部分会被裁掉",
+						named+" is "+text+", exceeding "+string(l.size)+" canvas height "+strconv.Itoa(l.height)+"px (overflow will be clipped)",
+					),
+					FixHint: l.tr(hintOversizeHeight, hintOversizeHeightEN)})
 			} else if !qualified && px > float64(l.minHeight) {
 				l.add(Finding{Code: CodeOversizeHeight, File: file, Line: line,
-					Message: named + " 是 " + text + "，超过了 " + string(l.minHeightSize) + " 卡片的画布高度 " + strconv.Itoa(l.minHeight) + "px，放不下的部分会被裁掉",
-					FixHint: hintOversizeHeight})
+					Message: l.tr(
+						named+" 是 "+text+"，超过了 "+string(l.minHeightSize)+" 卡片的画布高度 "+strconv.Itoa(l.minHeight)+"px，放不下的部分会被裁掉",
+						named+" is "+text+", exceeding "+string(l.minHeightSize)+" canvas height "+strconv.Itoa(l.minHeight)+"px (overflow will be clipped)",
+					),
+					FixHint: l.tr(hintOversizeHeight, hintOversizeHeightEN)})
 			}
 		}
 	case "overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block":
@@ -324,21 +337,23 @@ func (l *linter) value(sc cssScan, file, where string, qualified bool, prop stri
 		for _, word := range []string{"auto", "scroll"} {
 			if has(word) {
 				l.add(Finding{Code: CodeScrollbar, File: file, Line: line,
-					Message: named + " 是 " + word + "，会出现滚动条", FixHint: hintScrollbar})
+					Message: l.tr(named+" 是 "+word+"，会出现滚动条", named+" is "+word+", which creates a scrollbar"),
+					FixHint: l.tr(hintScrollbar, hintScrollbarEN)})
 				break
 			}
 		}
 	case "animation", "animation-iteration-count":
 		if has("infinite") {
 			l.add(Finding{Code: CodeIdleAnimation, File: file, Line: line,
-				Message: named + " 带 infinite，动画会一直播放", FixHint: hintIdleAnimation})
+				Message: l.tr(named+" 带 infinite，动画会一直播放", named+" uses infinite, so animation runs continuously"),
+				FixHint: l.tr(hintIdleAnimation, hintIdleAnimationEN)})
 		}
 	}
 
 	// A colour written out, whatever the property: one that only sits in a
 	// custom property is as much one.
 	for _, literal := range colourLiterals(sc, a, b) {
-		l.colour(file, line, named+" 写死了颜色", literal)
+		l.colour(file, line, l.tr(named+" 写死了颜色", named+" hardcodes color"), literal)
 	}
 
 	// A file from another origin. Inside @font-face it is a font.
@@ -349,11 +364,13 @@ func (l *linter) value(sc cssScan, file, where string, qualified bool, prop stri
 		ref = brief(unquote(strings.TrimSpace(ref)))
 		if strings.HasPrefix(where, "@font-face") {
 			l.add(Finding{Code: CodeExternalFont, File: file, Line: line,
-				Message: "`@font-face` 的 `" + prop + "` 从外部加载字体 " + ref, FixHint: hintFont})
+				Message: l.tr("`@font-face` 的 `"+prop+"` 从外部加载字体 "+ref, "`"+prop+"` in `@font-face` loads external font "+ref),
+				FixHint: l.tr(hintFont, hintFontEN)})
 			continue
 		}
 		l.add(Finding{Code: CodeExternalResource, File: file, Line: line,
-			Message: named + " 从外部加载了资源 " + ref, FixHint: hintFile})
+			Message: l.tr(named+" 从外部加载了资源 "+ref, named+" loads external asset "+ref),
+			FixHint: l.tr(hintFile, hintFileEN)})
 	}
 }
 
@@ -361,7 +378,7 @@ func (l *linter) value(sc cssScan, file, where string, qualified bool, prop stri
 // colour.
 func (l *linter) colour(file string, line int, what, literal string) {
 	l.add(Finding{Code: CodeHardcodedColor, File: file, Line: line,
-		Message: what + " `" + literal + "`", FixHint: hintColour})
+		Message: what + " `" + literal + "`", FixHint: l.tr(hintColour, hintColourEN)})
 }
 
 // colourStart is how a colour written out begins, as the web's check:hex

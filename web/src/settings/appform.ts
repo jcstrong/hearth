@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { dims } from '../grid/sizes'
 import { lanAddress } from '../lib/open'
 import { appSource } from '../lib/source'
@@ -30,7 +31,12 @@ import { formatTime } from '../panels/format'
 export const MUTED_FOREVER = 253402300799000
 
 /** The hero tag and the 信息 block (batch plan §3.5 item 1, 7). */
-const KIND_TEXT: Record<AppKind, string> = { service: '本机服务', link: '链接', static: '静态页面', builtin: '官方' }
+const KIND_TEXT: Record<AppKind, string> = {
+  get service() { return t('appform.kind.service') },
+  get link() { return t('appform.kind.link') },
+  get static() { return t('appform.kind.static') },
+  get builtin() { return t('appform.kind.builtin') },
+}
 export function kindLabel(kind: AppKind): string {
   return KIND_TEXT[kind]
 }
@@ -41,10 +47,14 @@ export function kindLabel(kind: AppKind): string {
  * other source goes by the words they all share.
  */
 export function sourceLabel(source: AppSource): string {
-  return source === 'discovered' ? '发现' : appSource({ source }).tag
+  return source === 'discovered' ? t('appform.source.discovered') : appSource({ source }).tag
 }
 
-const HEALTH_TEXT = { up: '运行中', down: '已停止', unknown: '未知' } as const
+const HEALTH_TEXT = {
+  get up() { return t('status.up') },
+  get down() { return t('status.down') },
+  get unknown() { return t('appform.health.unknown') },
+} as const
 export function healthLabel(h: 'up' | 'down' | 'unknown'): string {
   return HEALTH_TEXT[h]
 }
@@ -83,17 +93,17 @@ export function muteUntil(choice: Exclude<MuteChoice, 'custom'>, now: number): n
 
 /** The 静音 row of the 通知 block (batch plan §3.5 item 6). */
 export function muteText(mutedUntil: number | undefined, now: number): string {
-  if (mutedUntil === undefined || mutedUntil <= now) return '未静音'
-  if (mutedUntil === MUTED_FOREVER) return '已静音，直到取消'
-  return `静音到 ${formatTime(mutedUntil, now)}`
+  if (mutedUntil === undefined || mutedUntil <= now) return t('appform.mute.none')
+  if (mutedUntil === MUTED_FOREVER) return t('appform.mute.forever')
+  return t('appform.mute.until', { time: formatTime(mutedUntil, now) })
 }
 
 /** How often a widget refreshes: not at all, or every N seconds (under a minute) or minutes. */
 export function refreshText(decl: Pick<WidgetDecl, 'refresh'>): string {
-  if (decl.refresh === 0) return '不自动刷新'
-  if (decl.refresh < 60) return `每 ${decl.refresh} 秒刷新`
+  if (decl.refresh === 0) return t('appform.refresh.none')
+  if (decl.refresh < 60) return t('appform.refresh.sec', { count: decl.refresh })
   const minutes = decl.refresh / 60
-  return `每 ${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} 分钟刷新`
+  return t('appform.refresh.min', { count: Number.isInteger(minutes) ? minutes : minutes.toFixed(1) })
 }
 
 /**
@@ -111,9 +121,9 @@ export function sizesText(decl: WidgetDecl): string {
 const SIZE_ORDER: readonly WidgetSize[] = ['s', 'm', 'l', 'xl']
 
 const WIDGET_SOURCE_TEXT: Record<NonNullable<WidgetDecl['source']>, string> = {
-  page: '自由组件页',
-  template: '结构化模板',
-  embed: '页面区域',
+  get page() { return t('appform.widget.page') },
+  get template() { return t('appform.widget.template') },
+  get embed() { return t('appform.widget.embed') },
 }
 
 export interface SizeRow {
@@ -154,8 +164,8 @@ export function heroMeta(ctx: AppContext, now: number): string {
   const previews = previewPageCount(ctx.app)
   const mutedUntil = mutedUntilOf(ctx)
   const parts = [
-    n > 0 ? `${n} 个组件` : '只有图标',
-    previews > 0 ? `${previews} 个预览页` : '',
+    n > 0 ? t('appform.hero.widgets', { count: n }) : t('appform.hero.iconOnly'),
+    previews > 0 ? t('appform.hero.previews', { count: previews }) : '',
     mutedUntil !== undefined && mutedUntil > now ? muteText(mutedUntil, now) : '',
     ctx.app.kind === 'static' && ctx.static_version !== undefined ? `v${ctx.static_version}` : '',
   ]
@@ -166,15 +176,15 @@ export function heroMeta(ctx: AppContext, now: number): string {
 export function muteStatus(mutedUntil: number | undefined, now: number): string {
   switch (muteChoice(mutedUntil, now)) {
     case '1h':
-      return '静音 1 小时'
+      return t('appform.muteStatus.1h')
     case '8h':
-      return '静音 8 小时'
+      return t('appform.muteStatus.8h')
     case 'forever':
-      return '一直静音'
+      return t('appform.muteStatus.forever')
     case 'custom':
       return muteText(mutedUntil, now)
     default:
-      return '正常接收'
+      return t('appform.muteStatus.normal')
   }
 }
 
@@ -191,18 +201,18 @@ export function lanRow(app: Pick<HomeApp, 'kind' | 'lan_port'>, pageHostname: st
     const address = lanAddress(app, pageHostname)
     if (address !== undefined) return { kind: 'address', address }
   }
-  if (app.kind === 'builtin') return { kind: 'text', text: '随 Hearth 地址' }
-  return { kind: 'text', text: '不经 Hearth' }
+  if (app.kind === 'builtin') return { kind: 'text', text: t('appform.lan.sameHearth') }
+  return { kind: 'text', text: t('appform.lan.noHearth') }
 }
 
 /** What stands at the right of the 地址 title: the app's kind, and who hosts a static page. */
 export function addressMeta(app: Pick<HomeApp, 'kind'>): string {
-  return app.kind === 'static' ? `${kindLabel(app.kind)} · 由 Hearth 托管` : kindLabel(app.kind)
+  return app.kind === 'static' ? t('appform.addressMeta.static', { kind: kindLabel(app.kind) }) : kindLabel(app.kind)
 }
 
 /** The 通知 key row: the first four characters and an ellipsis, or 「无」 without a key. */
 export function keyHintText(hint: string | undefined): string {
-  return hint ? `${hint}…` : '无'
+  return hint ? `${hint}…` : t('appform.keyHintNone')
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
@@ -219,14 +229,14 @@ export interface InfoRow {
 }
 
 const LAYOUT_LABEL: Record<LayoutId, string> = {
-  'desktop-horizontal': '桌面横屏',
-  'desktop-vertical': '桌面竖屏',
-  'phone-vertical': '手机竖屏',
-  'phone-horizontal': '手机横屏',
+  get 'desktop-horizontal'() { return t('appform.layout.desktopH') },
+  get 'desktop-vertical'() { return t('appform.layout.desktopV') },
+  get 'phone-vertical'() { return t('appform.layout.phoneV') },
+  get 'phone-horizontal'() { return t('appform.layout.phoneH') },
 }
 
 const POSITION_SIZE_LABEL: Record<Size, string> = {
-  icon: '图标',
+  get icon() { return t('menu.size.icon') },
   s: 'S',
   m: 'M',
   l: 'L',
@@ -249,44 +259,46 @@ export function layoutSummary(layouts: readonly AppPosition[]): string {
 export function infoRows(ctx: AppContext, now: number): InfoRow[] {
   const { app } = ctx
   const rows: InfoRow[] = [
-    { label: '类型', text: kindLabel(app.kind) },
-    { label: '来源', text: sourceLabel(app.source) },
-    { label: '归属', text: ctx.owner },
-    { label: '代码目录', text: ctx.workdir || '未登记' },
+    { label: t('appform.info.kind'), text: kindLabel(app.kind) },
+    { label: t('appform.info.source'), text: sourceLabel(app.source) },
+    { label: t('appform.info.owner'), text: ctx.owner },
+    { label: t('appform.info.workdir'), text: ctx.workdir || t('appform.info.workdirNone') },
   ]
-  if (app.service_unit) rows.push({ label: '守护服务', text: app.service_unit })
-  if (app.container) rows.push({ label: '容器', text: app.container })
-  if (app.image) rows.push({ label: '镜像', text: app.image })
-  if (app.process) rows.push({ label: '进程', text: app.process })
+  if (app.service_unit) rows.push({ label: t('appform.info.serviceUnit'), text: app.service_unit })
+  if (app.container) rows.push({ label: t('appform.info.container'), text: app.container })
+  if (app.image) rows.push({ label: t('appform.info.image'), text: app.image })
+  if (app.process) rows.push({ label: t('appform.info.process'), text: app.process })
   const placed = layoutSummary(ctx.layouts)
-  if (placed !== '') rows.push({ label: '主屏位置', text: placed })
-  rows.push({ label: '创建时间', text: ctx.created_at ? dateTimeText(ctx.created_at) : '' })
-  if (app.kind === 'static' && ctx.static_version !== undefined) rows.push({ label: '版本', text: `v${ctx.static_version}` })
-  rows.push({ label: '健康', text: healthText(ctx, now) })
+  if (placed !== '') rows.push({ label: t('appform.info.placed'), text: placed })
+  rows.push({ label: t('appform.info.createdAt'), text: ctx.created_at ? dateTimeText(ctx.created_at) : '' })
+  if (app.kind === 'static' && ctx.static_version !== undefined) rows.push({ label: t('appform.info.version'), text: `v${ctx.static_version}` })
+  rows.push({ label: t('appform.info.health'), text: healthText(ctx, now) })
   return rows
 }
 
 function healthText(ctx: AppContext, now: number): string {
   const checked = ctx.health_checked_at
-  return healthLabel(ctx.app.health ?? 'unknown') + (checked != null ? ` · 检查于 ${formatTime(checked, now)}` : '')
+  return healthLabel(ctx.app.health ?? 'unknown') + (checked != null ? t('appform.info.checkedAt', { time: formatTime(checked, now) }) : '')
 }
 
 export const ROTATE_CONFIRM_TITLE = '重新生成通知 key？'
+export const rotateConfirmTitle = (): string => t('appform.rotate.title')
 export const DELETE_CONFIRM_TITLE = '删除应用'
+export const deleteConfirmTitle = (): string => t('appform.delete.title')
 
 /** The paragraphs of the rotate confirm: the words set in bold, then the rest of the sentence. */
 export const ROTATE_CONFIRM: readonly { lead: string; rest: string }[] = [
-  { lead: '立即生效。', rest: '旧 key 从这一刻起失效，不用重启 Hearth。' },
+  { get lead() { return t('appform.rotate.p1Lead') }, get rest() { return t('appform.rotate.p1Rest') } },
   {
-    lead: '还在用旧 key 的地方会开始收到 401',
-    rest: '：网页里的脚本、定时任务、Agent，以及按 Bark 兼容路径填写的地方，直到换成新 key。',
+    get lead() { return t('appform.rotate.p2Lead') },
+    get rest() { return t('appform.rotate.p2Rest') },
   },
-  { lead: '完整的新 key 只显示这一次。', rest: '请马上复制并交给它们。' },
+  { get lead() { return t('appform.rotate.p3Lead') }, get rest() { return t('appform.rotate.p3Rest') } },
 ]
 
 /** The one paragraph of the delete confirm. */
 export function deleteConfirmBody(name: string): string {
-  return `删除「${name}」？主屏上它的所有位置都会移除；Hearth 为它创建的远程访问配置也会删除，应用自己的程序和文件不受影响。之后可在「添加应用 › 发现 · 未采纳」里恢复，组件与集成的密钥不会一起恢复。`
+  return t('appform.delete.body', { name })
 }
 
 /** A name for a link app: 1–40 characters once trimmed. */
@@ -321,8 +333,8 @@ const AUTH_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 const INTEGRATION_KIND_LABEL: Record<IntegrationKind, string> = {
   api: 'HTTP API',
-  cli: '本机 CLI',
-  local: '本地数据',
+  get cli() { return t('appform.int.cli') },
+  get local() { return t('appform.int.local') },
 }
 
 /** Effective kind of an integration entry; empty/absent defaults to 'api'. */
@@ -350,7 +362,7 @@ export function integrationAuthLabel(i: Pick<Integration, 'kind' | 'auth_kind' |
     case 'query':
       return `Query ${i.auth_name || ''}${hint}`.trim()
     default:
-      return i.key_hint ? `已代持密钥${hint}` : ''
+      return i.key_hint ? t('appform.int.heldKey', { hint }) : ''
   }
 }
 
@@ -361,35 +373,35 @@ export function integrationAuthLabel(i: Pick<Integration, 'kind' | 'auth_kind' |
 export function validIntegration(i: Integration): string | null {
   const trimmedName = i.name.trim()
   const name = [...trimmedName]
-  if (name.length < 1 || name.length > 40) return '名称需要 1–40 个字'
-  if (/[/?#\\]/.test(trimmedName)) return '名称里不能包含 / ? # \\'
-  if (i.note !== undefined && [...i.note].length > 200) return '说明最多 200 个字'
+  if (name.length < 1 || name.length > 40) return t('appform.int.errNameLen')
+  if (/[/?#\\]/.test(trimmedName)) return t('appform.int.errNameChars')
+  if (i.note !== undefined && [...i.note].length > 200) return t('appform.int.errNoteLen')
   const rawKind = i.kind?.trim().toLowerCase() ?? ''
   if (rawKind !== '' && rawKind !== 'api' && rawKind !== 'cli' && rawKind !== 'local') {
-    return '类型需要是 api、cli 或 local'
+    return t('appform.int.errKind')
   }
   const kind = integrationKindOf(i)
   if (kind !== 'api') {
-    if (i.url !== undefined && i.url.trim() !== '') return 'CLI 或本地数据来源不需要填写 HTTP 地址，请填到命令/路径栏'
+    if (i.url !== undefined && i.url.trim() !== '') return t('appform.int.errCliUrl')
     const ak = i.auth_kind ?? 'none'
     if ((ak !== 'none' && ak !== '') || (i.auth_name ?? '').trim() !== '' || (i.key ?? '').trim() !== '' || i.clear_key) {
-      return 'CLI 或本地数据来源不保存 API 鉴权或密钥'
+      return t('appform.int.errCliAuth')
     }
-    const t = (i.target ?? '').trim()
-    if ([...t].length > 500 || /[\r\n\0]/.test(t)) return '命令或路径需为单行且最多 500 个字'
+    const tr = (i.target ?? '').trim()
+    if ([...tr].length > 500 || /[\r\n\0]/.test(tr)) return t('appform.int.errTarget')
     return null
   }
-  if (i.target !== undefined && i.target.trim() !== '') return 'HTTP API 类型请使用地址栏，不要填写命令/路径'
+  if (i.target !== undefined && i.target.trim() !== '') return t('appform.int.errApiTarget')
   if (i.url !== undefined && i.url !== '') {
-    const t = i.url.trim()
-    if (t.includes('?') || hasUserInfo(t)) return '地址里不要放 key 或 token，请填到下方密钥栏'
-    if (!validLinkUrl(t)) return '地址需要是 http(s) 地址'
+    const u = i.url.trim()
+    if (u.includes('?') || hasUserInfo(u)) return t('appform.int.errUrlSecret')
+    if (!validLinkUrl(u)) return t('appform.int.errUrlInvalid')
   }
   const authKind = i.auth_kind && i.auth_kind !== 'none' ? i.auth_kind : ''
   if ((authKind === 'header' || authKind === 'query') && !AUTH_NAME_RE.test((i.auth_name ?? '').trim())) {
-    return authKind === 'header' ? '请填写请求头字段名（字母、数字、- 或 _）' : '请填写 URL 参数名（字母、数字、- 或 _）'
+    return authKind === 'header' ? t('appform.int.errAuthHeader') : t('appform.int.errAuthQuery')
   }
-  if (i.key !== undefined && i.key.length > 2048) return '密钥过长（最多 2048 字节）'
+  if (i.key !== undefined && i.key.length > 2048) return t('appform.int.errKeyLen')
   return null
 }
 

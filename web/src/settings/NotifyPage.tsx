@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { copyText } from '../lib/clipboard'
 import { refreshRecent, showToast, useStore } from '../state/store'
 import { BarkSection } from './BarkSection'
@@ -41,7 +42,7 @@ export function NotifyPage() {
         </div>
       )}
       <section className="st-sec">
-        <SectionHead title="推送方式" />
+        <SectionHead title={t('notifyPage.methods')} />
         <div className="st-stack">
           <div>
             <PushSection />
@@ -80,24 +81,25 @@ function useNow(): number {
 
 /** 接入方式: the one route everything sends a notification with, folded up under its title row. */
 function HowTo() {
+  useLocale()
   const [open, setOpen] = useState(false)
   const text = howToNotify(window.location.origin)
   const copy = (): void => {
-    void copyText(text.command).then((ok) => showToast(ok ? '已复制' : '复制失败，请手动复制'))
+    void copyText(text.command).then((ok) => showToast(ok ? t('common.copied') : t('common.copyFailedRetry')))
   }
 
   return (
     <section className="st-sec">
-      <SectionHead title="接入方式" />
+      <SectionHead title={t('notifyPage.howTo')} />
       <div className="st-card">
-        <Lead icon={<CodeIcon />} title="接入方式" desc="网页、脚本与 Agent 都走 Hearth 的统一通知入口" onClick={() => setOpen((v) => !v)} open={open} />
+        <Lead icon={<CodeIcon />} title={t('notifyPage.howTo')} desc={t('notifyPage.howToDesc')} onClick={() => setOpen((v) => !v)} open={open} />
         {open && (
           <div className="st-sub nv-how">
-            <div className="st-ds">每个应用有自己的「通知 key」，发布时只显示一次：</div>
+            <div className="st-ds">{t('notifyPage.keyHint')}</div>
             <pre className="st-code block">{text.command}</pre>
             <div className="st-ctl">
               <button type="button" className="btn sm" onClick={copy}>
-                复制命令
+                {t('notifyPage.copyCmd')}
               </button>
             </div>
             <div className="st-ds">

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/internal/widgetlint"
 )
@@ -177,7 +178,22 @@ func (s *UIService) AgentScaffold(ctx context.Context, size uikit.Size, appID, i
 			}
 		}
 	}
-	return WidgetScaffold(size, appID, integration), nil
+	html := WidgetScaffold(size, appID, integration)
+	if s.locale(ctx) == i18n.LocaleEN {
+		html = localizeScaffoldEN(html)
+	}
+	return html, nil
+}
+
+func localizeScaffoldEN(html string) string {
+	return strings.NewReplacer(
+		`lang="zh-CN"`, `lang="en"`,
+		`<title>组件</title>`, `<title>Widget</title>`,
+		`<title>交互预览</title>`, `<title>Interactive Preview</title>`,
+		`>加载中<`, `>Loading<`,
+		`'待配置密钥：设置 › 应用详情 › 数据来源与集成'`, `'API key not configured: Settings › App › Data Sources & Integrations'`,
+		`'取数失败：HTTP '`, `'Fetch failed: HTTP '`,
+	).Replace(html)
 }
 
 // ScaffoldLintFindings runs the widget lint of one size over the starting page.
@@ -226,7 +242,11 @@ func (s *UIService) AgentPreviewScaffold(ctx context.Context, orientation, appID
 			}
 		}
 	}
-	return PreviewScaffold(orientation, appID, integration), nil
+	html := PreviewScaffold(orientation, appID, integration)
+	if s.locale(ctx) == i18n.LocaleEN {
+		html = localizeScaffoldEN(html)
+	}
+	return html, nil
 }
 
 // PreviewScaffoldLintFindings runs preview-mode widget lint over PreviewScaffold.

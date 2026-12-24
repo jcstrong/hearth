@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { dims } from '../grid/sizes'
 import { cropFor as cropOfSize, detectCropEngine, resolveCropForEngine } from '../lib/crop'
 import type {
@@ -20,8 +21,16 @@ export type WidgetKind = WidgetSource
 export const kindOf = (decl: Pick<WidgetDecl, 'source'>): WidgetKind => decl.source ?? 'page'
 
 const SIZE_ORDER: readonly WidgetSize[] = ['s', 'm', 'l', 'xl']
-const SOURCE_TEXT: Record<WidgetKind, string> = { embed: '页面区域', template: '结构化模板', page: '自由组件页' }
-const TEMPLATE_TEXT: Record<WidgetTemplateKind, string> = { metric: '数值卡', list: '列表', status: '状态' }
+const SOURCE_TEXT: Record<WidgetKind, string> = {
+  get embed() { return t('appform.widget.embed') },
+  get template() { return t('appform.widget.template') },
+  get page() { return t('appform.widget.page') },
+}
+const TEMPLATE_TEXT: Record<WidgetTemplateKind, string> = {
+  get metric() { return t('wrows.tpl.metric') },
+  get list() { return t('wrows.tpl.list') },
+  get status() { return t('wrows.tpl.status') },
+}
 
 /** The crop a size shows (lib/crop.ts). */
 export const cropFor = cropOfSize
@@ -60,7 +69,7 @@ export const sizeList = (sizes: readonly WidgetSize[]): string => sizes.map((s) 
 
 /** What is said when a declaration is removed: the sizes that lose their page, or the page that was for the preview alone. */
 export const removedWidgetText = (decl: Pick<WidgetDecl, 'name' | 'sizes'>): string =>
-  decl.sizes.length > 0 ? `已移除 ${sizeList(decl.sizes)} 组件` : `已移除预览页「${decl.name}」`
+  decl.sizes.length > 0 ? t('wrows.removedSizes', { sizes: sizeList(decl.sizes) }) : t('wrows.removedPreview', { name: decl.name })
 
 // ---- pages hosted for the preview alone ----
 
@@ -91,7 +100,7 @@ export function previewRows(app: Pick<HomeApp, 'id' | 'widgets' | 'preview_url'>
 
 /** The line under the title of such a page. */
 export const previewRowMeta = (row: Pick<PreviewRow, 'used'>): string =>
-  row.used ? '仅用于交互预览，不出现在主屏卡片' : '预览地址没有指向它，空格预览不会显示它'
+  row.used ? t('wrows.previewUsed') : t('wrows.previewUnused')
 
 /**
  * The badge beside the address of a page hosted for the preview alone: what
@@ -100,9 +109,9 @@ export const previewRowMeta = (row: Pick<PreviewRow, 'used'>): string =>
  */
 export function previewPageBadge(check: WidgetCheckResponse | null): CheckBadge {
   const findings = check?.lint?.findings
-  if (findings === undefined || findings === null) return { tone: 'wait', label: '尚无 lint 结果', hint: '登记页面时静态检查的结果会显示在这里' }
-  if (findings.length === 0) return { tone: 'ok', label: '静态 lint 通过' }
-  return { tone: 'bad', label: `lint 有 ${findings.length} 处发现`, hint: '下方列出了静态检查发现与修改建议' }
+  if (findings === undefined || findings === null) return { tone: 'wait', label: t('wrows.lintNone'), hint: t('wrows.lintNoneHint') }
+  if (findings.length === 0) return { tone: 'ok', label: t('wrows.lintOk') }
+  return { tone: 'bad', label: t('wrows.lintBad', { count: findings.length }), hint: t('wrows.lintBadHint') }
 }
 
 // ---- how often a widget refreshes ----
@@ -114,22 +123,22 @@ export interface RefreshOption {
 
 /** The levels the page offers (待拍板 W11): real-time, then every 5 minutes, hour, 6 hours, day. */
 export const REFRESH_LEVELS: readonly RefreshOption[] = [
-  { value: 60, label: '实时' },
-  { value: 300, label: '每 5 分钟' },
-  { value: 3600, label: '每 1 小时' },
-  { value: 21600, label: '每 6 小时' },
-  { value: 86400, label: '每天' },
+  { value: 60, get label() { return t('wrows.refresh.60') } },
+  { value: 300, get label() { return t('wrows.refresh.300') } },
+  { value: 3600, get label() { return t('wrows.refresh.3600') } },
+  { value: 21600, get label() { return t('wrows.refresh.21600') } },
+  { value: 86400, get label() { return t('wrows.refresh.86400') } },
 ]
 export const NO_REFRESH = 0
 
 /** "每 6 小时刷新" for a level; "不自动刷新" for 0; the interval spelled out when it is none of them. */
 export function refreshLabel(seconds: number): string {
-  if (seconds === 0) return '不自动刷新'
+  if (seconds === 0) return t('appform.refresh.none')
   const level = REFRESH_LEVELS.find((l) => l.value === seconds)
-  if (level) return `${level.label}刷新`
-  if (seconds % 86_400 === 0) return `每 ${seconds / 86_400} 天刷新`
-  if (seconds % 3_600 === 0) return `每 ${seconds / 3_600} 小时刷新`
-  return `每 ${Math.round(seconds / 60)} 分钟刷新`
+  if (level) return t('appform.refresh.level', { label: level.label })
+  if (seconds % 86_400 === 0) return t('appform.refresh.day', { count: seconds / 86_400 })
+  if (seconds % 3_600 === 0) return t('appform.refresh.hour', { count: seconds / 3_600 })
+  return t('appform.refresh.min', { count: Math.round(seconds / 60) })
 }
 
 /**
@@ -139,14 +148,14 @@ export function refreshLabel(seconds: number): string {
  */
 export function refreshOptions(seconds: number): RefreshOption[] {
   const known = seconds === NO_REFRESH || REFRESH_LEVELS.some((l) => l.value === seconds)
-  return [...REFRESH_LEVELS, { value: NO_REFRESH, label: '不自动刷新' }, ...(known ? [] : [{ value: seconds, label: refreshLabel(seconds) }])]
+  return [...REFRESH_LEVELS, { value: NO_REFRESH, label: t('appform.refresh.none') }, ...(known ? [] : [{ value: seconds, label: refreshLabel(seconds) }])]
 }
 
 /** The line under a row's title. */
 export function rowMeta(row: SizeRow): string {
-  if (row.decl === null) return '一般配置 1–3 个尺寸即可；手机上 XL 自动降为 L'
+  if (row.decl === null) return t('wrows.rowMetaEmpty')
   const refresh = refreshLabel(row.decl.refresh)
-  if (row.kind === 'embed') return row.crop ? `${refresh} · 选区 ${Math.round(row.crop.w)} × ${Math.round(row.crop.h)}` : '尚未框选区域'
+  if (row.kind === 'embed') return row.crop ? t('wrows.rowMetaCrop', { refresh, w: Math.round(row.crop.w), h: Math.round(row.crop.h) }) : t('wrows.rowMetaNoCrop')
   if (row.kind === 'template') return `${templateText(row.decl.template?.kind)} · ${refresh}`
   return refresh
 }
@@ -202,7 +211,7 @@ export function withRefresh(decl: WidgetDecl, refresh: number): WidgetUpsertRequ
 
 /** The one paragraph of the confirm before a declaration that covers several sizes is removed. */
 export function removeWidgetBody(decl: Pick<WidgetDecl, 'name' | 'sizes'>): string {
-  return `「${decl.name}」同时用于 ${sizeList(decl.sizes)}，移除后这几个尺寸都不再显示组件。主屏上的位置不变。`
+  return t('wrows.removeBody', { name: decl.name, sizes: sizeList(decl.sizes) })
 }
 
 // ---- lint & measured check badges ----
@@ -215,7 +224,11 @@ export interface CheckBadge {
   hint?: string
 }
 
-const DEVICE_NAME: Record<string, string> = { desktop: '桌面', tablet: '平板', phone: '手机' }
+const DEVICE_NAME: Record<string, string> = {
+  get desktop() { return t('wrows.dev.desktop') },
+  get tablet() { return t('wrows.dev.tablet') },
+  get phone() { return t('wrows.dev.phone') },
+}
 
 function measuredFailHint(check: WidgetCheckResponse, size: WidgetSize): string | undefined {
   const failing = check.reports.filter((r) => r.size === size && !r.stale && (r.empty || r.overflow_x > 0 || r.overflow_y > 0))
@@ -223,11 +236,11 @@ function measuredFailHint(check: WidgetCheckResponse, size: WidgetSize): string 
   return failing
     .map((r) => {
       const dev = DEVICE_NAME[r.device] ?? r.device
-      if (r.empty) return `${dev}页面空白`
+      if (r.empty) return t('wrows.failEmpty', { dev })
       const parts: string[] = []
-      if (r.overflow_x > 0) parts.push(`横向 ${r.overflow_x}px`)
-      if (r.overflow_y > 0) parts.push(`纵向 ${r.overflow_y}px`)
-      return `${dev}溢出 ${parts.join('、')}`
+      if (r.overflow_x > 0) parts.push(t('wrows.failOverflowX', { px: r.overflow_x }))
+      if (r.overflow_y > 0) parts.push(t('wrows.failOverflowY', { px: r.overflow_y }))
+      return t('wrows.failOverflow', { dev, parts: parts.join('、') })
     })
     .join('；')
 }
@@ -240,54 +253,54 @@ function measuredBadge(
 ): CheckBadge {
   const s = check?.sizes.find((x) => x.size === size)
   if (!check || !s || s.measured === 'none') {
-    return { tone: 'wait', label: noneLabel, hint: '浏览器实测的结果会显示在这里' }
+    return { tone: 'wait', label: noneLabel, hint: t('wrows.measuredNoneHint') }
   }
   if (s.measured === 'pass') return { tone: 'ok', label: passLabel }
   if (s.measured === 'stale') {
-    return { tone: 'neutral', label: '实测结果早于当前版本', hint: '页面更新后还没有在浏览器里重新打开' }
+    return { tone: 'neutral', label: t('wrows.measuredStale'), hint: t('wrows.measuredStaleHint') }
   }
   const current = check.reports.filter((r) => r.size === size && !r.stale)
   const hasOverflow = current.some((r) => r.overflow_x > 0 || r.overflow_y > 0)
   const hasEmpty = current.some((r) => r.empty)
   return {
     tone: 'warn',
-    label: hasOverflow ? '实测有溢出' : hasEmpty ? '实测空白' : '实测未通过',
+    label: hasOverflow ? t('wrows.measuredOverflow') : hasEmpty ? t('wrows.measuredEmpty') : t('wrows.measuredFail'),
     hint: measuredFailHint(check, size),
   }
 }
 
 /** Status badge shown on a template widget row. */
 export function templateMeasuredBadge(check: WidgetCheckResponse | null, size: WidgetSize): CheckBadge {
-  return measuredBadge(check, size, '尚无实测结果', '已通过实测')
+  return measuredBadge(check, size, t('wrows.measuredNone'), t('wrows.measuredPass'))
 }
 
 /** Status badge shown beside the `/w/...` address on a free-form page widget row. */
 export function pageAddressBadge(check: WidgetCheckResponse | null, size: WidgetSize): CheckBadge {
-  return measuredBadge(check, size, '尚无实测结果', '无溢出')
+  return measuredBadge(check, size, t('wrows.measuredNone'), t('wrows.measuredNoOverflow'))
 }
 
 /** Combined lint + measured badge shown beside the refresh selector on a free-form page widget row. */
 export function pageCheckBadge(check: WidgetCheckResponse | null, size: WidgetSize): CheckBadge {
   const s = check?.sizes.find((x) => x.size === size)
   if (!check || !s) {
-    return { tone: 'wait', label: '尚无 lint 与实测结果', hint: '静态检查与浏览器实测的结果会显示在这里' }
+    return { tone: 'wait', label: t('wrows.checkNone'), hint: t('wrows.checkNoneHint') }
   }
   if (s.lint === 'pass' && s.measured === 'pass') {
-    return { tone: 'ok', label: '静态 lint 与浏览器实测均通过' }
+    return { tone: 'ok', label: t('wrows.checkAllPass') }
   }
   if (s.lint === 'fail') {
     const count = check.lint?.findings.length ?? 0
-    return { tone: 'bad', label: `lint 有 ${count} 处发现`, hint: '下方列出了静态检查发现与修改建议' }
+    return { tone: 'bad', label: t('wrows.lintBad', { count }), hint: t('wrows.lintBadHint') }
   }
   if (s.lint === 'none' && s.measured === 'pass') {
-    return { tone: 'ok', label: '浏览器实测通过' }
+    return { tone: 'ok', label: t('wrows.checkMeasuredPass') }
   }
   if (s.lint === 'pass') {
-    if (s.measured === 'stale') return { tone: 'neutral', label: '静态 lint 通过 · 实测结果早于当前版本' }
-    if (s.measured === 'fail') return { tone: 'warn', label: '静态 lint 通过 · 浏览器实测未通过' }
-    return { tone: 'neutral', label: '静态 lint 通过 · 尚无实测结果' }
+    if (s.measured === 'stale') return { tone: 'neutral', label: t('wrows.checkLintPassMeasuredStale') }
+    if (s.measured === 'fail') return { tone: 'warn', label: t('wrows.checkLintPassMeasuredFail') }
+    return { tone: 'neutral', label: t('wrows.checkLintPassMeasuredNone') }
   }
-  if (s.measured === 'stale') return { tone: 'neutral', label: '实测结果早于当前版本' }
-  if (s.measured === 'fail') return { tone: 'warn', label: '浏览器实测未通过' }
-  return { tone: 'wait', label: '尚无 lint 与实测结果', hint: '静态检查与浏览器实测的结果会显示在这里' }
+  if (s.measured === 'stale') return { tone: 'neutral', label: t('wrows.measuredStale') }
+  if (s.measured === 'fail') return { tone: 'warn', label: t('wrows.checkMeasuredFail') }
+  return { tone: 'wait', label: t('wrows.checkNone'), hint: t('wrows.checkNoneHint') }
 }

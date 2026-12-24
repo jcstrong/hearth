@@ -36,6 +36,7 @@
 // The db is kept in localStorage, so a reload keeps what was written (T2
 // checks 刷新后保持 against the mock too); a stored copy that fails to parse
 // or has an unexpected shape is dropped for a fresh one.
+import { getLocale } from '../i18n'
 import tokenFile from '../../../internal/uikit/testdata/tokens.json'
 import {
   addSpacer,
@@ -221,15 +222,15 @@ for (const c of (tokenFile as unknown as { cases: Vector[] }).cases) {
 }
 
 const BUILTIN_SCHEMES = [
-  { id: 'ink', name: '纸墨' },
-  { id: 'celadon', name: '青瓷' },
-  { id: 'ultramarine', name: '群青' },
-  { id: 'dusk', name: '暮紫' },
+  { id: 'ink', get name() { return getLocale() === 'en' ? 'Ink' : '纸墨' } },
+  { id: 'celadon', get name() { return getLocale() === 'en' ? 'Celadon' : '青瓷' } },
+  { id: 'ultramarine', get name() { return getLocale() === 'en' ? 'Ultramarine' : '群青' } },
+  { id: 'dusk', get name() { return getLocale() === 'en' ? 'Dusk' : '暮紫' } },
 ]
 const BUILTIN_NEUTRALS = [
-  { id: 'warm', name: '暖' },
-  { id: 'pure', name: '中' },
-  { id: 'cool', name: '冷' },
+  { id: 'warm', get name() { return getLocale() === 'en' ? 'Warm' : '暖' } },
+  { id: 'pure', get name() { return getLocale() === 'en' ? 'Neutral' : '中' } },
+  { id: 'cool', get name() { return getLocale() === 'en' ? 'Cool' : '冷' } },
 ]
 
 function vector(scheme: string, neutral: string, card: string, mode: Mode): TokenSet {
@@ -1883,24 +1884,38 @@ function settingsNow() {
 function setSettings(actor: string, body: SettingsPatch & { dry_run?: boolean }) {
   const { dry_run, ...patch } = body
   return transact(dry_run === true, () => {
-    if (patch.display_name === undefined && patch.favicon === undefined) fail(400, 'empty_patch', '没有要修改的设置', '给出 display_name 或 favicon')
+    if (patch.display_name === undefined && patch.favicon === undefined && patch.locale === undefined) {
+      fail(400, 'empty_patch', '没有要修改的设置', '给出 display_name、favicon 或 locale')
+    }
     if (patch.display_name !== undefined && (typeof patch.display_name !== 'string' || [...patch.display_name.trim()].length > 40)) {
       fail(400, 'invalid_settings', '主屏名称最多 40 个字', 'display name must be at most 40 characters')
     }
     if (patch.favicon !== undefined && (typeof patch.favicon !== 'string' || !iconRefKnown(patch.favicon, iconSlugs()))) {
       fail(400, 'invalid_icon', `图标库里没有 ${String(patch.favicon).slice(4)}`, 'search with GET /api/iconlib?q=')
     }
-    const before = snapshotOf('settings') as { display_name: string; favicon: string }
+    if (patch.locale !== undefined && !['auto', 'zh-CN', 'en', 'ja'].includes(patch.locale)) {
+      fail(400, 'invalid_locale', '不支持的语言设置', 'use auto, zh-CN, or en')
+    }
+    const before = snapshotOf('settings') as { display_name: string; favicon: string; locale?: string }
     const next = {
       display_name: patch.display_name !== undefined ? patch.display_name.trim() : before.display_name,
       favicon: patch.favicon !== undefined ? patch.favicon : before.favicon,
+      locale: patch.locale !== undefined ? patch.locale : (before.locale ?? 'auto'),
     }
     if (JSON.stringify(before) === JSON.stringify(next)) return { warnings: ['没有变化，未记录变更'], result: settingsNow() }
     const nameChanged = next.display_name !== before.display_name
     const iconChanged = next.favicon !== before.favicon
+    const localeChanged = next.locale !== (before.locale ?? 'auto')
     db.settings = { ...next, version: db.settings.version + 1 }
+    const en = getLocale() === 'en'
     const summary =
-      nameChanged && iconChanged ? '修改主屏设置' : nameChanged ? `主屏名称改为 ${next.display_name || HOSTNAME}` : '更换 Favicon'
+      nameChanged && !iconChanged && !localeChanged
+        ? (en ? `Renamed home to ${next.display_name || HOSTNAME}` : `主屏名称改为 ${next.display_name || HOSTNAME}`)
+        : iconChanged && !nameChanged && !localeChanged
+          ? (en ? 'Changed Favicon' : '更换 Favicon')
+          : localeChanged && !nameChanged && !iconChanged
+            ? (en ? `Language set to ${next.locale}` : `语言设为 ${next.locale}`)
+            : (en ? 'Updated home settings' : '修改主屏设置')
     const change = record(actor, 'settings', 'settings', summary, before, snapshotOf('settings'))
     announce('settings', 'settings', actor)
     return { change_id: change.id, result: settingsNow() }
@@ -2177,7 +2192,7 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
       }[] = [
         {
           kind: 'direct',
-          label: '服务器直连（无代理）',
+          label: getLocale() === 'en' ? 'Direct (no proxy)' : '服务器直连（无代理）',
           ok: false,
           targets: [
             { name: 'FCM (Chrome / Android)', endpoint: 'https://fcm.googleapis.com', ok: false, latency_ms: 1200, error: 'dial tcp timeout' },
@@ -2190,7 +2205,7 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
               {
                 kind: 'configured' as const,
                 proxy: configured,
-                label: `固定推送代理 (${configured})`,
+                label: getLocale() === 'en' ? `Configured proxy (${configured})` : `固定推送代理 (${configured})`,
                 ok: true,
                 targets: [
                   { name: 'FCM (Chrome / Android)', endpoint: 'https://fcm.googleapis.com', ok: true, status: 200, latency_ms: 110 },
@@ -2203,7 +2218,7 @@ const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
         {
           kind: 'auto',
           proxy: autoProxy,
-          label: `自动探测本地代理 (${autoProxy})`,
+          label: getLocale() === 'en' ? `Auto-discovered proxy (${autoProxy})` : `自动探测本地代理 (${autoProxy})`,
           ok: true,
           targets: [
             { name: 'FCM (Chrome / Android)', endpoint: 'https://fcm.googleapis.com', ok: true, status: 200, latency_ms: 104 },

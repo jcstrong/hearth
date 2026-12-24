@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-scheme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Access — Hearth Docs</title>
+<meta name="description" content="Hearth works on your LAN out of the box; connect Tailscale for HTTPS remote URLs for Hearth and your published apps.">
+<link rel="canonical" href="https://gethearth.pages.dev/en/docs/network.html">
+<link rel="alternate" hreflang="en" href="https://gethearth.pages.dev/en/docs/network.html">
+<link rel="alternate" hreflang="zh-CN" href="https://gethearth.pages.dev/docs/network.html">
+<link rel="alternate" hreflang="x-default" href="https://gethearth.pages.dev/en/docs/network.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gethearth.pages.dev/en/docs/network.html">
+<meta property="og:title" content="Remote Access — Hearth Docs">
+<meta property="og:description" content="Hearth works on your LAN out of the box; connect Tailscale for HTTPS remote URLs for Hearth and your published apps.">
+<meta property="og:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gethearth.pages.dev/assets/og-cover.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ECE9E5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icon-192.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../docs/docs.css">
+<script src="../../lang.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, m = '', s = '';
+  root.className += ' js';
+  try { m = localStorage.getItem('hearth-mode'); s = localStorage.getItem('hearth-scheme'); } catch (e) {}
+  if (m === 'light' || m === 'dark' || m === 'night') root.setAttribute('data-mode', m);
+  if (s === 'ink' || s === 'celadon' || s === 'ultramarine' || s === 'dusk') root.setAttribute('data-scheme', s);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../">
+      <img src="../../assets/logo.svg" width="22" height="22" alt="">
+      <span>Hearth</span>
+    </a>
+    <nav class="nav" aria-label="Site navigation">
+      <a class="nav-opt" href="../#features">Features</a>
+      <a href="./" aria-current="page">Docs</a>
+    </nav>
+    <div class="top-right">
+      <a class="lang-switch" href="../../docs/network.html" data-switch-lang="zh-CN" lang="zh-CN" hreflang="zh-CN" title="简体中文">中文</a>
+      <div class="mode" role="group" aria-label="Appearance mode">
+        <button type="button" data-set-mode="light" aria-pressed="false" aria-label="Light mode" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+        <button type="button" data-set-mode="dark" aria-pressed="false" aria-label="Dark mode" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+        <button type="button" data-set-mode="night" aria-pressed="false" aria-label="Pure black night mode" title="Night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 15.5A7 7 0 1 1 8.5 6.5a5.6 5.6 0 0 0 9 9Z"/><path d="M18 4.5v3M16.5 6h3"/></svg></button>
+      </div>
+      <a class="btn btn-sm" href="https://github.com/jcstrong/hearth"><span class="gh">GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap doc-shell">
+  <aside class="doc-side" aria-label="Documentation menu">
+    <nav class="doc-nav">
+      <span class="doc-nav-label">Getting Started</span>
+      <a href="./">Quick Start</a>
+      <span class="doc-nav-label">Guides</span>
+      <a href="board.html">Board &amp; Layout</a>
+      <a href="widgets.html">Widgets &amp; Previews</a>
+      <a href="apps.html">Publishing Apps</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="network.html" aria-current="page">Remote Access</a>
+      <span class="doc-nav-label">Agent</span>
+      <a href="agent.html">Connect Agent</a>
+      <a href="agent.md">Agent Manual (Markdown) <span class="ext" aria-hidden="true">↗</span></a>
+      <span class="doc-nav-label">Reference</span>
+      <a href="faq.html">Security, Limits &amp; FAQ</a>
+    </nav>
+  </aside>
+
+  <article class="doc-main">
+    <p class="kicker">Guides</p>
+    <h1>Remote Access</h1>
+    <p class="doc-lede">Hearth works on your LAN out of the box with zero extra setup. Connect Tailscale on the host to give Hearth and each published app an <code>https://</code> address you can reach from anywhere.</p>
+
+    <h2 id="lan">LAN Port Partitioning</h2>
+    <p>Hearth listens on <code>0.0.0.0:7700</code>, while published apps use three non-overlapping port ranges:</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th>Ports</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>17800–17899</code></td><td>Internal loopback servers for static sites</td></tr>
+          <tr><td><code>8500–8599</code></td><td>LAN proxy ports for localhost-bound services</td></tr>
+          <tr><td><code>8443–8499</code></td><td>Tailscale HTTPS ports (matches the app's port when free, otherwise picks from here)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>When you open an app from the board, Hearth checks how you reached the board—using the LAN URL on LAN and the Tailscale HTTPS URL on Tailscale—to avoid dead links or mixed-content blocks.</p>
+
+    <h2 id="tailscale">Enabling Tailscale Remote Access</h2>
+    <ol>
+      <li>Join your host to your tailnet and enable <strong>MagicDNS</strong> and <strong>HTTPS Certificates</strong> in the Tailscale admin console.</li>
+      <li>Grant the Hearth user operator access: <code>sudo tailscale set --operator=$USER</code>. Hearth itself still runs without root.</li>
+      <li>Enable remote access in <strong>Settings › Network &amp; Remote Access</strong>, or per-app via <code>hearth app expose &lt;id&gt;</code> / <code>hearth app unexpose &lt;id&gt;</code>.</li>
+    </ol>
+    <p>Once enabled, Hearth is typically reachable at <code>https://&lt;machine&gt;.&lt;tailnet&gt;.ts.net/</code> (or another port if 443 is busy), and each exposed app gets its own port. HTTPS also unlocks Web Push on mobile.</p>
+
+    <div class="doc-callout">
+      <b>Hearth never touches your manual Tailscale rules</b>
+      <p>Hearth talks to Tailscale's LocalAPI and only manages its own tagged serve entries. If a port already has public Funnel enabled, Hearth refuses to write to it.</p>
+    </div>
+
+    <div class="doc-callout warn">
+      <b>Never expose Hearth to the public internet</b>
+      <p>V0.1 has no login or access password. Never expose Hearth or its app ports via port forwarding, FRP, Cloudflare Tunnel, or Tailscale Funnel.</p>
+    </div>
+    <nav class="doc-pager" aria-label="Previous and Next">
+      <a class="pg prev" href="notifications.html"><span>Previous</span><b>Notifications</b></a>
+      <a class="pg next" href="agent.html"><span>Next</span><b>Connect Agent</b></a>
+    </nav>
+  </article>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-brand">
+    <img src="../../assets/logo.svg" width="20" height="20" alt="">
+    <span>Hearth · Apache-2.0</span>
+  </div>
+  <p>Found a typo or something unclear? Let us know on <a href="https://github.com/jcstrong/hearth/issues">GitHub Issues</a>.</p>
+</footer>
+
+<script src="../../docs/docs.js"></script>
+</body>
+</html>

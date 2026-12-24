@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { t } from '../i18n'
 import { gridFor } from '../grid/device'
 import {
   compactFill,
@@ -317,8 +318,8 @@ export function shiftIndex(items: readonly LayoutItem[], key: string, delta: num
 
 /** Who to name in "布局已被 {actor} 修改". */
 export function conflictActor(actor: string | null | undefined): string {
-  if (!actor) return '其他人'
-  if (actor === 'user') return '另一个窗口'
+  if (!actor) return t('edit.session.otherActor')
+  if (actor === 'user') return t('edit.session.otherWindow')
   return actorLabel(actor)
 }
 
@@ -453,7 +454,7 @@ export function undo(): void {
   history = r.history
   applyDraft(r.draft)
   syncHistory()
-  announce('已撤销')
+  announce(t('edit.session.undone'))
 }
 
 export function redo(): void {
@@ -464,7 +465,7 @@ export function redo(): void {
   history = r.history
   applyDraft(r.draft)
   syncHistory()
-  announce('已重做')
+  announce(t('edit.session.redone'))
 }
 
 /** True when the draft differs from what the session started with. */
@@ -522,7 +523,7 @@ async function saveDraft(baseVersion: number): Promise<boolean> {
       const actor = session.staleActor ?? (await latestLayoutActor(id))
       if (getState().edit) setSession({ dialog: { kind: 'conflict', actor: conflictActor(actor) } })
     } else {
-      showToast(`保存失败：${errorText(e)}`, { timeout: 8000 })
+      showToast(t('edit.session.saveFailed', { error: errorText(e) }), { timeout: 8000 })
     }
     return false
   } finally {
@@ -550,7 +551,7 @@ export async function keepMine(): Promise<void> {
   try {
     version = (await api.layout(layout.id)).version
   } catch (e) {
-    showToast(`保存失败：${errorText(e)}`, { timeout: 8000 })
+    showToast(t('edit.session.saveFailed', { error: errorText(e) }), { timeout: 8000 })
     if (getState().edit) setSession({ saving: false })
     return
   }
@@ -618,7 +619,7 @@ export async function switchLayoutWhileEditing(getWanted: () => LayoutId): Promi
     try {
       next = await api.layout(wanted)
     } catch (e) {
-      showToast(`无法加载布局：${errorText(e)}`, { timeout: 8000 })
+      showToast(t('edit.session.loadFailed', { error: errorText(e) }), { timeout: 8000 })
       return
     }
     if (seq !== switchSeq || !getState().edit) return
@@ -663,7 +664,7 @@ function applySwitch(next: Layout): void {
 // ---- draft edits from the board, the library and the keyboard ----
 
 function blockName(item: LayoutItem): string {
-  if (item.kind === 'spacer') return '留白块'
+  if (item.kind === 'spacer') return t('tile.spacer')
   return getState().apps.find((a) => a.id === item.app_id)?.name ?? item.app_id ?? item.key
 }
 
@@ -680,9 +681,9 @@ export function removeBlock(key: string): void {
   const after: LayoutDraft = { items, hidden: removed.hidden }
   updateDraft(() => after)
   const name = blockName(item)
-  announce(`已移除${name}`)
-  showToast(item.kind === 'spacer' ? '已移除留白块' : `已移除「${name}」`, {
-    actionLabel: '撤销',
+  announce(t('edit.session.removedNamed', { name }))
+  showToast(item.kind === 'spacer' ? t('edit.session.removedSpacer') : t('menu.removed', { name }), {
+    actionLabel: t('menu.undo'),
     timeout: UNDO_TOAST_MS,
     onAction: () => {
       const cur = getState().edit
@@ -725,27 +726,27 @@ export function compactBoard(): void {
       ? tight
       : compactFill(curEdit.draft.items, boardGrid(curLayout), curLayout.device === 'phone', 'tight')
     if (!nextTight) {
-      showToast('布局已经很紧凑了')
+      showToast(t('edit.session.compactAlready'))
       return
     }
     updateDraft((d) => ({ ...d, items: nextTight }))
-    announce('已深度拼紧布局')
-    showToast('已深度拼紧布局')
+    announce(t('edit.session.compactTightDone'))
+    showToast(t('edit.session.compactTightDone'))
   }
 
   if (gentle) {
     updateDraft((d) => ({ ...d, items: gentle }))
-    announce('已补空整理布局')
+    announce(t('edit.session.compactGentleDone'))
     if (hasTight) {
-      showToast('已收紧空隙', { actionLabel: '深度拼紧', timeout: UNDO_TOAST_MS, onAction: applyTight })
+      showToast(t('edit.session.compactTightened'), { actionLabel: t('edit.session.compactTight'), timeout: UNDO_TOAST_MS, onAction: applyTight })
     }
     return
   }
   if (hasTight) {
-    showToast('已无空隙可收', { actionLabel: '深度拼紧', timeout: UNDO_TOAST_MS, onAction: applyTight })
+    showToast(t('edit.session.compactNoGap'), { actionLabel: t('edit.session.compactTight'), timeout: UNDO_TOAST_MS, onAction: applyTight })
     return
   }
-  showToast('布局已经很紧凑了')
+  showToast(t('edit.session.compactAlready'))
 }
 
 export type LibraryEntry = { kind: 'app'; appId: string } | { kind: 'spacer'; size: Extract<Size, 'icon' | 's'> }
@@ -784,7 +785,7 @@ export function addFromLibrary(entry: LibraryEntry): void {
       })()
   updateDraft(() => ({ items, hidden }))
   setUI({ focusKey: key })
-  announce(entry.kind === 'app' ? `已添加${blockName(newItem)}` : '已添加留白块')
+  announce(entry.kind === 'app' ? t('edit.session.addedNamed', { name: blockName(newItem) }) : t('edit.session.addedSpacer'))
   requestAnimationFrame(() => tileElement(key)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 

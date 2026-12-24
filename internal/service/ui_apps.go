@@ -11,6 +11,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/builtin"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/iconlib"
 	"github.com/jcstrong/hearth/internal/store"
 )
@@ -202,7 +203,17 @@ func (s *UIService) homeAppWith(ctx context.Context, app App, def IconDef, lan m
 	if err != nil {
 		return HomeApp{}, herr.Wrap(err, "icon_error", "failed to resolve the icon of "+app.ID, "retry; if it persists check the icon cache directory")
 	}
-	h := HomeApp{ID: app.ID, Name: app.Name, Description: app.Description,
+	name, desc := app.Name, app.Description
+	if appKind(app) == "builtin" {
+		loc := s.locale(ctx)
+		if builtin.IsDefaultName(app.ID, name) {
+			name = i18n.T(loc, "builtin."+app.ID+".name")
+		}
+		if builtin.IsDefaultDesc(app.ID, desc) {
+			desc = i18n.T(loc, "builtin."+app.ID+".desc")
+		}
+	}
+	h := HomeApp{ID: app.ID, Name: name, Description: desc,
 		LocalURL: app.LocalURL, RemoteURL: app.RemoteURL, AltURLs: app.AltURLs, Icon: meta,
 		Kind: appKind(app), Source: app.Source, URL: app.URL, LanPort: lanPort,
 		Widgets: parseWidgets(app.Widgets), Health: app.Health,
@@ -426,12 +437,13 @@ func (s *UIService) SetAppearance(ctx context.Context, a Actor, appID string, pa
 		if nextDef, err = applyIconPatch(curDef, patch.Icon); err != nil {
 			return err
 		}
-		summary := "修改 " + app.Name + " 的外观"
+		loc := resolveLocale(ctx, tx.Reads)
+		summary := i18n.T(loc, "app.summary.appearance", app.Name)
 		switch {
 		case nextName != app.Name && nextDef != curDef:
-			summary = fmt.Sprintf("把 %s 改名为 %s，并修改外观", app.Name, nextName)
+			summary = i18n.T(loc, "app.summary.renameAndAppear", app.Name, nextName)
 		case nextName != app.Name:
-			summary = fmt.Sprintf("把 %s 改名为 %s", app.Name, nextName)
+			summary = i18n.T(loc, "app.summary.rename", app.Name, nextName)
 		}
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
 			kind: "appearance", target: "app:" + appID, summary: summary,
@@ -449,7 +461,7 @@ func (s *UIService) SetAppearance(ctx context.Context, a Actor, appID string, pa
 	}
 	var warns []string
 	if noChange {
-		warns = append(warns, noChangeWarning)
+		warns = append(warns, i18n.T(s.locale(ctx), "ui.noChange"))
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

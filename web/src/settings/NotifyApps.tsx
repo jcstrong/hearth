@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
 import type { HomeApp } from '../lib/types'
@@ -35,8 +36,8 @@ export function NotifyApps({ now }: { now: number }) {
       .notifyTest(app.id)
       .then((res) => {
         const failed = res.deliveries.find((d) => d.status === 'failed')
-        if (failed) showToast(`发送失败：${failed.error ?? ''}`)
-        else showToast(`已发送到 ${res.deliveries.length} 台设备`)
+        if (failed) showToast(t('parts.sendFailed', { error: failed.error ?? '' }))
+        else showToast(t('notifyApps.sentCount', { count: res.deliveries.length }))
       })
       .catch(toastError)
       .finally(() => setTesting(null))
@@ -64,8 +65,8 @@ export function NotifyApps({ now }: { now: number }) {
         {isOpen && (
           <div className="st-sub pad">
             <div className="st-ctl">
-              <span className="st-lb">静音</span>
-              <div className="pn-seg" role="radiogroup" aria-label="静音">
+              <span className="st-lb">{t('notifyApps.mute')}</span>
+              <div className="pn-seg" role="radiogroup" aria-label={t('notifyApps.mute')}>
                 {MUTE_OPTIONS.map((o) => (
                   <button key={o.choice} type="button" role="radio" aria-checked={choice === o.choice} onClick={() => mute(a, o.choice)}>
                     {o.label}
@@ -75,13 +76,13 @@ export function NotifyApps({ now }: { now: number }) {
             </div>
             <div className="st-ctl">
               <button type="button" className="btn sm" disabled={testing === a.id} onClick={() => test(a)}>
-                发送测试通知
+                {t('notifyApps.sendTest')}
               </button>
               <button type="button" className="btn sm" onClick={() => openSettings({ page: 'app', appId: a.id })}>
-                打开应用设置
+                {t('notifyApps.openSettings')}
                 <ChevronIcon />
               </button>
-              <span className="st-hint">测试通知不受静音与免打扰影响</span>
+              <span className="st-hint">{t('notifyApps.testHint')}</span>
             </div>
           </div>
         )}
@@ -89,11 +90,15 @@ export function NotifyApps({ now }: { now: number }) {
     )
   }
 
+  useLocale()
   return (
     <section className="st-sec">
-      <SectionHead title={active.length > 0 ? '已接入提醒' : '应用'} meta={muted > 0 ? `${muted} 个已静音` : undefined} />
+      <SectionHead
+        title={active.length > 0 ? t('notifyApps.activeTitle') : t('notifyApps.allTitle')}
+        meta={muted > 0 ? t('notifyApps.mutedCount', { count: muted }) : undefined}
+      />
       {apps.length === 0 ? (
-        <p className="st-note">还没有应用。</p>
+        <p className="st-note">{t('notifyApps.empty')}</p>
       ) : (
         <>
           {active.length > 0 && <div className="st-card">{active.map(renderApp)}</div>}
@@ -102,7 +107,7 @@ export function NotifyApps({ now }: { now: number }) {
               {active.length > 0 ? (
                 <div className="st-ctl">
                   <button type="button" className="btn sm" onClick={() => setShowOthers((v) => !v)}>
-                    {showOthers ? `收起其他应用（${others.length}）` : `展开其他应用（${others.length}）`}
+                    {showOthers ? t('notifyApps.hideOthers', { count: others.length }) : t('notifyApps.showOthers', { count: others.length })}
                   </button>
                 </div>
               ) : null}
@@ -111,7 +116,7 @@ export function NotifyApps({ now }: { now: number }) {
           )}
         </>
       )}
-      <Footnote>列出所有能发通知的应用。静音的应用不再推送，通知仍会记入通知中心。</Footnote>
+      <Footnote>{t('notifyApps.footnote')}</Footnote>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { resolveMode as resolveThemeMode } from '../design/theme'
 import { agoText, cropFor } from './crop'
 import { resolveEmbed, type AppAddresses, type EmbedTarget } from './embed'
@@ -80,10 +81,12 @@ export function frameSrc(
   themeVersion: number,
   tick: number,
   ctx?: 'preview',
+  lang?: string,
 ): string {
   const q = new URLSearchParams({ size, device, mode, v: String(themeVersion) })
   if (tick > 0) q.set('r', String(tick))
   if (ctx === 'preview') q.set('ctx', 'preview')
+  if (lang) q.set('lang', lang)
   return `/w/${encodeURIComponent(appId)}/${encodeURIComponent(name)}?${q.toString()}`
 }
 
@@ -478,8 +481,8 @@ export type FrameSituation = 'loading' | 'ok' | 'failed'
  * cannot be had it says when it last could, or that it never did.
  */
 export function stripTime(situation: FrameSituation, loadedAt: number | undefined, now: number): string {
-  if (situation === 'loading') return '加载中…'
-  if (situation === 'failed') return loadedAt === undefined ? '无法显示' : `上次成功 ${agoText(loadedAt, now)}`
+  if (situation === 'loading') return t('common.loading')
+  if (situation === 'failed') return loadedAt === undefined ? t('widget.stripFailed') : t('widget.stripLastOk', { ago: agoText(loadedAt, now) })
   return agoText(loadedAt, now)
 }
 

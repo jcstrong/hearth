@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { lanAddress, resolveOpenTarget } from './open'
 import type { EmbedCheck, HomeApp } from './types'
 
@@ -194,15 +195,15 @@ export function embedCheckKind(check: Pick<EmbedCheck, 'embeddable' | 'reason'>)
 export function embedCheckText(check: Pick<EmbedCheck, 'embeddable' | 'reason'>): string {
   switch (embedCheckKind(check)) {
     case 'ok':
-      return '已检查：这个页面允许被嵌入。'
+      return t('embed.check.ok')
     case 'blocked':
       return check.reason === 'frame_ancestors'
-        ? '这个页面的安全策略（frame-ancestors）不允许被嵌入，卡片会显示提示并保留「打开应用」。'
-        : '这个页面设置了 X-Frame-Options，不允许被嵌入，卡片会显示提示并保留「打开应用」。'
+        ? t('embed.check.frameAncestors')
+        : t('embed.check.xfo')
     case 'unreachable':
       // From the machine Hearth runs on it never saw the page: it was not reached, or it went on to another address.
-      return 'Hearth 所在的机器没能看到这个页面（连不上、超时，或者它跳到了别的地址）；这只是提示，先照常显示。'
+      return t('embed.check.unreachable')
     default:
-      return '嵌入地址不是有效的 http(s) 地址。'
+      return t('embed.check.invalid')
   }
 }

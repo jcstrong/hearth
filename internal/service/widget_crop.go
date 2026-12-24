@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 )
@@ -175,10 +176,11 @@ func (s *UIService) SetWidgetCrop(ctx context.Context, a Actor, appID, name stri
 
 		before, after := appSnapOf(cur), appSnapOf(nextMeta)
 		before.Icon, after.Icon = nextDef, nextDef
+		loc := resolveLocale(ctx, tx.Reads)
 		// The summary says a user framed the region, which "配置 … 的组件" does not.
-		summary := fmt.Sprintf("框选 %s 的组件 %s（%s）", cur.Name, name, strings.ToUpper(string(size)))
+		summary := i18n.T(loc, "widget.summary.crop", cur.Name, name, strings.ToUpper(string(size)))
 		if req.Crop == nil {
-			summary = fmt.Sprintf("清除 %s 的组件 %s 在 %s 上的框选", cur.Name, name, strings.ToUpper(string(size)))
+			summary = i18n.T(loc, "widget.summary.clearCrop", cur.Name, name, strings.ToUpper(string(size)))
 		}
 		changeID, noChange, plan, err = s.commit(ctx, tx, a, dryRun, change{
 			kind: "app", target: "app:" + appID, summary: summary,
@@ -209,7 +211,7 @@ func (s *UIService) SetWidgetCrop(ctx context.Context, a Actor, appID, name stri
 	}
 	var warns []string
 	if noChange {
-		warns = append(warns, noChangeWarning)
+		warns = append(warns, i18n.T(s.locale(ctx), "ui.noChange"))
 	}
 	return withPlan(newResult(dryRun, changeID, warns, h), plan), nil
 }

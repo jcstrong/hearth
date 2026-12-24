@@ -156,13 +156,107 @@
     return node;
   }
 
+  /* ---------- i18n ---------- */
+  const LOCALE_CACHE_KEY = 'hearth.locale.v1';
+  function normLangTag(tag) {
+    const s = String(tag || '').trim().replace(/_/g, '-').toLowerCase();
+    if (!s || s === '*') return '';
+    if (s === 'zh' || s.startsWith('zh-')) return 'zh-CN';
+    if (s === 'en' || s.startsWith('en-')) return 'en';
+    return '';
+  }
+  function resolveLang(setting) {
+    if (setting && setting !== 'auto') {
+      const n = normLangTag(setting);
+      if (n) return n;
+    }
+    const langs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (const l of langs) {
+      const n = normLangTag(l);
+      if (n) return n;
+    }
+    return 'en';
+  }
+  const LANG = (() => {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q) { const n = normLangTag(q); return n || 'en'; }
+    } catch (_) {}
+    try {
+      const raw = localStorage.getItem(LOCALE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.resolved === 'string') { const n = normLangTag(parsed.resolved); if (n) return n; }
+        if (parsed && typeof parsed.setting === 'string') return resolveLang(parsed.setting);
+      }
+    } catch (_) {}
+    return resolveLang('auto');
+  })();
+  const I18N = {
+    'zh-CN': {
+      title: '容器',
+      missingT: '这台机器上没有找到 Docker', missingS: '装好 Docker 之后会自动列出容器。',
+      deniedT: 'Hearth 没有权限读取 Docker', deniedS: '要把 Hearth 的用户加进 docker 组。',
+      downT: 'Docker 没有在运行', downS: 'Docker 启动之后会自动列出容器。',
+      anyT: '这台机器上读不到 Docker', anyS: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。',
+      secAgo: s => `${s} 秒前`, minAgo: m => `${m} 分钟前`, hrAgo: h => `${h} 小时前`,
+      states: {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'},
+      unknown: '未知',
+      capRun: (r, t) => `${r} / ${t} 运行中`,
+      capStopShort: n => `${n} 停止`, capStopFull: n => `${n} 个已停止`,
+      capRsShort: n => `${n} 重启`, capRsFull: n => `${n} 个重启中`,
+      readFailed: '读取失败', staleMeta: a => `${a} · 重试中`, unconfigured: '未配置',
+      linuxT: '读不到容器列表', linuxS: '系统指标只能在 Linux 主机上读取', linuxF: 'Hearth 需要在 Linux 主机上运行',
+      retryT: '暂时读不到容器列表', retryS: '还没有拿到过数据', retryF: '正在重试 · 每隔 5 秒',
+      failS: 'Docker 没有给出容器清单',
+      nodockerF: '每 5 秒自动检查',
+      emptyT: '还没有容器', emptyS: 'Docker 在运行，里面没有任何容器', every5s: '每 5 秒',
+      retrying: '重试中', running: '运行中', restartingTag: n => `${n} 重启`,
+      memLabel: m => `内存 ${m}`, totalCount: n => `共 ${n} 个`,
+      restartingLabel: '重启中', stoppedLabel: '已停止', memUsage: '占用内存', details: '容器明细',
+      shownPrefix: (r, t) => `显示 ${r} / ${t} 个 · `, totalPrefix: t => `共 ${t} 个 · `,
+      lastUp: c => `上次更新 ${c}`, upAt: c => `更新于 ${c}`,
+    },
+    en: {
+      title: 'Containers',
+      missingT: 'Docker not found on this host', missingS: 'Containers will appear automatically once Docker is installed.',
+      deniedT: 'No permission to read Docker', deniedS: 'Add the Hearth user to the docker group.',
+      downT: 'Docker is not running', downS: 'Containers will appear once Docker starts.',
+      anyT: 'Docker is unavailable', anyS: 'Containers will appear once Docker is running and readable by Hearth.',
+      secAgo: s => `${s}s ago`, minAgo: m => `${m}m ago`, hrAgo: h => `${h}h ago`,
+      states: {running: 'Running', paused: 'Paused', restarting: 'Restarting', exited: 'Exited', created: 'Created', removing: 'Removing', dead: 'Dead'},
+      unknown: 'Unknown',
+      capRun: (r, t) => `${r} / ${t} running`,
+      capStopShort: n => `${n} stopped`, capStopFull: n => `${n} stopped`,
+      capRsShort: n => `${n} restarting`, capRsFull: n => `${n} restarting`,
+      readFailed: 'Read failed', staleMeta: a => `${a} · Retrying`, unconfigured: 'Not configured',
+      linuxT: 'Container list unavailable', linuxS: 'System metrics require a Linux host', linuxF: 'Hearth must run on a Linux host',
+      retryT: 'Container list unavailable', retryS: 'No samples received yet', retryF: 'Retrying · Every 5s',
+      failS: 'Docker did not return a container list',
+      nodockerF: 'Checking every 5s',
+      emptyT: 'No containers', emptyS: 'Docker is running with no containers', every5s: 'Every 5s',
+      retrying: 'Retrying', running: 'Running', restartingTag: n => `${n} restarting`,
+      memLabel: m => `Mem ${m}`, totalCount: n => `${n} total`,
+      restartingLabel: 'Restarting', stoppedLabel: 'Stopped', memUsage: 'Memory', details: 'Containers',
+      shownPrefix: (r, t) => `${r} / ${t} shown · `, totalPrefix: t => `${t} total · `,
+      lastUp: c => `Last ${c}`, upAt: c => `Updated ${c}`,
+    },
+  };
+  const T = (k, ...args) => {
+    const dict = I18N[LANG] || I18N.en;
+    const v = dict[k] ?? I18N.en[k] ?? k;
+    return typeof v === 'function' ? v(...args) : v;
+  };
+  document.documentElement.lang = LANG;
+  document.title = T('title');
+
   /* ---------- Reading the answer ---------- */
   const NODOCKER = ['missing', 'denied', 'down'];
   const WHY = {
-    missing: {t: '这台机器上没有找到 Docker', s: '装好 Docker 之后会自动列出容器。'},
-    denied: {t: 'Hearth 没有权限读取 Docker', s: '要把 Hearth 的用户加进 docker 组。'},
-    down: {t: 'Docker 没有在运行', s: 'Docker 启动之后会自动列出容器。'},
-    any: {t: '这台机器上读不到 Docker', s: '装好 Docker 并让 Hearth 能读取之后，会自动列出容器。'},
+    missing: {t: T('missingT'), s: T('missingS')},
+    denied: {t: T('deniedT'), s: T('deniedS')},
+    down: {t: T('downT'), s: T('downS')},
+    any: {t: T('anyT'), s: T('anyS')},
   };
 
   function viewOf(body) {
@@ -221,7 +315,7 @@
   const stale = () => state.born > 0 && performance.now() - state.born >= STALE_AFTER;
   function ago() {
     const s = Math.max(0, Math.floor((performance.now() - state.born) / 1000));
-    return s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : `${Math.floor(s / 3600)} 小时前`;
+    return s < 60 ? T('secAgo', s) : s < 3600 ? T('minAgo', Math.floor(s / 60)) : T('hrAgo', Math.floor(s / 3600));
   }
 
   function syncTicker() {
@@ -245,9 +339,9 @@
   }
   const clock = at => (/\dT(\d\d:\d\d:\d\d)/.exec(String(at || '')) || [])[1] || '';
 
-  const SL = {running: '运行中', paused: '已暂停', restarting: '重启中', exited: '已退出', created: '已创建', removing: '移除中', dead: '已失效'};
+  const SL = T('states');
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const stateLabel = s => has(SL, s) ? SL[s] : '未知';
+  const stateLabel = s => has(SL, s) ? SL[s] : T('unknown');
   const tone = c => has(SL, c.state) ? c.state : 'unknown';
 
   function countsFrom(raw, cons) {
@@ -299,9 +393,9 @@
   }
 
   function appendCap(parent, c, short) {
-    parent.append(`${c.run} / ${c.total} 运行中`);
-    if (c.stopped) parent.append(el('span', 'sep', '·'), `${c.stopped}${short ? ' 停止' : ' 个已停止'}`);
-    if (c.rs) parent.append(el('span', 'sep', '·'), el('span', 'warnt', `${c.rs}${short ? ' 重启' : ' 个重启中'}`));
+    parent.append(T('capRun', c.run, c.total));
+    if (c.stopped) parent.append(el('span', 'sep', '·'), short ? T('capStopShort', c.stopped) : T('capStopFull', c.stopped));
+    if (c.rs) parent.append(el('span', 'sep', '·'), el('span', 'warnt', short ? T('capRsShort', c.rs) : T('capRsFull', c.rs)));
   }
 
   function appendMem(target, c) {
@@ -337,9 +431,9 @@
 
   function buildHdr(title, v, metaOverride) {
     let dot = '', meta = metaOverride || '';
-    if (v.kind === 'linux' || v.kind === 'retry' || v.kind === 'fail') { dot = ' bad'; meta = '读取失败'; }
-    else if (stale()) { dot = ' warn'; meta = `${ago()} · 重试中`; }
-    else if (v.kind === 'nodocker') { dot = ' off'; meta = '未配置'; }
+    if (v.kind === 'linux' || v.kind === 'retry' || v.kind === 'fail') { dot = ' bad'; meta = T('readFailed'); }
+    else if (stale()) { dot = ' warn'; meta = T('staleMeta', ago()); }
+    else if (v.kind === 'nodocker') { dot = ' off'; meta = T('unconfigured'); }
     else if (v.kind === 'list') {
       if (v.list.some(c => c.state === 'restarting')) dot = ' warn';
     }
@@ -351,16 +445,16 @@
 
   function buildMsgCard(v) {
     let line, sub, foot;
-    if (v.kind === 'linux') { line = '读不到容器列表'; sub = '系统指标只能在 Linux 主机上读取'; foot = 'Hearth 需要在 Linux 主机上运行'; }
-    else if (v.kind === 'retry') { line = '暂时读不到容器列表'; sub = '还没有拿到过数据'; foot = '正在重试 · 每隔 5 秒'; }
-    else if (v.kind === 'fail') { line = '暂时读不到容器列表'; sub = 'Docker 没有给出容器清单'; foot = '正在重试 · 每隔 5 秒'; }
-    else if (v.kind === 'nodocker') { line = WHY[v.why].t; sub = WHY[v.why].s; foot = '每 5 秒自动检查'; }
-    else { line = '还没有容器'; sub = 'Docker 在运行，里面没有任何容器'; foot = '每 5 秒'; }
+    if (v.kind === 'linux') { line = T('linuxT'); sub = T('linuxS'); foot = T('linuxF'); }
+    else if (v.kind === 'retry') { line = T('retryT'); sub = T('retryS'); foot = T('retryF'); }
+    else if (v.kind === 'fail') { line = T('retryT'); sub = T('failS'); foot = T('retryF'); }
+    else if (v.kind === 'nodocker') { line = WHY[v.why].t; sub = WHY[v.why].s; foot = T('nodockerF'); }
+    else { line = T('emptyT'); sub = T('emptyS'); foot = T('every5s'); }
     const aged = stale() && (v.kind === 'nodocker' || v.kind === 'list');
-    const nodes = [buildHdr('容器', v, ''), el('div', 'errline', line), el('div', 'errsub', sub)];
+    const nodes = [buildHdr(T('title'), v, ''), el('div', 'errline', line), el('div', 'errsub', sub)];
     if (aged) {
       const f = el('div', 'foot');
-      f.append(el('span', '', foot), el('span', 'r', '重试中'));
+      f.append(el('span', '', foot), el('span', 'r', T('retrying')));
       nodes.push(f);
     } else {
       nodes.push(el('div', 'foot errfoot', foot));
@@ -393,14 +487,14 @@
     const cons = v.list, memStat = totalMem(cons), c = v.counts;
     const sum = el('div', 'msum');
     const sumTop = el('div', 'msum-top');
-    sumTop.appendChild(el('span', '', '运行中'));
-    if (c.rs > 0) sumTop.appendChild(el('span', 'msum-tag', `${c.rs} 重启`));
+    sumTop.appendChild(el('span', '', T('running')));
+    if (c.rs > 0) sumTop.appendChild(el('span', 'msum-tag', T('restartingTag', c.rs)));
     const num = el('div', 'msum-num n');
     num.dataset.k = 'sum:run';
     num.append(String(c.run), el('small', '', `/ ${c.total}`));
     const sumSubText = c.rs || c.stopped
-      ? [c.rs ? `${c.rs} 重启` : '', c.stopped ? `${c.stopped} 停止` : ''].filter(Boolean).join(' · ')
-      : `内存 ${fmtBytes(memStat.sum) ?? '—'}`;
+      ? [c.rs ? T('capRsShort', c.rs) : '', c.stopped ? T('capStopShort', c.stopped) : ''].filter(Boolean).join(' · ')
+      : T('memLabel', fmtBytes(memStat.sum) ?? '—');
     sum.append(sumTop, num, compBar(cons), el('div', 'msum-sub', sumSubText));
 
     const mlist = el('div', 'mlist');
@@ -420,11 +514,11 @@
     const mbody = el('div', 'mbody');
     mbody.append(sum, mlist);
 
-    const out = [buildHdr(v.host ? `容器 · ${v.host}` : '容器', v, L.foot ? '' : `共 ${c.total} 个`), mbody];
+    const out = [buildHdr(v.host ? `${T('title')} · ${v.host}` : T('title'), v, L.foot ? '' : T('totalCount', c.total)), mbody];
     if (L.foot) {
       const foot = el('div', 'foot');
       const cap = el('span'); appendCap(cap, c, false);
-      foot.append(cap, el('span', 'r', stale() ? '重试中' : '每 5 秒'));
+      foot.append(cap, el('span', 'r', stale() ? T('retrying') : T('every5s')));
       out.push(foot);
     }
     return {nodes: out, msg: false};
@@ -433,30 +527,30 @@
   function buildBodyL(v, L) {
     if (v.kind !== 'list' || !v.list.length) return {nodes: buildMsgCard(v), msg: true};
     const cons = v.list, c = v.counts, memStat = totalMem(cons), rows = sortCons(cons).slice(0, L.rows);
-    const out = [buildHdr(v.host ? `容器 · ${v.host}` : '容器', v, clock(v.at))];
+    const out = [buildHdr(v.host ? `${T('title')} · ${v.host}` : T('title'), v, clock(v.at))];
 
     const kpis = el('div', 'lkpis');
     const k1 = el('div', 'lkpi');
     const k1v = el('strong', 'n' + (c.rs === 0 && c.stopped === 0 ? ' ok' : ''));
     k1v.dataset.k = 'l:run';
     k1v.append(String(c.run), el('small', '', `/ ${c.total}`));
-    k1.append(el('span', '', '运行中'), k1v);
+    k1.append(el('span', '', T('running')), k1v);
 
     const k2 = el('div', 'lkpi');
     const k2v = el('strong', 'n' + (c.rs > 0 ? ' warn' : ''));
     k2v.dataset.k = 'l:stop';
     k2v.textContent = String(c.rs > 0 ? c.rs : c.stopped);
-    k2.append(el('span', '', c.rs > 0 ? '重启中' : '已停止'), k2v);
+    k2.append(el('span', '', c.rs > 0 ? T('restartingLabel') : T('stoppedLabel')), k2v);
 
     const k3 = el('div', 'lkpi');
     const k3v = el('strong', 'n', fmtBytes(memStat.sum) ?? '—');
     k3v.dataset.k = 'l:mem';
-    k3.append(el('span', '', '占用内存'), k3v);
+    k3.append(el('span', '', T('memUsage')), k3v);
 
     kpis.append(k1, k2, k3);
     out.push(kpis, compBar(cons, 'l-bar'));
 
-    const sect = el('div', 'sect', '容器明细');
+    const sect = el('div', 'sect', T('details'));
     const cap = el('span', 'r'); appendCap(cap, c, L.V === 'compact' || phone);
     sect.appendChild(cap);
     out.push(sect);
@@ -483,9 +577,9 @@
     out.push(list);
 
     const foot = el('div', 'foot');
-    const prefix = rows.length < cons.length ? `显示 ${rows.length} / ${cons.length} 个 · ` : `共 ${cons.length} 个 · `;
-    const updated = stale() ? `上次更新 ${clock(v.at)}` : `更新于 ${clock(v.at)}`;
-    foot.append(el('span', '', prefix + updated), el('span', 'r', stale() ? '重试中' : '每 5 秒'));
+    const prefix = rows.length < cons.length ? T('shownPrefix', rows.length, cons.length) : T('totalPrefix', cons.length);
+    const updated = stale() ? T('lastUp', clock(v.at)) : T('upAt', clock(v.at));
+    foot.append(el('span', '', prefix + updated), el('span', 'r', stale() ? T('retrying') : T('every5s')));
     out.push(foot);
     return {nodes: out, msg: false};
   }

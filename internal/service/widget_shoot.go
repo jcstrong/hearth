@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/internal/widgetlint"
 	"github.com/jcstrong/hearth/internal/widgetproxy"
@@ -535,7 +536,7 @@ func shootRender(ctx context.Context, chrome, harnessURL string, w, h, waitMS in
 	}
 	msg, ok := ParseShootReport(dom)
 	if !ok {
-		return ShootMsg{}, fmt.Errorf("没有收到测量（hearth serve 在跑吗？%s）", harnessURL)
+		return ShootMsg{}, fmt.Errorf("%s", i18n.T(i18n.Resolve(ctx, ""), "widget.shoot.noReport", harnessURL))
 	}
 	return msg, nil
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { t, useLocale } from '../i18n'
 import { copyText } from '../lib/clipboard'
 import type { AppMetaPatch, HomeApp } from '../lib/types'
 import { showToast } from '../state/store'
@@ -22,6 +23,7 @@ interface AddressRailProps {
 export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: AddressRailProps) {
   const hostname = window.location.hostname
   const origin = window.location.origin
+  useLocale()
   const secure = window.location.protocol === 'https:'
 
   const items = useMemo(() => buildAddressItems(app, hostname, origin), [app, hostname, origin])
@@ -63,7 +65,7 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
 
   const copyAddr = (item: AddressRailItem): void => {
     if (!item.url) return
-    void copyText(item.url).then((ok) => showToast(ok ? `已复制${item.label}地址` : '复制失败'))
+    void copyText(item.url).then((ok) => showToast(ok ? t('addrRail.copied', { label: item.label }) : t('addrRail.copyFail')))
   }
 
   const startEdit = (item: AddressRailItem): void => {
@@ -95,9 +97,9 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
 
   return (
     <div className="st-frow addr-frow">
-      <div className="st-lb">地址</div>
+      <div className="st-lb">{t('addrRail.label')}</div>
       <div className="st-field">
-        <div className="addr-rail" role="group" aria-label="应用地址">
+        <div className="addr-rail" role="group" aria-label={t('addrRail.groupAria')}>
           {items.map((item) => {
             const on = item.id === effectiveActiveId
             const editing = on && editingId === item.id
@@ -118,7 +120,7 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                   type="button"
                   className="addr-kind"
                   aria-pressed={on}
-                  title={item.hint ? `${item.label} · ${item.hint}` : `显示${item.label}地址`}
+                  title={item.hint ? `${item.label} · ${item.hint}` : t('addrRail.showTitle', { label: item.label })}
                   onClick={() => {
                     cancelRef.current = true
                     setActiveId(item.id)
@@ -138,9 +140,9 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                     placeholder={item.placeholder ?? 'https://…'}
                     inputMode="url"
                     autoComplete="off"
-                    aria-label={`编辑${item.label}地址`}
+                    aria-label={t('addrRail.editAria', { label: item.label })}
                     aria-invalid={invalid || undefined}
-                    title="失焦或回车自动校验并保存；Esc 取消"
+                    title={t('addrRail.editTitle')}
                     onChange={(e) => {
                       setDraft(e.target.value)
                       if (invalid) setInvalid(false)
@@ -168,15 +170,15 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                           className="addr-url"
                           title={
                             item.editable
-                              ? `点击编辑${item.label}地址：${item.url}`
-                              : `点击复制${item.label}地址：${item.url}`
+                              ? t('addrRail.clickEditTitle', { label: item.label, url: item.url })
+                              : t('addrRail.clickCopyTitle', { label: item.label, url: item.url })
                           }
                           onClick={() => (item.editable ? startEdit(item) : copyAddr(item))}
                         >
                           <code>{item.url}</code>
                         </button>
                       ) : (
-                        <span className="addr-empty">{item.emptyText ?? '未配置'}</span>
+                        <span className="addr-empty">{item.emptyText ?? t('addr.unset')}</span>
                       ))}
                     {item.url ? (
                       <>
@@ -184,8 +186,8 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                           <button
                             type="button"
                             className="addr-tool"
-                            aria-label={`编辑${item.label}地址`}
-                            title={`编辑${item.label}地址`}
+                            aria-label={t('addrRail.editAria', { label: item.label })}
+                            title={t('addrRail.editAria', { label: item.label })}
                             onClick={() => startEdit(item)}
                           >
                             <PencilIcon />
@@ -194,8 +196,8 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                         <button
                           type="button"
                           className="addr-copy"
-                          aria-label={`复制${item.label}地址`}
-                          title={`复制${item.label}地址`}
+                          aria-label={t('addrRail.copyAria', { label: item.label })}
+                          title={t('addrRail.copyAria', { label: item.label })}
                           onClick={() => copyAddr(item)}
                         >
                           <CopyIcon />
@@ -206,8 +208,8 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
                         <button
                           type="button"
                           className="addr-tool"
-                          aria-label={`添加${item.label}地址`}
-                          title={`添加${item.label}地址`}
+                          aria-label={t('addrRail.addAria', { label: item.label })}
+                          title={t('addrRail.addAria', { label: item.label })}
                           onClick={() => startEdit(item)}
                         >
                           <PlusIcon />
@@ -222,16 +224,16 @@ export function AddressRail({ app, canExpose, exposing, onExpose, onSave }: Addr
         </div>
 
         {activeItem?.unusable && (
-          <div className="st-subhint">扫描或发布时自动填入的本机地址，其他设备无法直接访问。</div>
+          <div className="st-subhint">{t('addrRail.unusableNote')}</div>
         )}
 
         {canExpose && (
           <div className="addr-expose">
             <button type="button" className="btn sm" disabled={exposing} onClick={onExpose}>
-              {exposing ? (isDirectHttp ? '正在切换…' : '正在暴露…') : isDirectHttp ? '改用 https' : '暴露到 tailnet'}
+              {exposing ? (isDirectHttp ? t('addrRail.switching') : t('addrRail.exposing')) : isDirectHttp ? t('addrRail.useHttps') : t('addrRail.exposeTailnet')}
             </button>
             <span className="addr-expose-note">
-              {isDirectHttp ? '远程地址当前为 HTTP，可经 Tailscale 升级为 HTTPS' : '经 Tailscale 生成 HTTPS 远程地址'}
+              {isDirectHttp ? t('addrRail.directHttpNote') : t('addrRail.exposeNote')}
             </span>
           </div>
         )}

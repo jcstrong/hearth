@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { api } from '../lib/api'
 import type { IconLibEntry } from '../lib/types'
 import { classifyIconRef, dataUriTooLarge, isSingleEmoji, validServer } from './forms'
 import { CopyIcon } from './icons'
 
 const TABS = [
-  { id: 'lib', label: '图标库' },
-  { id: 'url', label: '地址' },
+  { id: 'lib', get label() { return t('icon.tab.lib') } },
+  { id: 'url', get label() { return t('icon.tab.url') } },
   { id: 'emoji', label: 'Emoji' },
-  { id: 'upload', label: '上传' },
+  { id: 'upload', get label() { return t('icon.tab.upload') } },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -24,6 +25,7 @@ export function IconPicker(props: {
   onAgentCreate?: () => void
   disabled?: boolean
 }) {
+  useLocale()
   const { value, onChange, onAgentCreate, disabled } = props
   const [tab, setTab] = useState<TabId>('lib')
 
@@ -34,17 +36,17 @@ export function IconPicker(props: {
       </span>
       <div className="ip-main">
         <div className="ip-bar">
-          <div className="pn-seg" role="radiogroup" aria-label="图标来源">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={t.id === tab} onClick={() => setTab(t.id)}>
-                {t.label}
+          <div className="pn-seg" role="radiogroup" aria-label={t('icon.sourceAria')}>
+            {TABS.map((tb) => (
+              <button key={tb.id} type="button" role="radio" aria-checked={tb.id === tab} onClick={() => setTab(tb.id)}>
+                {tb.label}
               </button>
             ))}
           </div>
           {onAgentCreate && (
             <button type="button" className="btn sm ip-agent" disabled={disabled} onClick={onAgentCreate}>
               <CopyIcon />
-              复制给 Agent 创建图标
+              {t('icon.agentCreate')}
             </button>
           )}
         </div>
@@ -55,7 +57,7 @@ export function IconPicker(props: {
         {value !== '' && (
           <div className="st-row">
             <button type="button" className="btn" disabled={disabled} onClick={() => onChange('')}>
-              恢复默认
+              {t('icon.restoreDefault')}
             </button>
           </div>
         )}
@@ -67,7 +69,7 @@ export function IconPicker(props: {
 /** The current value as a 44px preview: image, emoji, or the 「默认」 placeholder. */
 function Preview({ value }: { value: string }): ReactNode {
   const kind = classifyIconRef(value)
-  if (kind === 'default') return <span className="ip-def">默认</span>
+  if (kind === 'default') return <span className="ip-def">{t('icon.default')}</span>
   if (kind === 'emoji') return <span className="emoji">{value}</span>
   if (kind === 'url' || kind === 'data') return <img src={value} alt="" loading="lazy" />
   // lib:<slug>: resolved through the icon library search (batch plan §3.7).
@@ -110,10 +112,10 @@ function LibTab({ disabled, onPick }: { disabled?: boolean; onPick: (slug: strin
 
   return (
     <>
-      <input className="in" placeholder="搜索图标，例如 immich" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="in" placeholder={t('icon.searchPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} />
       {entries !== null &&
         (entries.length === 0 ? (
-          <div className="st-note">没有找到</div>
+          <div className="st-note">{t('icon.notFound')}</div>
         ) : (
           <div className="ip-grid">
             {entries.map((e) => (
@@ -154,10 +156,10 @@ function UrlTab({ disabled, onUse }: { disabled?: boolean; onUse: (ref: string) 
           }}
         />
         <button type="button" className="btn" disabled={disabled} onClick={use}>
-          使用
+          {t('icon.use')}
         </button>
       </div>
-      {err && <div className="fe">填完整的 http(s) 地址</div>}
+      {err && <div className="fe">{t('icon.urlErr')}</div>}
     </>
   )
 }
@@ -190,10 +192,10 @@ function EmojiTab({ disabled, onUse }: { disabled?: boolean; onUse: (ref: string
           }}
         />
         <button type="button" className="btn" disabled={disabled} onClick={use}>
-          使用
+          {t('icon.use')}
         </button>
       </div>
-      {err && <div className="fe">只能填一个 emoji</div>}
+      {err && <div className="fe">{t('icon.emojiErr')}</div>}
     </>
   )
 }
@@ -222,7 +224,7 @@ function UploadTab({ disabled, onUse }: { disabled?: boolean; onUse: (ref: strin
         disabled={disabled}
         onChange={(e) => readFile(e.target.files?.[0])}
       />
-      {err && <div className="fe">图片超过 64KB，请换一张更小的</div>}
+      {err && <div className="fe">{t('icon.uploadErr')}</div>}
     </>
   )
 }

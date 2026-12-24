@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { focusTile, tileElement } from '../home/keyboard'
 import { AppIcon } from '../icon/AppIcon'
 import { closeSettings, getState, openSettings, useStore, type SettingsReturn, type SettingsRoute } from '../state/store'
@@ -171,7 +172,7 @@ function Window({ route }: { route: SettingsRoute }) {
         return apps.some((a) => a.id === route.appId) ? (
           <AppPage key={route.appId} appId={route.appId} />
         ) : (
-          <p className="st-note">这个应用已被删除</p>
+          <p className="st-note">{t('settings.appDeleted')}</p>
         )
       case 'spacer':
         return <SpacerPage key={route.key} spacerKey={route.key} />
@@ -180,15 +181,16 @@ function Window({ route }: { route: SettingsRoute }) {
     }
   }
 
+  useLocale()
   return (
     <>
       <div className="st-scrim" onClick={() => closeSettings()} />
-      <div ref={ref} className="st" data-view={view} role="dialog" aria-modal="true" aria-label="设置" onKeyDown={onKeyDown}>
+      <div ref={ref} className="st" data-view={view} role="dialog" aria-modal="true" aria-label={t('home.settings')} onKeyDown={onKeyDown}>
         <nav className="st-side">
           {/* Always rendered: the stylesheet shows this button only where the title row is the top of the screen. */}
           <div className="st-side-head">
-            <h2>设置</h2>
-            <button type="button" className="st-hbtn" aria-label="关闭" onClick={() => closeSettings()}>
+            <h2>{t('home.settings')}</h2>
+            <button type="button" className="st-hbtn" aria-label={t('common.close')} onClick={() => closeSettings()}>
               <CloseIcon />
             </button>
           </div>
@@ -218,11 +220,11 @@ function Window({ route }: { route: SettingsRoute }) {
         <div className="st-main">
           <header className="st-head">
             {/* Always rendered: the stylesheet shows it only where the side bar is hidden. */}
-            <button type="button" className="st-hbtn st-back" aria-label="返回" onClick={backToList}>
+            <button type="button" className="st-hbtn st-back" aria-label={t('settings.back')} onClick={backToList}>
               <BackIcon />
             </button>
             <h2>{titleFor(route, apps)}</h2>
-            <button type="button" className="st-hbtn" aria-label="关闭" onClick={() => closeSettings()}>
+            <button type="button" className="st-hbtn" aria-label={t('common.close')} onClick={() => closeSettings()}>
               <CloseIcon />
             </button>
           </header>

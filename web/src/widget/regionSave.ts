@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { api } from '../lib/api'
 import type { HomeApp, WidgetCrop, WidgetSize } from '../lib/types'
 import { isEmbed, servesSize, widgetFor } from '../lib/widget'
@@ -74,9 +75,9 @@ export async function saveRegion(
     const cropped = res.change_id
     const undoOf = registered !== undefined ? { id: registered, cascade: true } : cropped ? { id: cropped, cascade: false } : null
     showToast(
-      `已保存到 ${size.toUpperCase()} 卡`,
+      t('widget.regionSaved', { size: size.toUpperCase() }),
       undoOf
-        ? { actionLabel: '撤销', timeout: UNDO_MS, onAction: () => void revertAndRefresh(undoOf.id, undoOf.cascade).catch(toastError) }
+        ? { actionLabel: t('menu.undo'), timeout: UNDO_MS, onAction: () => void revertAndRefresh(undoOf.id, undoOf.cascade).catch(toastError) }
         : {},
     )
     return true

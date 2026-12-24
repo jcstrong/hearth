@@ -1,6 +1,7 @@
 import { AppIcon } from '../icon/AppIcon'
+import { t, useLocale } from '../i18n'
 import type { HomeApp } from '../lib/types'
-import { NO_ADDRESS_MESSAGE, resolveOpenTarget } from '../lib/open'
+import { noAddressMessage, resolveOpenTarget } from '../lib/open'
 import { appSource } from '../lib/source'
 import { shortUrl } from '../panels/format'
 
@@ -13,6 +14,7 @@ import { shortUrl } from '../panels/format'
  * Preview scales the whole card.
  */
 export function AppCard({ app }: { app: HomeApp }) {
+  useLocale()
   // The address a click opens, as this page would open it.
   const target = resolveOpenTarget(app, window.location.hostname, window.location.protocol === 'https:', window.location.origin)
   const source = appSource(app)
@@ -33,17 +35,17 @@ export function AppCard({ app }: { app: HomeApp }) {
         {status === 'up' && (
           <div className="ac-status">
             <i className="dot" />
-            运行中
+            {t('status.up')}
           </div>
         )}
         {status === 'down' && (
           <div className="ac-status">
             <i className="dot ac-down" />
-            已停止
+            {t('status.down')}
           </div>
         )}
         {app.description && <div className="ac-desc">{app.description}</div>}
-        <div className="ac-url">{'url' in target ? shortUrl(target.url) : NO_ADDRESS_MESSAGE}</div>
+        <div className="ac-url">{'url' in target ? shortUrl(target.url) : noAddressMessage()}</div>
       </div>
     </div>
   )

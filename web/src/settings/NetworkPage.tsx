@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { AppIcon } from '../icon/AppIcon'
 import { api } from '../lib/api'
 import { copyText } from '../lib/clipboard'
@@ -6,7 +7,7 @@ import type { AppNetwork, AppSource, HerrError, NetworkState } from '../lib/type
 import { toastError } from '../panels/revert'
 import { onServerEvent, refreshApps, showToast, toHerr, useStore } from '../state/store'
 import {
-  LAN_FOOTNOTE,
+  lanFootnote,
   appsFootnote,
   appsMeta,
   bannerOf,
@@ -95,9 +96,9 @@ function Fix({ command, onCopy }: { command: string; onCopy: (text: string, labe
   return (
     <div className="nw-fix">
       <code className="nw-code block">{command}</code>
-      <button type="button" className="btn sm" onClick={() => onCopy(command, '命令')}>
+      <button type="button" className="btn sm" onClick={() => onCopy(command, t('netPage.copyCmd'))}>
         <CopyIcon />
-        复制
+        {t('common.copy')}
       </button>
     </div>
   )
@@ -112,7 +113,7 @@ function pageOrigin(): PageOrigin {
 /** "链接 · 发现采纳" for a link, the kind for everything else. */
 function kindText(app: AppNetwork, source: AppSource | undefined): string {
   if (app.kind !== 'link') return kindLabel(app)
-  return source === 'discovered' ? '链接 · 发现采纳' : '链接 · 手动添加'
+  return source === 'discovered' ? t('netPage.kindDiscovered') : t('netPage.kindManual')
 }
 
 /**
@@ -161,7 +162,7 @@ export function NetworkPage() {
     void load().finally(() => setChecking(false))
   }
   const copy = (text: string, label: string): void => {
-    void copyText(text).then((ok) => showToast(ok ? `已复制${label}` : '复制失败，请手动复制'))
+    void copyText(text).then((ok) => showToast(ok ? t('netPage.copied', { label }) : t('menu.copyFailed')))
   }
   const exposeSelf = (): void => {
     if (busy) return
@@ -170,7 +171,7 @@ export function NetworkPage() {
       .exposeSelf()
       .then((next) => {
         setNet(next)
-        showToast(next.hearth.remote_url ? `已重新暴露 Hearth：${next.hearth.remote_url}` : 'Hearth 的条目已写入')
+        showToast(next.hearth.remote_url ? t('netPage.reexposedSelf', { url: next.hearth.remote_url }) : t('netPage.selfWritten'))
       })
       .catch(toastError)
       .finally(() => setBusy(null))
@@ -182,7 +183,7 @@ export function NetworkPage() {
       .exposeApp(app.id)
       .then(async (res) => {
         await Promise.all([refreshApps(), load()])
-        showToast(`已暴露「${app.name}」：${res.remote_url ?? ''}`)
+        showToast(t('netPage.exposedApp', { name: app.name, url: res.remote_url ?? '' }))
       })
       .catch(toastError)
       .finally(() => setBusy(null))
@@ -194,14 +195,15 @@ export function NetworkPage() {
       .unexposeApp(app.id)
       .then(async () => {
         await Promise.all([refreshApps(), load()])
-        showToast(`已取消暴露「${app.name}」`)
+        showToast(t('netPage.unexposedApp', { name: app.name }))
       })
       .catch(toastError)
       .finally(() => setBusy(null))
   }
 
+  useLocale()
   if (!net) {
-    if (!failure) return <p className="st-note">正在加载…</p>
+    if (!failure) return <p className="st-note">{t('common.loading')}</p>
     return (
       <div className="nw">
         <div className="nw-banner" role="alert">
@@ -210,12 +212,12 @@ export function NetworkPage() {
           </span>
           <div className="nw-tx">
             <div className="nw-tt">
-              <span className="nw-nm">读不到网络状态</span>
+              <span className="nw-nm">{t('netPage.readError')}</span>
             </div>
             <div className="nw-ds">{failure.message}</div>
           </div>
           <button type="button" className="btn sm" onClick={recheck}>
-            重试
+            {t('common.retry')}
           </button>
         </div>
       </div>
@@ -238,10 +240,10 @@ export function NetworkPage() {
   const serve = net.serve
   const warnings = (net.warnings ?? []).filter((w) => w !== self.note)
   const tailnetFootnote = usable
-    ? '只改动 Hearth 自己创建的条目，你手动加的 serve 配置不会被碰。'
+    ? t('netPage.tailnetFootUsable')
     : guide
       ? guide.footnote
-      : '开启 HTTPS 证书后，Hearth 会把它自己和已发布的应用暴露到 tailnet。'
+      : t('netPage.tailnetFootUnusable')
 
   return (
     <div className="nw">
@@ -258,17 +260,17 @@ export function NetworkPage() {
           </div>
           {banner.action === 'recheck' && (
             <button type="button" className="btn sm" disabled={checking} onClick={recheck}>
-              重新检查
+              {t('netPage.recheck')}
             </button>
           )}
           {banner.action === 'copy-command' && (
-            <button type="button" className="btn sm" onClick={() => copy(lan.command, '启动命令')}>
-              复制启动命令
+            <button type="button" className="btn sm" onClick={() => copy(lan.command, t('netPage.startCmd'))}>
+              {t('netPage.copyStartCmd')}
             </button>
           )}
           {banner.action === 'reexpose' && (
             <button type="button" className="btn sm pri" disabled={busy !== null} onClick={exposeSelf}>
-              重新暴露
+              {t('netPage.reexpose')}
             </button>
           )}
         </div>
@@ -276,12 +278,12 @@ export function NetworkPage() {
 
       <section className="nw-sec">
         <div className="nw-hd">
-          <h3>远程访问（Tailscale）</h3>
+          <h3>{t('netPage.remoteTitle')}</h3>
           <div className="nw-rt">
-            <span className="nw-meta">检查于 {clockText(net.checked_at)}</span>
+            <span className="nw-meta">{t('netPage.checkedAt', { time: clockText(net.checked_at) })}</span>
             <button type="button" className="btn sm" disabled={checking} onClick={recheck}>
               <RefreshIcon />
-              {checking ? '检查中…' : '重新检查'}
+              {checking ? t('diag.checking') : t('netPage.recheck')}
             </button>
           </div>
         </div>
@@ -301,26 +303,26 @@ export function NetworkPage() {
           {answers && (
             <div className="nw-sub">
               <dl className="nw-kv">
-                <dt>HTTPS 证书</dt>
+                <dt>{t('netPage.httpsCert')}</dt>
                 <dd>
                   {net.tailscale.https ? (
-                    <Badge pill={{ label: '可用', tone: 'ok' }} />
+                    <Badge pill={{ label: t('netPage.httpsOk'), tone: 'ok' }} />
                   ) : (
                     <>
-                      <Badge pill={{ label: '未开启', tone: 'warn' }} />
-                      <div className="nw-ds">开启后才有 https:// 远程地址，Web Push 也依赖它。在 Tailscale 管理后台开启 MagicDNS 与 HTTPS 证书。</div>
+                      <Badge pill={{ label: t('netPage.httpsOff'), tone: 'warn' }} />
+                      <div className="nw-ds">{t('netPage.httpsOffDesc')}</div>
                     </>
                   )}
                 </dd>
-                <dt>远程地址</dt>
+                <dt>{t('netPage.remoteAddr')}</dt>
                 <dd>
                   {!usable ? (
-                    <span className="nw-st">开启 HTTPS 证书后生成</span>
+                    <span className="nw-st">{t('netPage.remoteAfterHttps')}</span>
                   ) : self.url && !self.pill ? (
                     <>
                       <div className="nw-vv">
                         <code className="nw-code">{self.url}</code>
-                        <CopyButton text={self.url} label="复制远程地址" onCopy={copy} />
+                        <CopyButton text={self.url} label={t('netPage.copyRemote')} onCopy={copy} />
                       </div>
                       {self.manual && <div className="nw-ds">{self.note}</div>}
                     </>
@@ -330,7 +332,7 @@ export function NetworkPage() {
                         <Badge pill={self.pill} />
                         {self.action === 'reexpose' && (
                           <button type="button" className="btn sm pri" disabled={busy !== null} onClick={exposeSelf}>
-                            重新暴露
+                            {t('netPage.reexpose')}
                           </button>
                         )}
                       </div>
@@ -343,10 +345,10 @@ export function NetworkPage() {
                 </dd>
                 {serve && (
                   <>
-                    <dt>serve 条目</dt>
+                    <dt>{t('netPage.serveEntries')}</dt>
                     <dd>
-                      Hearth 创建 {serve.managed} 条 · 其他 {serve.others} 条
-                      {serve.broken.length > 0 && <div className="nw-ds">需要看一下：{serve.broken.join('、')}</div>}
+                      {t('netPage.serveSummary', { managed: serve.managed, others: serve.others })}
+                      {serve.broken.length > 0 && <div className="nw-ds">{t('netPage.serveBroken', { broken: serve.broken.join(', ') })}</div>}
                     </dd>
                   </>
                 )}
@@ -381,7 +383,7 @@ export function NetworkPage() {
 
       <section className="nw-sec">
         <div className="nw-hd">
-          <h3>局域网</h3>
+          <h3>{t('netPage.lanTitle')}</h3>
         </div>
         <div className="nw-card">
           <div className="nw-lead">
@@ -390,14 +392,14 @@ export function NetworkPage() {
             </span>
             <div className="nw-tx">
               <div className="nw-tt">
-                <span className="nw-nm">Hearth 的局域网地址</span>
+                <span className="nw-nm">{t('netPage.lanHearthAddr')}</span>
               </div>
               <div className="nw-ds">{listenText(net.hearth)}</div>
             </div>
             {lan.url && (
               <div className="nw-vv">
                 <code className="nw-code">{lan.url}</code>
-                <CopyButton text={lan.url} label="复制局域网地址" onCopy={copy} />
+                <CopyButton text={lan.url} label={t('netPage.copyLan')} onCopy={copy} />
               </div>
             )}
           </div>
@@ -405,7 +407,7 @@ export function NetworkPage() {
             <div className="nw-guide">
               <div className="nw-g1">
                 <WarnIcon />
-                <span>换一个监听地址启动，局域网就能访问</span>
+                <span>{t('netPage.lanFixHint')}</span>
               </div>
               <Fix command={lan.command} onCopy={copy} />
             </div>
@@ -413,37 +415,37 @@ export function NetworkPage() {
           {lan.reachable && lan.addresses.length > 1 && (
             <div className="nw-sub">
               <dl className="nw-kv">
-                <dt>其他写法</dt>
+                <dt>{t('netPage.otherAddrs')}</dt>
                 <dd>
                   <div className="nw-vv">
                     {lan.addresses.slice(1).map((a) => (
                       <span className="nw-vv" key={a}>
                         <code className="nw-code">{a}</code>
-                        <CopyButton text={a} label="复制局域网地址" onCopy={copy} />
+                        <CopyButton text={a} label={t('netPage.copyLan')} onCopy={copy} />
                       </span>
                     ))}
                   </div>
-                  <div className="nw-ds">同一个地址在不同网络里可能不同；打不开时换一个试试。</div>
+                  <div className="nw-ds">{t('netPage.otherAddrsHint')}</div>
                 </dd>
               </dl>
             </div>
           )}
         </div>
-        <p className="nw-fn">{LAN_FOOTNOTE}</p>
+        <p className="nw-fn">{lanFootnote()}</p>
       </section>
 
       <section className="nw-sec">
         <div className="nw-hd">
-          <h3>应用的访问端口</h3>
+          <h3>{t('netPage.portsTitle')}</h3>
           <span className="nw-meta">{appsMeta(net.apps, usable)}</span>
         </div>
         <div className="nw-card">
           <div className="nw-nhead">
-            <span>应用</span>
-            <span>局域网</span>
-            <span>远程（tailnet）</span>
+            <span>{t('netPage.colApp')}</span>
+            <span>{t('netPage.colLan')}</span>
+            <span>{t('netPage.colRemote')}</span>
           </div>
-          {rows.length === 0 && <div className="nw-empty">还没有应用。发布或添加之后，这里就是手机上要打开的地址。</div>}
+          {rows.length === 0 && <div className="nw-empty">{t('netPage.emptyApps')}</div>}
           {rows.map((a) => {
             const known = byId.get(a.id)
             const remote = remoteCell(a, usable)
@@ -469,7 +471,7 @@ export function NetworkPage() {
                   {local.kind === 'address' ? (
                     <>
                       <code className="nw-code">{local.text}</code>
-                      <CopyButton text={local.url ?? local.text} label="复制局域网地址" onCopy={copy} />
+                      <CopyButton text={local.url ?? local.text} label={t('netPage.copyLan')} onCopy={copy} />
                     </>
                   ) : (
                     <span className="nw-st">{local.text}</span>
@@ -482,15 +484,15 @@ export function NetworkPage() {
                     <>
                       <Badge pill={remote.pill} />
                       {remote.port !== undefined && remote.kind !== 'button' && <code className="nw-code">:{remote.port}</code>}
-                      {remote.kind === 'address' && remote.url && <CopyButton text={remote.url} label="复制远程地址" onCopy={copy} />}
+                      {remote.kind === 'address' && remote.url && <CopyButton text={remote.url} label={t('netPage.copyRemote')} onCopy={copy} />}
                       {remote.action !== null && (
                         <button type="button" className="btn sm" disabled={busy !== null} onClick={() => expose(a)}>
-                          {remote.action === 'upgrade' ? '改用 https' : remote.action === 'expose' ? '暴露' : '重新暴露'}
+                          {remote.action === 'upgrade' ? t('addrRail.useHttps') : remote.action === 'expose' ? t('netPage.expose') : t('netPage.reexpose')}
                         </button>
                       )}
                       {remote.unexpose && (
                         <button type="button" className="btn sm" disabled={busy !== null} onClick={() => unexpose(a)}>
-                          取消暴露
+                          {t('netPage.unexpose')}
                         </button>
                       )}
                       {remote.note && <div className="nw-note">{remote.note}</div>}

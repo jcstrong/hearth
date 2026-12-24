@@ -213,7 +213,7 @@ func (l *linter) tag(file, tag string, attrs []attr, inSVG bool, lines []int) {
 			continue
 		}
 		for _, literal := range colourLiterals(sc, 0, len(a.value)) {
-			l.colour(file, lineAt(lines, a.at), el+" 的 `"+a.name+"` 写死了颜色", literal)
+			l.colour(file, lineAt(lines, a.at), l.tr(el+" 的 `"+a.name+"` 写死了颜色", "`"+a.name+"` on "+el+" hardcodes color"), literal)
 		}
 	}
 }
@@ -234,8 +234,8 @@ func (l *linter) interactiveTag(file, tag string, attrs []attr, at int, lines []
 		Code:    CodeCardInteractive,
 		File:    file,
 		Line:    lineAt(lines, at),
-		Message: element(tag, attrs) + " 是交互控件，主屏卡片不可点击",
-		FixHint: hintCardInteractive,
+		Message: l.tr(element(tag, attrs)+" 是交互控件，主屏卡片不可点击", element(tag, attrs)+" is an interactive control; home cards are not clickable"),
+		FixHint: l.tr(hintCardInteractive, hintCardInteractiveEN),
 	})
 }
 
@@ -244,24 +244,27 @@ func (l *linter) imgTag(file string, attrs []attr, lines []int) {
 	if !ok {
 		return
 	}
-	if reason, blocked := blockedImgSrc(a.value); blocked {
+	if reason, blocked := blockedImgSrc(a.value, l.isEN()); blocked {
 		l.add(Finding{
 			Code:    CodeExternalResource,
 			File:    file,
 			Line:    lineAt(lines, a.at),
 			Message: "`<img>` " + reason + " " + brief(a.value),
-			FixHint: hintImgSrc,
+			FixHint: l.tr(hintImgSrc, hintImgSrcEN),
 		})
 	}
 }
 
-func blockedImgSrc(raw string) (string, bool) {
+func blockedImgSrc(raw string, en bool) (string, bool) {
 	ref := strings.TrimSpace(unquote(raw))
 	if ref == "" {
 		return "", false
 	}
 	lower := strings.ToLower(ref)
 	if strings.HasPrefix(lower, "http://") {
+		if en {
+			return "uses plain http:// image URL", true
+		}
 		return "使用了明文 http:// 图片地址", true
 	}
 	parseTarget := ""
@@ -279,11 +282,17 @@ func blockedImgSrc(raw string) (string, bool) {
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		if en {
+			return "points to a local or private network image URL", true
+		}
 		return "指向本机或内网图片地址", true
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addr = addr.Unmap()
 		if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsUnspecified() {
+			if en {
+				return "points to a local or private network image URL", true
+			}
 			return "指向本机或内网图片地址", true
 		}
 	}
@@ -297,7 +306,8 @@ func (l *linter) scriptTag(file string, attrs []attr, lines []int) {
 		return
 	}
 	l.add(Finding{Code: CodeExternalResource, File: file, Line: lineAt(lines, a.at),
-		Message: "`<script>` 从外部引入了脚本 " + brief(a.value), FixHint: hintScript})
+		Message: l.tr("`<script>` 从外部引入了脚本 "+brief(a.value), "`<script>` loads external script "+brief(a.value)),
+		FixHint: l.tr(hintScript, hintScriptEN)})
 }
 
 // linkTag lints a link tag: what it loads from another origin, and the
@@ -315,11 +325,15 @@ func (l *linter) linkTag(file string, attrs []attr, lines []int) int {
 		f := Finding{Code: CodeExternalResource, File: file, Line: lineAt(lines, href.at)}
 		switch {
 		case as == "font":
-			f.Code, f.Message, f.FixHint = CodeExternalFont, "`<link>` 从外部加载字体 "+ref, hintFont
+			f.Code = CodeExternalFont
+			f.Message = l.tr("`<link>` 从外部加载字体 "+ref, "`<link>` loads external font "+ref)
+			f.FixHint = l.tr(hintFont, hintFontEN)
 		case contains(rel, "stylesheet") || as == "style":
-			f.Message, f.FixHint = "`<link>` 从外部引入了样式表 "+ref, hintStylesheet
+			f.Message = l.tr("`<link>` 从外部引入了样式表 "+ref, "`<link>` loads external stylesheet "+ref)
+			f.FixHint = l.tr(hintStylesheet, hintStylesheetEN)
 		default:
-			f.Message, f.FixHint = "`<link>` 从外部加载了资源 "+ref, hintFile
+			f.Message = l.tr("`<link>` 从外部加载了资源 "+ref, "`<link>` loads external asset "+ref)
+			f.FixHint = l.tr(hintFile, hintFileEN)
 		}
 		l.add(f)
 		return 0

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { t } from '../i18n'
 import { showToast } from '../state/store'
 import { ChevronIcon } from './icons'
 
@@ -114,7 +115,7 @@ export function Footnote({ children }: { children: ReactNode }) {
 /** What came of a test or a copy, said briefly. */
 export function reportTest(results: { status: string; error?: string }[], sent: string): boolean {
   const failed = results.find((d) => d.status !== 'ok')
-  if (failed) showToast(`发送失败：${failed.error ?? ''}`)
+  if (failed) showToast(t('parts.sendFailed', { error: failed.error ?? '' }))
   else showToast(sent)
   return !failed
 }

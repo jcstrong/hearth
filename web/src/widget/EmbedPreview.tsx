@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { t, useLocale } from '../i18n'
 import { useViewportHeight, useViewportWidth } from '../home/geometry'
 import { closePreview, measureTileRect } from '../home/keyboard'
 import { anchorMotion } from '../home/nav'
@@ -111,6 +112,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
   const pickingRef = useRef<WidgetSize | null>(picking)
   pickingRef.current = picking
   const frameKeyCleanupRef = useRef<(() => void) | null>(null)
+  useLocale()
   const frameRef = useRef<HTMLIFrameElement>(null)
   const moreBtnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -387,7 +389,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           actions={
             shown === 'unreachable' ? (
               <button type="button" className="btn pri" onClick={retry}>
-                重试
+                {t('common.retry')}
               </button>
             ) : undefined
           }
@@ -402,7 +404,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           key={attempt}
           className={isArrived ? 'pvx-frame loaded' : 'pvx-frame'}
           style={{ colorScheme: regionParams.mode === 'light' ? 'light' : 'dark' }}
-          title="交互预览：目标的整页"
+          title={t('embed.preview.iframeTitle')}
           sandbox={previewSandbox(doc === undefined ? pageUrl : null, window.location.origin)}
           src={doc === undefined ? pageUrl : undefined}
           srcDoc={doc}
@@ -491,7 +493,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
           className={cls}
           role="dialog"
           aria-modal="true"
-          aria-label={`预览 ${app.name}`}
+          aria-label={t('preview.aria', { name: app.name })}
           tabIndex={-1}
           style={
             {
@@ -518,12 +520,12 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                 {appMark(app)}
               </span>
               <span className="pvx-name">{app.name}</span>
-              <span className="pvx-tag">交互预览</span>
+              <span className="pvx-tag">{t('embed.preview.tag')}</span>
             </span>
             <div className={['pvx-controls', builtinsCollapsed ? 'has-agent is-collapsed' : ''].filter(Boolean).join(' ')}>
               {builtinsCollapsed && (
                 <>
-                  <div className="pvx-agent-actions" role="group" aria-label="预览页操作">
+                  <div className="pvx-agent-actions" role="group" aria-label={t('embed.preview.agentActions')}>
                     {agentActions.map((act) => (
                       <button
                         key={act.id}
@@ -546,7 +548,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                   ref={moreBtnRef}
                   type="button"
                   className={menuOpen ? 'btn pvx-more is-open' : 'btn pvx-more'}
-                  aria-label="更多预览操作"
+                  aria-label={t('embed.preview.moreActions')}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   onClick={toggleMoreMenu}
@@ -565,22 +567,22 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                       type="button"
                       className="btn"
                       disabled={startOn === undefined}
-                      title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
+                      title={startOn === undefined ? t('embed.preview.noCropAddress') : undefined}
                       onClick={() => setPicking(startOn ?? null)}
                     >
-                      为主屏卡片框选区域
+                      {t('embed.preview.cropForCard')}
                     </button>
                   )}
                   {!shape.full && (
                     <button type="button" className="btn" aria-pressed={expanded} onClick={toggleExpanded}>
-                      {expanded ? '还原' : '放大'}
+                      {expanded ? t('embed.preview.restoreSize') : t('embed.preview.expandSize')}
                     </button>
                   )}
                   <button type="button" className="btn pri" onClick={open}>
-                    打开应用{!phone && <kbd>Enter</kbd>}
+                    {t('embed.notice.openApp')}{!phone && <kbd>Enter</kbd>}
                   </button>
                   <button type="button" className="btn" onClick={closePreview}>
-                    关闭{!phone && <kbd>Esc</kbd>}
+                    {t('common.close')}{!phone && <kbd>Esc</kbd>}
                   </button>
                 </div>
               )}
@@ -591,7 +593,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
               ref={menuRef}
               className="pvx-more-menu"
               role="menu"
-              aria-label="更多预览操作"
+              aria-label={t('embed.preview.moreActions')}
               style={{ right: menuPos.right, bottom: menuPos.bottom }}
             >
               {!phone && (
@@ -600,13 +602,13 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                   role="menuitem"
                   className="pvx-more-item"
                   disabled={startOn === undefined}
-                  title={startOn === undefined ? '这个应用没有可以框选的页面地址；先在「预览」里填预览地址' : undefined}
+                  title={startOn === undefined ? t('embed.preview.noCropAddress') : undefined}
                   onClick={() => {
                     setMenuOpen(false)
                     setPicking(startOn ?? null)
                   }}
                 >
-                  <span>为主屏卡片框选区域</span>
+                  <span>{t('embed.preview.cropForCard')}</span>
                 </button>
               )}
               {!shape.full && (
@@ -619,7 +621,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                     toggleExpanded()
                   }}
                 >
-                  <span>{expanded ? '还原' : '放大'}</span>
+                  <span>{expanded ? t('embed.preview.restoreSize') : t('embed.preview.expandSize')}</span>
                 </button>
               )}
               <button
@@ -631,7 +633,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                   open()
                 }}
               >
-                <span>打开应用</span>
+                <span>{t('embed.notice.openApp')}</span>
                 {!phone && <kbd className="pvx-more-key">Enter</kbd>}
               </button>
               <hr className="pvx-more-sep" />
@@ -644,7 +646,7 @@ export function EmbedPreview({ app, size, tileKey, closing = false }: EmbedPrevi
                   closePreview()
                 }}
               >
-                <span>关闭</span>
+                <span>{t('common.close')}</span>
                 {!phone && <kbd className="pvx-more-key">Esc</kbd>}
               </button>
             </div>

@@ -8,16 +8,6 @@
 <meta name="theme-color" content="#ECE9E5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12100E">
 <title>没有这个页面 — Hearth</title>
-<!--
-  Cloudflare Pages answers any unknown address with the landing page and a
-  200 unless the site has a 404 page. A missing /install.sh would then be
-  handed out as if it were the installer. This file stands there as itself:
-  it carries no stylesheet and no image, because on GitHub Pages it is shown
-  under paths of any depth, where a relative address would not resolve.
-  The colours are the ink 纸墨 tokens of ../style.css for each mode, written
-  out here for the same reason; it follows the system, and the mode chosen on
-  the main pages when there is one.
--->
 <script>
 (function () {
   var m = '';
@@ -75,13 +65,30 @@
 <body>
 <main>
   <p>404</p>
-  <h1>没有这个页面。</h1>
-  <p>这个地址下没有东西。要安装 Hearth，回到首页的「快速开始」。</p>
+  <h1 id="t-h1">没有这个页面。</h1>
+  <p id="t-desc">这个地址下没有东西。要安装 Hearth，回到首页的「快速开始」。</p>
   <p><a id="home" href="/">回到首页</a></p>
 </main>
 <script>
-  /* The copy on GitHub Pages lives under /hearth/, not at the root. */
-  if (/\.github\.io$/.test(location.hostname)) document.getElementById('home').href = '/hearth/';
+  (function () {
+    var isGH = /\.github\.io$/.test(location.hostname);
+    var prefix = isGH ? '/hearth' : '';
+    var saved = '';
+    try { saved = (localStorage.getItem('hearth-site-lang') || '').toLowerCase(); } catch (e) {}
+    var nav = (navigator.language || '').toLowerCase();
+    var isEn = location.pathname.indexOf('/en/') !== -1 || saved === 'en' || (!saved && nav.indexOf('zh') !== 0);
+    var home = document.getElementById('home');
+    if (isEn) {
+      document.documentElement.lang = 'en';
+      document.title = 'Page not found — Hearth';
+      document.getElementById('t-h1').textContent = 'Page not found.';
+      document.getElementById('t-desc').textContent = 'There is nothing at this address. To install Hearth, go back to Quick Start on the home page.';
+      home.textContent = 'Back to home';
+      home.href = prefix + '/en/';
+    } else if (isGH) {
+      home.href = '/hearth/';
+    }
+  })();
 </script>
 </body>
 </html>

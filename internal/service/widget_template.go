@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html"
 	"log/slog"
 	"math"
@@ -16,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jcstrong/hearth/internal/i18n"
 	"github.com/jcstrong/hearth/internal/store"
 	"github.com/jcstrong/hearth/internal/uikit"
 	"github.com/jcstrong/hearth/internal/widgetproxy"
@@ -67,8 +67,9 @@ func (s *UIService) ResolveTemplate(ctx context.Context, appID, name string, p w
 // declaration, the data the puller cached for it and the app it hangs on.
 func (s *UIService) templatePage(ctx context.Context, app App, w WidgetDecl, p widgetproxy.TemplateParams) ([]byte, error) {
 	now := s.d.Now()
+	loc := s.locale(ctx)
 	v := templateView{
-		Kind: w.Template.Kind, Size: templateSize(p.Size, w, p.Phone), Phone: p.Phone, Mode: p.Mode,
+		Kind: w.Template.Kind, Size: templateSize(p.Size, w, p.Phone), Phone: p.Phone, Mode: p.Mode, Locale: loc,
 		Title: app.Name, Icon: s.templateIcon(ctx, app), State: templateStateEmpty, now: now, fetched: now,
 	}
 	row, err := s.d.Store.Reads().GetWidgetData(ctx, app.ID, w.Name)
@@ -76,7 +77,7 @@ func (s *UIService) templatePage(ctx context.Context, app App, w WidgetDecl, p w
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, storeErr(err, "failed to read the widget data")
 	}
-	v.State, v.Empty, v.Reload = templateDataState(w.Template.DataURL != "", hasRow, row, now)
+	v.State, v.Empty, v.Reload = templateDataState(w.Template.DataURL != "", hasRow, row, now, loc)
 	if v.State == templateStateLoading || v.State == templateStateFailed {
 		s.RequestWidgetData(app.ID, w.Name)
 	}
@@ -84,7 +85,7 @@ func (s *UIService) templatePage(ctx context.Context, app App, w WidgetDecl, p w
 		v.fetched = time.UnixMilli(row.FetchedAt)
 		obj, isObject := templateFields([]byte(row.Payload))
 		if !isObject {
-			v.State, v.Empty = templateStateEmpty, "接口返回的不是 JSON 对象"
+			v.State, v.Empty = templateStateEmpty, i18n.T(loc, "template.err.notObject")
 		}
 		v.obj = obj
 	}
@@ -120,15 +121,19 @@ func (s *UIService) templateIcon(ctx context.Context, app App) IconMeta {
 // its expiry shows a skeleton only while a fetch may still bring new data;
 // once one has failed since the expiry, the old data stays on screen, noted
 // as stale, rather than a skeleton that may never go.
-func templateDataState(hasURL, hasRow bool, row store.WidgetDataRow, now time.Time) (state, detail string, reload time.Duration) {
+func templateDataState(hasURL, hasRow bool, row store.WidgetDataRow, now time.Time, loc ...i18n.Locale) (state, detail string, reload time.Duration) {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	switch {
 	case !hasURL:
 		// Nothing fetches for this template, so nothing is on its way either.
-		return templateStateEmpty, "这个模板没有配置数据接口", 0
+		return templateStateEmpty, i18n.T(l, "template.err.noURL"), 0
 	case !hasRow:
 		return templateStateLoading, "", widgetDataRetryPage
 	case row.Payload == "":
-		return templateStateFailed, fetchErrorText(row.LastError), widgetDataRetryPageSlow
+		return templateStateFailed, fetchErrorText(row.LastError, l), widgetDataRetryPageSlow
 	}
 	expired := row.ExpiresAt > 0 && now.UnixMilli() >= row.ExpiresAt+widgetDataGrace.Milliseconds()
 	switch {
@@ -155,23 +160,27 @@ func templateSize(asked string, w WidgetDecl, phone bool) string {
 
 // fetchErrorText says in a card's words what went wrong with a fetch; a
 // stored text that names none of the known failures is shown as it is.
-func fetchErrorText(lastError string) string {
+func fetchErrorText(lastError string, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	switch lastError {
 	case fetchTimeout:
-		return "接口在 5 秒内没有响应"
+		return i18n.T(l, "template.err.timeout")
 	case fetchUnreachable:
-		return "连不上接口"
+		return i18n.T(l, "template.err.unreachable")
 	case fetchTooLarge:
-		return "接口返回的内容超过 256 KiB"
+		return i18n.T(l, "template.err.tooLarge")
 	case fetchNotJSON:
-		return "接口返回的不是 JSON"
+		return i18n.T(l, "template.err.notJSON")
 	case fetchBadURL:
-		return "数据接口的地址不是 http(s)"
+		return i18n.T(l, "template.err.badURL")
 	}
 	if code, ok := strings.CutPrefix(lastError, fetchHTTPPrefix); ok {
-		return "接口返回了 HTTP " + code
+		return i18n.T(l, "template.err.http", code)
 	}
-	return "取数失败：" + lastError
+	return i18n.T(l, "template.err.fetch", lastError)
 }
 
 // RequestWidgetData asks for the data of one template widget to be fetched
@@ -328,19 +337,26 @@ func classes(base string, mods ...string) string {
 
 // relativeTime says how long ago at was, the way a card notes it: 刚刚,
 // 5分钟前, 3小时前, 2天前, and the date when it is longer ago than that.
-func relativeTime(now, at time.Time) string {
+func relativeTime(now, at time.Time, loc ...i18n.Locale) string {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	d := now.Sub(at)
 	switch {
 	case d < time.Minute:
-		return "刚刚"
+		return i18n.T(l, "template.time.justNow")
 	case d < time.Hour:
-		return strconv.FormatInt(int64(d/time.Minute), 10) + "分钟前"
+		return i18n.T(l, "template.time.minAgo", int64(d/time.Minute))
 	case d < 24*time.Hour:
-		return strconv.FormatInt(int64(d/time.Hour), 10) + "小时前"
+		return i18n.T(l, "template.time.hourAgo", int64(d/time.Hour))
 	case d < 7*24*time.Hour:
-		return strconv.FormatInt(int64(d/(24*time.Hour)), 10) + "天前"
+		return i18n.T(l, "template.time.dayAgo", int64(d/(24*time.Hour)))
 	}
-	return at.Format("1月2日")
+	if l == i18n.LocaleZH {
+		return at.Format("1月2日")
+	}
+	return at.Format("Jan 2")
 }
 
 // ---- the page ------------------------------------------------------------------
@@ -348,10 +364,11 @@ func relativeTime(now, at time.Time) string {
 // templateView is everything one rendered page depends on: what was asked
 // for (size, device, mode), what is known about the app, and the data.
 type templateView struct {
-	Kind  string
-	Size  string // s | m | l | xl
-	Phone bool
-	Mode  uikit.Mode
+	Kind   string
+	Size   string // s | m | l | xl
+	Phone  bool
+	Mode   uikit.Mode
+	Locale i18n.Locale
 
 	State string
 	Title string // the header title
@@ -369,6 +386,13 @@ type templateView struct {
 	fetched time.Time // when the payload was fetched
 	stale   bool
 	body    string // under the header, over the foot
+}
+
+func (v *templateView) loc() i18n.Locale {
+	if v.Locale != "" {
+		return v.Locale
+	}
+	return i18n.DefaultLocale
 }
 
 // layout works out the header note, the bottom line and the body of the view
@@ -390,11 +414,11 @@ func (v *templateView) layout() {
 	case TemplateStatus:
 		v.layoutStatus()
 	default:
-		v.State, v.Empty = templateStateEmpty, "未知的模板类型 "+v.Kind
+		v.State, v.Empty = templateStateEmpty, i18n.T(v.loc(), "template.err.unknownKind", v.Kind)
 	}
 	if v.stale && v.State != templateStateEmpty {
 		// The failure leads, so that a clipped note still says it.
-		v.Meta = "更新失败 · " + v.Meta
+		v.Meta = i18n.T(v.loc(), "template.stalePrefix", v.Meta)
 	}
 }
 
@@ -409,7 +433,7 @@ func renderTemplate(v templateView) []byte {
 		device = "phone"
 	}
 	var b strings.Builder
-	b.WriteString(`<!doctype html><html lang="zh-CN" data-mode="` + string(v.Mode) + `" data-device="` + device +
+	b.WriteString(`<!doctype html><html lang="` + html.EscapeString(string(v.loc())) + `" data-mode="` + string(v.Mode) + `" data-device="` + device +
 		`" data-size="` + v.Size + `" data-kind="` + html.EscapeString(v.Kind) + `"><head><meta charset="utf-8">` +
 		`<meta name="viewport" content="width=device-width, initial-scale=1">` +
 		`<title>` + html.EscapeString(v.Title) + `</title><style>` + templateCSS(v.Phone) + `</style></head><body>` +
@@ -418,9 +442,9 @@ func renderTemplate(v templateView) []byte {
 	case templateStateLoading:
 		b.WriteString(`<div class="tp-skel" aria-hidden="true"><i></i><i></i><i></i></div>`)
 	case templateStateEmpty, templateStateFailed:
-		text := "暂无数据"
+		text := i18n.T(v.loc(), "template.empty.noData")
 		if v.State == templateStateFailed {
-			text = "暂时取不到数据"
+			text = i18n.T(v.loc(), "template.empty.failed")
 		}
 		b.WriteString(v.header())
 		b.WriteString(`<div class="tp-empty"><div class="tp-et">` + text + `</div>`)
@@ -549,10 +573,10 @@ func (v *templateView) layoutMetric() {
 	m := v.obj
 	value := textField(m, "value")
 	if value == "" {
-		v.State, v.Empty = templateStateEmpty, "接口没有返回 value"
+		v.State, v.Empty = templateStateEmpty, i18n.T(v.loc(), "template.err.noValue")
 		return
 	}
-	v.Meta = relativeTime(v.now, v.fetched)
+	v.Meta = relativeTime(v.now, v.fetched, v.loc())
 	v.readNote()
 
 	var left strings.Builder
@@ -663,7 +687,11 @@ type templateItem struct {
 
 // templateItems reads the items of a list, skipping what is no item at all.
 // A bare string or number is a title of its own.
-func templateItems(arr []any) []templateItem {
+func templateItems(arr []any, loc ...i18n.Locale) []templateItem {
+	l := i18n.DefaultLocale
+	if len(loc) > 0 && loc[0] != "" {
+		l = loc[0]
+	}
 	out := []templateItem{}
 	for _, it := range arr {
 		var o map[string]any
@@ -686,7 +714,7 @@ func templateItems(arr []any) []templateItem {
 			row.title, row.meta = row.meta, ""
 		}
 		if row.title == "" {
-			row.title = "（无标题）"
+			row.title = i18n.T(l, "template.list.untitled")
 		}
 		out = append(out, row)
 	}
@@ -697,12 +725,12 @@ func templateItems(arr []any) []templateItem {
 // bottom line counting the rest. On an l card, a list where the data has
 // images is drawn as rows on those images.
 func (v *templateView) layoutList() {
-	items := templateItems(arrayField(v.obj, "items"))
+	items := templateItems(arrayField(v.obj, "items"), v.loc())
 	if len(items) == 0 {
-		v.State, v.Empty = templateStateEmpty, "items 里没有可显示的条目"
+		v.State, v.Empty = templateStateEmpty, i18n.T(v.loc(), "template.err.noItems")
 		return
 	}
-	v.Meta = strconv.Itoa(len(items)) + " 条"
+	v.Meta = i18n.T(v.loc(), "template.list.count", len(items))
 	v.readNote()
 
 	// Rows carry dots once any item that is shown names a state.
@@ -761,7 +789,7 @@ func (v *templateView) layoutList() {
 		v.body = textRows(shown, dotted(shown))
 	}
 	if rest := len(items) - len(shown); rest > 0 {
-		v.FootRight = "+" + strconv.Itoa(rest) + " 更多"
+		v.FootRight = i18n.T(v.loc(), "template.list.more", rest)
 	}
 }
 
@@ -901,14 +929,14 @@ func (v *templateView) layoutStatus() {
 		}
 	}
 	if total == 0 {
-		v.State, v.Empty = templateStateEmpty, "states 里没有可显示的项"
+		v.State, v.Empty = templateStateEmpty, i18n.T(v.loc(), "template.err.noStates")
 		return
 	}
 	v.readNote()
 	if fine == total {
-		v.Meta = "全部正常"
+		v.Meta = i18n.T(v.loc(), "template.status.allOk")
 	} else {
-		v.Meta = fmt.Sprintf("%d / %d 正常", fine, total)
+		v.Meta = i18n.T(v.loc(), "template.status.okRatio", fine, total)
 	}
 	var (
 		keep   []bool
@@ -981,8 +1009,8 @@ func (v *templateView) layoutStatus() {
 		b.WriteString(rowsHTML)
 	}
 	if v.Size == "l" || v.Size == "xl" {
-		b.WriteString(`<div class="tp-cells-wrap"><div class="tp-ch"><span>共 ` + strconv.Itoa(total) + ` 项</span><span>` +
-			html.EscapeString(relativeTime(v.now, v.fetched)) + `</span></div><div class="tp-cells">`)
+		b.WriteString(`<div class="tp-cells-wrap"><div class="tp-ch"><span>` + html.EscapeString(i18n.T(v.loc(), "template.status.total", total)) + `</span><span>` +
+			html.EscapeString(relativeTime(v.now, v.fetched, v.loc())) + `</span></div><div class="tp-cells">`)
 		for _, st := range all[:min(total, templateCellsN)] {
 			b.WriteString(`<i class="` + st.cls + `" aria-hidden="true"></i>`)
 		}
@@ -991,20 +1019,23 @@ func (v *templateView) layoutStatus() {
 	v.body = b.String()
 
 	if fine != total {
+		l := v.loc()
+		keys := []string{"bad", "warn", "unknown", "ok"}
 		counts := map[string]int{}
 		for _, st := range all {
-			counts[[]string{"异常", "注意", "未知", "正常"}[stateRank(st.cls)]]++
+			counts[keys[stateRank(st.cls)]]++
 		}
 		var parts []string
-		for _, name := range []string{"正常", "注意", "异常", "未知"} {
-			if counts[name] > 0 {
-				parts = append(parts, strconv.Itoa(counts[name])+" "+name)
+		for _, k := range []string{"ok", "warn", "bad", "unknown"} {
+			if counts[k] > 0 {
+				parts = append(parts, i18n.T(l, "template.status.countItem", counts[k], i18n.T(l, "template.status."+k)))
 			}
 		}
 		v.FootRight = strings.Join(parts, " / ")
 	}
 	if hidden > 0 {
-		v.FootRight += ifThen(v.FootRight != "", "，") + "另有 " + strconv.Itoa(hidden) + " 项未显示"
+		l := v.loc()
+		v.FootRight += ifThen(v.FootRight != "", i18n.T(l, "template.status.hiddenSep")) + i18n.T(l, "template.status.hidden", hidden)
 	}
 }
 

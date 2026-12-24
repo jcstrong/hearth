@@ -14,6 +14,7 @@ import (
 
 	"github.com/jcstrong/hearth/internal/config"
 	"github.com/jcstrong/hearth/internal/herr"
+	"github.com/jcstrong/hearth/internal/i18n"
 )
 
 // The systemd user service behind `hearth service`: the unit it writes, how
@@ -34,6 +35,11 @@ const ServiceListen = "0.0.0.0:7700"
 // NoLoginWarning ends every install. Hearth has no login, so a server that
 // the LAN can reach must never face the public internet.
 const NoLoginWarning = "Hearth 没有登录，请只在局域网或 Tailscale 里使用，不要暴露到公网。"
+
+// NoLoginWarningLoc returns the localized no-login warning.
+func NoLoginWarningLoc(loc i18n.Locale) string {
+	return i18n.T(loc, "sysd.noLoginWarning")
+}
 
 // LingerCommand turns linger on for the current user. It can ask for an
 // administrator's password — over ssh it as a rule does — so an install tries
@@ -541,7 +547,7 @@ func Install(ctx context.Context, sysd Sysd, in InstallInput) (InstallReport, er
 	}
 	rep.Running, rep.State = &running, state
 	if !running.Same(in.Self) {
-		rep.Warnings = append(rep.Warnings, "正在运行的是 "+running.String()+"，本次安装的二进制是 "+in.Self.String())
+		rep.Warnings = append(rep.Warnings, i18n.T(i18n.Resolve(ctx, ""), "sysd.warn.runningDiff", running.String(), in.Self.String()))
 	}
 	rep.Linger, rep.LingerErr = lingerOf(ctx, sysd)
 	rep.LingerTurnedOn = turnLingerOn(ctx, sysd, &rep)
@@ -627,13 +633,18 @@ func pause(ctx context.Context, d time.Duration) error {
 // LingerNote says what linger means on this machine, and how to turn it on.
 // queryErr is why systemd could not say, "" when it could.
 func LingerNote(on bool, queryErr string) string {
+	return LingerNoteLoc(i18n.DefaultLocale, on, queryErr)
+}
+
+// LingerNoteLoc returns the localized linger explanation.
+func LingerNoteLoc(loc i18n.Locale, on bool, queryErr string) string {
 	switch {
 	case queryErr != "":
-		return "查不到 linger 是否开启（" + queryErr + "）。开启：" + LingerCommand + "（需要时在前面加 sudo）"
+		return i18n.T(loc, "sysd.linger.err", queryErr, LingerCommand)
 	case on:
-		return "linger 已开启：没有登录时服务照常运行，开机也会启动。"
+		return i18n.T(loc, "sysd.linger.on")
 	}
-	return "linger 没有开启。退出登录后（包括 SSH 会话结束）服务很快就会停止，开机也不会自动启动。开启：" + LingerCommand + "（需要时在前面加 sudo）"
+	return i18n.T(loc, "sysd.linger.off", LingerCommand)
 }
 
 // lingerOf asks about linger; not being able to is not worth failing over.
@@ -774,12 +785,13 @@ func Status(ctx context.Context, sysd Sysd, in StatusInput) (ServiceStatus, erro
 	}
 	out.State = state
 	out.Linger, out.LingerErr = lingerOf(ctx, sysd)
+	loc := i18n.Resolve(ctx, "")
 	if !exists {
 		if state.Running() {
-			out.Notes = []string{"单元文件已经不在，但 hearth.service 还在运行。清理：hearth service uninstall"}
+			out.Notes = []string{i18n.T(loc, "sysd.note.orphanRunning")}
 			return out, nil
 		}
-		out.Notes = []string{"hearth.service 没有安装。安装：hearth service install"}
+		out.Notes = []string{i18n.T(loc, "sysd.note.notInstalled")}
 		return out, nil
 	}
 	spec, err := SpecOf(text)
@@ -797,7 +809,7 @@ func Status(ctx context.Context, sysd Sysd, in StatusInput) (ServiceStatus, erro
 	if v, err := serverVersion(ctx, sysd, spec.Listen); err == nil {
 		out.Running = &v
 	}
-	out.Notes = statusNotes(out, in)
+	out.Notes = statusNotes(loc, out, in)
 	return out, nil
 }
 
@@ -815,30 +827,30 @@ func healthOf(ctx context.Context, sysd Sysd, listen string) string {
 
 // statusNotes lists what is off about the service, most pressing first, and
 // nothing when everything is as an install leaves it.
-func statusNotes(st ServiceStatus, in StatusInput) []string {
+func statusNotes(loc i18n.Locale, st ServiceStatus, in StatusInput) []string {
 	var notes []string
 	spec := *st.Spec
 	switch {
 	case st.Running == nil && st.State.Running():
-		notes = append(notes, "服务在运行，但 "+serverBase(spec.Listen)+"/healthz 连不上")
+		notes = append(notes, i18n.T(loc, "sysd.note.healthUnreachable", serverBase(spec.Listen)))
 	case st.Running == nil && st.State.Failed():
-		notes = append(notes, "已安装，但启动失败。看日志："+JournalCommand)
+		notes = append(notes, i18n.T(loc, "sysd.note.failed", JournalCommand))
 	case st.Running == nil && !st.State.Loaded:
-		notes = append(notes, "systemd 还没有读到这个单元文件。再跑一次：hearth service install")
+		notes = append(notes, i18n.T(loc, "sysd.note.notLoaded"))
 	case st.Running == nil:
-		notes = append(notes, "已安装，但没有在运行。启动：systemctl --user start hearth")
+		notes = append(notes, i18n.T(loc, "sysd.note.stopped"))
 	case !st.Running.Same(in.Self) && spec.Exe == in.Exe:
-		notes = append(notes, "运行中的是 "+st.Running.String()+"，本机二进制是 "+in.Self.String()+"。再跑一次 hearth service install 会重启到新版本")
+		notes = append(notes, i18n.T(loc, "sysd.note.oldRunning", st.Running.String(), in.Self.String()))
 	case !st.Running.Same(in.Self):
-		notes = append(notes, "运行中的是 "+st.Running.String()+"；单元里的二进制是 "+spec.Exe+"，本次运行的 hearth 在 "+in.Exe+"（"+in.Self.String()+"）")
+		notes = append(notes, i18n.T(loc, "sysd.note.diffExeRunning", st.Running.String(), spec.Exe, in.Exe, in.Self.String()))
 	case spec.Exe != in.Exe:
-		notes = append(notes, "单元里的二进制是 "+spec.Exe+"，本次运行的 hearth 在 "+in.Exe)
+		notes = append(notes, i18n.T(loc, "sysd.note.diffExe", spec.Exe, in.Exe))
 	}
 	if !st.State.Enabled {
-		notes = append(notes, "开机启动没有启用。再跑一次 hearth service install 会启用")
+		notes = append(notes, i18n.T(loc, "sysd.note.notEnabled"))
 	}
 	if st.Linger == nil || !*st.Linger {
-		notes = append(notes, LingerNote(st.Linger != nil && *st.Linger, st.LingerErr))
+		notes = append(notes, LingerNoteLoc(loc, st.Linger != nil && *st.Linger, st.LingerErr))
 	}
 	return notes
 }
